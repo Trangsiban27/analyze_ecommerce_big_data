@@ -1,0 +1,82 @@
+﻿generated_at,table,check_type,metric,description,column,value,denominator,percentage,status,details
+2026-11-15T03:53:34+00:00,olist_customers_dataset,summary,row_count,Số dòng,,99441.0,,,info,olist_customers_dataset.csv
+2026-11-15T03:53:34+00:00,olist_customers_dataset,null_rate,null_count,Giá trị null,customer_id,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_customers_dataset,null_rate,null_count,Giá trị null,customer_unique_id,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_customers_dataset,null_rate,null_count,Giá trị null,customer_zip_code_prefix,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_customers_dataset,null_rate,null_count,Giá trị null,customer_city,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_customers_dataset,null_rate,null_count,Giá trị null,customer_state,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_customers_dataset,duplicate_key,duplicate_key_rows,Dòng trùng khóa,customer_id,0.0,99441.0,0.0,ok,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null.
+2026-11-15T03:53:34+00:00,olist_customers_dataset,anomaly,custom_checks,Kiểm tra bất thường riêng,,,,,not_configured,Chưa cấu hình kiểm tra bất thường riêng cho bảng này.
+2026-11-15T03:53:34+00:00,olist_geolocation_dataset,summary,row_count,Số dòng,,1000163.0,,,info,olist_geolocation_dataset.csv
+2026-11-15T03:53:34+00:00,olist_geolocation_dataset,null_rate,null_count,Giá trị null,geolocation_zip_code_prefix,0.0,1000163.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_geolocation_dataset,null_rate,null_count,Giá trị null,geolocation_lat,0.0,1000163.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_geolocation_dataset,null_rate,null_count,Giá trị null,geolocation_lng,0.0,1000163.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_geolocation_dataset,null_rate,null_count,Giá trị null,geolocation_city,0.0,1000163.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_geolocation_dataset,null_rate,null_count,Giá trị null,geolocation_state,0.0,1000163.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_geolocation_dataset,duplicate_key,duplicate_key_rows,Dòng trùng khóa,"geolocation_zip_code_prefix, geolocation_lat, geolocation_lng, geolocation_city, geolocation_state",261831.0,1000163.0,26.18,anomaly,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null. Dùng toàn bộ dòng để phát hiện bản ghi địa lý trùng chính xác.
+2026-11-15T03:53:34+00:00,olist_geolocation_dataset,anomaly,coordinates_outside_brazil_bounds,Tọa độ ngoài khung giới hạn Brazil,"geolocation_lat, geolocation_lng",31.0,1000163.0,0.0,anomaly,"Bounding box: latitude [-33.75, 5.27], longitude [-73.99, -32.39]. Đây không phải phép kiểm tra chính xác theo đa giác biên giới."
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,summary,row_count,Số dòng,,112650.0,,,info,olist_order_items_dataset.csv
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,null_rate,null_count,Giá trị null,order_id,0.0,112650.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,null_rate,null_count,Giá trị null,order_item_id,0.0,112650.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,null_rate,null_count,Giá trị null,product_id,0.0,112650.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,null_rate,null_count,Giá trị null,seller_id,0.0,112650.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,null_rate,null_count,Giá trị null,shipping_limit_date,0.0,112650.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,null_rate,null_count,Giá trị null,price,0.0,112650.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,null_rate,null_count,Giá trị null,freight_value,0.0,112650.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,duplicate_key,duplicate_key_rows,Dòng trùng khóa,"order_id, order_item_id",0.0,112650.0,0.0,ok,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null.
+2026-11-15T03:53:34+00:00,olist_order_items_dataset,anomaly,custom_checks,Kiểm tra bất thường riêng,,,,,not_configured,Chưa cấu hình kiểm tra bất thường riêng cho bảng này.
+2026-11-15T03:53:34+00:00,olist_order_payments_dataset,summary,row_count,Số dòng,,103886.0,,,info,olist_order_payments_dataset.csv
+2026-11-15T03:53:34+00:00,olist_order_payments_dataset,null_rate,null_count,Giá trị null,order_id,0.0,103886.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_payments_dataset,null_rate,null_count,Giá trị null,payment_sequential,0.0,103886.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_payments_dataset,null_rate,null_count,Giá trị null,payment_type,0.0,103886.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_payments_dataset,null_rate,null_count,Giá trị null,payment_installments,0.0,103886.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_payments_dataset,null_rate,null_count,Giá trị null,payment_value,0.0,103886.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_payments_dataset,duplicate_key,duplicate_key_rows,Dòng trùng khóa,"order_id, payment_sequential",0.0,103886.0,0.0,ok,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null.
+2026-11-15T03:53:34+00:00,olist_order_payments_dataset,anomaly,custom_checks,Kiểm tra bất thường riêng,,,,,not_configured,Chưa cấu hình kiểm tra bất thường riêng cho bảng này.
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,summary,row_count,Số dòng,,99224.0,,,info,olist_order_reviews_dataset.csv
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,null_rate,null_count,Giá trị null,review_id,0.0,99224.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,null_rate,null_count,Giá trị null,order_id,0.0,99224.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,null_rate,null_count,Giá trị null,review_score,0.0,99224.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,null_rate,null_count,Giá trị null,review_comment_title,87656.0,99224.0,88.34,anomaly,
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,null_rate,null_count,Giá trị null,review_comment_message,58247.0,99224.0,58.7,anomaly,
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,null_rate,null_count,Giá trị null,review_creation_date,0.0,99224.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,null_rate,null_count,Giá trị null,review_answer_timestamp,0.0,99224.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,duplicate_key,duplicate_key_rows,Dòng trùng khóa,review_id,814.0,99224.0,0.82,anomaly,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null.
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,anomaly,duplicate_review_id_rows,Dòng review trùng review_id,review_id,814.0,99224.0,0.82,anomaly,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua review_id null.
+2026-11-15T03:53:34+00:00,olist_order_reviews_dataset,anomaly,orders_with_multiple_reviews,Đơn có nhiều review_id khác nhau,"order_id, review_id",547.0,98673.0,0.55,anomaly,Đếm đơn có hơn một review_id khác nhau; bỏ qua khóa null.
+2026-11-15T03:53:34+00:00,olist_orders_dataset,summary,row_count,Số dòng,,99441.0,,,info,olist_orders_dataset.csv
+2026-11-15T03:53:34+00:00,olist_orders_dataset,null_rate,null_count,Giá trị null,order_id,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_orders_dataset,null_rate,null_count,Giá trị null,customer_id,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_orders_dataset,null_rate,null_count,Giá trị null,order_status,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_orders_dataset,null_rate,null_count,Giá trị null,order_purchase_timestamp,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_orders_dataset,null_rate,null_count,Giá trị null,order_approved_at,160.0,99441.0,0.16,anomaly,
+2026-11-15T03:53:34+00:00,olist_orders_dataset,null_rate,null_count,Giá trị null,order_delivered_carrier_date,1783.0,99441.0,1.79,anomaly,
+2026-11-15T03:53:34+00:00,olist_orders_dataset,null_rate,null_count,Giá trị null,order_delivered_customer_date,2965.0,99441.0,2.98,anomaly,
+2026-11-15T03:53:34+00:00,olist_orders_dataset,null_rate,null_count,Giá trị null,order_estimated_delivery_date,0.0,99441.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_orders_dataset,duplicate_key,duplicate_key_rows,Dòng trùng khóa,order_id,0.0,99441.0,0.0,ok,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null.
+2026-11-15T03:53:34+00:00,olist_orders_dataset,anomaly,delivered_missing_delivery_date,Đơn delivered thiếu ngày giao,order_delivered_customer_date,8.0,96478.0,0.01,anomaly,Tỷ lệ tính trên số đơn có trạng thái delivered.
+2026-11-15T03:53:34+00:00,olist_orders_dataset,anomaly,delivery_before_purchase,Ngày giao sớm hơn ngày đặt,"order_purchase_timestamp, order_delivered_customer_date",0.0,96476.0,0.0,ok,Chỉ so sánh các dòng có cả hai ngày hợp lệ.
+2026-11-15T03:53:34+00:00,olist_products_dataset,summary,row_count,Số dòng,,32951.0,,,info,olist_products_dataset.csv
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_id,0.0,32951.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_category_name,610.0,32951.0,1.85,anomaly,
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_name_lenght,610.0,32951.0,1.85,anomaly,
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_description_lenght,610.0,32951.0,1.85,anomaly,
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_photos_qty,610.0,32951.0,1.85,anomaly,
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_weight_g,2.0,32951.0,0.01,anomaly,
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_length_cm,2.0,32951.0,0.01,anomaly,
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_height_cm,2.0,32951.0,0.01,anomaly,
+2026-11-15T03:53:34+00:00,olist_products_dataset,null_rate,null_count,Giá trị null,product_width_cm,2.0,32951.0,0.01,anomaly,
+2026-11-15T03:53:34+00:00,olist_products_dataset,duplicate_key,duplicate_key_rows,Dòng trùng khóa,product_id,0.0,32951.0,0.0,ok,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null.
+2026-11-15T03:53:34+00:00,olist_products_dataset,anomaly,products_missing_category,Sản phẩm thiếu danh mục,product_category_name,610.0,32951.0,1.85,anomaly,Tính cả giá trị null và chuỗi rỗng.
+2026-11-15T03:53:34+00:00,olist_sellers_dataset,summary,row_count,Số dòng,,3095.0,,,info,olist_sellers_dataset.csv
+2026-11-15T03:53:34+00:00,olist_sellers_dataset,null_rate,null_count,Giá trị null,seller_id,0.0,3095.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_sellers_dataset,null_rate,null_count,Giá trị null,seller_zip_code_prefix,0.0,3095.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_sellers_dataset,null_rate,null_count,Giá trị null,seller_city,0.0,3095.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_sellers_dataset,null_rate,null_count,Giá trị null,seller_state,0.0,3095.0,0.0,ok,
+2026-11-15T03:53:34+00:00,olist_sellers_dataset,duplicate_key,duplicate_key_rows,Dòng trùng khóa,seller_id,0.0,3095.0,0.0,ok,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null.
+2026-11-15T03:53:34+00:00,olist_sellers_dataset,anomaly,custom_checks,Kiểm tra bất thường riêng,,,,,not_configured,Chưa cấu hình kiểm tra bất thường riêng cho bảng này.
+2026-11-15T03:53:34+00:00,product_category_name_translation,summary,row_count,Số dòng,,71.0,,,info,product_category_name_translation.csv
+2026-11-15T03:53:34+00:00,product_category_name_translation,null_rate,null_count,Giá trị null,product_category_name,0.0,71.0,0.0,ok,
+2026-11-15T03:53:34+00:00,product_category_name_translation,null_rate,null_count,Giá trị null,product_category_name_english,0.0,71.0,0.0,ok,
+2026-11-15T03:53:34+00:00,product_category_name_translation,duplicate_key,duplicate_key_rows,Dòng trùng khóa,product_category_name,0.0,71.0,0.0,ok,Đếm dòng lặp sau lần xuất hiện đầu; bỏ qua dòng có khóa null.
+2026-11-15T03:53:34+00:00,product_category_name_translation,anomaly,custom_checks,Kiểm tra bất thường riêng,,,,,not_configured,Chưa cấu hình kiểm tra bất thường riêng cho bảng này.
