@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-import os
+import sys
+from pathlib import Path
 
 import streamlit as st
-from pymongo import MongoClient
 from pymongo.errors import PyMongoError
+
+APP_DIR = Path(__file__).resolve().parent
+if str(APP_DIR) not in sys.path:
+    sys.path.insert(0, str(APP_DIR))
+
+from utils.mongo import MONGO_DATABASE, MONGO_URI, get_mongo_client
 
 
 st.set_page_config(
@@ -14,15 +20,6 @@ st.set_page_config(
     page_icon="📦",
     layout="wide",
 )
-
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
-MONGO_DATABASE = os.getenv("MONGO_DATABASE", "olist")
-
-
-@st.cache_resource
-def get_mongo_client(uri: str) -> MongoClient:
-    return MongoClient(uri, serverSelectionTimeoutMS=4_000)
-
 
 @st.cache_data(ttl=60)
 def load_kpis(uri: str, database_name: str) -> dict[str, float | int | None]:
@@ -120,6 +117,17 @@ def load_kpis(uri: str, database_name: str) -> dict[str, float | int | None]:
 
 st.title("Tổng quan")
 st.caption(f"Dữ liệu trực tiếp từ MongoDB · database `{MONGO_DATABASE}`")
+
+navigation_col, _ = st.columns([2, 6])
+with navigation_col:
+    if st.button(
+        "Mở trang MongoDB",
+        icon="🗄️",
+        type="primary",
+        use_container_width=True,
+    ):
+        mongo_page = Path(__file__).resolve().parent / "pages" / "1_MongoDB_PySpark.py"
+        st.switch_page(mongo_page)
 
 refresh_column, _ = st.columns([1, 8])
 with refresh_column:

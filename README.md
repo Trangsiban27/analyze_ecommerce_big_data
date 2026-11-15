@@ -48,6 +48,30 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
+### Cấu hình timezone cho Spark
+
+Mọi Spark job trong dự án cần tạo session qua `02_spark/spark_session.py`. Factory này đặt `spark.sql.session.timeZone=UTC` và `spark.sql.shuffle.partitions=8` cả khi tạo session mới lẫn khi dùng lại session hiện có. Nếu `JAVA_HOME` chưa được đặt, factory tự dò OpenJDK 17 cài bằng Homebrew:
+
+```python
+from spark_session import create_spark_session
+
+spark = create_spark_session("olist-job")
+```
+
+Khi chạy một script từ thư mục gốc, thêm `02_spark/` vào `PYTHONPATH` để import được factory:
+
+```bash
+PYTHONPATH=02_spark .venv/bin/python path/to/job.py
+```
+
+`02_spark/spark_session.py` cũng có lệnh đọc `olist.orders` và in schema. Khi MongoDB đang chạy, gọi:
+
+```bash
+.venv/bin/python 02_spark/spark_session.py
+```
+
+Spark Connector được khai báo trong Spark session và sẽ tải package Maven ở lần chạy đầu.
+
 ## 4. Khởi động MongoDB bằng Docker Compose
 
 ```bash
@@ -68,6 +92,24 @@ Script đọc từng CSV và xuất `profile_report.csv` ở thư mục gốc. C
 ```bash
 .venv/bin/python 01_ingest/profile_data.py --data-dir dataset --output profile_report.csv
 ```
+
+### Baseline cho Giai đoạn 3 – Repair Data
+
+Kết quả hiện tại trong `profile_report.csv`:
+
+- `olist_geolocation_dataset`: **261.831** dòng trùng chính xác theo cả năm cột; **31** tọa độ ngoài khung giới hạn gần đúng của Brazil.
+- `olist_order_reviews_dataset`: **814** dòng lặp `review_id`; **547** đơn có nhiều `review_id` khác nhau.
+- `olist_orders_dataset`: **8** đơn `delivered` thiếu ngày giao.
+- `olist_products_dataset`: **610** sản phẩm thiếu danh mục.
+- Ngày giao sớm hơn ngày đặt: hiện đã được đo trong profiler; kết quả **0** trên **96.476** dòng có đủ hai ngày.
+
+Việc cần tích hợp vào Repair Data:
+
+1. Hiển thị và xử lý ngày giao sớm hơn ngày đặt (chỉ số profiling hiện có, kết quả hiện tại bằng 0).
+2. Kiểm tra tổng `payment_value` có lệch tổng `price + freight_value` hay không.
+3. Kiểm tra danh mục sản phẩm không có trong `product_category_name_translation`.
+
+Lưu ý: kiểm tra tọa độ đang dùng bounding box, chưa xác định điểm nằm ngoài đa giác biên giới chính xác.
 
 ## 6. Nạp dữ liệu vào MongoDB
 
@@ -121,7 +163,56 @@ Các truy vấn gồm số đơn theo trạng thái, xu hướng đơn theo thá
 .venv/bin/streamlit run 05_app/app.py
 ```
 
-Mở địa chỉ local được in ra trong terminal (mặc định `http://localhost:8501`). Trang Tổng quan đọc KPI trực tiếp từ MongoDB. `main.py` được giữ làm lối vào tương thích nếu cần chạy `.venv/bin/streamlit run main.py`.
+Mở địa chỉ local được in ra trong terminal (mặc định `http://localhost:8501`). Trang Tổng quan đọc KPI trực tiếp từ MongoDB. Kết nối MongoDB và cache client được dùng chung từ `05_app/utils/mongo.py`. Có thể chạy `main.py` thay thế; entrypoint này đăng ký rõ các trang bằng `st.Page` và `st.navigation`.
+
+## 10. Tạo bảng đặc trưng Spark theo đơn hàng
+
+Khi MongoDB đang chạy và đã có các collection `orders`, `products`, `sellers`, `geo_zip`, chạy:
+
+```bash
+.venv/bin/python 02_spark/features.py --orders-collection orders
+```
+
+Script chỉ lấy đơn `delivered`, nối thông tin sản phẩm, người bán và vị trí ZIP, rồi tạo một dòng đặc trưng cho mỗi đơn. Kết quả được ghi ra:
+
+- Parquet: `02_spark/output/order_features_orders.parquet/`
+- MongoDB: `olist.order_features_orders`
+
+Có thể chọn collection nguồn khác, ví dụ bản đã sửa dữ liệu:
+
+```bash
+.venv/bin/python 02_spark/features.py --orders-collection clean_orders
+```
+
+Tên collection MongoDB mặc định gắn với nguồn: `order_features_orders` hoặc `order_features_clean_orders`, nên chạy bản Repaired không ghi đè bản Raw. Parquet cũng được lưu theo tên nguồn để hai bản cùng tồn tại. Có thể đổi thư mục Parquet hoặc tên collection đích bằng `--output-dir` và `--output-collection`.
+
+`est_days` là số ngày từ lúc đặt đến ngày giao dự kiến. `delivery_days`, `delay_days` và `is_late` dùng ngày giao thực tế nên chỉ dành cho kịch bản B. `delay_days` là chênh lệch ngày lịch giữa ngày giao và ngày dự kiến, nên giao đúng ngày dự kiến có `delay_days = 0` và `is_late = 0`. `order_day_of_week` dùng thứ Hai = 1 đến Chủ nhật = 7. Với review, chọn bản có `answer_timestamp` mới nhất; nếu bằng nhau thì dùng `review_id` giảm dần. `low_score_m0` đánh dấu review thấp (1–2 sao = 1, 4–5 sao = 0; 3 sao = null). `low_score_m1` cũng đánh dấu review thấp là 1, còn mọi review 3–5 sao là 0. Phương thức thanh toán chính là loại có tổng `payment_value` lớn nhất; nếu hòa, chọn tên loại theo thứ tự alphabet. Cờ cùng bang để null nếu thiếu bang của người mua hoặc mọi người bán.
+
+Trong Streamlit, mở trang **Đặc trưng đơn hàng** để xem KPI, lọc theo trạng thái giao/review và duyệt bảng MongoDB theo từng trang.
+
+## 11. Chạy 7 truy vấn Spark SQL cho báo cáo
+
+Sau khi đã tạo `olist.order_features_orders` (hoặc collection tương ứng cho nguồn Repaired), chạy:
+
+```bash
+.venv/bin/python 02_spark/queries.py --source orders
+```
+
+Tham số `--source` chọn collection đặc trưng cần phân tích. Script đọc `order_features_<source>`, tạo temp view `order_features`, chạy bảy truy vấn SQL và thay thế các collection kết quả:
+
+- `agg_monthly_revenue`
+- `agg_late_by_state`
+- `agg_review_by_delivery`
+- `agg_low_rating_by_category`
+- `agg_distance_delivery_review`
+- `agg_payment_mix`
+- `agg_state_comparison`
+
+Nguồn được `persist()` và `count()` một lần trước truy vấn; thời gian đọc MongoDB, thời gian thực thi SQL, thời gian ghi kết quả, tổng thời gian và số dòng được append vào `query_timings`. Truy vấn danh mục chỉ xét nhóm có ít nhất 100 review. Doanh thu tháng được tính từ `total_price + total_freight`; tỷ lệ review thấp dùng điểm 1–2 sao và danh mục của item đắt nhất trong đơn. Tỷ lệ giao trễ chỉ tính các đơn có đủ ngày giao thực tế và ngày dự kiến. Thời gian SQL được đo sau khi nguồn đã cache, đến lúc Spark materialize kết quả; thời gian ghi MongoDB được đo riêng.
+
+Trang Streamlit **Phân tích Spark SQL** đọc các collection aggregate và hiển thị bảng, biểu đồ, thời gian đọc MongoDB, thời gian Spark SQL và thời gian ghi. Nguồn được cache trong Spark trong suốt lượt chạy để mỗi truy vấn không đọc lại MongoDB.
+
+Trang **MongoDB** (`05_app/pages/1_MongoDB_PySpark.py`) tập trung vào một document `orders` dạng JSON, schema BSON suy ra từ document mẫu, index và số document của các collection. Trang **Phân tích Spark SQL** dành riêng cho bảy aggregate, dropdown, biểu đồ và thời gian chạy.
 
 ## Dừng MongoDB
 

@@ -3,3 +3,4 @@ __pycache__/
 *.py[cod]
 dataset/
 mongo_data/
+02_spark/output/
