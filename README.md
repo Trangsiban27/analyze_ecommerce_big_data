@@ -118,10 +118,10 @@ Các truy vấn gồm số đơn theo trạng thái, xu hướng đơn theo thá
 ## 9. Mở giao diện Streamlit
 
 ```bash
-.venv/bin/streamlit run main.py
+.venv/bin/streamlit run 05_app/app.py
 ```
 
-Mở địa chỉ local được in ra trong terminal (mặc định `http://localhost:8501`). Giao diện hiện tại hiển thị “Hello word!”.
+Mở địa chỉ local được in ra trong terminal (mặc định `http://localhost:8501`). Trang Tổng quan đọc KPI trực tiếp từ MongoDB. `main.py` được giữ làm lối vào tương thích nếu cần chạy `.venv/bin/streamlit run main.py`.
 
 ## Dừng MongoDB
 

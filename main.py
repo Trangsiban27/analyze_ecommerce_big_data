@@ -1,5 +1,8 @@
-import streamlit as st
+"""Backward-compatible entry point for the Streamlit dashboard."""
 
-st.set_page_config(page_title="Hello word!", page_icon="👋", layout="centered")
+import runpy
+from pathlib import Path
 
-st.title("Hello word!")
+
+app_path = Path(__file__).resolve().parent / "05_app" / "app.py"
+runpy.run_path(str(app_path), run_name="__main__")
