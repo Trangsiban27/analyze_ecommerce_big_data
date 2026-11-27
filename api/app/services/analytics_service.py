@@ -134,6 +134,173 @@ async def fetch_experiments_overview(
     return res
 
 
+def _expand_shap_summary_json(raw_summary: dict[str, Any], raw_validation: dict[str, Any] | None) -> list[dict[str, Any]]:
+    meta_keys = ("model_id", "model_family", "shap_space", "scenario", "target", "variant", "n_test", "generated_at")
+    common = {k: raw_summary.get(k) for k in meta_keys if k in raw_summary}
+    docs: list[dict[str, Any]] = []
+    if isinstance(raw_summary.get("global_importance"), list):
+        docs.append(
+            {
+                "doc_type": "global_importance",
+                **common,
+                "threshold": raw_summary.get("threshold"),
+                "base_value": raw_summary.get("base_value"),
+                "additivity": raw_summary.get("additivity"),
+                "features": raw_summary["global_importance"],
+            }
+        )
+    if isinstance(raw_summary.get("beeswarm_sample"), dict):
+        docs.append({"doc_type": "beeswarm_sample", **common, **raw_summary["beeswarm_sample"]})
+    if isinstance(raw_summary.get("dependence"), dict):
+        docs.append({"doc_type": "dependence", **common, **raw_summary["dependence"]})
+    if isinstance(raw_summary.get("outcome_groups"), dict):
+        docs.append(
+            {
+                "doc_type": "outcome_groups",
+                **common,
+                "threshold": raw_summary.get("threshold"),
+                "groups": raw_summary["outcome_groups"],
+            }
+        )
+    if isinstance(raw_summary.get("timing_benchmark"), dict):
+        docs.append({"doc_type": "timing_benchmark", **common, **raw_summary["timing_benchmark"]})
+    if isinstance(raw_validation, dict):
+        docs.append(raw_validation)
+    return docs
+
+
+async def fetch_xai_global(
+    db: AsyncDatabase,
+    ml_output_dir: Path,
+    max_time_ms: int = 10_000,
+) -> dict[str, Any]:
+    """Load `shap_summary` docs from MongoDB or fall back to local `shap_summary.json`."""
+    res = await fetch_collection_items(
+        db,
+        "shap_summary",
+        "xai",
+        "Chưa có tổng hợp SHAP trong `shap_summary` (chạy `02_spark/shap_batch.py`).",
+        limit=50,
+        max_time_ms=max_time_ms,
+    )
+    if res["available"]:
+        has_val = any(it.get("doc_type") == "validation_e11" for it in res["items"])
+        if not has_val:
+            val_json = _safe_load_json(ml_output_dir / "xai_validation.json")
+            if isinstance(val_json, dict):
+                res["items"].append(val_json)
+        return res
+
+    raw_sum = _safe_load_json(ml_output_dir / "shap_summary.json")
+    raw_val = _safe_load_json(ml_output_dir / "xai_validation.json")
+    if isinstance(raw_sum, dict):
+        docs = _expand_shap_summary_json(raw_sum, raw_val if isinstance(raw_val, dict) else None)
+        if docs:
+            return {
+                "module": "xai",
+                "available": True,
+                "message": f"Đã nạp {len(docs)} tài liệu tổng hợp SHAP từ `{ml_output_dir.name}/shap_summary.json`.",
+                "items": docs,
+            }
+    return res
+
+
+async def fetch_xai_validation(
+    db: AsyncDatabase,
+    ml_output_dir: Path,
+    max_time_ms: int = 10_000,
+) -> dict[str, Any]:
+    """Load E11 SHAP cross-validation document (`H6`, `H7`, grouped permutation importance)."""
+    missing_msg = "Chưa có kết quả kiểm chứng XAI E11 (chạy `04_ml/explain_eval.py`)."
+    if db is not None:
+        names = set(await db.list_collection_names())
+        if "shap_summary" in names:
+            doc = await db["shap_summary"].find_one(
+                {"doc_type": "validation_e11"},
+                {"_id": 0},
+                max_time_ms=max_time_ms,
+            )
+            if doc:
+                return {
+                    "module": "xai_validation",
+                    "available": True,
+                    "message": "Đã nạp kết quả kiểm chứng E11 từ `shap_summary`.",
+                    "items": [serialize_bson(doc)],
+                }
+
+    val_json = _safe_load_json(ml_output_dir / "xai_validation.json")
+    if isinstance(val_json, dict):
+        return {
+            "module": "xai_validation",
+            "available": True,
+            "message": "Đã nạp kết quả kiểm chứng E11 từ `xai_validation.json`.",
+            "items": [val_json],
+        }
+    return {"module": "xai_validation", "available": False, "message": missing_msg, "items": []}
+
+
+async def fetch_mapreduce_overview(
+    db: AsyncDatabase,
+    ml_output_dir: Path,
+    max_time_ms: int = 10_000,
+) -> dict[str, Any]:
+    """Load E12 benchmarks (`mapreduce_benchmarks`) and J1-J4 job outputs (`mapreduce_results`)."""
+    bench_res = await fetch_collection_items(
+        db,
+        "mapreduce_benchmarks",
+        "mapreduce",
+        "Chưa có kết quả MapReduce (chạy `mapreduce/benchmark.py`).",
+        limit=500,
+        max_time_ms=max_time_ms,
+    )
+    jobs_res = await fetch_collection_items(
+        db,
+        "mapreduce_results",
+        "mapreduce_jobs",
+        "",
+        limit=50,
+        max_time_ms=max_time_ms,
+    )
+
+    bench_items = bench_res["items"] if bench_res["available"] else []
+    job_items = jobs_res["items"] if jobs_res["available"] else []
+
+    if not bench_items:
+        mb_json = _safe_load_json(ml_output_dir / "mapreduce_benchmarks.json")
+        if isinstance(mb_json, dict):
+            summary = mb_json.get("summary")
+            runs = mb_json.get("benchmarks") or []
+            if isinstance(summary, dict):
+                bench_items.append({k: v for k, v in summary.items() if k != "_id"})
+            bench_items.extend({k: v for k, v in r.items() if k != "_id"} for r in runs if isinstance(r, dict))
+
+    if not job_items:
+        mr_json = _safe_load_json(ml_output_dir / "mapreduce_results.json")
+        if isinstance(mr_json, dict) and isinstance(mr_json.get("results"), list):
+            job_items = [{k: v for k, v in r.items() if k != "_id"} for r in mr_json["results"] if isinstance(r, dict)]
+
+    if not bench_items and not job_items:
+        return bench_res
+
+    summary_docs = [it for it in bench_items if it.get("kind") == "summary"]
+    run_docs = [it for it in bench_items if it.get("kind") != "summary"]
+    parity_doc = next((j for j in job_items if j.get("job") == "PARITY"), None)
+    only_jobs = [j for j in job_items if j.get("job") in {"J1", "J2", "J3", "J4"}]
+
+    combined_items: list[dict[str, Any]] = []
+    combined_items.extend(summary_docs)
+    if only_jobs or parity_doc:
+        combined_items.append({"kind": "mapreduce_jobs", "jobs": only_jobs, "parity": parity_doc})
+    combined_items.extend(run_docs)
+
+    return {
+        "module": "mapreduce",
+        "available": True,
+        "message": f"Đã nạp {len(only_jobs)} tác vụ MapReduce (J1–J4) và {len(run_docs)} lượt đo hiệu năng E12.",
+        "items": combined_items,
+    }
+
+
 def list_r_outputs(r_tables_dir: Path) -> dict[str, Any]:
     if not r_tables_dir.is_dir():
         return {
@@ -147,6 +314,7 @@ def list_r_outputs(r_tables_dir: Path) -> dict[str, Any]:
     )
     overview = _safe_load_json(r_tables_dir / "descriptive_overview.json")
     model_comp = _safe_load_json(r_tables_dir / "explanatory_model_comparison.json")
+    delong_comp = _safe_load_json(r_tables_dir / "r_model_comparison_delong.json")
     spearman = _safe_load_json(r_tables_dir / "hypothesis_spearman_correlations.json")
     chisquare = _safe_load_json(r_tables_dir / "hypothesis_chisquare.json")
     logit_b = _safe_load_json(r_tables_dir / "explanatory_logit_m1_scenario_b_or.json")
@@ -162,13 +330,14 @@ def list_r_outputs(r_tables_dir: Path) -> dict[str, Any]:
     items: list[dict[str, Any]] = [
         {"kind": "file", "name": f.name, "size_bytes": f.stat().st_size} for f in files
     ]
-    if overview or model_comp or spearman or chisquare or top_or:
+    if overview or model_comp or delong_comp or spearman or chisquare or top_or:
         items.insert(
             0,
             {
                 "kind": "summary",
                 "descriptive_overview": overview,
                 "model_comparison": model_comp or [],
+                "delong_comparison": delong_comp or [],
                 "spearman": spearman or [],
                 "chisquare": chisquare or [],
                 "top_odds_ratios_b": top_or,
@@ -230,11 +399,17 @@ async def explain_single_order(
     if "shap_values" in names:
         doc = await db["shap_values"].find_one({"order_id": order_id}, {"_id": 0}, max_time_ms=max_time_ms)
         if doc:
+            serialized_doc = serialize_bson(doc)
+            if (
+                "shap_contributions" not in serialized_doc
+                and isinstance(serialized_doc.get("contributions"), list)
+            ):
+                serialized_doc["shap_contributions"] = serialized_doc["contributions"]
             return {
                 "module": "explain_order",
                 "available": True,
                 "message": f"Đã nạp giải thích SHAP tính sẵn cho đơn `{order_id}`.",
-                "items": [{"source": "shap_values", **serialize_bson(doc)}],
+                "items": [{"source": "shap_values", **serialized_doc}],
             }
 
     active_bundle = bundle

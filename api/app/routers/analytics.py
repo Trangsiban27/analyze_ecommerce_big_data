@@ -15,6 +15,9 @@ from app.services.analytics_service import (
     explain_single_order,
     fetch_collection_items,
     fetch_experiments_overview,
+    fetch_mapreduce_overview,
+    fetch_xai_global,
+    fetch_xai_validation,
     predict_what_if,
 )
 
@@ -51,11 +54,28 @@ async def xai_global(
         "xai_global",
         {},
         ttl_seconds=3_600,
-        loader=lambda: fetch_collection_items(
+        loader=lambda: fetch_xai_global(
             db,
-            "shap_summary",
-            "xai",
-            "Chưa có tổng hợp SHAP trong `shap_summary` (kế hoạch Tuần 6: `shap_batch.py`).",
+            settings.ml_output_dir,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/xai/validation", response_model=ArtifactStatusResponse)
+async def xai_validation(
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "xai_validation",
+        {},
+        ttl_seconds=3_600,
+        loader=lambda: fetch_xai_validation(
+            db,
+            settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
         ),
     )
@@ -113,11 +133,9 @@ async def mapreduce_results(
         "mapreduce_results",
         {},
         ttl_seconds=3_600,
-        loader=lambda: fetch_collection_items(
+        loader=lambda: fetch_mapreduce_overview(
             db,
-            "mapreduce_benchmarks",
-            "mapreduce",
-            "Chưa có kết quả benchmark trong `mapreduce_benchmarks` (kế hoạch Tuần 6–7: `mapreduce/benchmark.py`).",
+            settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
         ),
     )

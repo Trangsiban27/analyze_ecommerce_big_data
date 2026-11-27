@@ -516,3 +516,121 @@ def test_predict_explain_and_experiments_with_synthetic_bundle(tmp_path: Path) -
     assert pred_obj["scenario"] == "A"
     assert pred_obj["alert"] is True
     assert pred_obj["model_id"] == "xgb_clean_M0_A_stratified_s42"
+
+
+def test_week6_xai_validation_and_mapreduce_endpoints(tmp_path: Path) -> None:
+    import json
+
+    ml_out = tmp_path / "ml_output"
+    ml_out.mkdir(parents=True)
+    r_tables = tmp_path / "r_tables"
+    r_tables.mkdir(parents=True)
+
+    (ml_out / "shap_summary.json").write_text(
+        json.dumps(
+            {
+                "model_id": "xgb_scenario_a_m0_clean",
+                "model_family": "xgboost",
+                "shap_space": "log_odds",
+                "n_test": 100,
+                "threshold": 0.5,
+                "base_value": 0.01,
+                "additivity": {"verified": True, "max_raw_error": 1e-6},
+                "global_importance": [
+                    {"rank": 1, "feature": "item_count", "label": "Số mặt hàng", "mean_abs_shap": 0.2}
+                ],
+                "dependence": {"points_per_feature": 10, "feature_keys": ["est_days"], "features": {}},
+                "outcome_groups": {"TP": {"count": 10, "share": 0.1, "top_features": []}},
+                "timing_benchmark": {"spark_elapsed_seconds": 1.0, "sequential_elapsed_seconds": 2.5, "speedup": 2.5},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (ml_out / "xai_validation.json").write_text(
+        json.dumps(
+            {
+                "doc_type": "validation_e11",
+                "e11_summary": {"h6_passed": True, "h7_xgb_passed": True},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (ml_out / "mapreduce_results.json").write_text(
+        json.dumps(
+            {
+                "results": [
+                    {"job": "J1", "title": "Geo ZIP", "stats": {"unique_zip_prefixes": 10}},
+                    {"job": "PARITY", "all_passed": True, "max_float_diff": 0.0, "max_int_diff": 0},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    (ml_out / "mapreduce_benchmarks.json").write_text(
+        json.dumps(
+            {
+                "summary": {"kind": "summary", "parity_all_passed": True, "engine_summary": {}},
+                "benchmarks": [{"kind": "benchmark_run", "job": "J1", "engine": "DF", "elapsed_ms": 12.0}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (r_tables / "r_model_comparison_delong.json").write_text(
+        json.dumps([{"comparison_id": "scenA_rf_vs_xgb", "auc_a": 0.64, "auc_b": 0.64, "p_value": 0.9}]),
+        encoding="utf-8",
+    )
+
+    fake_db = FakeDB(
+        {
+            "shap_values": [
+                {
+                    "order_id": "precomputed_ord_1",
+                    "model_id": "xgb_scenario_a_m0_clean",
+                    "base_value": 0.01,
+                    "contributions": [
+                        {
+                            "feature": "item_count",
+                            "label": "Số mặt hàng",
+                            "display_value": 2,
+                            "shap_value": 0.4,
+                            "abs_shap": 0.4,
+                            "direction": "increase_risk",
+                        }
+                    ],
+                }
+            ]
+        }
+    )
+
+    app = create_app(Settings(ml_output_dir=ml_out, r_tables_dir=r_tables, models_dir=tmp_path / "m", redis_url=""))
+    client = TestClient(app)
+    app.state.db_manager = FakeDBManager(fake_db)
+    app.state.cache = CacheService("", data_version="1")
+
+    xai_resp = client.get("/xai/global")
+    assert xai_resp.status_code == 200
+    assert xai_resp.json()["available"] is True
+    doc_types = {it.get("doc_type") for it in xai_resp.json()["items"]}
+    assert {"global_importance", "dependence", "outcome_groups", "timing_benchmark", "validation_e11"} <= doc_types
+
+    val_resp = client.get("/xai/validation")
+    assert val_resp.status_code == 200
+    assert val_resp.json()["available"] is True
+    assert val_resp.json()["items"][0]["e11_summary"]["h6_passed"] is True
+
+    mr_resp = client.get("/mapreduce/results")
+    assert mr_resp.status_code == 200
+    assert mr_resp.json()["available"] is True
+    mr_kinds = {it.get("kind") for it in mr_resp.json()["items"]}
+    assert {"summary", "mapreduce_jobs", "benchmark_run"} <= mr_kinds
+
+    r_resp = client.get("/stats/r")
+    assert r_resp.status_code == 200
+    assert r_resp.json()["available"] is True
+    assert r_resp.json()["items"][0]["delong_comparison"][0]["comparison_id"] == "scenA_rf_vs_xgb"
+
+    expl_resp = client.get("/explain/precomputed_ord_1")
+    assert expl_resp.status_code == 200
+    expl_item = expl_resp.json()["items"][0]
+    assert expl_item["source"] == "shap_values"
+    assert len(expl_item["shap_contributions"]) == 1

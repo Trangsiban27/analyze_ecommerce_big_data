@@ -12,6 +12,11 @@ mongo_data/
 04_ml/*.zip
 04_ml/models/
 04_ml/output/experiment_results.json
+04_ml/output/shap_summary.json
+04_ml/output/xai_validation.json
+04_ml/output/mapreduce_results.json
+04_ml/output/mapreduce_benchmarks.json
+04_ml/output/*.csv
 *.parquet
 web/node_modules/
 web/dist/

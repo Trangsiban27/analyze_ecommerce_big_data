@@ -92,6 +92,7 @@ export const apiClient = {
   rStats: () => fetchJson<ArtifactStatusResponse>('/stats/r'),
   experiments: () => fetchJson<ArtifactStatusResponse>('/experiments'),
   xaiGlobal: () => fetchJson<ArtifactStatusResponse>('/xai/global'),
+  xaiValidation: () => fetchJson<ArtifactStatusResponse>('/xai/validation'),
   explainOrder: (orderId: string) =>
     fetchJson<ArtifactStatusResponse>(`/explain/${encodeURIComponent(orderId)}`),
   mapreduceResults: () => fetchJson<ArtifactStatusResponse>('/mapreduce/results'),
