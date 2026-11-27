@@ -11,6 +11,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.db import resolve_feature_collection, serialize_bson
 from app.ml.predictor import ServingBundle, load_serving_bundle, predict_record_with_shap
 from app.schemas.models import PredictRequest
+from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
 
 
 async def fetch_collection_items(
@@ -60,9 +61,10 @@ def _safe_load_json(path: Path) -> Any:
 async def fetch_experiments_overview(
     db: AsyncDatabase,
     ml_output_dir: Path,
+    models_dir: Path | None = None,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any]:
-    """Load experiment results from MongoDB `experiment_results` or local Parquet/JSON export."""
+    """Load experiment results from MongoDB, local JSON export, or `04_ml/models/best.pt`."""
     res = await fetch_collection_items(
         db,
         "experiment_results",
@@ -82,32 +84,53 @@ async def fetch_experiments_overview(
         )
         return res
 
+    def _package_payload(payload: dict[str, Any], source_label: str) -> dict[str, Any] | None:
+        if not isinstance(payload.get("experiments"), list):
+            return None
+        items = sorted(
+            payload["experiments"],
+            key=lambda x: (
+                str(x.get("scenario", "")),
+                str(x.get("target", "")),
+                str(x.get("variant", "")),
+                -float(x.get("ap_low") or 0.0),
+            ),
+        )
+        if not items:
+            return None
+        return {
+            "module": "experiments",
+            "available": True,
+            "message": f"Đã nạp {len(items)} kết quả thực nghiệm từ `{source_label}`.",
+            "items": [
+                {
+                    "kind": "pairwise_comparisons",
+                    "comparisons": payload.get("pairwise_comparisons", []),
+                },
+                *items,
+            ],
+        }
+
     local_json = ml_output_dir / "experiment_results.json"
     if local_json.is_file():
         payload = _safe_load_json(local_json)
-        if isinstance(payload, dict) and isinstance(payload.get("experiments"), list):
-            items = sorted(
-                payload["experiments"],
-                key=lambda x: (
-                    str(x.get("scenario", "")),
-                    str(x.get("target", "")),
-                    str(x.get("variant", "")),
-                    -float(x.get("ap_low") or 0.0),
-                ),
-            )
-            if items:
-                return {
-                    "module": "experiments",
-                    "available": True,
-                    "message": f"Đã nạp {len(items)} kết quả thực nghiệm từ `{local_json.name}`.",
-                    "items": [
-                        {
-                            "kind": "pairwise_comparisons",
-                            "comparisons": payload.get("pairwise_comparisons", []),
-                        },
-                        *items,
-                    ],
-                }
+        if isinstance(payload, dict):
+            packaged = _package_payload(payload, local_json.name)
+            if packaged is not None:
+                return packaged
+
+    if models_dir is not None and (models_dir / "best.pt").is_file():
+        try:
+            ckpt = load_pt_checkpoint(models_dir / "best.pt")
+            if ckpt.get("format_version") == CHECKPOINT_FORMAT_VERSION and isinstance(
+                ckpt.get("experiment_results"), dict
+            ):
+                packaged = _package_payload(ckpt["experiment_results"], "best.pt")
+                if packaged is not None:
+                    return packaged
+        except Exception:
+            pass
+
     return res
 
 

@@ -7,6 +7,7 @@ dataset/
 mongo_data/
 02_spark/output/
 03_r_analysis/data/
+04_ml/colab/*.zip
 04_ml/models/
 *.parquet
 web/node_modules/

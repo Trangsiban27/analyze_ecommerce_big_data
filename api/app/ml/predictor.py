@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.ml.explainers import extract_binary_shap_vector, group_shap_contributions  # noqa: E402
+from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
 
 
@@ -68,44 +70,48 @@ def resolve_active_bundle_dir(models_dir: Path) -> Path | None:
     return None
 
 
-def load_serving_bundle(models_dir: Path) -> ServingBundle | None:
-    """Load the active serving model bundle and TreeExplainer, returning None if absent."""
-    bundle_dir = resolve_active_bundle_dir(models_dir)
-    if bundle_dir is None:
-        return None
-
+def _build_bundle_from_dicts(
+    *,
+    source_path: Path,
+    preprocess: dict[str, Any],
+    threshold_cfg: dict[str, Any],
+    metadata: dict[str, Any],
+    model_id_default: str,
+    model_file_name: str,
+    model_bytes: bytes | None = None,
+    model_path: Path | None = None,
+) -> ServingBundle | None:
     import shap
-
-    preprocess = json.loads((bundle_dir / "preprocess.json").read_text(encoding="utf-8"))
-    threshold_cfg = json.loads((bundle_dir / "threshold.json").read_text(encoding="utf-8"))
-    meta_path = bundle_dir / "metadata.json"
-    metadata = (
-        json.loads(meta_path.read_text(encoding="utf-8"))
-        if meta_path.is_file()
-        else {}
-    )
 
     transformer = FeatureTransformer(preprocess, scenario="A")
 
-    json_model = bundle_dir / "model.json"
-    joblib_model = bundle_dir / "model.joblib"
-    if json_model.is_file():
+    if model_file_name.endswith(".json"):
         booster = xgb.Booster()
-        booster.load_model(str(json_model))
+        if model_bytes is not None:
+            booster.load_model(bytearray(model_bytes))
+        elif model_path is not None:
+            booster.load_model(str(model_path))
+        else:
+            return None
         estimator: Any = booster
         model_family = str(metadata.get("model_family", "xgboost"))
         explainer = shap.TreeExplainer(booster)
-    elif joblib_model.is_file():
-        estimator = joblib.load(joblib_model)
+    elif model_file_name.endswith(".joblib"):
+        if model_bytes is not None:
+            estimator = joblib.load(io.BytesIO(model_bytes))
+        elif model_path is not None:
+            estimator = joblib.load(model_path)
+        else:
+            return None
         model_family = str(metadata.get("model_family", "random_forest"))
         explainer = shap.TreeExplainer(estimator)
     else:
         return None
 
     return ServingBundle(
-        model_id=str(metadata.get("model_id", bundle_dir.name)),
+        model_id=str(metadata.get("model_id", model_id_default)),
         model_family=model_family,
-        bundle_dir=bundle_dir,
+        bundle_dir=source_path,
         transformer=transformer,
         estimator=estimator,
         explainer=explainer,
@@ -125,6 +131,69 @@ def load_serving_bundle(models_dir: Path) -> ServingBundle | None:
         categorical_features=tuple(preprocess.get("categorical_features", [])),
         metadata=metadata,
     )
+
+
+def load_serving_bundle(models_dir: Path) -> ServingBundle | None:
+    """Load active serving bundle (extracted dir or direct `best.pt`) + TreeExplainer."""
+    if models_dir.is_file() and models_dir.suffix == ".pt":
+        pt_path: Path | None = models_dir
+        bundle_dir: Path | None = None
+    else:
+        bundle_dir = resolve_active_bundle_dir(models_dir)
+        pt_candidate = models_dir / "best.pt"
+        pt_path = pt_candidate if bundle_dir is None and pt_candidate.is_file() else None
+
+    if bundle_dir is not None:
+        preprocess = json.loads((bundle_dir / "preprocess.json").read_text(encoding="utf-8"))
+        threshold_cfg = json.loads((bundle_dir / "threshold.json").read_text(encoding="utf-8"))
+        meta_path = bundle_dir / "metadata.json"
+        metadata = (
+            json.loads(meta_path.read_text(encoding="utf-8"))
+            if meta_path.is_file()
+            else {}
+        )
+        json_model = bundle_dir / "model.json"
+        joblib_model = bundle_dir / "model.joblib"
+        if json_model.is_file():
+            return _build_bundle_from_dicts(
+                source_path=bundle_dir,
+                preprocess=preprocess,
+                threshold_cfg=threshold_cfg,
+                metadata=metadata,
+                model_id_default=bundle_dir.name,
+                model_file_name="model.json",
+                model_path=json_model,
+            )
+        if joblib_model.is_file():
+            return _build_bundle_from_dicts(
+                source_path=bundle_dir,
+                preprocess=preprocess,
+                threshold_cfg=threshold_cfg,
+                metadata=metadata,
+                model_id_default=bundle_dir.name,
+                model_file_name="model.joblib",
+                model_path=joblib_model,
+            )
+        return None
+
+    if pt_path is not None:
+        ckpt = load_pt_checkpoint(pt_path)
+        if ckpt.get("format_version") != CHECKPOINT_FORMAT_VERSION:
+            return None
+        model_bytes = ckpt.get("model_bytes")
+        if not isinstance(model_bytes, (bytes, bytearray)):
+            return None
+        return _build_bundle_from_dicts(
+            source_path=pt_path,
+            preprocess=dict(ckpt["preprocess"]),
+            threshold_cfg=dict(ckpt["threshold"]),
+            metadata=dict(ckpt.get("metadata") or {}),
+            model_id_default=str(ckpt.get("model_id", "best")),
+            model_file_name=str(ckpt.get("model_file", "model.json")),
+            model_bytes=bytes(model_bytes),
+        )
+
+    return None
 
 
 def _predict_risk_score(bundle: ServingBundle, X_row: np.ndarray) -> tuple[float, float]:

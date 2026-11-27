@@ -34,6 +34,7 @@ async def experiments_list(
         loader=lambda: fetch_experiments_overview(
             db,
             settings.ml_output_dir,
+            models_dir=settings.models_dir,
             max_time_ms=settings.mongo_max_time_ms,
         ),
     )
