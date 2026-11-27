@@ -196,7 +196,7 @@ def test_read_profile_report_reads_workspace_csv() -> None:
     assert len(res["checks"]) > 10
 
 
-def test_read_only_routes_and_cursor_pagination() -> None:
+def test_read_only_routes_and_cursor_pagination(tmp_path: Path) -> None:
     sample_features = [
         {
             "_id": f"ord_{i:02d}",
@@ -245,8 +245,14 @@ def test_read_only_routes_and_cursor_pagination() -> None:
         }
     )
 
+    empty_models = tmp_path / "empty_models"
+    empty_output = tmp_path / "empty_output"
+    empty_models.mkdir(parents=True)
+    empty_output.mkdir(parents=True)
     settings = Settings(
         profile_report_path=Path(__file__).resolve().parents[2] / "profile_report.csv",
+        models_dir=empty_models,
+        ml_output_dir=empty_output,
         redis_url="",
     )
     app = create_app(settings)

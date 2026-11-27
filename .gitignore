@@ -8,7 +8,10 @@ mongo_data/
 02_spark/output/
 03_r_analysis/data/
 04_ml/colab/*.zip
+04_ml/*.pt
+04_ml/*.zip
 04_ml/models/
+04_ml/output/experiment_results.json
 *.parquet
 web/node_modules/
 web/dist/
