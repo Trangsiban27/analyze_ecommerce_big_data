@@ -1,0 +1,3 @@
+"delivery_status","order_count","share_pct","reviewed_count","mean_review_score","median_review_score","low_score_m1_rate_pct","low_score_m0_rate_pct","late_rate_pct","mean_delivery_days","median_delay_days","mean_distance_km","mean_total_price","mean_total_freight"
+"late",6534,6.7731,6381,2.27049051872747,1,62.4196834351983,70.0369263231932,100,33.9502900107982,7,766.868017661865,150.891389654117,25.2475956535047
+"on_time",89936,93.2269,89443,4.29038605592389,5,9.26735462808722,10.0813660743606,0,11.004047417258,-13,590.579491589311,136.033674946629,22.6069439379114

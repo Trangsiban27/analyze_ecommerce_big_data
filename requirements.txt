@@ -3,3 +3,12 @@ pymongo
 pandas
 streamlit
 scikit-learn
+fastapi
+pydantic
+redis
+orjson
+httpx
+pytest
+xgboost
+shap
+optuna

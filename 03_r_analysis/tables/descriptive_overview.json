@@ -1,0 +1,9 @@
+{
+  "total_orders": 96470,
+  "reviewed_orders": 95824,
+  "missing_review_orders": 646,
+  "low_score_m1_rate_pct": 12.8068,
+  "low_score_m0_rate_pct": 13.96,
+  "late_rate_pct": 6.7731,
+  "same_state_rate_pct": 35.8402
+}

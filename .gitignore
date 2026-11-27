@@ -1,6 +1,13 @@
 .venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.DS_Store
 dataset/
 mongo_data/
 02_spark/output/
+03_r_analysis/data/
+04_ml/models/
+*.parquet
+web/node_modules/
+web/dist/

@@ -10,19 +10,38 @@ from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 from pyspark.storagelevel import StorageLevel
 
+from repair import normalize_city_col, normalize_zip
 from spark_session import MONGO_DATABASE, create_spark_session, read
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 EARTH_RADIUS_KM = 6371.0088
+VALID_VARIANTS = ("raw", "clean")
 
 
-def normalize_zip(value: Column) -> Column:
-    """Normalize postal prefixes to five-character strings for geo joins."""
-    trimmed = F.trim(value.cast("string"))
-    return F.when(
-        trimmed.isNull() | (trimmed == ""), F.lit(None).cast("string")
-    ).otherwise(F.lpad(trimmed, 5, "0"))
+def resolve_variant_and_orders_collection(
+    orders_collection: str | None = None,
+    variant: str | None = None,
+) -> tuple[str, str]:
+    """Resolve source orders collection and raw|clean variant with backward compatibility."""
+    if variant is not None and variant not in VALID_VARIANTS:
+        raise ValueError(f"Unsupported variant: {variant!r}. Expected one of {VALID_VARIANTS}.")
+
+    resolved_orders = orders_collection
+    if resolved_orders is None:
+        resolved_orders = "clean_orders" if variant == "clean" else "orders"
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", resolved_orders):
+        raise ValueError("Tên collection chỉ được gồm chữ, số, dấu gạch ngang hoặc gạch dưới.")
+
+    resolved_variant = variant
+    if resolved_variant is None:
+        resolved_variant = (
+            "clean"
+            if resolved_orders == "clean_orders" or resolved_orders.startswith("clean_")
+            else "raw"
+        )
+    return resolved_orders, resolved_variant
 
 
 def haversine_km(
@@ -56,22 +75,94 @@ def haversine_km(
     ).otherwise(F.lit(None).cast("double"))
 
 
-def _delivered_orders(spark: SparkSession, orders_collection: str) -> DataFrame:
-    orders = read(spark, orders_collection)
-    return orders.filter(F.lower(F.trim(F.col("order_status"))) == "delivered")
+def _attach_party_coordinates(
+    joined: DataFrame,
+    party: str,
+    geo_zip: DataFrame,
+    geo_city: DataFrame | None = None,
+    geo_state: DataFrame | None = None,
+) -> DataFrame:
+    """Attach ZIP coordinates and optional R1.13 city/state fallback coordinates for a party."""
+    zip_lookup = geo_zip.select(
+        F.col("geo_zip_key").alias(f"_{party}_geo_zip_key"),
+        F.col("geo_latitude").alias(f"_{party}_zip_lat"),
+        F.col("geo_longitude").alias(f"_{party}_zip_lng"),
+    )
+    df = joined.join(
+        F.broadcast(zip_lookup),
+        joined[f"{party}_zip_key"] == zip_lookup[f"_{party}_geo_zip_key"],
+        "left",
+    ).drop(f"{party}_zip_key", f"_{party}_geo_zip_key")
+
+    lat_candidates: list[Column] = [F.col(f"_{party}_zip_lat")]
+    lng_candidates: list[Column] = [F.col(f"_{party}_zip_lng")]
+    temp_cols = [f"_{party}_zip_lat", f"_{party}_zip_lng"]
+
+    if geo_city is not None:
+        city_lookup = geo_city.select(
+            F.col("geo_city_state").alias(f"_{party}_geo_city_state"),
+            F.col("geo_city_name").alias(f"_{party}_geo_city_name"),
+            F.col("geo_city_lat").alias(f"_{party}_city_lat"),
+            F.col("geo_city_lng").alias(f"_{party}_city_lng"),
+        )
+        df_with_city = df.withColumn(
+            f"_{party}_city_norm", normalize_city_col(F.col(f"{party}_city"))
+        )
+        df = (
+            df_with_city.join(
+                F.broadcast(city_lookup),
+                (df_with_city[f"{party}_state"] == city_lookup[f"_{party}_geo_city_state"])
+                & (df_with_city[f"_{party}_city_norm"] == city_lookup[f"_{party}_geo_city_name"]),
+                "left",
+            )
+            .drop(f"_{party}_city_norm", f"_{party}_geo_city_state", f"_{party}_geo_city_name")
+        )
+        lat_candidates.append(F.col(f"_{party}_city_lat"))
+        lng_candidates.append(F.col(f"_{party}_city_lng"))
+        temp_cols.extend([f"_{party}_city_lat", f"_{party}_city_lng"])
+
+    if geo_state is not None:
+        state_lookup = geo_state.select(
+            F.col("geo_state").alias(f"_{party}_geo_state_key"),
+            F.col("geo_state_lat").alias(f"_{party}_state_lat"),
+            F.col("geo_state_lng").alias(f"_{party}_state_lng"),
+        )
+        df = df.join(
+            F.broadcast(state_lookup),
+            df[f"{party}_state"] == state_lookup[f"_{party}_geo_state_key"],
+            "left",
+        ).drop(f"_{party}_geo_state_key")
+        lat_candidates.append(F.col(f"_{party}_state_lat"))
+        lng_candidates.append(F.col(f"_{party}_state_lng"))
+        temp_cols.extend([f"_{party}_state_lat", f"_{party}_state_lng"])
+
+    return (
+        df.withColumn(f"{party}_latitude", F.coalesce(*lat_candidates))
+        .withColumn(f"{party}_longitude", F.coalesce(*lng_candidates))
+        .drop(*temp_cols)
+    )
 
 
-def _item_features(spark: SparkSession, delivered_orders: DataFrame) -> DataFrame:
+def _item_features_from_frames(
+    delivered_orders: DataFrame,
+    products_df: DataFrame,
+    sellers_df: DataFrame,
+    geo_zip_df: DataFrame,
+    variant: str = "raw",
+    geo_city_df: DataFrame | None = None,
+) -> DataFrame:
     exploded = (
         delivered_orders.select(
             "order_id",
-            F.col("customer.state").alias("buyer_state"),
+            F.trim(F.col("customer.state").cast("string")).alias("buyer_state"),
+            F.col("customer.city").alias("buyer_city"),
             F.col("customer.zip_code_prefix").alias("buyer_zip_code_prefix"),
             F.explode("items").alias("item"),
         )
         .select(
             "order_id",
             "buyer_state",
+            "buyer_city",
             "buyer_zip_code_prefix",
             F.col("item.order_item_id").cast("int").alias("order_item_id"),
             F.col("item.product_id").cast("string").alias("product_id"),
@@ -81,56 +172,88 @@ def _item_features(spark: SparkSession, delivered_orders: DataFrame) -> DataFram
         )
     )
 
-    products = read(spark, "products").select(
+    products = products_df.select(
         F.col("_id").cast("string").alias("product_id"),
         F.col("category.name_en").alias("category_name_en"),
+        F.col("weight_g").cast("double").alias("product_weight_g"),
+        (
+            F.col("length_cm").cast("double")
+            * F.col("height_cm").cast("double")
+            * F.col("width_cm").cast("double")
+        ).alias("product_volume_cm3"),
+        F.col("photos_qty").cast("int").alias("product_photos_qty"),
     )
-    sellers = read(spark, "sellers").select(
+    sellers = sellers_df.select(
         F.col("_id").cast("string").alias("seller_id"),
         F.col("zip_code_prefix").alias("seller_zip_code_prefix"),
-        F.col("state").alias("seller_state"),
+        F.col("city").alias("seller_city"),
+        F.trim(F.col("state").cast("string")).alias("seller_state"),
     )
-    geo_source = read(spark, "geo_zip")
+
     coordinates = F.col("location.coordinates")
-    geo = geo_source.select(
+    geo = geo_zip_df.select(
         normalize_zip(F.col("zip_code_prefix")).alias("geo_zip_key"),
+        F.trim(F.col("state").cast("string")).alias("geo_state"),
+        F.col("city").alias("geo_city"),
         coordinates.getItem(1).cast("double").alias("geo_latitude"),
         coordinates.getItem(0).cast("double").alias("geo_longitude"),
     )
 
-    buyer_geo = geo.select(
-        F.col("geo_zip_key").alias("buyer_geo_zip_key"),
-        F.col("geo_latitude").alias("buyer_latitude"),
-        F.col("geo_longitude").alias("buyer_longitude"),
-    )
-    seller_geo = geo.select(
-        F.col("geo_zip_key").alias("seller_geo_zip_key"),
-        F.col("geo_latitude").alias("seller_latitude"),
-        F.col("geo_longitude").alias("seller_longitude"),
-    )
+    city_lookup: DataFrame | None = None
+    state_lookup: DataFrame | None = None
+    if variant == "clean":
+        if geo_city_df is not None:
+            city_coords = geo_city_df.select(
+                F.trim(F.col("state").cast("string")).alias("geo_city_state"),
+                normalize_city_col(F.col("city")).alias("geo_city_name"),
+                F.col("location.coordinates").getItem(1).cast("double").alias("geo_city_lat"),
+                F.col("location.coordinates").getItem(0).cast("double").alias("geo_city_lng"),
+            )
+        else:
+            city_coords = (
+                geo.filter(
+                    F.col("geo_state").isNotNull()
+                    & F.col("geo_city").isNotNull()
+                    & F.col("geo_latitude").isNotNull()
+                    & F.col("geo_longitude").isNotNull()
+                )
+                .groupBy(
+                    F.col("geo_state").alias("geo_city_state"),
+                    normalize_city_col(F.col("geo_city")).alias("geo_city_name"),
+                )
+                .agg(
+                    F.avg("geo_latitude").cast("double").alias("geo_city_lat"),
+                    F.avg("geo_longitude").cast("double").alias("geo_city_lng"),
+                )
+            )
+        city_lookup = city_coords
+        state_lookup = (
+            geo.filter(
+                F.col("geo_state").isNotNull()
+                & F.col("geo_latitude").isNotNull()
+                & F.col("geo_longitude").isNotNull()
+            )
+            .groupBy("geo_state")
+            .agg(
+                F.avg("geo_latitude").cast("double").alias("geo_state_lat"),
+                F.avg("geo_longitude").cast("double").alias("geo_state_lng"),
+            )
+        )
 
     joined = (
-        exploded.join(products, on="product_id", how="left")
-        .join(sellers, on="seller_id", how="left")
+        exploded.join(F.broadcast(products), on="product_id", how="left")
+        .join(F.broadcast(sellers), on="seller_id", how="left")
         .withColumn("buyer_zip_key", normalize_zip(F.col("buyer_zip_code_prefix")))
         .withColumn("seller_zip_key", normalize_zip(F.col("seller_zip_code_prefix")))
     )
-    joined = (
-        joined.join(
-            buyer_geo,
-            joined["buyer_zip_key"] == buyer_geo["buyer_geo_zip_key"],
-            "left",
+    for party in ("buyer", "seller"):
+        joined = _attach_party_coordinates(
+            joined,
+            party=party,
+            geo_zip=geo,
+            geo_city=city_lookup,
+            geo_state=state_lookup,
         )
-        .drop("buyer_zip_key", "buyer_geo_zip_key")
-    )
-    joined = (
-        joined.join(
-            seller_geo,
-            joined["seller_zip_key"] == seller_geo["seller_geo_zip_key"],
-            "left",
-        )
-        .drop("seller_zip_key", "seller_geo_zip_key")
-    )
 
     same_state_item = (
         F.when(
@@ -172,15 +295,19 @@ def _item_features(spark: SparkSession, delivered_orders: DataFrame) -> DataFram
         F.col("item_price").desc_nulls_last(),
         F.col("order_item_id").asc_nulls_last(),
     )
-    expensive_category = (
+    expensive_item = (
         joined.withColumn("_item_rank", F.row_number().over(expensive_window))
         .filter(F.col("_item_rank") == 1)
         .select(
             "order_id",
             F.col("category_name_en").alias("most_expensive_item_category"),
+            F.col("seller_state").alias("seller_state"),
+            F.col("product_weight_g"),
+            F.col("product_volume_cm3"),
+            F.col("product_photos_qty"),
         )
     )
-    return item_aggregates.join(expensive_category, on="order_id", how="left")
+    return item_aggregates.join(expensive_item, on="order_id", how="left")
 
 
 def _latest_review_features(
@@ -253,30 +380,43 @@ def _payment_features(delivered_orders: DataFrame) -> DataFrame:
     return max_installments.join(main_method, on="order_id", how="left")
 
 
-def build_order_features(
-    spark: SparkSession,
-    orders_collection: str,
+def build_order_features_from_frames(
+    orders_df: DataFrame,
+    products_df: DataFrame,
+    sellers_df: DataFrame,
+    geo_zip_df: DataFrame,
+    source_collection: str = "orders",
+    variant: str = "raw",
+    geo_city_df: DataFrame | None = None,
 ) -> DataFrame:
-    """Build one feature row per delivered order from the named source collection."""
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", orders_collection):
-        raise ValueError("Tên collection chỉ được gồm chữ, số, dấu gạch ngang hoặc gạch dưới.")
-
-    delivered_orders = _delivered_orders(spark, orders_collection)
+    """Build one feature row per delivered order from provided Spark DataFrames."""
+    delivered_orders = orders_df.filter(
+        F.lower(F.trim(F.col("order_status"))) == "delivered"
+    )
     base = delivered_orders.select(
         "order_id",
         "order_status",
-        F.col("customer.state").alias("customer_state"),
+        F.trim(F.col("customer.state").cast("string")).alias("customer_state"),
         F.col("customer.zip_code_prefix").alias("customer_zip_code_prefix"),
         F.col("timestamps.purchase").alias("purchase_timestamp"),
         F.col("timestamps.estimated_delivery").alias("estimated_delivery_timestamp"),
         F.col("timestamps.delivered_customer").alias("delivered_customer_timestamp"),
     )
 
+    item_feats = _item_features_from_frames(
+        delivered_orders,
+        products_df=products_df,
+        sellers_df=sellers_df,
+        geo_zip_df=geo_zip_df,
+        variant=variant,
+        geo_city_df=geo_city_df,
+    )
+
     features = (
-        base.join(_item_features(spark, delivered_orders), on="order_id", how="left")
+        base.join(item_feats, on="order_id", how="left")
         .join(_latest_review_features(delivered_orders), on="order_id", how="left")
         .join(_payment_features(delivered_orders), on="order_id", how="left")
-        .withColumn("source_collection", F.lit(orders_collection))
+        .withColumn("source_collection", F.lit(source_collection))
         .withColumn(
             "item_count", F.coalesce(F.col("item_count"), F.lit(0).cast("int"))
         )
@@ -285,6 +425,13 @@ def build_order_features(
         )
         .withColumn("total_price", F.coalesce(F.col("total_price"), F.lit(0.0)))
         .withColumn("total_freight", F.coalesce(F.col("total_freight"), F.lit(0.0)))
+        .withColumn(
+            "freight_ratio",
+            F.when(
+                F.col("total_price") > F.lit(0.0),
+                F.col("total_freight") / F.col("total_price"),
+            ).otherwise(F.lit(None).cast("double")),
+        )
     )
 
     purchase = F.col("purchase_timestamp")
@@ -328,8 +475,13 @@ def build_order_features(
         "seller_count",
         "total_price",
         "total_freight",
+        "freight_ratio",
         "max_distance_km",
         "most_expensive_item_category",
+        "seller_state",
+        "product_weight_g",
+        "product_volume_cm3",
+        "product_photos_qty",
         "same_state_flag",
         "est_days",
         "delivery_days",
@@ -343,6 +495,38 @@ def build_order_features(
         "low_score_m1",
         "main_payment_method",
         "max_installments",
+    )
+
+
+def build_order_features(
+    spark: SparkSession,
+    orders_collection: str = "orders",
+    variant: str | None = None,
+) -> DataFrame:
+    """Build one feature row per delivered order from the named MongoDB collection."""
+    resolved_orders, resolved_variant = resolve_variant_and_orders_collection(
+        orders_collection=orders_collection,
+        variant=variant,
+    )
+    if resolved_variant == "clean":
+        products_coll = "clean_products"
+        sellers_coll = "clean_sellers"
+        geo_zip_coll = "clean_geo_zip"
+        geo_city_df: DataFrame | None = read(spark, "clean_geo_city")
+    else:
+        products_coll = "products"
+        sellers_coll = "sellers"
+        geo_zip_coll = "geo_zip"
+        geo_city_df = None
+
+    return build_order_features_from_frames(
+        orders_df=read(spark, resolved_orders),
+        products_df=read(spark, products_coll),
+        sellers_df=read(spark, sellers_coll),
+        geo_zip_df=read(spark, geo_zip_coll),
+        source_collection=resolved_orders,
+        variant=resolved_variant,
+        geo_city_df=geo_city_df,
     )
 
 
@@ -378,8 +562,14 @@ def main() -> None:
     )
     parser.add_argument(
         "--orders-collection",
-        default="orders",
+        default=None,
         help="Source orders collection, for example orders or clean_orders.",
+    )
+    parser.add_argument(
+        "--variant",
+        choices=VALID_VARIANTS,
+        default=None,
+        help="Dimension/geo lookup variant (raw or clean; auto-detected from --orders-collection if omitted).",
     )
     parser.add_argument(
         "--output-collection",
@@ -394,24 +584,33 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    spark = create_spark_session(f"features-{args.orders_collection}")
+    orders_collection, variant = resolve_variant_and_orders_collection(
+        orders_collection=args.orders_collection,
+        variant=args.variant,
+    )
+
+    spark = create_spark_session(f"features-{orders_collection}")
     try:
-        features = build_order_features(spark, args.orders_collection)
+        features = build_order_features(
+            spark,
+            orders_collection=orders_collection,
+            variant=variant,
+        )
         output_collection = (
             args.output_collection
-            or f"order_features_{args.orders_collection}"
+            or f"order_features_{orders_collection}"
         )
         parquet_path, row_count = write_order_features(
             features,
-            orders_collection=args.orders_collection,
+            orders_collection=orders_collection,
             output_dir=args.output_dir,
             output_collection=output_collection,
         )
-        print(f"Feature rows: {row_count:,}")
+        print(f"Feature rows: {row_count:,} (variant: {variant})")
         print(f"Parquet: {parquet_path}")
         print(
             f"MongoDB: {MONGO_DATABASE}.{output_collection} "
-            f"(source: {args.orders_collection})"
+            f"(source: {orders_collection})"
         )
     finally:
         spark.stop()

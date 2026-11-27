@@ -1,0 +1,67 @@
+[
+  {
+    "outcome": "review_score",
+    "group_var": "distance_band",
+    "n": 95824,
+    "k_groups": 5,
+    "H_stat": 409.99581103,
+    "df": 4,
+    "epsilon_squared": 0.00423711,
+    "effect_magnitude": "negligible",
+    "p_value": 1.9248799e-87,
+    "p_adj_holm": 3.8497598e-87,
+    "significant_005": true
+  },
+  {
+    "outcome": "delivery_days",
+    "group_var": "distance_band",
+    "n": 96470,
+    "k_groups": 5,
+    "H_stat": 27964.16719691,
+    "df": 4,
+    "epsilon_squared": 0.28984779,
+    "effect_magnitude": "large",
+    "p_value": 0,
+    "p_adj_holm": 0,
+    "significant_005": true
+  },
+  {
+    "outcome": "review_score",
+    "group_var": "delay_band",
+    "n": 95824,
+    "k_groups": 4,
+    "H_stat": 10102.54834146,
+    "df": 3,
+    "epsilon_squared": 0.10540126,
+    "effect_magnitude": "medium",
+    "p_value": 0,
+    "p_adj_holm": 0,
+    "significant_005": true
+  },
+  {
+    "outcome": "review_score",
+    "group_var": "main_payment_method",
+    "n": 95823,
+    "k_groups": 4,
+    "H_stat": 7.66549744,
+    "df": 3,
+    "epsilon_squared": 0.00004869,
+    "effect_magnitude": "negligible",
+    "p_value": 0.05345518,
+    "p_adj_holm": 0.05345518,
+    "significant_005": false
+  },
+  {
+    "outcome": "review_score",
+    "group_var": "customer_state_top8",
+    "n": 95824,
+    "k_groups": 9,
+    "H_stat": 518.2065214,
+    "df": 8,
+    "epsilon_squared": 0.00532491,
+    "effect_magnitude": "negligible",
+    "p_value": 8.71342871e-107,
+    "p_adj_holm": 2.61402861e-106,
+    "significant_005": true
+  }
+]

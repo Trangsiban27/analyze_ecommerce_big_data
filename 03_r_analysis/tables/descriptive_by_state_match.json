@@ -1,0 +1,34 @@
+[
+  {
+    "state_match": "cross_state",
+    "order_count": 61895,
+    "share_pct": 64.1598,
+    "reviewed_count": 61459,
+    "mean_review_score": 4.09311899,
+    "median_review_score": 5,
+    "low_score_m1_rate_pct": 14.18506647,
+    "low_score_m0_rate_pct": 15.52074061,
+    "late_rate_pct": 8.0313434,
+    "mean_delivery_days": 15.1332305,
+    "median_delay_days": -14,
+    "mean_distance_km": 853.25694829,
+    "mean_total_price": 147.2127957,
+    "mean_total_freight": 26.93829082
+  },
+  {
+    "state_match": "same_state",
+    "order_count": 34575,
+    "share_pct": 35.8402,
+    "reviewed_count": 34365,
+    "mean_review_score": 4.26812164,
+    "median_review_score": 5,
+    "low_score_m1_rate_pct": 10.34191765,
+    "low_score_m0_rate_pct": 11.19793308,
+    "late_rate_pct": 4.52060738,
+    "mean_delivery_days": 7.94851488,
+    "median_delay_days": -10,
+    "mean_distance_km": 153.65824927,
+    "mean_total_price": 118.82900766,
+    "mean_total_freight": 15.35214432
+  }
+]

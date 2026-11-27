@@ -19,8 +19,11 @@ DEFAULT_MONGO_URI = "mongodb://127.0.0.1:27017"
 DEFAULT_DATABASE = "olist"
 BATCH_SIZE = 5_000
 COLLECTION_NAMES = ("orders", "products", "sellers", "geo_zip")
+RAW_GEO_COLLECTION = "geolocation_raw"
+ALL_COLLECTION_NAMES = (*COLLECTION_NAMES, RAW_GEO_COLLECTION)
 EXPECTED_ORDER_COUNT = 99_441
 EXPECTED_ITEM_COUNT = 112_650
+EXPECTED_GEOLOCATION_RAW_COUNT = 1_000_163
 
 
 def csv_rows(path: Path) -> Iterable[dict[str, str]]:
@@ -255,6 +258,24 @@ def geo_zip_documents(data_dir: Path) -> Iterable[dict[str, Any]]:
         }
 
 
+def geolocation_raw_documents(data_dir: Path) -> Iterable[dict[str, Any]]:
+    """Yield raw geolocation rows with 5-char zero-padded zip prefixes."""
+    for row in csv_rows(data_dir / "olist_geolocation_dataset.csv"):
+        zip_code = text(row.get("geolocation_zip_code_prefix"))
+        yield {
+            "zip_code_prefix": zip_code.zfill(5) if zip_code else None,
+            "lat": as_float(row.get("geolocation_lat")),
+            "lng": as_float(row.get("geolocation_lng")),
+            "city": text(row.get("geolocation_city")),
+            "state": text(row.get("geolocation_state")),
+        }
+
+
+def create_geolocation_raw_indexes(database: Any) -> None:
+    database.geolocation_raw.create_index("zip_code_prefix")
+    database.geolocation_raw.create_index([("state", 1), ("city", 1)])
+
+
 def create_indexes(database: Any) -> None:
     database.orders.create_index("order_status")
     database.orders.create_index("timestamps.purchase")
@@ -268,6 +289,7 @@ def create_indexes(database: Any) -> None:
     database.sellers.create_index("zip_code_prefix")
     database.geo_zip.create_index([("location", "2dsphere")])
     database.geo_zip.create_index("state")
+    create_geolocation_raw_indexes(database)
 
 
 def main() -> None:
@@ -275,27 +297,52 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--mongo-uri", default=os.environ.get("MONGO_URI", DEFAULT_MONGO_URI))
     parser.add_argument("--database", default=DEFAULT_DATABASE)
-    parser.add_argument("--replace", action="store_true", help="Thay thế bốn collection mục tiêu hiện có.")
+    parser.add_argument("--replace", action="store_true", help="Thay thế các collection mục tiêu hiện có.")
+    parser.add_argument(
+        "--geolocation-raw-only",
+        action="store_true",
+        help="Chỉ nạp collection geolocation_raw mà không xóa orders, products, sellers, geo_zip.",
+    )
     args = parser.parse_args()
     if not args.data_dir.is_dir():
         parser.error(f"Không tìm thấy thư mục dữ liệu: {args.data_dir}")
+
+    target_collections = (RAW_GEO_COLLECTION,) if args.geolocation_raw_only else ALL_COLLECTION_NAMES
 
     client = MongoClient(args.mongo_uri, serverSelectionTimeoutMS=5_000)
     client.admin.command("ping")
     database = client[args.database]
     existing = set(database.list_collection_names())
-    populated = [name for name in COLLECTION_NAMES
-                 if name in existing and database[name].estimated_document_count() > 0]
+    populated = [
+        name for name in target_collections
+        if name in existing and database[name].estimated_document_count() > 0
+    ]
     if populated and not args.replace:
         raise SystemExit(
             f"Collection đã có dữ liệu: {', '.join(populated)}. "
             "Dùng --replace để xóa và nạp lại."
         )
-    for name in COLLECTION_NAMES:
+    for name in target_collections:
         if name in existing:
             database.drop_collection(name)
 
     print(f"MongoDB {args.mongo_uri}, database {args.database}; batch {BATCH_SIZE:,}.")
+    if args.geolocation_raw_only:
+        insert_batches(database.geolocation_raw, geolocation_raw_documents(args.data_dir))
+        create_geolocation_raw_indexes(database)
+        raw_geo_count = database.geolocation_raw.count_documents({})
+        print(
+            f"Kiểm tra geolocation_raw: {raw_geo_count:,} "
+            f"(mong đợi {EXPECTED_GEOLOCATION_RAW_COUNT:,})"
+        )
+        if raw_geo_count != EXPECTED_GEOLOCATION_RAW_COUNT:
+            raise RuntimeError(
+                f"Số geolocation_raw không khớp: {raw_geo_count:,} != {EXPECTED_GEOLOCATION_RAW_COUNT:,}"
+            )
+        print("Đã tạo index cho geolocation_raw.")
+        client.close()
+        return
+
     orders, item_count, orphans = order_documents(args.data_dir)
     insert_batches(database.orders, orders)
     del orders
@@ -303,6 +350,7 @@ def main() -> None:
     insert_batches(database.products, product_documents(args.data_dir))
     insert_batches(database.sellers, seller_documents(args.data_dir))
     insert_batches(database.geo_zip, geo_zip_documents(args.data_dir))
+    insert_batches(database.geolocation_raw, geolocation_raw_documents(args.data_dir))
 
     create_indexes(database)
     order_count = database.orders.count_documents({})
@@ -315,16 +363,22 @@ def main() -> None:
     ]))
     geo_source_rows = geo_result[0]["source_rows"] if geo_result else 0
     geo_count = database.geo_zip.count_documents({})
+    raw_geo_count = database.geolocation_raw.count_documents({})
 
     print(f"Kiểm tra orders: {order_count:,} (mong đợi {EXPECTED_ORDER_COUNT:,})")
     print(f"Kiểm tra items nhúng: {mongo_item_count:,} (mong đợi {EXPECTED_ITEM_COUNT:,})")
     print(f"geo_zip: {geo_source_rows:,} dòng -> {geo_count:,} document")
+    print(f"geolocation_raw: {raw_geo_count:,} document (mong đợi {EXPECTED_GEOLOCATION_RAW_COUNT:,})")
     if order_count != EXPECTED_ORDER_COUNT:
         raise RuntimeError(f"Số đơn không khớp: {order_count:,} != {EXPECTED_ORDER_COUNT:,}")
     if mongo_item_count != EXPECTED_ITEM_COUNT:
         raise RuntimeError(f"Số item không khớp: {mongo_item_count:,} != {EXPECTED_ITEM_COUNT:,}")
+    if raw_geo_count != EXPECTED_GEOLOCATION_RAW_COUNT:
+        raise RuntimeError(
+            f"Số geolocation_raw không khớp: {raw_geo_count:,} != {EXPECTED_GEOLOCATION_RAW_COUNT:,}"
+        )
 
-    print("Đã tạo index cho cả bốn collection.")
+    print("Đã tạo index cho các collection.")
     client.close()
 
 

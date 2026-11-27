@@ -1,0 +1,184 @@
+[
+  {
+    "term": "item_count",
+    "gvif": 1.55526985,
+    "df": 1,
+    "gvif_adj": 1.24710459,
+    "scenario": "A"
+  },
+  {
+    "term": "seller_count",
+    "gvif": 1.11093469,
+    "df": 1,
+    "gvif_adj": 1.05400887,
+    "scenario": "A"
+  },
+  {
+    "term": "log1p_total_price",
+    "gvif": 3.51097262,
+    "df": 1,
+    "gvif_adj": 1.87375895,
+    "scenario": "A"
+  },
+  {
+    "term": "log1p_total_freight",
+    "gvif": 3.32610964,
+    "df": 1,
+    "gvif_adj": 1.8237625,
+    "scenario": "A"
+  },
+  {
+    "term": "freight_ratio",
+    "gvif": 2.45250246,
+    "df": 1,
+    "gvif_adj": 1.56604676,
+    "scenario": "A"
+  },
+  {
+    "term": "log1p_max_distance_km",
+    "gvif": 3.18581686,
+    "df": 1,
+    "gvif_adj": 1.78488567,
+    "scenario": "A"
+  },
+  {
+    "term": "est_days",
+    "gvif": 1.63455529,
+    "df": 1,
+    "gvif_adj": 1.27849728,
+    "scenario": "A"
+  },
+  {
+    "term": "same_state_flag",
+    "gvif": 3.34884475,
+    "df": 1,
+    "gvif_adj": 1.8299849,
+    "scenario": "A"
+  },
+  {
+    "term": "max_installments",
+    "gvif": 1.49490208,
+    "df": 1,
+    "gvif_adj": 1.22266188,
+    "scenario": "A"
+  },
+  {
+    "term": "payment_grouped",
+    "gvif": 1.24151375,
+    "df": 3,
+    "gvif_adj": 1.03671311,
+    "scenario": "A"
+  },
+  {
+    "term": "state_grouped",
+    "gvif": 3.18465594,
+    "df": 24,
+    "gvif_adj": 1.02442571,
+    "scenario": "A"
+  },
+  {
+    "term": "category_grouped",
+    "gvif": 1.62035163,
+    "df": 52,
+    "gvif_adj": 1.00465159,
+    "scenario": "A"
+  },
+  {
+    "term": "item_count",
+    "gvif": 1.60362384,
+    "df": 1,
+    "gvif_adj": 1.2663427,
+    "scenario": "B"
+  },
+  {
+    "term": "seller_count",
+    "gvif": 1.12950868,
+    "df": 1,
+    "gvif_adj": 1.06278346,
+    "scenario": "B"
+  },
+  {
+    "term": "log1p_total_price",
+    "gvif": 3.49942049,
+    "df": 1,
+    "gvif_adj": 1.87067381,
+    "scenario": "B"
+  },
+  {
+    "term": "log1p_total_freight",
+    "gvif": 3.37477844,
+    "df": 1,
+    "gvif_adj": 1.837057,
+    "scenario": "B"
+  },
+  {
+    "term": "freight_ratio",
+    "gvif": 2.42007716,
+    "df": 1,
+    "gvif_adj": 1.55565972,
+    "scenario": "B"
+  },
+  {
+    "term": "log1p_max_distance_km",
+    "gvif": 3.14492161,
+    "df": 1,
+    "gvif_adj": 1.77339268,
+    "scenario": "B"
+  },
+  {
+    "term": "est_days",
+    "gvif": 2.62398429,
+    "df": 1,
+    "gvif_adj": 1.61987169,
+    "scenario": "B"
+  },
+  {
+    "term": "same_state_flag",
+    "gvif": 3.39480588,
+    "df": 1,
+    "gvif_adj": 1.8424999,
+    "scenario": "B"
+  },
+  {
+    "term": "max_installments",
+    "gvif": 1.49024439,
+    "df": 1,
+    "gvif_adj": 1.22075566,
+    "scenario": "B"
+  },
+  {
+    "term": "payment_grouped",
+    "gvif": 1.243588,
+    "df": 3,
+    "gvif_adj": 1.03700159,
+    "scenario": "B"
+  },
+  {
+    "term": "state_grouped",
+    "gvif": 3.35757563,
+    "df": 24,
+    "gvif_adj": 1.0255548,
+    "scenario": "B"
+  },
+  {
+    "term": "category_grouped",
+    "gvif": 1.68762621,
+    "df": 52,
+    "gvif_adj": 1.00504463,
+    "scenario": "B"
+  },
+  {
+    "term": "is_late",
+    "gvif": 2.38322727,
+    "df": 1,
+    "gvif_adj": 1.54377047,
+    "scenario": "B"
+  },
+  {
+    "term": "delay_days",
+    "gvif": 3.35840369,
+    "df": 1,
+    "gvif_adj": 1.8325948,
+    "scenario": "B"
+  }
+]

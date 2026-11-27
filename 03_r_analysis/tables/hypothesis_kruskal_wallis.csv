@@ -1,0 +1,6 @@
+"outcome","group_var","n","k_groups","H_stat","df","epsilon_squared","effect_magnitude","p_value","p_adj_holm","significant_005"
+"review_score","distance_band",95824,5,409.995811033766,4,0.00423711175271883,"negligible",1.92487989761339e-87,3.84975979522679e-87,TRUE
+"delivery_days","distance_band",96470,5,27964.1671969144,4,0.289847791394955,"large",0,0,TRUE
+"review_score","delay_band",95824,4,10102.5483414561,3,0.105401255911669,"medium",0,0,TRUE
+"review_score","main_payment_method",95823,4,7.66549744204198,3,4.86907340093507e-05,"negligible",0.0534551754513727,0.0534551754513727,FALSE
+"review_score","customer_state_top8",95824,9,518.206521395682,8,0.00532491281527613,"negligible",8.71342871002028e-107,2.61402861300608e-106,TRUE

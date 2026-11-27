@@ -1,0 +1,88 @@
+{
+  "total_rows": 95824,
+  "split_counts": {
+    "test": 14374,
+    "train": 67076,
+    "val": 14374
+  },
+  "split_proportions": {
+    "test": 0.150004,
+    "train": 0.699992,
+    "val": 0.150004
+  },
+  "temporal_counts": {
+    "test": 6330,
+    "train": 89494
+  },
+  "low_score_m1_prevalence": 0.128068124895642,
+  "stratification_by_review_score": {
+    "1": {
+      "total": 9351,
+      "counts": {
+        "test": 1403,
+        "train": 6546,
+        "val": 1402
+      },
+      "proportions": {
+        "test": 0.150037,
+        "train": 0.700032,
+        "val": 0.14993
+      }
+    },
+    "2": {
+      "total": 2921,
+      "counts": {
+        "test": 438,
+        "train": 2045,
+        "val": 438
+      },
+      "proportions": {
+        "test": 0.149949,
+        "train": 0.700103,
+        "val": 0.149949
+      }
+    },
+    "3": {
+      "total": 7916,
+      "counts": {
+        "test": 1187,
+        "train": 5541,
+        "val": 1188
+      },
+      "proportions": {
+        "test": 0.149949,
+        "train": 0.699975,
+        "val": 0.150076
+      }
+    },
+    "4": {
+      "total": 18888,
+      "counts": {
+        "test": 2834,
+        "train": 13221,
+        "val": 2833
+      },
+      "proportions": {
+        "test": 0.150042,
+        "train": 0.699968,
+        "val": 0.149989
+      }
+    },
+    "5": {
+      "total": 56748,
+      "counts": {
+        "test": 8512,
+        "train": 39723,
+        "val": 8513
+      },
+      "proportions": {
+        "test": 0.149996,
+        "train": 0.699989,
+        "val": 0.150014
+      }
+    }
+  },
+  "primary_parquet": "/Users/trangsiban/Documents/learning/Big Data/project/02_spark/output/order_features_clean_orders.parquet",
+  "companion_parquet": "/Users/trangsiban/Documents/learning/Big Data/project/02_spark/output/order_features_orders.parquet",
+  "output_parquet": "/Users/trangsiban/Documents/learning/Big Data/project/04_ml/output/splits.parquet"
+}

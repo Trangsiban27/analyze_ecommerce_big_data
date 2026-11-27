@@ -1,0 +1,3 @@
+"state_match","order_count","share_pct","reviewed_count","mean_review_score","median_review_score","low_score_m1_rate_pct","low_score_m0_rate_pct","late_rate_pct","mean_delivery_days","median_delay_days","mean_distance_km","mean_total_price","mean_total_freight"
+"cross_state",61895,64.1598,61459,4.0931189898957,5,14.1850664670757,15.5207406088659,8.03134340415222,15.1332304960163,-14,853.256948291153,147.212795702399,26.9382908150901
+"same_state",34575,35.8402,34365,4.26812163538484,5,10.3419176487706,11.1979330770685,4.52060737527117,7.94851487774832,-10,153.658249269645,118.829007664497,15.3521443239335

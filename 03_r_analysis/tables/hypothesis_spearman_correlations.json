@@ -1,0 +1,112 @@
+[
+  {
+    "var_x": "delay_days",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.17644244,
+    "statistic_S": 172521140882126.66,
+    "p_value": 0,
+    "p_adj_holm": 0,
+    "significant_005": true
+  },
+  {
+    "var_x": "delivery_days",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.23457864,
+    "statistic_S": 181046609730923,
+    "p_value": 0,
+    "p_adj_holm": 0,
+    "significant_005": true
+  },
+  {
+    "var_x": "est_days",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.05556472,
+    "statistic_S": 154794848153024.28,
+    "p_value": 2.10750351e-66,
+    "p_adj_holm": 8.43001406e-66,
+    "significant_005": true
+  },
+  {
+    "var_x": "max_distance_km",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.06712949,
+    "statistic_S": 156490781635859.78,
+    "p_value": 4.02898445e-96,
+    "p_adj_holm": 2.01449222e-95,
+    "significant_005": true
+  },
+  {
+    "var_x": "max_distance_km",
+    "var_y": "delivery_days",
+    "n": 96470,
+    "rho": 0.53984038,
+    "statistic_S": 68854779902007.633,
+    "p_value": 0,
+    "p_adj_holm": 0,
+    "significant_005": true
+  },
+  {
+    "var_x": "total_freight",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.08821576,
+    "statistic_S": 159583008119631.84,
+    "p_value": 8.08165517e-165,
+    "p_adj_holm": 4.8489931e-164,
+    "significant_005": true
+  },
+  {
+    "var_x": "freight_ratio",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.03101486,
+    "statistic_S": 151194698368787.06,
+    "p_value": 7.76690079e-22,
+    "p_adj_holm": 2.33007024e-21,
+    "significant_005": true
+  },
+  {
+    "var_x": "total_price",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.02880729,
+    "statistic_S": 150870965299117.34,
+    "p_value": 4.69834706e-19,
+    "p_adj_holm": 9.39669411e-19,
+    "significant_005": true
+  },
+  {
+    "var_x": "item_count",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.10738717,
+    "statistic_S": 162394428603918.44,
+    "p_value": 1.08038287e-243,
+    "p_adj_holm": 8.64306298e-243,
+    "significant_005": true
+  },
+  {
+    "var_x": "seller_count",
+    "var_y": "review_score",
+    "n": 95824,
+    "rho": -0.09448502,
+    "statistic_S": 160502372950304.22,
+    "p_value": 6.98392087e-189,
+    "p_adj_holm": 4.88874461e-188,
+    "significant_005": true
+  },
+  {
+    "var_x": "max_installments",
+    "var_y": "review_score",
+    "n": 95823,
+    "rho": -0.0213803,
+    "statistic_S": 149777134495632.72,
+    "p_value": 3.61626202e-11,
+    "p_adj_holm": 3.61626202e-11,
+    "significant_005": true
+  }
+]

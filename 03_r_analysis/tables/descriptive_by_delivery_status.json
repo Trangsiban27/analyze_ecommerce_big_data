@@ -1,0 +1,34 @@
+[
+  {
+    "delivery_status": "late",
+    "order_count": 6534,
+    "share_pct": 6.7731,
+    "reviewed_count": 6381,
+    "mean_review_score": 2.27049052,
+    "median_review_score": 1,
+    "low_score_m1_rate_pct": 62.41968344,
+    "low_score_m0_rate_pct": 70.03692632,
+    "late_rate_pct": 100,
+    "mean_delivery_days": 33.95029001,
+    "median_delay_days": 7,
+    "mean_distance_km": 766.86801766,
+    "mean_total_price": 150.89138965,
+    "mean_total_freight": 25.24759565
+  },
+  {
+    "delivery_status": "on_time",
+    "order_count": 89936,
+    "share_pct": 93.2269,
+    "reviewed_count": 89443,
+    "mean_review_score": 4.29038606,
+    "median_review_score": 5,
+    "low_score_m1_rate_pct": 9.26735463,
+    "low_score_m0_rate_pct": 10.08136607,
+    "late_rate_pct": 0,
+    "mean_delivery_days": 11.00404742,
+    "median_delay_days": -13,
+    "mean_distance_km": 590.57949159,
+    "mean_total_price": 136.03367495,
+    "mean_total_freight": 22.60694394
+  }
+]
