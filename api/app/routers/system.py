@@ -1,0 +1,63 @@
+"""System health, MongoDB inspector (migrated from Streamlit), and cache metrics."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Request
+from pymongo.asynchronous.database import AsyncDatabase
+
+from app.cache import CacheService
+from app.config import Settings
+from app.deps import get_cache_dep, get_db_dep, get_settings_dep
+from app.schemas.models import (
+    CacheStatsResponse,
+    HealthResponse,
+    MongoOverviewResponse,
+)
+from app.services.mongo_service import fetch_mongo_overview
+
+router = APIRouter(tags=["system"])
+
+
+@router.get("/health", response_model=HealthResponse)
+async def health(
+    request: Request,
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    mongo_ok = await request.app.state.db_manager.ping()
+    redis_ok = await cache.ping()
+    return {
+        "status": "ok" if mongo_ok else "degraded",
+        "mongodb": "connected" if mongo_ok else "unreachable",
+        "redis": "connected" if redis_ok else "unavailable",
+        "data_version": settings.data_version,
+        "read_only": True,
+    }
+
+
+@router.get("/system/cache-stats", response_model=CacheStatsResponse)
+async def cache_stats(cache: CacheService = Depends(get_cache_dep)) -> dict:
+    redis_ok = await cache.ping()
+    return {
+        "redis_connected": redis_ok,
+        **cache.snapshot_stats(),
+    }
+
+
+@router.get("/system/mongo-overview", response_model=MongoOverviewResponse)
+async def mongo_overview(
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "mongo_overview",
+        {"db": settings.mongo_database},
+        ttl_seconds=300,
+        loader=lambda: fetch_mongo_overview(
+            db,
+            database_name=settings.mongo_database,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}

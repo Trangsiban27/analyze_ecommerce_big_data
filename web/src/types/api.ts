@@ -1,0 +1,297 @@
+export interface HealthResponse {
+  status: string;
+  mongodb: string;
+  redis: string;
+  data_version: string;
+  read_only: boolean;
+}
+
+export interface CacheStatsResponse {
+  redis_connected: boolean;
+  data_version: string;
+  totals: Record<string, number>;
+  hit_rate: number;
+  by_namespace: Record<string, Record<string, number>>;
+}
+
+export interface OverviewKPIResponse {
+  source: string;
+  feature_collection: string;
+  order_count: number;
+  delivered_count: number;
+  revenue: number;
+  late_percentage: number | null;
+  late_orders: number;
+  eligible_orders: number;
+  average_score: number | null;
+  low_rating_rate_pct: number | null;
+  review_count: number;
+  average_distance_km: number | null;
+  multi_seller_pct: number | null;
+  cached: boolean;
+}
+
+export interface TimeseriesPoint {
+  period: string;
+  order_count: number;
+  revenue: number;
+  late_rate_pct: number | null;
+  low_rating_rate_pct: number | null;
+  average_score: number | null;
+}
+
+export interface TimeseriesResponse {
+  source: string;
+  granularity: string;
+  points: TimeseriesPoint[];
+  cached: boolean;
+}
+
+export interface SparkSQLTimingItem {
+  query_name: string;
+  target_collection: string;
+  purpose: string;
+  source_collection: string;
+  source_rows: number;
+  source_read_ms: number;
+  result_rows: number;
+  execution_ms: number;
+  write_ms: number;
+  total_ms: number;
+  executed_at: string | null;
+}
+
+export interface SparkSQLQueryResult {
+  name: string;
+  collection: string;
+  purpose: string;
+  rows: Array<Record<string, unknown>>;
+  timing: SparkSQLTimingItem | null;
+}
+
+export interface SparkSQLBundleResponse {
+  source: string;
+  available_sources: string[];
+  queries: SparkSQLQueryResult[];
+  timings: SparkSQLTimingItem[];
+  cached: boolean;
+}
+
+export interface OrderListItem {
+  order_id: string;
+  source_collection: string | null;
+  order_status: string | null;
+  customer_state: string | null;
+  purchase_timestamp: string | null;
+  item_count: number;
+  seller_count: number;
+  total_price: number;
+  total_freight: number;
+  max_distance_km: number | null;
+  most_expensive_item_category: string | null;
+  same_state_flag: number | null;
+  est_days: number | null;
+  delivery_days: number | null;
+  delay_days: number | null;
+  is_late: number | null;
+  review_score: number | null;
+  low_score_m0: number | null;
+  low_score_m1: number | null;
+  main_payment_method: string | null;
+  max_installments: number | null;
+  risk_score: number | null;
+}
+
+export interface OrdersListResponse {
+  source: string;
+  collection: string;
+  limit: number;
+  sort_by: string;
+  sort_dir: 'asc' | 'desc';
+  next_cursor: string | null;
+  has_more: boolean;
+  total_matching: number | null;
+  total_is_estimate: boolean;
+  items: OrderListItem[];
+  cached: boolean;
+}
+
+export interface FacetBucket {
+  value: string;
+  count: number;
+}
+
+export interface OrdersFacetsResponse {
+  source: string;
+  customer_states: FacetBucket[];
+  categories: FacetBucket[];
+  payment_methods: FacetBucket[];
+  delivery_statuses: FacetBucket[];
+  review_scores: FacetBucket[];
+  cached: boolean;
+}
+
+export interface OrderDetailResponse {
+  order_id: string;
+  source_collection: string;
+  order_status: string | null;
+  customer: Record<string, unknown> | null;
+  items: Array<Record<string, unknown>>;
+  payments: Array<Record<string, unknown>>;
+  reviews: Array<Record<string, unknown>>;
+  timestamps: Record<string, string | null>;
+  features: Record<string, unknown> | null;
+  prediction: Record<string, unknown> | null;
+  shap_explanation: Record<string, unknown> | null;
+  cached: boolean;
+}
+
+export interface SellerSummaryItem {
+  seller_id: string;
+  seller_state: string | null;
+  seller_city: string | null;
+  order_count: number;
+  item_count: number;
+  gross_revenue: number;
+  avg_review_score: number | null;
+  low_rating_rate_pct: number | null;
+  late_rate_pct: number | null;
+  avg_delivery_days: number | null;
+}
+
+export interface SellersListResponse {
+  source: string;
+  total_sellers: number;
+  min_orders: number;
+  sort_by: string;
+  next_cursor: string | null;
+  has_more: boolean;
+  items: SellerSummaryItem[];
+  cached: boolean;
+}
+
+export interface SellerDetailResponse {
+  summary: SellerSummaryItem;
+  recent_orders: OrderListItem[];
+  top_categories: Array<{ category: string; product_count: number }>;
+  cached: boolean;
+}
+
+export interface GeoStateSummary {
+  state: string;
+  zip_count: number;
+  lat: number | null;
+  lng: number | null;
+  order_count: number;
+  late_rate_pct: number | null;
+  low_rating_rate_pct: number | null;
+  avg_delivery_days: number | null;
+  avg_freight: number | null;
+}
+
+export interface RouteMatrixItem {
+  seller_state: string;
+  customer_state: string;
+  order_count: number;
+  avg_delivery_days: number | null;
+  late_rate_pct: number | null;
+  low_rating_rate_pct: number | null;
+}
+
+export interface GeoOverviewResponse {
+  source: string;
+  states: GeoStateSummary[];
+  routes: RouteMatrixItem[];
+  cached: boolean;
+}
+
+export interface ProfileCheckItem {
+  generated_at: string | null;
+  table: string;
+  check_type: string;
+  metric: string;
+  description: string;
+  column: string | null;
+  value: number | null;
+  denominator: number | null;
+  percentage: number | null;
+  status: string;
+  details: string | null;
+}
+
+export interface QualityProfileResponse {
+  report_path: string;
+  available: boolean;
+  summary_counts: Record<string, number>;
+  checks: ProfileCheckItem[];
+  cached: boolean;
+}
+
+export interface QualityRepairLogResponse {
+  available: boolean;
+  rules: Array<Record<string, unknown>>;
+  cached: boolean;
+}
+
+export interface MongoOverviewResponse {
+  database: string;
+  sample_order: Record<string, unknown> | null;
+  inferred_schema: Array<{ field: string; bson_type: string }>;
+  collections: Array<{ collection: string; document_count: number }>;
+  indexes: Array<{
+    collection: string;
+    index: string;
+    keys: string;
+    unique: boolean;
+  }>;
+  cached: boolean;
+}
+
+export interface ArtifactStatusResponse {
+  module: string;
+  available: boolean;
+  message: string;
+  items: Array<Record<string, unknown>>;
+  cached: boolean;
+}
+
+export interface ShapContributionItem {
+  feature: string;
+  label?: string;
+  display_value?: unknown;
+  shap_value: number;
+  abs_shap?: number;
+  direction?: 'increase_risk' | 'decrease_risk' | string;
+}
+
+export interface PredictRequest {
+  item_count: number;
+  seller_count: number;
+  total_price: number;
+  total_freight: number;
+  max_distance_km: number;
+  est_days: number;
+  same_state_flag?: number | null;
+  customer_state: string;
+  seller_state: string;
+  category: string;
+  main_payment_method: string;
+  max_installments: number;
+}
+
+export interface PredictResponse {
+  model_loaded: boolean;
+  model_id?: string | null;
+  model_family?: string | null;
+  risk_score: number | null;
+  alert: boolean | null;
+  threshold: number | null;
+  brier_score?: number | null;
+  calibration_note?: string | null;
+  base_value?: number | null;
+  raw_output?: number | null;
+  shap_space?: string | null;
+  cached?: boolean;
+  message: string;
+  shap_contributions: ShapContributionItem[];
+}

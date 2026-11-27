@@ -1,0 +1,157 @@
+"""Endpoints for ML experiments, SHAP XAI, MapReduce, and /predict."""
+
+from __future__ import annotations
+
+import anyio
+from fastapi import APIRouter, Depends, Request
+from pymongo.asynchronous.database import AsyncDatabase
+
+from app.cache import CacheService
+from app.config import Settings
+from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
+from app.ml.predictor import ServingBundle, load_serving_bundle
+from app.schemas.models import ArtifactStatusResponse, PredictRequest, PredictResponse
+from app.services.analytics_service import (
+    explain_single_order,
+    fetch_collection_items,
+    fetch_experiments_overview,
+    predict_what_if,
+)
+
+router = APIRouter(tags=["analytics"])
+
+
+@router.get("/experiments", response_model=ArtifactStatusResponse)
+async def experiments_list(
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "experiments",
+        {},
+        ttl_seconds=3_600,
+        loader=lambda: fetch_experiments_overview(
+            db,
+            settings.ml_output_dir,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/xai/global", response_model=ArtifactStatusResponse)
+async def xai_global(
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "xai_global",
+        {},
+        ttl_seconds=3_600,
+        loader=lambda: fetch_collection_items(
+            db,
+            "shap_summary",
+            "xai",
+            "Chưa có tổng hợp SHAP trong `shap_summary` (kế hoạch Tuần 6: `shap_batch.py`).",
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/explain/{order_id}", response_model=ArtifactStatusResponse)
+async def explain_order_endpoint(
+    order_id: str,
+    request: Request,
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+    bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
+) -> dict:
+    active_bundle = bundle
+    if active_bundle is None:
+        active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, settings.models_dir)
+        if active_bundle is not None:
+            request.app.state.serving_bundle = active_bundle
+
+    model_key = active_bundle.model_id if active_bundle is not None else "untrained"
+    if active_bundle is None:
+        data = await explain_single_order(
+            db,
+            order_id,
+            settings.models_dir,
+            bundle=None,
+            max_time_ms=settings.mongo_max_time_ms,
+        )
+        return {**data, "cached": False}
+
+    data, hit = await cache.get_or_set(
+        "explain_order",
+        {"order_id": order_id, "model_id": model_key},
+        ttl_seconds=86_400,
+        loader=lambda: explain_single_order(
+            db,
+            order_id,
+            settings.models_dir,
+            bundle=active_bundle,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/mapreduce/results", response_model=ArtifactStatusResponse)
+async def mapreduce_results(
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "mapreduce_results",
+        {},
+        ttl_seconds=3_600,
+        loader=lambda: fetch_collection_items(
+            db,
+            "mapreduce_benchmarks",
+            "mapreduce",
+            "Chưa có kết quả benchmark trong `mapreduce_benchmarks` (kế hoạch Tuần 6–7: `mapreduce/benchmark.py`).",
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.post("/predict", response_model=PredictResponse)
+async def predict_endpoint(
+    payload: PredictRequest,
+    request: Request,
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+    bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
+) -> dict:
+    active_bundle = bundle
+    if active_bundle is None:
+        active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, settings.models_dir)
+        if active_bundle is not None:
+            request.app.state.serving_bundle = active_bundle
+
+    if active_bundle is None:
+        return predict_what_if(settings.models_dir, payload, bundle=None)
+
+    async def _compute() -> dict:
+        return await anyio.to_thread.run_sync(
+            predict_what_if,
+            settings.models_dir,
+            payload,
+            active_bundle,
+        )
+
+    data, hit = await cache.get_or_set(
+        "predict",
+        {"model_id": active_bundle.model_id, **payload.model_dump()},
+        ttl_seconds=3_600,
+        loader=_compute,
+    )
+    return {**data, "cached": hit}

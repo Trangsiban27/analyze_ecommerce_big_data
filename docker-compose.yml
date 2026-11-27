@@ -4,4 +4,65 @@ services:
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
-      - ./mongo_data:/data/db
+      - olist_mongo_data:/data/db
+      - olist_mongo_config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6380:6379"
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - olist_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./api
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      MONGO_DATABASE: olist
+      REDIS_URL: redis://redis:6379/0
+      DATA_VERSION: "1"
+      PROFILE_REPORT_PATH: /app/profile_report.csv
+      MODELS_DIR: /app/04_ml/models
+      ML_OUTPUT_DIR: /app/04_ml/output
+      R_TABLES_DIR: /app/03_r_analysis/tables
+    volumes:
+      - ./profile_report.csv:/app/profile_report.csv:ro
+      - ./features:/app/features:ro
+      - ./04_ml:/app/04_ml:ro
+      - ./03_r_analysis:/app/03_r_analysis:ro
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+
+volumes:
+  olist_mongo_data:
+    name: olist_mongo_data
+  olist_mongo_config:
+    name: olist_mongo_config
+  olist_redis_data:
+    name: olist_redis_data

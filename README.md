@@ -219,4 +219,36 @@ Trang **MongoDB** (`05_app/pages/1_MongoDB_PySpark.py`) tập trung vào một d
 ```bash
 docker compose down
 ```
+
+## 12. Chạy ứng dụng FastAPI + React App
+
+Ứng dụng Streamlit trong `05_app/` vẫn được giữ nguyên làm công cụ kiểm tra nội bộ trong lúc phát triển. Giao diện web chính đã được chuyển sang React + TypeScript (`web/`) kết nối qua API chỉ đọc FastAPI (`api/`) và cache Redis.
+
+### Chạy phát triển trên máy local
+
+1. Khởi động MongoDB và Redis:
+
+```bash
+docker compose up -d mongodb redis
+```
+
+> Lưu ý: Trên macOS, `mongodb` dùng Docker named volume `olist_mongo_data` để tránh lỗi phân quyền `Operation not permitted` của VirtioFS với `WiredTiger.wt`, và `redis` ánh xạ ra host tại cổng `127.0.0.1:6380` (để không xung đột nếu máy đã có Redis trên `6379`).
+
+2. Chạy FastAPI (`http://127.0.0.1:8000`, tài liệu OpenAPI tại `/docs`):
+
+```bash
+REDIS_URL=redis://127.0.0.1:6380/0 PYTHONPATH=api .venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+3. Chạy React dev server (`http://localhost:5173`, tự proxy `/api` sang `:8000`):
+
+```bash
+npm --prefix web run dev
+```
+
+### Chạy toàn bộ bằng Docker Compose (`http://127.0.0.1:8080`)
+
+```bash
+docker compose up -d --build
+```
 # analyze_ecommerce_big_data

@@ -1,0 +1,79 @@
+"""Sellers ranking and seller detail endpoints."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pymongo.asynchronous.database import AsyncDatabase
+
+from app.cache import CacheService
+from app.config import Settings
+from app.deps import get_cache_dep, get_db_dep, get_settings_dep
+from app.schemas.models import SellerDetailResponse, SellersListResponse
+from app.services.sellers_service import get_seller_detail, list_sellers
+
+router = APIRouter(prefix="/sellers", tags=["sellers"])
+
+
+@router.get("", response_model=SellersListResponse)
+async def sellers_list(
+    source: str | None = Query(default="auto"),
+    min_orders: int = Query(default=10, ge=1, le=5000),
+    sort_by: str = Query(default="order_count"),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    state: str | None = Query(default=None),
+    cursor: str | None = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=200),
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    params = {
+        "source": source,
+        "min_orders": min_orders,
+        "sort_by": sort_by,
+        "sort_dir": sort_dir,
+        "state": state,
+        "cursor": cursor,
+        "limit": limit,
+    }
+    data, hit = await cache.get_or_set(
+        "sellers_list",
+        params,
+        ttl_seconds=3_600,
+        loader=lambda: list_sellers(
+            db,
+            source=source,
+            min_orders=min_orders,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+            state=state,
+            cursor_token=cursor,
+            limit=limit,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/{seller_id}", response_model=SellerDetailResponse)
+async def seller_detail(
+    seller_id: str,
+    source: str | None = Query(default="auto"),
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "seller_detail",
+        {"seller_id": seller_id, "source": source},
+        ttl_seconds=3_600,
+        loader=lambda: get_seller_detail(
+            db,
+            seller_id=seller_id,
+            source=source,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    if data is None:
+        raise HTTPException(status_code=404, detail=f"Seller not found: {seller_id}")
+    return {**data, "cached": hit}

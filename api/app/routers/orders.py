@@ -1,0 +1,257 @@
+"""Orders explorer, facets, streaming CSV export, and nested order detail."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+from pymongo.asynchronous.database import AsyncDatabase
+import anyio
+
+from app.cache import CacheService
+from app.config import Settings
+from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
+from app.ml.predictor import ServingBundle, load_serving_bundle
+from app.schemas.models import (
+    OrderDetailResponse,
+    OrdersFacetsResponse,
+    OrdersListResponse,
+)
+from app.services.orders_service import (
+    SORT_FIELDS,
+    get_order_detail,
+    get_orders_facets,
+    list_orders,
+    stream_orders_csv,
+)
+
+router = APIRouter(prefix="/orders", tags=["orders"])
+
+
+def _parse_scores(scores: str | None) -> list[int] | None:
+    if not scores:
+        return None
+    out: list[int] = []
+    for part in scores.split(","):
+        cleaned = part.strip()
+        if cleaned.isdigit():
+            val = int(cleaned)
+            if 1 <= val <= 5:
+                out.append(val)
+    return out or None
+
+
+@router.get("/facets", response_model=OrdersFacetsResponse)
+async def orders_facets(
+    source: str | None = Query(default="auto"),
+    q: str | None = Query(default=None),
+    delivery_status: str | None = Query(default=None, pattern="^(all|late|on_time|missing)$"),
+    review_scores: str | None = Query(default=None),
+    customer_state: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    payment_method: str | None = Query(default=None),
+    multi_seller_only: bool = Query(default=False),
+    date_from: str | None = Query(default=None, alias="from"),
+    date_to: str | None = Query(default=None, alias="to"),
+    min_distance: float | None = Query(default=None, ge=0),
+    max_distance: float | None = Query(default=None, ge=0),
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    parsed_scores = _parse_scores(review_scores)
+    params = {
+        "source": source,
+        "q": q,
+        "delivery_status": delivery_status,
+        "review_scores": parsed_scores,
+        "customer_state": customer_state,
+        "category": category,
+        "payment_method": payment_method,
+        "multi_seller_only": multi_seller_only,
+        "from": date_from,
+        "to": date_to,
+        "min_distance": min_distance,
+        "max_distance": max_distance,
+    }
+    data, hit = await cache.get_or_set(
+        "orders_facets",
+        params,
+        ttl_seconds=3_600,
+        loader=lambda: get_orders_facets(
+            db,
+            source=source,
+            max_time_ms=settings.mongo_max_time_ms,
+            q=q,
+            delivery_status=delivery_status,
+            review_scores=parsed_scores,
+            customer_state=customer_state,
+            category=category,
+            payment_method=payment_method,
+            multi_seller_only=multi_seller_only,
+            date_from=date_from,
+            date_to=date_to,
+            min_distance=min_distance,
+            max_distance=max_distance,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/export")
+async def orders_export_csv(
+    source: str | None = Query(default="auto"),
+    q: str | None = Query(default=None),
+    delivery_status: str | None = Query(default=None, pattern="^(all|late|on_time|missing)$"),
+    review_scores: str | None = Query(default=None),
+    customer_state: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    payment_method: str | None = Query(default=None),
+    multi_seller_only: bool = Query(default=False),
+    date_from: str | None = Query(default=None, alias="from"),
+    date_to: str | None = Query(default=None, alias="to"),
+    min_distance: float | None = Query(default=None, ge=0),
+    max_distance: float | None = Query(default=None, ge=0),
+    sort_by: str = Query(default="purchase_timestamp"),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    max_rows: int = Query(default=25_000, ge=1, le=100_000),
+    db: AsyncDatabase = Depends(get_db_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> StreamingResponse:
+    if sort_by not in SORT_FIELDS:
+        raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
+    parsed_scores = _parse_scores(review_scores)
+    stream = stream_orders_csv(
+        db,
+        source=source,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        max_rows=max_rows,
+        max_time_ms=settings.mongo_max_time_ms,
+        q=q,
+        delivery_status=delivery_status,
+        review_scores=parsed_scores,
+        customer_state=customer_state,
+        category=category,
+        payment_method=payment_method,
+        multi_seller_only=multi_seller_only,
+        date_from=date_from,
+        date_to=date_to,
+        min_distance=min_distance,
+        max_distance=max_distance,
+    )
+    return StreamingResponse(
+        stream,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="olist_orders_export.csv"'},
+    )
+
+
+@router.get("", response_model=OrdersListResponse)
+async def orders_list(
+    source: str | None = Query(default="auto"),
+    q: str | None = Query(default=None),
+    delivery_status: str | None = Query(default=None, pattern="^(all|late|on_time|missing)$"),
+    review_scores: str | None = Query(default=None),
+    customer_state: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    payment_method: str | None = Query(default=None),
+    multi_seller_only: bool = Query(default=False),
+    date_from: str | None = Query(default=None, alias="from"),
+    date_to: str | None = Query(default=None, alias="to"),
+    min_distance: float | None = Query(default=None, ge=0),
+    max_distance: float | None = Query(default=None, ge=0),
+    sort_by: str = Query(default="purchase_timestamp"),
+    sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    cursor: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    if sort_by not in SORT_FIELDS:
+        raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
+    parsed_scores = _parse_scores(review_scores)
+    params = {
+        "source": source,
+        "q": q,
+        "delivery_status": delivery_status,
+        "review_scores": parsed_scores,
+        "customer_state": customer_state,
+        "category": category,
+        "payment_method": payment_method,
+        "multi_seller_only": multi_seller_only,
+        "from": date_from,
+        "to": date_to,
+        "min_distance": min_distance,
+        "max_distance": max_distance,
+        "sort_by": sort_by,
+        "sort_dir": sort_dir,
+        "cursor": cursor,
+        "limit": limit,
+    }
+    try:
+        data, hit = await cache.get_or_set(
+            "orders_list",
+            params,
+            ttl_seconds=600,
+            loader=lambda: list_orders(
+                db,
+                source=source,
+                limit=limit,
+                sort_by=sort_by,
+                sort_dir=sort_dir,
+                cursor_token=cursor,
+                max_time_ms=settings.mongo_max_time_ms,
+                q=q,
+                delivery_status=delivery_status,
+                review_scores=parsed_scores,
+                customer_state=customer_state,
+                category=category,
+                payment_method=payment_method,
+                multi_seller_only=multi_seller_only,
+                date_from=date_from,
+                date_to=date_to,
+                min_distance=min_distance,
+                max_distance=max_distance,
+            ),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {**data, "cached": hit}
+
+
+@router.get("/{order_id}", response_model=OrderDetailResponse)
+async def order_detail(
+    order_id: str,
+    request: Request,
+    source: str | None = Query(default="auto"),
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+    bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
+) -> dict:
+    active_bundle = bundle
+    if active_bundle is None:
+        active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, settings.models_dir)
+        if active_bundle is not None:
+            request.app.state.serving_bundle = active_bundle
+
+    data, hit = await cache.get_or_set(
+        "order_detail",
+        {
+            "order_id": order_id,
+            "source": source,
+            "model_id": active_bundle.model_id if active_bundle is not None else "none",
+        },
+        ttl_seconds=3_600,
+        loader=lambda: get_order_detail(
+            db,
+            order_id=order_id,
+            source=source,
+            max_time_ms=settings.mongo_max_time_ms,
+            serving_bundle=active_bundle,
+        ),
+    )
+    if data is None:
+        raise HTTPException(status_code=404, detail=f"Order not found: {order_id}")
+    return {**data, "cached": hit}

@@ -1,0 +1,512 @@
+"""Unit and integration-style tests for the read-only FastAPI app."""
+
+from __future__ import annotations
+
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+API_ROOT = Path(__file__).resolve().parents[1]
+if str(API_ROOT) not in sys.path:
+    sys.path.insert(0, str(API_ROOT))
+
+from app.cache import CacheService
+from app.config import Settings
+from app.main import create_app
+from app.services.orders_service import (
+    build_keyset_condition,
+    build_orders_filter,
+    decode_cursor,
+    encode_cursor,
+)
+from app.services.quality_service import read_profile_report
+
+
+class FakeCursor:
+    def __init__(self, docs: list[dict[str, Any]]) -> None:
+        self._docs = list(docs)
+
+    def sort(self, spec: Any) -> "FakeCursor":
+        if isinstance(spec, list):
+            for field, direction in reversed(spec):
+                reverse = direction == -1
+                self._docs.sort(
+                    key=lambda d: (
+                        d.get(field) is None,
+                        d.get(field) if d.get(field) is not None else "",
+                    ),
+                    reverse=reverse,
+                )
+        return self
+
+    def limit(self, n: int) -> "FakeCursor":
+        self._docs = self._docs[:n]
+        return self
+
+    async def to_list(self, length: int | None = None) -> list[dict[str, Any]]:
+        if length is None:
+            return list(self._docs)
+        return list(self._docs[:length])
+
+    def __aiter__(self):
+        self._iter = iter(self._docs)
+        return self
+
+    async def __anext__(self):
+        try:
+            return next(self._iter)
+        except StopIteration as exc:
+            raise StopAsyncIteration from exc
+
+
+class FakeCollection:
+    def __init__(self, docs: list[dict[str, Any]]) -> None:
+        self.docs = docs
+
+    async def estimated_document_count(self) -> int:
+        return len(self.docs)
+
+    async def count_documents(self, query: dict[str, Any], **_kwargs: Any) -> int:
+        return len(self._filter(query))
+
+    def _matches(self, doc: dict[str, Any], query: dict[str, Any]) -> bool:
+        if not query:
+            return True
+        if "$and" in query:
+            return all(self._matches(doc, sub) for sub in query["$and"])
+        if "$or" in query:
+            return any(self._matches(doc, sub) for sub in query["$or"])
+        for key, cond in query.items():
+            val = doc.get(key)
+            if isinstance(cond, dict):
+                if "$in" in cond and val not in cond["$in"]:
+                    return False
+                if "$gte" in cond and (val is None or val < cond["$gte"]):
+                    return False
+                if "$lte" in cond and (val is None or val > cond["$lte"]):
+                    return False
+                if "$gt" in cond and (val is None or val <= cond["$gt"]):
+                    return False
+                if "$lt" in cond and (val is None or val >= cond["$lt"]):
+                    return False
+                if "$ne" in cond and val == cond["$ne"]:
+                    return False
+            else:
+                if val != cond:
+                    return False
+        return True
+
+    def _filter(self, query: dict[str, Any]) -> list[dict[str, Any]]:
+        return [d for d in self.docs if self._matches(d, query)]
+
+    def find(
+        self,
+        query: dict[str, Any] | None = None,
+        projection: dict[str, int] | None = None,
+        **_kwargs: Any,
+    ) -> FakeCursor:
+        matched = self._filter(query or {})
+        if projection:
+            include_id = projection.get("_id", 1) != 0
+            keys = [k for k, v in projection.items() if v == 1 and k != "_id"]
+            excluded = {k for k, v in projection.items() if v == 0}
+            projected = []
+            for d in matched:
+                if keys:
+                    row = {k: d.get(k) for k in keys if k in d}
+                else:
+                    row = {k: v for k, v in d.items() if k not in excluded}
+                if include_id and "_id" in d:
+                    row["_id"] = d["_id"]
+                projected.append(row)
+            return FakeCursor(projected)
+        return FakeCursor(matched)
+
+    async def find_one(
+        self,
+        query: dict[str, Any] | None = None,
+        projection: dict[str, int] | None = None,
+        **_kwargs: Any,
+    ) -> dict[str, Any] | None:
+        docs = await self.find(query, projection).to_list(length=1)
+        return docs[0] if docs else None
+
+    async def distinct(self, field: str) -> list[Any]:
+        return sorted({d.get(field) for d in self.docs if d.get(field) is not None})
+
+    async def list_indexes(self):
+        return FakeCursor([{"name": "_id_", "key": {"_id": 1}, "unique": True}])
+
+
+class FakeDB:
+    def __init__(self, collections: dict[str, list[dict[str, Any]]]) -> None:
+        self._colls = {name: FakeCollection(docs) for name, docs in collections.items()}
+
+    def __getitem__(self, name: str) -> FakeCollection:
+        return self._colls[name]
+
+    async def list_collection_names(self) -> list[str]:
+        return list(self._colls.keys())
+
+
+class FakeDBManager:
+    def __init__(self, db: FakeDB) -> None:
+        self.db = db
+
+    async def connect(self) -> None:
+        return None
+
+    async def close(self) -> None:
+        return None
+
+    async def ping(self) -> bool:
+        return True
+
+
+def test_cursor_encode_decode_roundtrip() -> None:
+    dt = datetime(2018, 5, 1, 12, 30, tzinfo=timezone.utc)
+    token = encode_cursor(dt, "order_001")
+    val, oid = decode_cursor(token, "date")
+    assert val == dt
+    assert oid == "order_001"
+    cond = build_keyset_condition("purchase_timestamp", "desc", token)
+    assert cond is not None and "$or" in cond
+
+
+def test_orders_filter_escapes_regex_and_validates_scores() -> None:
+    flt = build_orders_filter(q="abc.*", delivery_status="late", review_scores=[1, 2, 99])
+    assert "$and" in flt
+    assert {"is_late": 1} in flt["$and"]
+    assert {"review_score": {"$in": [1, 2]}} in flt["$and"]
+
+
+def test_cache_key_changes_with_data_version() -> None:
+    c1 = CacheService("redis://127.0.0.1:6379/0", data_version="1")
+    c2 = CacheService("redis://127.0.0.1:6379/0", data_version="2")
+    assert c1.build_key("orders", {"state": "SP"}) != c2.build_key("orders", {"state": "SP"})
+
+
+def test_read_profile_report_reads_workspace_csv() -> None:
+    report_path = Path(__file__).resolve().parents[2] / "profile_report.csv"
+    res = read_profile_report(report_path)
+    assert res["available"] is True
+    assert len(res["checks"]) > 10
+
+
+def test_read_only_routes_and_cursor_pagination() -> None:
+    sample_features = [
+        {
+            "_id": f"ord_{i:02d}",
+            "order_id": f"ord_{i:02d}",
+            "source_collection": "orders",
+            "order_status": "delivered",
+            "customer_state": "SP" if i % 2 == 0 else "RJ",
+            "purchase_timestamp": datetime(2018, 1, 10 + i, tzinfo=timezone.utc),
+            "item_count": 1,
+            "seller_count": 1,
+            "total_price": 100.0 + i,
+            "total_freight": 15.0,
+            "max_distance_km": 200.0 + i,
+            "most_expensive_item_category": "bed_bath_table",
+            "same_state_flag": 1,
+            "est_days": 10.0,
+            "delivery_days": 8.0,
+            "delay_days": -2 if i % 3 else 2,
+            "is_late": 0 if i % 3 else 1,
+            "review_score": 5 if i % 3 else 1,
+            "low_score_m0": 0 if i % 3 else 1,
+            "low_score_m1": 0 if i % 3 else 1,
+            "main_payment_method": "credit_card",
+            "max_installments": 2,
+        }
+        for i in range(5)
+    ]
+    sample_orders = [
+        {
+            "_id": "ord_00",
+            "order_id": "ord_00",
+            "order_status": "delivered",
+            "customer": {"state": "SP", "city": "sao paulo", "zip_code_prefix": "01001"},
+            "items": [{"order_item_id": 1, "product_id": "p1", "seller_id": "s1", "price": 100.0, "freight_value": 15.0}],
+            "payments": [{"payment_sequential": 1, "payment_type": "credit_card", "payment_installments": 2, "payment_value": 115.0}],
+            "reviews": [{"review_id": "r1", "review_score": 5, "comment_message": "Excelente"}],
+            "timestamps": {"purchase": datetime(2018, 1, 10, tzinfo=timezone.utc)},
+        }
+    ]
+    fake_db = FakeDB(
+        {
+            "orders": sample_orders,
+            "products": [{"_id": "p1", "category": {"name_en": "bed_bath_table", "name_pt": "cama_mesa_banho"}}],
+            "sellers": [{"_id": "s1", "state": "SP", "city": "sao paulo"}],
+            "order_features_orders": sample_features,
+        }
+    )
+
+    settings = Settings(
+        profile_report_path=Path(__file__).resolve().parents[2] / "profile_report.csv",
+        redis_url="",
+    )
+    app = create_app(settings)
+    client = TestClient(app)
+
+    # Override lifespan state directly for deterministic unit tests without Redis/Mongo daemon
+    app.state.db_manager = FakeDBManager(fake_db)
+    app.state.cache = CacheService("", data_version="1")
+
+    # Verify no PUT/PATCH/DELETE routes exist
+    methods = {m for route in app.routes for m in getattr(route, "methods", set())}
+    assert not methods.intersection({"PUT", "PATCH", "DELETE"})
+
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["read_only"] is True
+
+    page1 = client.get("/orders?limit=2&sort_by=order_id&sort_dir=asc")
+    assert page1.status_code == 200
+    body1 = page1.json()
+    assert [row["order_id"] for row in body1["items"]] == ["ord_00", "ord_01"]
+    assert body1["has_more"] is True
+
+    page2 = client.get(f"/orders?limit=2&sort_by=order_id&sort_dir=asc&cursor={body1['next_cursor']}")
+    assert page2.status_code == 200
+    assert [row["order_id"] for row in page2.json()["items"]] == ["ord_02", "ord_03"]
+
+    csv_resp = client.get("/orders/export?sort_by=order_id&sort_dir=asc")
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.headers["content-type"]
+    assert "ord_00" in csv_resp.text
+
+    detail = client.get("/orders/ord_00")
+    assert detail.status_code == 200
+    assert detail.json()["items"][0]["category_en"] == "bed_bath_table"
+
+    mongo_info = client.get("/system/mongo-overview")
+    assert mongo_info.status_code == 200
+    assert mongo_info.json()["sample_order"]["order_id"] == "ord_00"
+
+    quality = client.get("/quality/profile")
+    assert quality.status_code == 200
+    assert quality.json()["available"] is True
+
+    # Empty models_dir / missing experiment_results return clean readiness responses
+    pred_empty = client.post(
+        "/predict",
+        json={
+            "item_count": 1,
+            "seller_count": 1,
+            "total_price": 120.0,
+            "total_freight": 18.0,
+            "max_distance_km": 435.0,
+            "est_days": 12.0,
+            "customer_state": "RJ",
+            "seller_state": "SP",
+            "category": "bed_bath_table",
+            "main_payment_method": "credit_card",
+            "max_installments": 2,
+        },
+    )
+    assert pred_empty.status_code == 200
+    assert pred_empty.json()["model_loaded"] is False
+
+
+def test_predict_explain_and_experiments_with_synthetic_bundle(tmp_path: Path) -> None:
+    if str(Path(__file__).resolve().parents[2] / "04_ml") not in sys.path:
+        sys.path.append(str(Path(__file__).resolve().parents[2] / "04_ml"))
+
+    import numpy as np
+    import pandas as pd
+    from make_splits import build_splits
+    from train_serving import train_and_export_serving_bundle
+
+    rng = np.random.default_rng(123)
+    n = 120
+    scores = rng.choice([1, 2, 4, 5], size=n, p=[0.15, 0.05, 0.25, 0.55])
+    feat_df = pd.DataFrame(
+        {
+            "order_id": [f"api_ord_{i:03d}" for i in range(n)],
+            "customer_state": rng.choice(["SP", "RJ", "MG"], size=n).astype(object),
+            "seller_state": rng.choice(["SP", "RJ"], size=n).astype(object),
+            "most_expensive_item_category": rng.choice(["bed_bath_table", "health_beauty"], size=n).astype(object),
+            "main_payment_method": rng.choice(["credit_card", "boleto"], size=n).astype(object),
+            "item_count": rng.integers(1, 4, size=n).astype(float),
+            "seller_count": rng.choice([1, 2], size=n).astype(float),
+            "total_price": np.round(rng.uniform(40, 300, size=n), 2),
+            "total_freight": np.round(rng.uniform(10, 45, size=n), 2),
+            "max_distance_km": np.round(rng.uniform(20, 1500, size=n), 2),
+            "est_days": np.round(rng.uniform(5, 30, size=n), 2),
+            "same_state_flag": rng.integers(0, 2, size=n).astype(float),
+            "max_installments": rng.integers(1, 8, size=n).astype(float),
+            "delivery_days": np.round(rng.uniform(4, 25, size=n), 2),
+            "delay_days": rng.integers(-10, 10, size=n).astype(float),
+            "is_late": rng.integers(0, 2, size=n).astype(float),
+            "review_score": scores.astype(float),
+            "low_score_m0": np.where(scores <= 2, 1.0, 0.0),
+            "low_score_m1": np.where(scores <= 2, 1.0, 0.0),
+            "purchase_timestamp": pd.date_range("2018-01-01", periods=n, freq="D"),
+        }
+    )
+    splits_df = build_splits(feat_df, source_label="clean_orders", seed=123)
+    models_dir = tmp_path / "models"
+    train_and_export_serving_bundle(
+        model_type="xgb",
+        xgb_estimators=12,
+        xgb_early_stopping=4,
+        models_dir=models_dir,
+        feature_df_override=feat_df,
+        splits_df_override=splits_df,
+    )
+
+    ml_out_dir = tmp_path / "ml_output"
+    ml_out_dir.mkdir()
+    import json
+
+    (ml_out_dir / "experiment_results.json").write_text(
+        json.dumps(
+            {
+                "experiments": [
+                    {
+                        "run_id": "xgb_clean_M0_A",
+                        "model_name": "xgb",
+                        "scenario": "A",
+                        "target": "M0",
+                        "variant": "clean",
+                        "ap_low": 0.42,
+                        "f1_low": 0.45,
+                        "precision_low": 0.40,
+                        "recall_low": 0.51,
+                        "roc_auc": 0.72,
+                        "brier": 0.14,
+                        "threshold": 0.35,
+                        "n_test": 18,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    sample_order_feat = {
+        "_id": "api_ord_000",
+        "order_id": "api_ord_000",
+        "order_status": "delivered",
+        "customer_state": "RJ",
+        "seller_state": "SP",
+        "most_expensive_item_category": "bed_bath_table",
+        "main_payment_method": "credit_card",
+        "item_count": 2,
+        "seller_count": 2,
+        "total_price": 200.0,
+        "total_freight": 30.0,
+        "max_distance_km": 500.0,
+        "est_days": 14.0,
+        "same_state_flag": 0,
+        "max_installments": 3,
+    }
+    fake_db = FakeDB(
+        {
+            "clean_orders": [
+                {
+                    "_id": "api_ord_000",
+                    "order_id": "api_ord_000",
+                    "order_status": "delivered",
+                    "customer": {"state": "RJ", "city": "rio de janeiro"},
+                    "items": [],
+                    "payments": [],
+                    "reviews": [],
+                    "timestamps": {"purchase": datetime(2018, 2, 1, tzinfo=timezone.utc)},
+                }
+            ],
+            "order_features_clean_orders": [sample_order_feat],
+        }
+    )
+
+    settings = Settings(
+        profile_report_path=Path(__file__).resolve().parents[2] / "profile_report.csv",
+        models_dir=models_dir,
+        ml_output_dir=ml_out_dir,
+        redis_url="",
+    )
+    app = create_app(settings)
+    client = TestClient(app)
+    app.state.db_manager = FakeDBManager(fake_db)
+    app.state.cache = CacheService("", data_version="1")
+
+    pred = client.post(
+        "/predict",
+        json={
+            "item_count": 2,
+            "seller_count": 2,
+            "total_price": 200.0,
+            "total_freight": 30.0,
+            "max_distance_km": 500.0,
+            "est_days": 14.0,
+            "customer_state": "RJ",
+            "seller_state": "SP",
+            "category": "bed_bath_table",
+            "main_payment_method": "credit_card",
+            "max_installments": 3,
+        },
+    )
+    assert pred.status_code == 200
+    pred_body = pred.json()
+    assert pred_body["model_loaded"] is True
+    assert 0.0 <= pred_body["risk_score"] <= 1.0
+    assert len(pred_body["shap_contributions"]) > 0
+
+    exp_resp = client.get("/experiments")
+    assert exp_resp.status_code == 200
+    assert exp_resp.json()["available"] is True
+    assert exp_resp.json()["items"][1]["run_id"] == "xgb_clean_M0_A"
+
+    explain_resp = client.get("/explain/api_ord_000")
+    assert explain_resp.status_code == 200
+    assert explain_resp.json()["available"] is True
+    assert explain_resp.json()["items"][0]["source"] == "live_serving_model"
+    cstate_contrib = [
+        c for c in explain_resp.json()["items"][0]["shap_contributions"] if c["feature"] == "customer_state"
+    ]
+    assert cstate_contrib and cstate_contrib[0]["display_value"] == "RJ"
+
+    detail_resp = client.get("/orders/api_ord_000")
+    assert detail_resp.status_code == 200
+    assert detail_resp.json()["prediction"]["source"] == "live_serving_model"
+    assert len(detail_resp.json()["shap_explanation"]["contributions"]) > 0
+
+    # When `predictions` collection contains multiple scenarios/models, /orders/{id} selects
+    # Scenario A & normalizes boolean `alert` from `y_pred` and `model_id` from `run_id`.
+    fake_db._colls["predictions"] = FakeCollection(
+        [
+            {
+                "order_id": "api_ord_000",
+                "run_id": "b0_clean_M0_B_stratified_s42",
+                "model_name": "b0",
+                "scenario": "B",
+                "target": "M0",
+                "variant": "clean",
+                "risk_score": 0.14,
+                "y_pred": 0,
+                "threshold": 0.5,
+            },
+            {
+                "order_id": "api_ord_000",
+                "run_id": "xgb_clean_M0_A_stratified_s42",
+                "model_name": "xgb",
+                "scenario": "A",
+                "target": "M0",
+                "variant": "clean",
+                "risk_score": 0.72,
+                "y_pred": 1,
+                "threshold": 0.35,
+            },
+        ]
+    )
+    app.state.cache = CacheService("", data_version="2")
+    detail_pred = client.get("/orders/api_ord_000")
+    assert detail_pred.status_code == 200
+    pred_obj = detail_pred.json()["prediction"]
+    assert pred_obj["scenario"] == "A"
+    assert pred_obj["alert"] is True
+    assert pred_obj["model_id"] == "xgb_clean_M0_A_stratified_s42"
