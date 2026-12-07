@@ -17,6 +17,8 @@ export function SparkSqlPage() {
   const [minOrders, setMinOrders] = useState(20)
   const [sellerState, setSellerState] = useState('')
   const [sellerSort, setSellerSort] = useState('order_count')
+  const [gridMetric, setGridMetric] = useState<'low_rating_rate_pct' | 'late_rate_pct' | 'avg_review_score'>('low_rating_rate_pct')
+  const [gridState, setGridState] = useState('')
   const [sellerCursorStack, setSellerCursorStack] = useState<Array<string | null>>([null])
   const [activeSellerId, setActiveSellerId] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDialogElement | null>(null)
@@ -33,6 +35,16 @@ export function SparkSqlPage() {
   const geoQuery = useQuery({
     queryKey: ['geo-overview', 'auto'],
     queryFn: () => apiClient.geoOverview('auto'),
+    enabled: activeTab === 'routes',
+  })
+
+  const geoGridQuery = useQuery({
+    queryKey: ['geo-grid', gridState],
+    queryFn: () =>
+      apiClient.geoGrid({
+        limit: 1500,
+        state: gridState || undefined,
+      }),
     enabled: activeTab === 'routes',
   })
 
@@ -145,6 +157,99 @@ export function SparkSqlPage() {
       ],
     }
   }, [bundle])
+
+  const geoGridOption = useMemo<EChartsOption>(() => {
+    const cells = geoGridQuery.data?.cells ?? []
+    const metricLabel =
+      gridMetric === 'low_rating_rate_pct'
+        ? 'Tỷ lệ 1–2 sao (%)'
+        : gridMetric === 'late_rate_pct'
+          ? 'Tỷ lệ giao trễ (%)'
+          : 'Điểm review TB'
+    const points = cells.map((c) => {
+      const val =
+        gridMetric === 'low_rating_rate_pct'
+          ? (c.low_rating_rate_pct ?? 0)
+          : gridMetric === 'late_rate_pct'
+            ? (c.late_rate_pct ?? 0)
+            : (c.avg_review_score ?? 0)
+      return [
+        c.lng_center,
+        c.lat_center,
+        Number(val),
+        c.order_count,
+        c.dominant_state ?? '—',
+        c.total_revenue,
+        c.low_rating_rate_pct ?? 0,
+        c.late_rate_pct ?? 0,
+        c.avg_delivery_days ?? 0,
+      ]
+    })
+
+    const maxMetric =
+      gridMetric === 'avg_review_score'
+        ? 5
+        : Math.max(25, ...points.map((p) => Number(p[2])))
+    const minMetric = gridMetric === 'avg_review_score' ? 1 : 0
+    const colors =
+      gridMetric === 'avg_review_score'
+        ? ['#e11d48', '#f59e0b', '#0f766e']
+        : ['#0f766e', '#f59e0b', '#e11d48']
+
+    return {
+      tooltip: {
+        trigger: 'item',
+        confine: true,
+        formatter: (params: unknown) => {
+          const p = params as { value?: Array<number | string> }
+          const v = p.value ?? []
+          return [
+            `<b>Ô lưới (${Number(v[1]).toFixed(2)}°, ${Number(v[0]).toFixed(2)}°) · Bang ${String(v[4])}</b>`,
+            `Số đơn: <b>${Number(v[3]).toLocaleString('vi-VN')}</b>`,
+            `Doanh thu: <b>${formatBRL(Number(v[5]))}</b>`,
+            `Tỷ lệ 1–2★: <b>${Number(v[6]).toFixed(2)}%</b> · Trễ: <b>${Number(v[7]).toFixed(2)}%</b>`,
+            `Giao TB: <b>${Number(v[8]).toFixed(1)} ngày</b>`,
+          ].join('<br/>')
+        },
+      },
+      grid: { left: 56, right: 86, top: 24, bottom: 44 },
+      xAxis: {
+        type: 'value',
+        name: 'Kinh độ (Longitude)',
+        nameLocation: 'middle',
+        nameGap: 26,
+        min: -74,
+        max: -34,
+      },
+      yAxis: {
+        type: 'value',
+        name: 'Vĩ độ (Latitude)',
+        min: -34,
+        max: 6,
+      },
+      visualMap: {
+        min: minMetric,
+        max: maxMetric,
+        dimension: 2,
+        orient: 'vertical',
+        right: 10,
+        top: 'center',
+        text: [metricLabel, ''],
+        calculable: true,
+        inRange: { color: colors },
+      },
+      series: [
+        {
+          name: 'geo_grid (0.5°)',
+          type: 'scatter',
+          data: points,
+          symbolSize: (val: Array<number>) =>
+            Math.max(6, Math.min(34, Math.sqrt(Number(val[3] ?? 1)) * 0.45)),
+          itemStyle: { opacity: 0.78 },
+        },
+      ],
+    }
+  }, [geoGridQuery.data, gridMetric])
 
   return (
     <div className="space-y-6">
@@ -320,7 +425,102 @@ export function SparkSqlPage() {
       )}
 
       {activeTab === 'routes' && (
-        <div role="tabpanel" className="space-y-4">
+        <div role="tabpanel" className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-semibold m-0">
+                Bản đồ phân bố không gian Brazil (lưới 0.5° `geo_grid`)
+              </h2>
+              <p className="text-xs text-[var(--text-muted)] m-0 mt-0.5">
+                {formatNumber(geoGridQuery.data?.total_cells)} ô lưới 0.5° tổng hợp sẵn trong MongoDB (`geo_grid`)
+              </p>
+            </div>
+            <CacheStatusPill cached={geoGridQuery.data?.cached ?? geoQuery.data?.cached} />
+          </div>
+
+          <div className="surface-card p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="geo-grid-metric" className="text-xs font-medium text-[var(--text-muted)]">
+                Chỉ số tô màu điểm nóng
+              </label>
+              <select
+                id="geo-grid-metric"
+                value={gridMetric}
+                onChange={(e) =>
+                  setGridMetric(
+                    e.target.value as 'low_rating_rate_pct' | 'late_rate_pct' | 'avg_review_score',
+                  )
+                }
+                className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
+              >
+                <option value="low_rating_rate_pct">Tỷ lệ đánh giá 1–2 sao (%)</option>
+                <option value="late_rate_pct">Tỷ lệ giao hàng trễ (%)</option>
+                <option value="avg_review_score">Điểm đánh giá trung bình</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="geo-grid-state" className="text-xs font-medium text-[var(--text-muted)]">
+                Lọc theo bang chủ đạo (tùy chọn)
+              </label>
+              <select
+                id="geo-grid-state"
+                value={gridState}
+                onChange={(e) => setGridState(e.target.value)}
+                className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
+              >
+                <option value="">Tất cả các bang</option>
+                {(geoQuery.data?.states ?? []).map((st) => (
+                  <option key={st.state} value={st.state}>
+                    {st.state} ({formatNumber(st.order_count)} đơn)
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <EChartBox
+            title="Phân bố tọa độ đơn hàng theo ô lưới 0.5° × 0.5°"
+            caption="Kích thước bong bóng tỷ lệ theo căn bậc hai số đơn; màu sắc biểu thị tỷ lệ 1–2★, tỷ lệ trễ hoặc điểm TB."
+            option={geoGridOption}
+            height={380}
+          />
+
+          {(geoGridQuery.data?.cells ?? []).length > 0 && (
+            <div tabIndex={0} role="region" aria-labelledby="geo-grid-cap" className="table-wrapper">
+              <table className="data-table">
+                <caption id="geo-grid-cap" className="p-3 text-left text-sm font-semibold">
+                  Top 15 ô lưới không gian có sản lượng đơn hàng lớn nhất (`geo_grid`)
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Tâm ô (Lat, Lng)</th>
+                    <th scope="col">Bang chủ đạo</th>
+                    <th scope="col">Số đơn</th>
+                    <th scope="col">Doanh thu</th>
+                    <th scope="col">Tỷ lệ 1–2★</th>
+                    <th scope="col">Tỷ lệ trễ</th>
+                    <th scope="col">Giao TB</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(geoGridQuery.data?.cells ?? []).slice(0, 15).map((c) => (
+                    <tr key={`${c.lat_bin}_${c.lng_bin}`}>
+                      <th scope="row" className="font-mono text-xs tabular-nums">
+                        {c.lat_center.toFixed(2)}, {c.lng_center.toFixed(2)}
+                      </th>
+                      <td className="font-semibold">{c.dominant_state ?? '—'}</td>
+                      <td className="tabular-nums">{formatNumber(c.order_count)}</td>
+                      <td className="tabular-nums">{formatBRL(c.total_revenue)}</td>
+                      <td className="tabular-nums">{formatPct(c.low_rating_rate_pct)}</td>
+                      <td className="tabular-nums">{formatPct(c.late_rate_pct)}</td>
+                      <td className="tabular-nums">{formatNumber(c.avg_delivery_days, 1)}d</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold m-0">
               Ma trận tuyến bang người bán → bang người mua (Top 150 tuyến)

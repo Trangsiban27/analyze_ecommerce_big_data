@@ -455,3 +455,109 @@ async def explain_single_order(
         "message": res["message"],
         "items": [{"order_id": order_id, "source": "live_serving_model", **res}],
     }
+
+
+async def _fetch_json_artifact_doc(
+    db: AsyncDatabase,
+    *,
+    collection_name: str,
+    json_path: Path,
+    module_label: str,
+    loaded_mongo_msg: str,
+    loaded_json_msg: str,
+    missing_message: str,
+    max_time_ms: int = 10_000,
+) -> dict[str, Any]:
+    """Load a structured Week 7 artifact from MongoDB with local JSON fallback."""
+    if db is not None:
+        names = set(await db.list_collection_names())
+        if collection_name in names:
+            docs = [
+                serialize_bson(doc)
+                async for doc in db[collection_name]
+                .find({}, {"_id": 0}, max_time_ms=max_time_ms)
+                .limit(50)
+            ]
+            if docs:
+                return {
+                    "module": module_label,
+                    "available": True,
+                    "message": loaded_mongo_msg,
+                    "items": docs,
+                }
+
+    payload = _safe_load_json(json_path)
+    if isinstance(payload, dict) and payload:
+        return {
+            "module": module_label,
+            "available": True,
+            "message": loaded_json_msg,
+            "items": [payload],
+        }
+    if isinstance(payload, list) and payload:
+        return {
+            "module": module_label,
+            "available": True,
+            "message": loaded_json_msg,
+            "items": payload,
+        }
+    return {
+        "module": module_label,
+        "available": False,
+        "message": missing_message,
+        "items": [],
+    }
+
+
+async def fetch_week7_experiments(
+    db: AsyncDatabase,
+    ml_output_dir: Path,
+    max_time_ms: int = 10_000,
+) -> dict[str, Any]:
+    """Load Week 7 E3/E4/E6/E7 experiment results from `week7_experiments` or JSON."""
+    return await _fetch_json_artifact_doc(
+        db,
+        collection_name="week7_experiments",
+        json_path=ml_output_dir / "week7_ml_experiments.json",
+        module_label="week7_experiments",
+        loaded_mongo_msg="Đã nạp thực nghiệm Tuần 7 (E3, E4, E6, E7) từ `week7_experiments`.",
+        loaded_json_msg="Đã nạp thực nghiệm Tuần 7 (E3, E4, E6, E7) từ `week7_ml_experiments.json`.",
+        missing_message="Chưa có dữ liệu thực nghiệm Tuần 7 (chạy `04_ml/run_week7_experiments.py --write-mongo`).",
+        max_time_ms=max_time_ms,
+    )
+
+
+async def fetch_pipeline_benchmarks(
+    db: AsyncDatabase,
+    ml_output_dir: Path,
+    max_time_ms: int = 10_000,
+) -> dict[str, Any]:
+    """Load E10 pipeline scaling benchmarks (P1 Spark vs P2 Mongo vs P3 pandas)."""
+    return await _fetch_json_artifact_doc(
+        db,
+        collection_name="pipeline_benchmarks",
+        json_path=ml_output_dir / "e10_pipeline_benchmarks.json",
+        module_label="pipeline_benchmarks",
+        loaded_mongo_msg="Đã nạp kết quả E10 (P1 Spark vs P2 MongoDB vs P3 pandas) từ `pipeline_benchmarks`.",
+        loaded_json_msg="Đã nạp kết quả E10 (P1 Spark vs P2 MongoDB vs P3 pandas) từ `e10_pipeline_benchmarks.json`.",
+        missing_message="Chưa có dữ liệu E10 pipeline benchmark (chạy `benchmarks/e10_pipeline_scale.py --write-mongo`).",
+        max_time_ms=max_time_ms,
+    )
+
+
+async def fetch_api_cache_benchmarks(
+    db: AsyncDatabase,
+    ml_output_dir: Path,
+    max_time_ms: int = 10_000,
+) -> dict[str, Any]:
+    """Load E13 API cache benchmarks (C0 off vs C1 LRU memory vs C2 Redis)."""
+    return await _fetch_json_artifact_doc(
+        db,
+        collection_name="api_benchmarks",
+        json_path=ml_output_dir / "api_benchmarks.json",
+        module_label="api_cache_benchmarks",
+        loaded_mongo_msg="Đã nạp kết quả E13 (C0/C1/C2 API Cache) từ `api_benchmarks`.",
+        loaded_json_msg="Đã nạp kết quả E13 (C0/C1/C2 API Cache) từ `api_benchmarks.json`.",
+        missing_message="Chưa có dữ liệu E13 API benchmark (chạy `benchmarks/e13_api_cache_bench.py --write-mongo`).",
+        max_time_ms=max_time_ms,
+    )

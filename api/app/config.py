@@ -19,6 +19,8 @@ class Settings(BaseModel):
     mongo_database: str = os.getenv("MONGO_DATABASE", "olist")
     mongo_max_time_ms: int = int(os.getenv("MONGO_MAX_TIME_MS", "10000"))
     redis_url: str = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
+    cache_mode: str = os.getenv("CACHE_MODE", "redis").strip().lower()
+    cache_memory_max_items: int = int(os.getenv("CACHE_MEMORY_MAX_ITEMS", "512"))
     data_version: str = os.getenv("DATA_VERSION", "1")
     profile_report_path: Path = Path(
         os.getenv("PROFILE_REPORT_PATH", str(PROJECT_ROOT / "profile_report.csv"))

@@ -251,4 +251,87 @@ npm --prefix web run dev
 ```bash
 docker compose up -d --build
 ```
-# analyze_ecommerce_big_data
+
+FastAPI hỗ trợ `CACHE_MODE=redis|memory|off` (mặc định `redis` trong Docker Compose, dùng LRU TTL nội bộ khi `memory` và bỏ qua cache khi `off`).
+
+## 13. Repair Data, Tách tập ML & Tiền tính toán Read Models (Tuần 4–7)
+
+1. Sửa dữ liệu cấp Tier R1 và tạo bảng đặc trưng `clean_orders`:
+
+```bash
+.venv/bin/python 02_spark/repair.py
+.venv/bin/python 02_spark/features.py --orders-collection clean_orders
+.venv/bin/python 02_spark/queries.py --source clean_orders
+```
+
+2. Tạo chia tập phân tầng & theo thời gian (`splits.parquet` + `olist.splits`):
+
+```bash
+.venv/bin/python 04_ml/make_splits.py
+```
+
+3. Phân tích thống kê bằng R (`03_r_analysis/`):
+
+```bash
+.venv/bin/python 03_r_analysis/export_for_r.py
+Rscript 03_r_analysis/descriptive.R
+Rscript 03_r_analysis/hypothesis_tests.R
+Rscript 03_r_analysis/explanatory_models.R
+Rscript 03_r_analysis/model_comparison.R
+```
+
+4. Tiền tính toán 4 MongoDB read models kèm xác suất rủi ro từ mô hình Scenario A `M0` clean (`orders_view`, `route_matrix`, `agg_sellers`, `geo_grid`) và chỉ mục ESR:
+
+```bash
+.venv/bin/python 02_spark/precompute_views.py --write-mongo
+```
+
+## 14. Huấn luyện ML, XAI SHAP & Thực nghiệm Tuần 5–7 (`04_ml/`, `mapreduce/`)
+
+1. Đóng gói lên Google Colab hoặc huấn luyện trực tiếp mô hình serving (`04_ml/models/xgb_scenario_a_m0_clean/`):
+
+```bash
+.venv/bin/python 04_ml/train_serving.py --model-type auto --scenario A --target M0 --variant clean
+```
+
+2. Tính SHAP toàn cục bằng Spark `mapInPandas` + kiểm chứng XAI E11 (`H6`, `H7`):
+
+```bash
+.venv/bin/python 02_spark/shap_batch.py --write-mongo
+.venv/bin/python 04_ml/explain_eval.py --write-mongo
+```
+
+3. Chạy 4 tác vụ MapReduce (`J1–J4`) và benchmark E12 (`H8`):
+
+```bash
+.venv/bin/python mapreduce/benchmark.py --scales 1,2,5 --workers 1,2,4 --write-mongo
+```
+
+4. Chạy bộ thí nghiệm Tuần 7 (`E3` Ablation 5 nhóm, `E4` Rò rỉ dữ liệu có chủ đích, `E6` Nhãn `M1` & đối chiếu 3 tầng tài liệu, `E7` Quét ngưỡng & hiệu chỉnh Platt/Isotonic):
+
+```bash
+.venv/bin/python 04_ml/run_week7_experiments.py --write-mongo
+```
+
+## 15. Benchmark Hệ thống E10 & E13 (`benchmarks/`)
+
+1. **E10 (H5) — Pipeline Scale (`P1` Spark DataFrame vs `P2` MongoDB Aggregation vs `P3` PyMongo + pandas)** tại các hệ số `1, 2, 5, 10`:
+
+```bash
+.venv/bin/python benchmarks/e10_pipeline_scale.py --scales 1,2,5,10 --write-mongo
+```
+
+2. **E13 (H9) — API Cache Benchmark (`C0 off` vs `C1 memory` vs `C2 redis` cold/warm)** tại `10, 50, 100` người dùng đồng thời:
+
+```bash
+.venv/bin/python benchmarks/e13_api_cache_bench.py --users 10,50,100 --write-mongo
+# Hoặc chạy kịch bản Locust khi đã cài `locust`:
+# locust -f benchmarks/locustfile.py --host http://127.0.0.1:8000
+```
+
+## 16. Kiểm thử tự động & Build Frontend
+
+```bash
+.venv/bin/pytest 02_spark/tests/ 04_ml/tests/ benchmarks/test_benchmarks.py api/tests/test_api.py -v
+npm --prefix web run lint && npm --prefix web run build
+```

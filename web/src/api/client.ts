@@ -1,6 +1,7 @@
 import type {
   ArtifactStatusResponse,
   CacheStatsResponse,
+  GeoGridResponse,
   GeoOverviewResponse,
   HealthResponse,
   MongoOverviewResponse,
@@ -86,11 +87,17 @@ export const apiClient = {
   geoOverview: (source = 'auto') =>
     fetchJson<GeoOverviewResponse>(`/geo/overview${buildQueryString({ source })}`),
 
+  geoGrid: (params: Record<string, unknown> = {}) =>
+    fetchJson<GeoGridResponse>(`/geo/grid${buildQueryString(params)}`),
+
   qualityProfile: () => fetchJson<QualityProfileResponse>('/quality/profile'),
   qualityRepairLog: () => fetchJson<QualityRepairLogResponse>('/quality/repair-log'),
 
   rStats: () => fetchJson<ArtifactStatusResponse>('/stats/r'),
   experiments: () => fetchJson<ArtifactStatusResponse>('/experiments'),
+  week7Experiments: () => fetchJson<ArtifactStatusResponse>('/experiments/week7'),
+  pipelineBenchmarks: () => fetchJson<ArtifactStatusResponse>('/benchmarks/pipeline'),
+  apiCacheBenchmarks: () => fetchJson<ArtifactStatusResponse>('/benchmarks/api-cache'),
   xaiGlobal: () => fetchJson<ArtifactStatusResponse>('/xai/global'),
   xaiValidation: () => fetchJson<ArtifactStatusResponse>('/xai/validation'),
   explainOrder: (orderId: string) =>

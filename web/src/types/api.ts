@@ -1,14 +1,16 @@
 export interface HealthResponse {
   status: string;
   mongodb: string;
-  redis: string;
-  data_version: string;
-  read_only: boolean;
+  redis: string
+  cache_mode?: string
+  data_version: string
+  read_only: boolean
 }
 
 export interface CacheStatsResponse {
-  redis_connected: boolean;
-  data_version: string;
+  redis_connected: boolean
+  mode?: string
+  data_version: string
   totals: Record<string, number>;
   hit_rate: number;
   by_namespace: Record<string, Record<string, number>>;
@@ -100,6 +102,7 @@ export interface OrderListItem {
   main_payment_method: string | null;
   max_installments: number | null;
   risk_score: number | null;
+  alert?: boolean | null;
 }
 
 export interface OrdersListResponse {
@@ -202,6 +205,28 @@ export interface GeoOverviewResponse {
   source: string;
   states: GeoStateSummary[];
   routes: RouteMatrixItem[];
+  cached: boolean;
+}
+
+export interface GeoGridCell {
+  lat_bin: number;
+  lng_bin: number;
+  lat_center: number;
+  lng_center: number;
+  dominant_state: string | null;
+  order_count: number;
+  total_price: number;
+  total_revenue: number;
+  avg_review_score: number | null;
+  low_rating_rate_pct: number | null;
+  late_rate_pct: number | null;
+  avg_delivery_days: number | null;
+}
+
+export interface GeoGridResponse {
+  source: string;
+  total_cells: number;
+  cells: GeoGridCell[];
   cached: boolean;
 }
 

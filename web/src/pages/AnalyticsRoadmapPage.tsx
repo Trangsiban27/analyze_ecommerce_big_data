@@ -6,17 +6,21 @@ import { apiClient } from '../api/client'
 import { EChartBox } from '../components/EChartBox'
 import { MapReduceTab } from '../components/MapReduceTab'
 import { ShapExplanationPanel } from '../components/ShapExplanationPanel'
+import { SystemBenchmarksTab } from '../components/SystemBenchmarksTab'
+import { Week7ExperimentsTab } from '../components/Week7ExperimentsTab'
 import { XaiGlobalTab } from '../components/XaiGlobalTab'
 import type { PredictRequest } from '../types/api'
 
 const PAYMENT_OPTIONS = ['credit_card', 'boleto', 'voucher', 'debit_card'] as const
 
-type AnalyticsTabId = 'ml_r' | 'xai' | 'mapreduce' | 'whatif'
+type AnalyticsTabId = 'ml_r' | 'week7' | 'xai' | 'mapreduce' | 'benchmarks' | 'whatif'
 
 const ANALYTICS_TABS: Array<{ id: AnalyticsTabId; label: string }> = [
   { id: 'ml_r', label: 'Thực nghiệm ML & R (E1–E8)' },
+  { id: 'week7', label: 'Thí nghiệm Tuần 7 (E3, E4, E6, E7)' },
   { id: 'xai', label: 'XAI Toàn cục & Kiểm chứng (E11)' },
   { id: 'mapreduce', label: 'MapReduce J1–J4 & Hiệu năng (E12)' },
+  { id: 'benchmarks', label: 'Hiệu năng Hệ thống (E10, E13)' },
   { id: 'whatif', label: 'Dự đoán thử (What-if)' },
 ]
 
@@ -49,9 +53,12 @@ export function AnalyticsRoadmapPage() {
 
   const rQuery = useQuery({ queryKey: ['r-stats'], queryFn: apiClient.rStats })
   const expQuery = useQuery({ queryKey: ['experiments'], queryFn: apiClient.experiments })
+  const week7Query = useQuery({ queryKey: ['week7-experiments'], queryFn: apiClient.week7Experiments })
   const xaiQuery = useQuery({ queryKey: ['xai-global'], queryFn: apiClient.xaiGlobal })
   const xaiValQuery = useQuery({ queryKey: ['xai-validation'], queryFn: apiClient.xaiValidation })
   const mrQuery = useQuery({ queryKey: ['mr-results'], queryFn: apiClient.mapreduceResults })
+  const pipeBenchQuery = useQuery({ queryKey: ['bench-pipeline'], queryFn: apiClient.pipelineBenchmarks })
+  const apiBenchQuery = useQuery({ queryKey: ['bench-api-cache'], queryFn: apiClient.apiCacheBenchmarks })
 
   const predictMutation = useMutation({
     mutationFn: apiClient.predict,
@@ -95,9 +102,15 @@ export function AnalyticsRoadmapPage() {
 
   const modules = [
     { title: 'Thống kê ngôn ngữ R (E8)', data: rQuery.data, tab: 'ml_r' as const },
-    { title: 'Thực nghiệm mô hình ML (E1–E5)', data: expQuery.data, tab: 'ml_r' as const },
+    { title: 'Thực nghiệm ML (E1, E2, E5)', data: expQuery.data, tab: 'ml_r' as const },
+    { title: 'Ablation, Rò rỉ, M1 & Hiệu chỉnh (E3–E7)', data: week7Query.data, tab: 'week7' as const },
     { title: 'Giải thích mô hình SHAP (E11)', data: xaiQuery.data, tab: 'xai' as const },
     { title: 'MapReduce & Hiệu năng (J1–J4, E12)', data: mrQuery.data, tab: 'mapreduce' as const },
+    {
+      title: 'Pipeline & Cache Benchmark (E10, E13)',
+      data: apiBenchQuery.data?.available ? apiBenchQuery.data : pipeBenchQuery.data,
+      tab: 'benchmarks' as const,
+    },
   ]
 
   const rSummary = rQuery.data?.items?.find((item) => item.kind === 'summary') as
@@ -156,7 +169,7 @@ export function AnalyticsRoadmapPage() {
         </p>
       </div>
 
-      <section aria-label="Trạng thái các phân hệ phân tích" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section aria-label="Trạng thái các phân hệ phân tích" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {modules.map((mod) => (
           <button
             key={mod.title}
@@ -400,6 +413,15 @@ export function AnalyticsRoadmapPage() {
 
         <div
           role="tabpanel"
+          aria-labelledby="analytics-tab-week7"
+          hidden={activeTab !== 'week7'}
+          tabIndex={activeTab === 'week7' ? 0 : undefined}
+        >
+          {activeTab === 'week7' && <Week7ExperimentsTab week7Data={week7Query.data} />}
+        </div>
+
+        <div
+          role="tabpanel"
           aria-labelledby="analytics-tab-xai"
           hidden={activeTab !== 'xai'}
           tabIndex={activeTab === 'xai' ? 0 : undefined}
@@ -416,6 +438,20 @@ export function AnalyticsRoadmapPage() {
           tabIndex={activeTab === 'mapreduce' ? 0 : undefined}
         >
           {activeTab === 'mapreduce' && <MapReduceTab mrData={mrQuery.data} />}
+        </div>
+
+        <div
+          role="tabpanel"
+          aria-labelledby="analytics-tab-benchmarks"
+          hidden={activeTab !== 'benchmarks'}
+          tabIndex={activeTab === 'benchmarks' ? 0 : undefined}
+        >
+          {activeTab === 'benchmarks' && (
+            <SystemBenchmarksTab
+              pipelineData={pipeBenchQuery.data}
+              apiCacheData={apiBenchQuery.data}
+            />
+          )}
         </div>
 
         <div

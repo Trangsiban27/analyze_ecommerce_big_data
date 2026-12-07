@@ -51,6 +51,7 @@ ORDER_LIST_PROJECTION = {
     "main_payment_method": 1,
     "max_installments": 1,
     "risk_score": 1,
+    "alert": 1,
 }
 
 

@@ -11,12 +11,14 @@ class HealthResponse(BaseModel):
     status: str
     mongodb: str
     redis: str
+    cache_mode: str = "redis"
     data_version: str
     read_only: bool = True
 
 
 class CacheStatsResponse(BaseModel):
     redis_connected: bool
+    mode: str = "redis"
     data_version: str
     totals: dict[str, int]
     hit_rate: float
@@ -109,6 +111,7 @@ class OrderListItem(BaseModel):
     main_payment_method: str | None = None
     max_installments: int | None = None
     risk_score: float | None = None
+    alert: bool | None = None
 
 
 class OrdersListResponse(BaseModel):
@@ -211,6 +214,28 @@ class GeoOverviewResponse(BaseModel):
     source: str
     states: list[GeoStateSummary]
     routes: list[RouteMatrixItem]
+    cached: bool = False
+
+
+class GeoGridCell(BaseModel):
+    lat_bin: float
+    lng_bin: float
+    lat_center: float
+    lng_center: float
+    dominant_state: str | None = None
+    order_count: int
+    total_price: float = 0.0
+    total_revenue: float = 0.0
+    avg_review_score: float | None = None
+    low_rating_rate_pct: float | None = None
+    late_rate_pct: float | None = None
+    avg_delivery_days: float | None = None
+
+
+class GeoGridResponse(BaseModel):
+    source: str
+    total_cells: int
+    cells: list[GeoGridCell]
     cached: bool = False
 
 

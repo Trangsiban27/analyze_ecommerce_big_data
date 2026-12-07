@@ -19,7 +19,12 @@ from app.routers import analytics, geo, orders, quality, sellers, stats, system
 async def lifespan(app: FastAPI):
     settings: Settings = app.state.settings
     db_manager = DatabaseManager(settings.mongo_uri, settings.mongo_database)
-    cache = CacheService(settings.redis_url, data_version=settings.data_version)
+    cache = CacheService(
+        settings.redis_url,
+        data_version=settings.data_version,
+        mode=settings.cache_mode,
+        memory_maxsize=settings.cache_memory_max_items,
+    )
     await db_manager.connect()
     await cache.connect()
     app.state.db_manager = db_manager

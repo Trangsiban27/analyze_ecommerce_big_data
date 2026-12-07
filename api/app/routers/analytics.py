@@ -13,9 +13,12 @@ from app.ml.predictor import ServingBundle, load_serving_bundle
 from app.schemas.models import ArtifactStatusResponse, PredictRequest, PredictResponse
 from app.services.analytics_service import (
     explain_single_order,
+    fetch_api_cache_benchmarks,
     fetch_collection_items,
     fetch_experiments_overview,
     fetch_mapreduce_overview,
+    fetch_pipeline_benchmarks,
+    fetch_week7_experiments,
     fetch_xai_global,
     fetch_xai_validation,
     predict_what_if,
@@ -38,6 +41,63 @@ async def experiments_list(
             db,
             settings.ml_output_dir,
             models_dir=settings.models_dir,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/experiments/week7", response_model=ArtifactStatusResponse)
+async def experiments_week7(
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "experiments_week7",
+        {},
+        ttl_seconds=3_600,
+        loader=lambda: fetch_week7_experiments(
+            db,
+            settings.ml_output_dir,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/benchmarks/pipeline", response_model=ArtifactStatusResponse)
+async def benchmarks_pipeline(
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "benchmarks_pipeline",
+        {},
+        ttl_seconds=3_600,
+        loader=lambda: fetch_pipeline_benchmarks(
+            db,
+            settings.ml_output_dir,
+            max_time_ms=settings.mongo_max_time_ms,
+        ),
+    )
+    return {**data, "cached": hit}
+
+
+@router.get("/benchmarks/api-cache", response_model=ArtifactStatusResponse)
+async def benchmarks_api_cache(
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    data, hit = await cache.get_or_set(
+        "benchmarks_api_cache",
+        {},
+        ttl_seconds=3_600,
+        loader=lambda: fetch_api_cache_benchmarks(
+            db,
+            settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
         ),
     )

@@ -217,3 +217,36 @@ async def fetch_geo_overview(
         "states": states,
         "routes": routes,
     }
+
+
+async def fetch_geo_grid(
+    db: AsyncDatabase,
+    min_orders: int = 1,
+    state: str | None = None,
+    limit: int = 500,
+    max_time_ms: int = 10_000,
+) -> dict[str, Any]:
+    """Read precomputed 0.5-degree spatial bins from `geo_grid`."""
+    from app.db import serialize_bson
+
+    names = set(await db.list_collection_names())
+    if "geo_grid" not in names or await db["geo_grid"].estimated_document_count() == 0:
+        return {"source": "unavailable", "total_cells": 0, "cells": []}
+
+    query: dict[str, Any] = {"order_count": {"$gte": max(1, int(min_orders))}}
+    if state and state.strip():
+        query["dominant_state"] = state.strip().upper()
+
+    clamped_limit = max(1, min(int(limit), 2000))
+    total_cells = int(await db["geo_grid"].count_documents(query, maxTimeMS=max_time_ms))
+    docs = await (
+        db["geo_grid"]
+        .find(query, {"_id": 0}, max_time_ms=max_time_ms)
+        .sort([("order_count", -1)])
+        .limit(clamped_limit)
+    ).to_list(length=clamped_limit)
+    return {
+        "source": "geo_grid",
+        "total_cells": total_cells,
+        "cells": [serialize_bson(d) for d in docs],
+    }

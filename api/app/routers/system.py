@@ -30,6 +30,7 @@ async def health(
         "status": "ok" if mongo_ok else "degraded",
         "mongodb": "connected" if mongo_ok else "unreachable",
         "redis": "connected" if redis_ok else "unavailable",
+        "cache_mode": cache.mode,
         "data_version": settings.data_version,
         "read_only": True,
     }

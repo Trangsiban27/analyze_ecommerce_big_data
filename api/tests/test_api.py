@@ -634,3 +634,120 @@ def test_week6_xai_validation_and_mapreduce_endpoints(tmp_path: Path) -> None:
     expl_item = expl_resp.json()["items"][0]
     assert expl_item["source"] == "shap_values"
     assert len(expl_item["shap_contributions"]) == 1
+
+
+def test_week7_cache_modes_geo_grid_and_analytics_endpoints(tmp_path: Path) -> None:
+    import asyncio
+    import json
+
+    async def _exercise_modes() -> None:
+        calls = 0
+
+        async def _loader() -> dict[str, int]:
+            nonlocal calls
+            calls += 1
+            return {"count": calls}
+
+        off_cache = CacheService("", data_version="1", mode="off")
+        v1, hit1 = await off_cache.get_or_set("ns", {"k": 1}, 60, _loader)
+        v2, hit2 = await off_cache.get_or_set("ns", {"k": 1}, 60, _loader)
+        assert (v1, hit1) == ({"count": 1}, False)
+        assert (v2, hit2) == ({"count": 2}, False)
+        assert off_cache.snapshot_stats()["mode"] == "off"
+
+        mem_cache = CacheService("", data_version="1", mode="memory", memory_maxsize=2)
+        m1, mhit1 = await mem_cache.get_or_set("ns", {"k": 1}, 60, _loader)
+        m2, mhit2 = await mem_cache.get_or_set("ns", {"k": 1}, 60, _loader)
+        assert mhit1 is False and mhit2 is True
+        assert m1 == m2 == {"count": 3}
+        # LRU eviction when maxsize=2
+        await mem_cache.get_or_set("ns", {"k": 2}, 60, _loader)
+        await mem_cache.get_or_set("ns", {"k": 3}, 60, _loader)
+        _, mhit_evicted = await mem_cache.get_or_set("ns", {"k": 1}, 60, _loader)
+        assert mhit_evicted is False
+
+    asyncio.run(_exercise_modes())
+
+    ml_out = tmp_path / "ml_output"
+    ml_out.mkdir(parents=True)
+    (ml_out / "week7_ml_experiments.json").write_text(
+        json.dumps({"e3_ablation": {"most_critical_group": "sellers"}}),
+        encoding="utf-8",
+    )
+    (ml_out / "e10_pipeline_benchmarks.json").write_text(
+        json.dumps({"experiment": "E10", "summary": {"h5_passed": True}}),
+        encoding="utf-8",
+    )
+    (ml_out / "api_benchmarks.json").write_text(
+        json.dumps({"experiment": "E13", "summary": {"h9_passed": True}}),
+        encoding="utf-8",
+    )
+
+    fake_db = FakeDB(
+        {
+            "geo_grid": [
+                {
+                    "lat_bin": -24.0,
+                    "lng_bin": -47.0,
+                    "lat_center": -23.75,
+                    "lng_center": -46.75,
+                    "dominant_state": "SP",
+                    "order_count": 1200,
+                    "total_price": 150000.0,
+                    "total_revenue": 170000.0,
+                    "avg_review_score": 4.2,
+                    "low_rating_rate_pct": 11.5,
+                    "late_rate_pct": 5.2,
+                    "avg_delivery_days": 7.4,
+                },
+                {
+                    "lat_bin": -23.0,
+                    "lng_bin": -43.5,
+                    "lat_center": -22.75,
+                    "lng_center": -43.25,
+                    "dominant_state": "RJ",
+                    "order_count": 450,
+                    "total_price": 62000.0,
+                    "total_revenue": 71000.0,
+                    "avg_review_score": 3.85,
+                    "low_rating_rate_pct": 19.2,
+                    "late_rate_pct": 12.1,
+                    "avg_delivery_days": 14.2,
+                },
+            ]
+        }
+    )
+
+    app = create_app(
+        Settings(ml_output_dir=ml_out, models_dir=tmp_path / "m", redis_url="", cache_mode="memory")
+    )
+    client = TestClient(app)
+    app.state.db_manager = FakeDBManager(fake_db)
+    app.state.cache = CacheService("", data_version="1", mode="memory")
+
+    grid_resp = client.get("/geo/grid?min_orders=500")
+    assert grid_resp.status_code == 200
+    grid_body = grid_resp.json()
+    assert grid_body["source"] == "geo_grid"
+    assert grid_body["total_cells"] == 1
+    assert grid_body["cells"][0]["dominant_state"] == "SP"
+
+    # Second hit should serve from in-process memory LRU cache
+    grid_cached = client.get("/geo/grid?min_orders=500")
+    assert grid_cached.status_code == 200
+    assert grid_cached.json()["cached"] is True
+
+    w7_resp = client.get("/experiments/week7")
+    assert w7_resp.status_code == 200
+    assert w7_resp.json()["available"] is True
+    assert w7_resp.json()["items"][0]["e3_ablation"]["most_critical_group"] == "sellers"
+
+    e10_resp = client.get("/benchmarks/pipeline")
+    assert e10_resp.status_code == 200
+    assert e10_resp.json()["available"] is True
+    assert e10_resp.json()["items"][0]["summary"]["h5_passed"] is True
+
+    e13_resp = client.get("/benchmarks/api-cache")
+    assert e13_resp.status_code == 200
+    assert e13_resp.json()["available"] is True
+    assert e13_resp.json()["items"][0]["summary"]["h9_passed"] is True
