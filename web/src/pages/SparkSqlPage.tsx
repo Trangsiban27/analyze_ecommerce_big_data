@@ -212,7 +212,7 @@ export function SparkSqlPage() {
           ].join('<br/>')
         },
       },
-      grid: { left: 56, right: 86, top: 24, bottom: 44 },
+      grid: { left: 56, right: 120, top: 28, bottom: 44 },
       xAxis: {
         type: 'value',
         name: 'Kinh độ (Longitude)',
@@ -232,8 +232,10 @@ export function SparkSqlPage() {
         max: maxMetric,
         dimension: 2,
         orient: 'vertical',
-        right: 10,
+        right: 8,
         top: 'center',
+        itemHeight: 150,
+        textGap: 14,
         text: [metricLabel, ''],
         calculable: true,
         inRange: { color: colors },

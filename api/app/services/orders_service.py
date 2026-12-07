@@ -549,6 +549,7 @@ async def get_order_detail(
                 "model_id": live["model_id"],
                 "model_family": live["model_family"],
                 "risk_score": live["risk_score"],
+                "raw_risk_score": live.get("raw_risk_score"),
                 "alert": live["alert"],
                 "threshold": live["threshold"],
                 "brier_score": live["brier_score"],

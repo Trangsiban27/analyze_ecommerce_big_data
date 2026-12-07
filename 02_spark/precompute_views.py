@@ -32,6 +32,7 @@ for _p in (str(SPARK_DIR), str(PROJECT_DIR)):
         sys.path.remove(_p)
     sys.path.insert(0, _p)
 
+from features.calibration import apply_platt_array  # noqa: E402
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
 from mapreduce_rdd import ensure_pyspark_python314_compat  # noqa: E402
@@ -151,6 +152,7 @@ def _load_serving_scoring_artifacts(models_dir: Path) -> dict[str, Any] | None:
                 "model_id": str(metadata.get("model_id", bundle_dir.name)),
                 "preprocess": preprocess,
                 "threshold": float(threshold_cfg["threshold"]),
+                "calibration": threshold_cfg.get("calibration"),
                 "metadata": metadata,
                 "kind": "xgboost",
                 "estimator": booster,
@@ -162,6 +164,7 @@ def _load_serving_scoring_artifacts(models_dir: Path) -> dict[str, Any] | None:
                 "model_id": str(metadata.get("model_id", bundle_dir.name)),
                 "preprocess": preprocess,
                 "threshold": float(threshold_cfg["threshold"]),
+                "calibration": threshold_cfg.get("calibration"),
                 "metadata": metadata,
                 "kind": "sklearn",
                 "estimator": joblib.load(joblib_model),
@@ -181,6 +184,7 @@ def _load_serving_scoring_artifacts(models_dir: Path) -> dict[str, Any] | None:
                     "model_id": str(ckpt.get("model_id", "best")),
                     "preprocess": dict(ckpt["preprocess"]),
                     "threshold": float(ckpt["threshold"]["threshold"]),
+                    "calibration": ckpt["threshold"].get("calibration"),
                     "metadata": dict(ckpt.get("metadata") or {}),
                     "kind": "xgboost",
                     "estimator": booster,
@@ -227,7 +231,7 @@ def score_orders_batch(
             else np.asarray(raw_probs.reshape(-1), dtype=np.float64)
         )
 
-    probs = np.clip(probs, 0.0, 1.0)
+    probs = apply_platt_array(np.clip(probs, 0.0, 1.0), artifacts.get("calibration"))
     threshold = float(artifacts["threshold"])
     risk_scores = [round(float(p), 6) for p in probs]
     alerts = [bool(p >= threshold) for p in probs]
@@ -235,6 +239,7 @@ def score_orders_batch(
         "scored": True,
         "model_id": artifacts["model_id"],
         "threshold": threshold,
+        "calibrated": bool(artifacts.get("calibration")),
         "alert_count": int(sum(1 for a in alerts if a)),
     }
 

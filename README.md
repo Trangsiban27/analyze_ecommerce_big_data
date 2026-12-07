@@ -335,3 +335,7 @@ Rscript 03_r_analysis/model_comparison.R
 .venv/bin/pytest 02_spark/tests/ 04_ml/tests/ benchmarks/test_benchmarks.py api/tests/test_api.py -v
 npm --prefix web run lint && npm --prefix web run build
 ```
+
+## 17. Báo cáo tổng hợp đồ án
+
+Xem báo cáo phân tích và kết quả tổng hợp 7 tuần tại [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md).

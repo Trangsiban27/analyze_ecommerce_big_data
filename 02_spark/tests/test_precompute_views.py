@@ -286,3 +286,65 @@ def test_precompute_view_builders_and_schema(spark: SparkSession) -> None:
     assert sp_cell["lat_center"] == -23.75
     assert sp_cell["lng_center"] == -46.75
     assert sp_cell["total_revenue"] == 175.0
+
+
+def test_score_orders_batch_applies_platt_calibration(tmp_path: Path) -> None:
+    import json
+    from sklearn.ensemble import RandomForestClassifier
+    import joblib
+
+    ml_dir = PROJECT_DIR / "04_ml"
+    if str(ml_dir) not in sys.path:
+        sys.path.append(str(ml_dir))
+    from common import fit_preprocess_artifacts
+    from features.calibration import apply_platt_scalar
+    from features.transform import FeatureTransformer
+
+    sample_row = {
+        "order_id": "ord_cal_1",
+        "item_count": 1.0,
+        "seller_count": 1.0,
+        "total_price": 100.0,
+        "total_freight": 15.0,
+        "max_distance_km": 250.0,
+        "est_days": 10.0,
+        "same_state_flag": 1.0,
+        "delivery_days": 8.0,
+        "delay_days": -2.0,
+        "is_late": 0.0,
+        "customer_state": "SP",
+        "seller_state": "SP",
+        "most_expensive_item_category": "bed_bath_table",
+        "main_payment_method": "credit_card",
+        "max_installments": 2.0,
+    }
+    sample_row2 = {
+        **sample_row,
+        "order_id": "ord_cal_2",
+        "item_count": 3.0,
+        "max_distance_km": 900.0,
+        "customer_state": "RJ",
+    }
+    df_synth = pd.DataFrame([sample_row, sample_row2])
+    artifacts = fit_preprocess_artifacts(df_synth)
+    ft = FeatureTransformer(artifacts, scenario="A")
+    X = ft.transform_batch([sample_row, sample_row2])
+    rf = RandomForestClassifier(n_estimators=5, random_state=42).fit(X, [0, 1])
+
+    bundle_dir = tmp_path / "rf_test"
+    bundle_dir.mkdir(parents=True)
+    joblib.dump(rf, bundle_dir / "model.joblib")
+    (bundle_dir / "preprocess.json").write_text(json.dumps(artifacts), encoding="utf-8")
+    cal = {"method": "platt", "coef": 1.0, "intercept": -1.5, "eps": 1e-6}
+    (bundle_dir / "threshold.json").write_text(
+        json.dumps({"threshold": 0.25, "calibration": cal}), encoding="utf-8"
+    )
+    (bundle_dir / "metadata.json").write_text(json.dumps({"model_id": "rf_test"}), encoding="utf-8")
+    (tmp_path / "active.json").write_text(json.dumps({"active_model": "rf_test"}), encoding="utf-8")
+
+    raw_prob = float(rf.predict_proba(X[:1])[0, 1])
+    expected_cal = apply_platt_scalar(raw_prob, cal)
+    scores, alerts, info = score_orders_batch(pd.DataFrame([sample_row]), tmp_path)
+    assert info["scored"] is True and info["calibrated"] is True
+    assert abs(scores[0] - expected_cal) < 1e-5
+    assert alerts[0] == (scores[0] >= 0.25)

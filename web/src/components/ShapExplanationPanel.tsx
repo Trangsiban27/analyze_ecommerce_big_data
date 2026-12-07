@@ -7,6 +7,7 @@ import type { ShapContributionItem } from '../types/api'
 
 interface ShapExplanationPanelProps {
   riskScore: number | null | undefined
+  rawRiskScore?: number | null | undefined
   threshold: number | null | undefined
   alert: boolean | null | undefined
   modelId?: string | null
@@ -21,6 +22,7 @@ interface ShapExplanationPanelProps {
 
 export function ShapExplanationPanel({
   riskScore,
+  rawRiskScore,
   threshold,
   alert,
   modelId,
@@ -81,6 +83,15 @@ export function ShapExplanationPanel({
           <div className="text-xl font-bold tabular-nums">
             {riskScore !== null && riskScore !== undefined ? `${(riskScore * 100).toFixed(1)}%` : '—'}
           </div>
+          {rawRiskScore !== null &&
+            rawRiskScore !== undefined &&
+            riskScore !== null &&
+            riskScore !== undefined &&
+            Math.abs(rawRiskScore - riskScore) >= 0.005 && (
+              <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                Điểm thô: {(rawRiskScore * 100).toFixed(1)}%
+              </div>
+            )}
         </div>
         <div className="surface-card p-3">
           <div className="text-xs text-[var(--text-muted)]">Ngưỡng cảnh báo θ</div>

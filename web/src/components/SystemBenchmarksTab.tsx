@@ -49,10 +49,9 @@ export function SystemBenchmarksTab({
       legend: {
         top: 0,
         left: 'center',
-        type: 'scroll',
         data: ['P1 Spark DF', 'P2 MongoDB Agg', 'P3 PyMongo + pandas'],
       },
-      grid: { left: 62, right: 24, top: 52, bottom: 44 },
+      grid: { left: 62, right: 24, top: 76, bottom: 44 },
       xAxis: {
         type: 'category',
         data: scales.map((s) => `×${s}`),
@@ -85,10 +84,9 @@ export function SystemBenchmarksTab({
       legend: {
         top: 0,
         left: 'center',
-        type: 'scroll',
-        data: ['P1 Spark Driver (Py)', 'P2 MongoDB Push-down', 'P3 pandas In-Memory'],
+        data: ['P1 Spark (Py)', 'P2 Mongo Push-down', 'P3 pandas RAM'],
       },
-      grid: { left: 62, right: 24, top: 52, bottom: 44 },
+      grid: { left: 62, right: 24, top: 78, bottom: 44 },
       xAxis: {
         type: 'category',
         data: scales.map((s) => `×${s}`),
@@ -98,9 +96,9 @@ export function SystemBenchmarksTab({
       },
       yAxis: { type: 'value', name: 'Đỉnh RAM Python (MB)' },
       series: [
-        seriesFor('P1', 'P1 Spark Driver (Py)', '#0284c7'),
-        seriesFor('P2', 'P2 MongoDB Push-down', '#0f766e'),
-        seriesFor('P3', 'P3 pandas In-Memory', '#e11d48'),
+        seriesFor('P1', 'P1 Spark (Py)', '#0284c7'),
+        seriesFor('P2', 'P2 Mongo Push-down', '#0f766e'),
+        seriesFor('P3', 'P3 pandas RAM', '#e11d48'),
       ],
     }
   }, [e10Runs])
@@ -110,15 +108,15 @@ export function SystemBenchmarksTab({
       (a, b) => a - b,
     )
     const regimes: Array<[string, string, string]> = [
-      ['C0_off', 'C0 No Cache (off)', '#e11d48'],
-      ['C1_memory', 'C1 LRU Memory', '#0284c7'],
+      ['C0_off', 'C0 No Cache', '#e11d48'],
+      ['C1_memory', 'C1 Memory', '#0284c7'],
       ['C2_redis_cold', 'C2 Redis Cold', '#f59e0b'],
       ['C2_redis_warm', 'C2 Redis Warm', '#0f766e'],
     ]
     return {
       tooltip: { trigger: 'axis', confine: true },
-      legend: { top: 0, left: 'center', type: 'scroll' },
-      grid: { left: 56, right: 24, top: 52, bottom: 44 },
+      legend: { top: 0, left: 'center' },
+      grid: { left: 56, right: 24, top: 76, bottom: 44 },
       xAxis: {
         type: 'category',
         data: users.map((u) => `${u} users`),
@@ -145,15 +143,15 @@ export function SystemBenchmarksTab({
       (a, b) => a - b,
     )
     const regimes: Array<[string, string, string]> = [
-      ['C0_off', 'C0 No Cache (off)', '#e11d48'],
-      ['C1_memory', 'C1 LRU Memory', '#0284c7'],
+      ['C0_off', 'C0 No Cache', '#e11d48'],
+      ['C1_memory', 'C1 Memory', '#0284c7'],
       ['C2_redis_cold', 'C2 Redis Cold', '#f59e0b'],
       ['C2_redis_warm', 'C2 Redis Warm', '#0f766e'],
     ]
     return {
       tooltip: { trigger: 'axis', confine: true, axisPointer: { type: 'shadow' } },
-      legend: { top: 0, left: 'center', type: 'scroll' },
-      grid: { left: 56, right: 24, top: 52, bottom: 44 },
+      legend: { top: 0, left: 'center' },
+      grid: { left: 56, right: 24, top: 76, bottom: 44 },
       xAxis: {
         type: 'category',
         data: users.map((u) => `${u} users`),

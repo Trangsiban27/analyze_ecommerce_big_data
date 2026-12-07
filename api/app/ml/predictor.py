@@ -18,6 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.ml.explainers import extract_binary_shap_vector, group_shap_contributions  # noqa: E402
+from features.calibration import apply_platt_scalar  # noqa: E402
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
 
@@ -38,6 +39,7 @@ class ServingBundle:
     data_version: str
     categorical_features: tuple[str, ...]
     metadata: dict[str, Any]
+    calibration: dict[str, Any] | None = None
 
 
 def resolve_active_bundle_dir(models_dir: Path) -> Path | None:
@@ -130,6 +132,11 @@ def _build_bundle_from_dicts(
         data_version=str(threshold_cfg.get("data_version", metadata.get("data_version", "1"))),
         categorical_features=tuple(preprocess.get("categorical_features", [])),
         metadata=metadata,
+        calibration=(
+            dict(threshold_cfg["calibration"])
+            if isinstance(threshold_cfg.get("calibration"), Mapping)
+            else None
+        ),
     )
 
 
@@ -233,7 +240,8 @@ def predict_record_with_shap(
     X_row = bundle.transformer.transform_one(raw_dict).reshape(1, -1)
     transformed_dict = bundle.transformer.transform_to_dict(raw_dict)
 
-    risk_score, raw_output = _predict_risk_score(bundle, X_row)
+    raw_prob, raw_output = _predict_risk_score(bundle, X_row)
+    risk_score = apply_platt_scalar(raw_prob, bundle.calibration)
     alert = bool(risk_score >= bundle.threshold)
 
     base_value, shap_vec = extract_binary_shap_vector(bundle.explainer, X_row)
@@ -251,6 +259,7 @@ def predict_record_with_shap(
         "model_id": bundle.model_id,
         "model_family": bundle.model_family,
         "risk_score": round(risk_score, 6),
+        "raw_risk_score": round(raw_prob, 6),
         "alert": alert,
         "threshold": round(bundle.threshold, 6),
         "brier_score": bundle.brier_score,

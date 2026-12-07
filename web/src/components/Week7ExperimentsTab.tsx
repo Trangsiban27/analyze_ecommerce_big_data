@@ -48,8 +48,24 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
         left: 'center',
         data: ['Mức giảm AP_low (×1000)', 'Tổng mean(|SHAP|) nhóm'],
       },
-      grid: { left: 16, right: 32, top: 44, bottom: 32, containLabel: true },
-      xAxis: { type: 'value' },
+      grid: { left: 16, right: 32, top: 68, bottom: 44, containLabel: true },
+      xAxis: [
+        {
+          type: 'value',
+          position: 'bottom',
+          name: 'ΔAP (×1000)',
+          nameLocation: 'middle',
+          nameGap: 24,
+        },
+        {
+          type: 'value',
+          position: 'top',
+          name: 'mean(|SHAP|)',
+          nameLocation: 'middle',
+          nameGap: 22,
+          splitLine: { show: false },
+        },
+      ],
       yAxis: {
         type: 'category',
         data: ordered.map((g) => String(g.group)),
@@ -58,12 +74,14 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
         {
           name: 'Mức giảm AP_low (×1000)',
           type: 'bar',
+          xAxisIndex: 0,
           data: ordered.map((g) => Number((Number(g.ap_drop ?? 0) * 1000).toFixed(2))),
           itemStyle: { color: '#0f766e', borderRadius: [0, 4, 4, 0] },
         },
         {
           name: 'Tổng mean(|SHAP|) nhóm',
           type: 'bar',
+          xAxisIndex: 1,
           data: ordered.map((g) => Number(Number(g.shap_group_mean_abs ?? 0).toFixed(4))),
           itemStyle: { color: '#0284c7', borderRadius: [0, 4, 4, 0] },
         },
@@ -105,10 +123,9 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
       legend: {
         top: 0,
         left: 'center',
-        type: 'scroll',
         data: ['Precision_low', 'Recall_low', 'F1_low', 'Tỷ lệ cảnh báo'],
       },
-      grid: { left: 52, right: 24, top: 52, bottom: 42 },
+      grid: { left: 52, right: 24, top: 56, bottom: 42 },
       xAxis: {
         type: 'value',
         name: 'Ngưỡng θ',
@@ -152,7 +169,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
   const e7CalOption = useMemo<EChartsOption>(() => {
     const seriesList: EChartsOption['series'] = [
       {
-        name: 'Hiệu chỉnh lý tưởng (y = x)',
+        name: 'y = x (Lý tưởng)',
         type: 'line',
         showSymbol: false,
         lineStyle: { type: 'dashed', color: '#64748b' },
@@ -167,20 +184,26 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
       platt: '#0f766e',
       isotonic: '#0284c7',
     }
+    const shortLabels: Record<string, string> = {
+      raw: 'Raw XGB',
+      platt: 'Platt (val)',
+      isotonic: 'Isotonic (val)',
+    }
     for (const m of e7CalMethods) {
+      const methodKey = String(m.method)
       const bins = (m.calibration_bins as JsonRec[] | undefined) ?? []
       seriesList.push({
-        name: String(m.label ?? m.method),
+        name: shortLabels[methodKey] ?? String(m.label ?? m.method),
         type: 'line',
         symbolSize: 7,
-        itemStyle: { color: palette[String(m.method)] ?? '#f59e0b' },
+        itemStyle: { color: palette[methodKey] ?? '#f59e0b' },
         data: bins.map((b) => [Number(b.mean_pred), Number(b.fraction_pos)]),
       })
     }
     return {
       tooltip: { trigger: 'item', confine: true },
-      legend: { top: 0, left: 'center', type: 'scroll' },
-      grid: { left: 52, right: 24, top: 56, bottom: 44 },
+      legend: { top: 0, left: 'center' },
+      grid: { left: 52, right: 24, top: 60, bottom: 44 },
       xAxis: {
         type: 'value',
         name: 'Xác suất dự đoán trung bình',

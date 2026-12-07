@@ -49,6 +49,8 @@ from common import (  # noqa: E402
     transform_dataframe,
 )
 from evaluate import compute_metrics, select_best_threshold  # noqa: E402
+from features.calibration import apply_platt_array, fit_platt_calibration  # noqa: E402
+from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint, save_pt_checkpoint  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
 
 
@@ -1007,13 +1009,17 @@ def run_e7_threshold_and_calibration(
         )
 
     # 2. Calibration strictly fitted on val (zero test leakage)
-    eps = 1e-6
-    val_logits = logit(np.clip(p_val_raw, eps, 1.0 - eps)).reshape(-1, 1)
-    test_logits = logit(np.clip(p_test_raw, eps, 1.0 - eps)).reshape(-1, 1)
-
-    platt_lr = LogisticRegression(C=1e6, max_iter=500, solver="lbfgs")
-    platt_lr.fit(val_logits, y_val)
-    p_test_platt = np.clip(platt_lr.predict_proba(test_logits)[:, 1], 0.0, 1.0)
+    raw_f1_t = float(best_f1_t)
+    platt_params = fit_platt_calibration(y_val, p_val_raw, raw_threshold=raw_f1_t)
+    if platt_params is not None:
+        p_test_platt = apply_platt_array(p_test_raw, platt_params)
+    else:
+        eps = 1e-6
+        val_logits = logit(np.clip(p_val_raw, eps, 1.0 - eps)).reshape(-1, 1)
+        test_logits = logit(np.clip(p_test_raw, eps, 1.0 - eps)).reshape(-1, 1)
+        platt_lr = LogisticRegression(C=1e6, max_iter=500, solver="lbfgs")
+        platt_lr.fit(val_logits, y_val)
+        p_test_platt = np.clip(platt_lr.predict_proba(test_logits)[:, 1], 0.0, 1.0)
 
     iso_reg = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
     iso_reg.fit(p_val_raw, y_val)
@@ -1051,8 +1057,125 @@ def run_e7_threshold_and_calibration(
         "calibration": {
             "fitted_strictly_on": "val",
             "evaluated_on": "test",
+            "platt_params": platt_params,
             "methods": calibration_methods,
         },
+    }
+
+
+def apply_platt_to_serving_bundle(
+    e7_result: Mapping[str, Any],
+    *,
+    models_dir: Path = DEFAULT_MODELS_DIR,
+    extra_pt_paths: Sequence[Path] = (PROJECT_DIR / "04_ml" / "best.pt",),
+) -> dict[str, Any]:
+    """Persist val-fitted Platt calibration into the active serving bundle and `.pt` checkpoints."""
+    cal_block = dict(e7_result.get("calibration", {}))
+    platt_params = cal_block.get("platt_params")
+    if not isinstance(platt_params, Mapping):
+        return {"applied": False, "reason": "missing_platt_params"}
+
+    methods = {str(m.get("method")): m for m in cal_block.get("methods", [])}
+    raw_stats = methods.get("raw", {})
+    platt_stats = methods.get("platt", {})
+
+    cal_payload = {
+        **dict(platt_params),
+        "ece_before": raw_stats.get("ece_10bin"),
+        "ece_after": platt_stats.get("ece_10bin"),
+        "brier_before": raw_stats.get("brier"),
+        "brier_after": platt_stats.get("brier"),
+    }
+
+    active_model_name = "xgb_scenario_a_m0_clean"
+    active_file = models_dir / "active.json"
+    if active_file.is_file():
+        try:
+            active_meta = json.loads(active_file.read_text(encoding="utf-8"))
+            if active_meta.get("active_model"):
+                active_model_name = str(active_meta["active_model"])
+        except (OSError, ValueError):
+            pass
+
+    bundle_dir = models_dir / active_model_name
+    threshold_path = bundle_dir / "threshold.json"
+    updated_files: list[str] = []
+
+    raw_threshold_existing = 0.5
+    if threshold_path.is_file():
+        existing_thr = json.loads(threshold_path.read_text(encoding="utf-8"))
+        raw_threshold_existing = float(
+            existing_thr.get("raw_threshold", existing_thr.get("threshold", 0.5))
+        )
+        cal_thr = float(
+            apply_platt_array([raw_threshold_existing], cal_payload)[0]
+        )
+        cal_payload["raw_threshold"] = round(raw_threshold_existing, 6)
+        cal_payload["calibrated_threshold"] = round(cal_thr, 6)
+        brier_after = platt_stats.get("brier")
+        ece_after = platt_stats.get("ece_10bin")
+        existing_thr.update(
+            {
+                "threshold": round(cal_thr, 6),
+                "raw_threshold": round(raw_threshold_existing, 6),
+                "brier_test": brier_after if brier_after is not None else existing_thr.get("brier_test"),
+                "calibration": cal_payload,
+                "calibration_note": (
+                    f"Đã hiệu chỉnh xác suất bằng Platt Scaling trên tập val "
+                    f"(ECE 10-bin = {ece_after:.4f}, Brier = {brier_after:.4f}; "
+                    f"ngưỡng F1 gốc {raw_threshold_existing:.2f} → {cal_thr:.3f})."
+                    if ece_after is not None and brier_after is not None
+                    else "Đã hiệu chỉnh xác suất bằng Platt Scaling trên tập val."
+                ),
+            }
+        )
+        threshold_path.write_text(
+            json.dumps(existing_thr, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        updated_files.append(str(threshold_path))
+
+    pt_candidates = [models_dir / "best.pt", *list(extra_pt_paths)]
+    seen_pt: set[Path] = set()
+    for pt_path in pt_candidates:
+        resolved = pt_path.resolve()
+        if resolved in seen_pt or not pt_path.is_file():
+            continue
+        seen_pt.add(resolved)
+        ckpt = load_pt_checkpoint(pt_path)
+        if ckpt.get("format_version") != CHECKPOINT_FORMAT_VERSION:
+            continue
+        thr_block = dict(ckpt.get("threshold") or {})
+        raw_t_pt = float(thr_block.get("raw_threshold", thr_block.get("threshold", raw_threshold_existing)))
+        cal_t_pt = float(apply_platt_array([raw_t_pt], cal_payload)[0])
+        brier_after = platt_stats.get("brier")
+        ece_after = platt_stats.get("ece_10bin")
+        thr_block.update(
+            {
+                "threshold": round(cal_t_pt, 6),
+                "raw_threshold": round(raw_t_pt, 6),
+                "brier_test": brier_after if brier_after is not None else thr_block.get("brier_test"),
+                "calibration": {
+                    **cal_payload,
+                    "raw_threshold": round(raw_t_pt, 6),
+                    "calibrated_threshold": round(cal_t_pt, 6),
+                },
+                "calibration_note": (
+                    f"Đã hiệu chỉnh xác suất bằng Platt Scaling trên tập val "
+                    f"(ECE 10-bin = {ece_after:.4f}, Brier = {brier_after:.4f}; "
+                    f"ngưỡng F1 gốc {raw_t_pt:.2f} → {cal_t_pt:.3f})."
+                    if ece_after is not None and brier_after is not None
+                    else "Đã hiệu chỉnh xác suất bằng Platt Scaling trên tập val."
+                ),
+            }
+        )
+        ckpt["threshold"] = thr_block
+        save_pt_checkpoint(ckpt, pt_path)
+        updated_files.append(str(pt_path))
+
+    return {
+        "applied": bool(updated_files),
+        "updated_files": updated_files,
+        "calibration": cal_payload,
     }
 
 
@@ -1066,6 +1189,7 @@ def run_all_week7_experiments(
     write_mongo: bool = False,
     mongo_uri: str | None = None,
     mongo_db: str | None = None,
+    apply_platt_to_serving: bool = False,
     seed: int = 42,
 ) -> dict[str, Any]:
     """Execute E3, E4, E6, E7 end-to-end and persist JSON + optional MongoDB document."""
@@ -1117,6 +1241,11 @@ def run_all_week7_experiments(
         seed=seed,
     )
 
+    if apply_platt_to_serving:
+        serving_update = apply_platt_to_serving_bundle(e7, models_dir=models_dir)
+    else:
+        serving_update = {"applied": False}
+
     payload = {
         "_id": "week7_ml_experiments",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -1126,6 +1255,7 @@ def run_all_week7_experiments(
         "e4_leakage_demo": e4,
         "e6_m1_and_literature": e6,
         "e7_threshold_calibration": e7,
+        "serving_calibration_update": serving_update,
     }
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1162,6 +1292,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Write structured output to MongoDB collection `week7_experiments`.",
     )
+    parser.add_argument(
+        "--apply-platt-to-serving",
+        action="store_true",
+        help="Persist val-fitted Platt calibration onto active serving `threshold.json` and `best.pt`.",
+    )
     return parser.parse_args(argv)
 
 
@@ -1176,6 +1311,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         write_mongo=args.write_mongo,
         mongo_uri=args.mongo_uri,
         mongo_db=args.database,
+        apply_platt_to_serving=args.apply_platt_to_serving,
         seed=args.seed,
     )
     summary = {

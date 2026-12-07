@@ -321,6 +321,7 @@ class PredictResponse(BaseModel):
     model_id: str | None = None
     model_family: str | None = None
     risk_score: float | None = None
+    raw_risk_score: float | None = None
     alert: bool | None = None
     threshold: float | None = None
     brier_score: float | None = None

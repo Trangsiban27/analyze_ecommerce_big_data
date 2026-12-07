@@ -309,6 +309,7 @@ export interface PredictResponse {
   model_id?: string | null;
   model_family?: string | null;
   risk_score: number | null;
+  raw_risk_score?: number | null;
   alert: boolean | null;
   threshold: number | null;
   brier_score?: number | null;

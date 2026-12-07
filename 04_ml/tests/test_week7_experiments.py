@@ -185,3 +185,56 @@ def test_e3_e4_e6_e7_week7_pipeline(tmp_path: Path) -> None:
     assert set(methods) == {"raw", "platt", "isotonic"}
     assert methods["platt"]["ece_10bin"] <= methods["raw"]["ece_10bin"] + 0.05
     assert 0.0 <= compute_ece([0, 1, 0, 1], [0.1, 0.9, 0.2, 0.8]) <= 1.0
+
+    # Platt calibration params exported & compatible with runtime ServingBundle + /predict
+    platt_params = e7["calibration"]["platt_params"]
+    assert platt_params is not None and platt_params["method"] == "platt" and platt_params["coef"] > 0
+
+    from features.calibration import apply_platt_scalar
+    from run_week7_experiments import apply_platt_to_serving_bundle
+    from train_serving import train_and_export_serving_bundle
+
+    models_dir = tmp_path / "models_cal"
+    export_res = train_and_export_serving_bundle(
+        model_type="xgb",
+        scenario="A",
+        target="M0",
+        variant="clean",
+        seed=42,
+        xgb_estimators=20,
+        xgb_early_stopping=5,
+        models_dir=models_dir,
+        feature_df_override=feat_df,
+        splits_df_override=splits_df,
+    )
+    thr_json = json.loads((Path(export_res["bundle_dir"]) / "threshold.json").read_text(encoding="utf-8"))
+    assert "calibration" in thr_json and thr_json["calibration"]["method"] == "platt"
+
+    # Also test attaching E7 Platt params onto an uncalibrated bundle + Predictor
+    sys.path.insert(0, str(PROJECT_DIR / "api"))
+    from app.ml.predictor import load_serving_bundle, predict_record_with_shap
+
+    bundle = load_serving_bundle(models_dir)
+    assert bundle is not None and bundle.calibration is not None
+    pred = predict_record_with_shap(
+        bundle,
+        {
+            "item_count": 2,
+            "seller_count": 1,
+            "total_price": 120.0,
+            "total_freight": 20.0,
+            "max_distance_km": 400.0,
+            "est_days": 12.0,
+            "same_state_flag": 0,
+            "customer_state": "RJ",
+            "seller_state": "SP",
+            "category": "bed_bath_table",
+            "main_payment_method": "credit_card",
+            "max_installments": 2,
+        },
+    )
+    assert pred["raw_risk_score"] is not None
+    assert abs(pred["risk_score"] - apply_platt_scalar(pred["raw_risk_score"], bundle.calibration)) < 1e-5
+
+    apply_res = apply_platt_to_serving_bundle(e7, models_dir=models_dir, extra_pt_paths=())
+    assert apply_res["applied"] is True

@@ -165,7 +165,7 @@ export function AnalyticsRoadmapPage() {
       <div>
         <h1 className="text-2xl font-bold m-0">Phân tích R, Thực nghiệm ML, XAI & MapReduce</h1>
         <p className="text-sm text-[var(--text-muted)] m-0 mt-1">
-          Tổng hợp đầy đủ thống kê R (E8 & DeLong), benchmark mô hình ML (E1/E2/E5), SHAP toàn cục Spark `mapInPandas` (E11), MapReduce 4 phương án (J1–J4, E12) và dự đoán thử What-if.
+          Tổng hợp đầy đủ thống kê R (E8 &amp; DeLong), thực nghiệm ML E1–E7 (bao gồm Ablation, rò rỉ dữ liệu, nhãn M1, hiệu chỉnh Platt/Isotonic), SHAP toàn cục Spark `mapInPandas` (E11), MapReduce J1–J4 (E12), benchmark hệ thống E10/E13 và dự đoán thử What-if.
         </p>
       </div>
 
@@ -701,6 +701,7 @@ export function AnalyticsRoadmapPage() {
                 {predictMutation.data && predictMutation.data.model_loaded && (
                   <ShapExplanationPanel
                     riskScore={predictMutation.data.risk_score}
+                    rawRiskScore={predictMutation.data.raw_risk_score}
                     threshold={predictMutation.data.threshold}
                     alert={predictMutation.data.alert}
                     modelId={predictMutation.data.model_id}

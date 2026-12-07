@@ -460,6 +460,8 @@ def test_predict_explain_and_experiments_with_synthetic_bundle(tmp_path: Path) -
     pred_body = pred.json()
     assert pred_body["model_loaded"] is True
     assert 0.0 <= pred_body["risk_score"] <= 1.0
+    assert pred_body["raw_risk_score"] is not None and 0.0 <= pred_body["raw_risk_score"] <= 1.0
+    assert "Platt Scaling" in (pred_body["calibration_note"] or "")
     assert len(pred_body["shap_contributions"]) > 0
 
     exp_resp = client.get("/experiments")

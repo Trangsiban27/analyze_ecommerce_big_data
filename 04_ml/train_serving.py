@@ -46,6 +46,7 @@ from common import (  # noqa: E402
     load_joined_dataset,
 )
 from evaluate import compute_metrics, select_best_threshold  # noqa: E402
+from features.calibration import apply_platt_array, fit_platt_calibration  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
 
 
@@ -240,9 +241,19 @@ def train_and_export_serving_bundle(
         y_prob_val = estimator.predict_proba(X_val)[:, 1]
         y_prob_test = estimator.predict_proba(X_test)[:, 1]
         val_sel = select_best_threshold(y_val, y_prob_val, metric="f1_low")
-        threshold = float(val_sel["threshold"])
-        val_metrics = compute_metrics(y_val, y_prob_val, threshold=threshold)
-        test_metrics = compute_metrics(y_test, y_prob_test, threshold=threshold)
+        raw_threshold = float(val_sel["threshold"])
+        platt_cal = fit_platt_calibration(y_val, y_prob_val, raw_threshold=raw_threshold)
+        if platt_cal is not None:
+            eval_prob_val = apply_platt_array(y_prob_val, platt_cal)
+            eval_prob_test = apply_platt_array(y_prob_test, platt_cal)
+            threshold = float(platt_cal["calibrated_threshold"])
+        else:
+            eval_prob_val = np.clip(y_prob_val, 0.0, 1.0)
+            eval_prob_test = np.clip(y_prob_test, 0.0, 1.0)
+            threshold = raw_threshold
+
+        val_metrics = compute_metrics(y_val, eval_prob_val, threshold=threshold)
+        test_metrics = compute_metrics(y_test, eval_prob_test, threshold=threshold)
 
         entry = {
             "kind": kind,
@@ -251,9 +262,12 @@ def train_and_export_serving_bundle(
             "hparams": hparams,
             "train_seconds": elapsed,
             "threshold": threshold,
+            "raw_threshold": raw_threshold,
+            "calibration": platt_cal,
             "val_metrics": val_metrics,
             "test_metrics": test_metrics,
             "y_prob_test": y_prob_test,
+            "y_prob_test_calibrated": eval_prob_test,
         }
         all_summaries.append(
             {
@@ -296,16 +310,21 @@ def train_and_export_serving_bundle(
         json.dumps(artifacts, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
 
-    threshold_payload = {
+    threshold_payload: dict[str, Any] = {
         "threshold": round(best_entry["threshold"], 6),
+        "raw_threshold": round(best_entry["raw_threshold"], 6),
         "metric": "f1_low",
         "val_score": round(float(best_entry["val_metrics"]["f1_low"]), 6),
         "brier_test": round(float(best_entry["test_metrics"]["brier"]), 6),
         "calibration_note": (
-            "Tree model outputs uncalibrated risk scores in [0, 1]; interpret alongside Brier score and threshold."
+            f"Đã hiệu chỉnh xác suất bằng Platt Scaling trên tập val (Brier test = {float(best_entry['test_metrics']['brier']):.4f})."
+            if best_entry.get("calibration") is not None
+            else "Tree model outputs uncalibrated risk scores in [0, 1]; interpret alongside Brier score and threshold."
         ),
         "data_version": str(data_version),
     }
+    if best_entry.get("calibration") is not None:
+        threshold_payload["calibration"] = best_entry["calibration"]
     (bundle_dir / "threshold.json").write_text(
         json.dumps(threshold_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
@@ -326,7 +345,7 @@ def train_and_export_serving_bundle(
         "val_metrics": {k: round(float(v), 6) for k, v in best_entry["val_metrics"].items()},
         "test_metrics": {k: round(float(v), 6) for k, v in best_entry["test_metrics"].items()},
         "pr_curve": compute_pr_curve_points(y_test, best_entry["y_prob_test"]),
-        "calibration_bins": compute_calibration_bins(y_test, best_entry["y_prob_test"]),
+        "calibration_bins": compute_calibration_bins(y_test, best_entry["y_prob_test_calibrated"]),
         "shap_check": shap_check,
         "candidates_evaluated": all_summaries,
         "created_at": datetime.now(timezone.utc).isoformat(),
