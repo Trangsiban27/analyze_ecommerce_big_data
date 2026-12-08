@@ -4,6 +4,7 @@ import { RotateCcw, ShoppingBag, Truck, Wallet, Star, MapPin } from 'lucide-reac
 import { useEffect, useMemo, useState } from 'react'
 import { apiClient } from '../api/client'
 import { EChartBox } from '../components/EChartBox'
+import { PredictionDemoWorkbench } from '../components/PredictionDemoWorkbench'
 import { CacheStatusPill } from '../components/StatusBadges'
 import { formatBRL, formatNumber, formatPct } from '../lib/format'
 import type { TimeseriesPoint } from '../types/api'
@@ -252,13 +253,22 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold m-0">Dashboard tổng quan Olist</h1>
+          <h1 className="text-2xl font-bold m-0">Dashboard tổng quan &amp; Demo Dự đoán Rủi ro</h1>
           <p className="text-sm text-[var(--text-muted)] m-0 mt-1">
-            Phiên bản React chuyển đổi từ Streamlit — tính trễ hạn chuẩn theo ngày lịch UTC
+            Thử trực tiếp mô hình XGBoost hiệu chỉnh Platt ở đầu trang, kèm theo toàn bộ bộ lọc và KPI tổng quan từ MongoDB &amp; Spark SQL
             {kpis ? ` · nguồn ${kpis.feature_collection}` : ''}
           </p>
         </div>
         <CacheStatusPill cached={kpis?.cached} />
+      </div>
+
+      <PredictionDemoWorkbench showAnalyticsLink />
+
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-2">
+        <h2 className="text-lg font-semibold m-0">Thống kê &amp; Xu hướng hệ thống Olist</h2>
+        <span className="text-xs text-[var(--text-muted)]">
+          Bộ lọc áp dụng cho 5 thẻ KPI và biểu đồ tổng quan bên dưới
+        </span>
       </div>
 
       <search>

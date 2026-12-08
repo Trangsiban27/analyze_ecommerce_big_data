@@ -1,27 +1,23 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import type { EChartsOption } from 'echarts'
-import { CheckCircle2, Clock, Sparkles } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { CheckCircle2, Clock } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { apiClient } from '../api/client'
 import { EChartBox } from '../components/EChartBox'
 import { MapReduceTab } from '../components/MapReduceTab'
-import { ShapExplanationPanel } from '../components/ShapExplanationPanel'
+import { PredictionDemoWorkbench } from '../components/PredictionDemoWorkbench'
 import { SystemBenchmarksTab } from '../components/SystemBenchmarksTab'
 import { Week7ExperimentsTab } from '../components/Week7ExperimentsTab'
 import { XaiGlobalTab } from '../components/XaiGlobalTab'
-import type { PredictRequest } from '../types/api'
 
-const PAYMENT_OPTIONS = ['credit_card', 'boleto', 'voucher', 'debit_card'] as const
-
-type AnalyticsTabId = 'ml_r' | 'week7' | 'xai' | 'mapreduce' | 'benchmarks' | 'whatif'
+type AnalyticsTabId = 'ml_r' | 'week7' | 'xai' | 'mapreduce' | 'benchmarks'
 
 const ANALYTICS_TABS: Array<{ id: AnalyticsTabId; label: string }> = [
-  { id: 'ml_r', label: 'Thực nghiệm ML & R (E1–E8)' },
-  { id: 'week7', label: 'Thí nghiệm Tuần 7 (E3, E4, E6, E7)' },
-  { id: 'xai', label: 'XAI Toàn cục & Kiểm chứng (E11)' },
-  { id: 'mapreduce', label: 'MapReduce J1–J4 & Hiệu năng (E12)' },
-  { id: 'benchmarks', label: 'Hiệu năng Hệ thống (E10, E13)' },
-  { id: 'whatif', label: 'Dự đoán thử (What-if)' },
+  { id: 'ml_r', label: 'ML & R (E1–E8)' },
+  { id: 'week7', label: 'Tuần 7 (E3–E7)' },
+  { id: 'xai', label: 'XAI SHAP (E11)' },
+  { id: 'mapreduce', label: 'MapReduce (E12)' },
+  { id: 'benchmarks', label: 'Hệ thống (E10, E13)' },
 ]
 
 export function AnalyticsRoadmapPage() {
@@ -31,21 +27,6 @@ export function AnalyticsRoadmapPage() {
   const rCompCapId = useId()
   const rDelongCapId = useId()
   const rOrCapId = useId()
-
-  const [form, setForm] = useState<PredictRequest>({
-    item_count: 1,
-    seller_count: 1,
-    total_price: 120,
-    total_freight: 18,
-    max_distance_km: 435,
-    est_days: 12,
-    same_state_flag: 0,
-    customer_state: 'RJ',
-    seller_state: 'SP',
-    category: 'bed_bath_table',
-    main_payment_method: 'credit_card',
-    max_installments: 2,
-  })
 
   useEffect(() => {
     document.title = 'Mô hình ML, R & XAI | Olist Analytics'
@@ -59,27 +40,6 @@ export function AnalyticsRoadmapPage() {
   const mrQuery = useQuery({ queryKey: ['mr-results'], queryFn: apiClient.mapreduceResults })
   const pipeBenchQuery = useQuery({ queryKey: ['bench-pipeline'], queryFn: apiClient.pipelineBenchmarks })
   const apiBenchQuery = useQuery({ queryKey: ['bench-api-cache'], queryFn: apiClient.apiCacheBenchmarks })
-
-  const predictMutation = useMutation({
-    mutationFn: apiClient.predict,
-  })
-
-  const updateStates = (nextCustomer: string, nextSeller: string) => {
-    const c = nextCustomer.toUpperCase()
-    const s = nextSeller.toUpperCase()
-    const derivedSame = c.length === 2 && s.length === 2 ? (c === s ? 1 : 0) : 0
-    setForm((f) => ({
-      ...f,
-      customer_state: c,
-      seller_state: s,
-      same_state_flag: derivedSame,
-    }))
-  }
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    predictMutation.mutate(form)
-  }
 
   const handleTabSelect = (id: AnalyticsTabId, index: number) => {
     setActiveTab(id)
@@ -163,11 +123,13 @@ export function AnalyticsRoadmapPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold m-0">Phân tích R, Thực nghiệm ML, XAI & MapReduce</h1>
+        <h1 className="text-2xl font-bold m-0">Phân tích R, Thực nghiệm ML, XAI &amp; Demo Trực tiếp</h1>
         <p className="text-sm text-[var(--text-muted)] m-0 mt-1">
-          Tổng hợp đầy đủ thống kê R (E8 &amp; DeLong), thực nghiệm ML E1–E7 (bao gồm Ablation, rò rỉ dữ liệu, nhãn M1, hiệu chỉnh Platt/Isotonic), SHAP toàn cục Spark `mapInPandas` (E11), MapReduce J1–J4 (E12), benchmark hệ thống E10/E13 và dự đoán thử What-if.
+          Tổng hợp đầy đủ thống kê R (E8 &amp; DeLong), thực nghiệm ML E1–E7 (bao gồm Ablation, rò rỉ dữ liệu, nhãn M1, hiệu chỉnh Platt/Isotonic), SHAP toàn cục Spark `mapInPandas` (E11), MapReduce J1–J4 (E12), benchmark hệ thống E10/E13 và dự đoán trực tiếp ở đầu trang.
         </p>
       </div>
+
+      <PredictionDemoWorkbench showShapTableDefault />
 
       <section aria-label="Trạng thái các phân hệ phân tích" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {modules.map((mod) => (
@@ -451,271 +413,6 @@ export function AnalyticsRoadmapPage() {
               pipelineData={pipeBenchQuery.data}
               apiCacheData={apiBenchQuery.data}
             />
-          )}
-        </div>
-
-        <div
-          role="tabpanel"
-          aria-labelledby="analytics-tab-whatif"
-          hidden={activeTab !== 'whatif'}
-          tabIndex={activeTab === 'whatif' ? 0 : undefined}
-        >
-          {activeTab === 'whatif' && (
-            <section className="surface-card p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
-                  <h2 id="whatif-form-heading" className="text-base font-semibold m-0">
-                    Dự đoán thử nguy cơ đánh giá thấp (What-if — Kịch bản A trước khi giao)
-                  </h2>
-                </div>
-                <span className="text-xs text-[var(--text-muted)]">
-                  {form.same_state_flag === 1 ? 'Giao nội bang (cùng bang)' : 'Giao liên bang (khác bang)'}
-                </span>
-              </div>
-
-              <form
-                aria-labelledby="whatif-form-heading"
-                onSubmit={handleSubmit}
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
-              >
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-distance" className="text-xs font-medium text-[var(--text-muted)]">
-                    Khoảng cách tối đa (km)
-                  </label>
-                  <input
-                    id="wf-distance"
-                    name="max_distance_km"
-                    type="number"
-                    min={0}
-                    max={6000}
-                    step="any"
-                    required
-                    value={form.max_distance_km}
-                    onChange={(e) => setForm((f) => ({ ...f, max_distance_km: Number(e.target.value) }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-est" className="text-xs font-medium text-[var(--text-muted)]">
-                    Số ngày giao dự kiến
-                  </label>
-                  <input
-                    id="wf-est"
-                    name="est_days"
-                    type="number"
-                    min={1}
-                    max={120}
-                    step="any"
-                    required
-                    value={form.est_days}
-                    onChange={(e) => setForm((f) => ({ ...f, est_days: Number(e.target.value) }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-items" className="text-xs font-medium text-[var(--text-muted)]">
-                    Số mặt hàng
-                  </label>
-                  <input
-                    id="wf-items"
-                    name="item_count"
-                    type="number"
-                    min={1}
-                    max={50}
-                    required
-                    value={form.item_count}
-                    onChange={(e) => setForm((f) => ({ ...f, item_count: Number(e.target.value) }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-sellers" className="text-xs font-medium text-[var(--text-muted)]">
-                    Số người bán
-                  </label>
-                  <input
-                    id="wf-sellers"
-                    name="seller_count"
-                    type="number"
-                    min={1}
-                    max={20}
-                    required
-                    value={form.seller_count}
-                    onChange={(e) => setForm((f) => ({ ...f, seller_count: Number(e.target.value) }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-price" className="text-xs font-medium text-[var(--text-muted)]">
-                    Tổng tiền hàng (BRL)
-                  </label>
-                  <input
-                    id="wf-price"
-                    name="total_price"
-                    type="number"
-                    min={0}
-                    step="any"
-                    required
-                    value={form.total_price}
-                    onChange={(e) => setForm((f) => ({ ...f, total_price: Number(e.target.value) }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-freight" className="text-xs font-medium text-[var(--text-muted)]">
-                    Phí vận chuyển (BRL)
-                  </label>
-                  <input
-                    id="wf-freight"
-                    name="total_freight"
-                    type="number"
-                    min={0}
-                    step="any"
-                    required
-                    value={form.total_freight}
-                    onChange={(e) => setForm((f) => ({ ...f, total_freight: Number(e.target.value) }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-cstate" className="text-xs font-medium text-[var(--text-muted)]">
-                    Bang người mua (2 ký tự)
-                  </label>
-                  <input
-                    id="wf-cstate"
-                    name="customer_state"
-                    type="text"
-                    minLength={2}
-                    maxLength={2}
-                    required
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={form.customer_state}
-                    onChange={(e) => updateStates(e.target.value, form.seller_state)}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px] uppercase"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-sstate" className="text-xs font-medium text-[var(--text-muted)]">
-                    Bang người bán (2 ký tự)
-                  </label>
-                  <input
-                    id="wf-sstate"
-                    name="seller_state"
-                    type="text"
-                    minLength={2}
-                    maxLength={2}
-                    required
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={form.seller_state}
-                    onChange={(e) => updateStates(form.customer_state, e.target.value)}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px] uppercase"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-cat" className="text-xs font-medium text-[var(--text-muted)]">
-                    Danh mục sản phẩm chính
-                  </label>
-                  <input
-                    id="wf-cat"
-                    name="category"
-                    type="text"
-                    required
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={form.category}
-                    onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-payment" className="text-xs font-medium text-[var(--text-muted)]">
-                    Phương thức thanh toán
-                  </label>
-                  <select
-                    id="wf-payment"
-                    name="main_payment_method"
-                    value={form.main_payment_method}
-                    onChange={(e) => setForm((f) => ({ ...f, main_payment_method: e.target.value }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  >
-                    {PAYMENT_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="wf-installments" className="text-xs font-medium text-[var(--text-muted)]">
-                    Số kỳ trả góp tối đa
-                  </label>
-                  <input
-                    id="wf-installments"
-                    name="max_installments"
-                    type="number"
-                    min={1}
-                    max={24}
-                    required
-                    value={form.max_installments}
-                    onChange={(e) => setForm((f) => ({ ...f, max_installments: Number(e.target.value) }))}
-                    className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[44px]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={predictMutation.isPending}
-                  className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-text)] min-h-[44px] cursor-pointer border-0"
-                >
-                  {predictMutation.isPending ? 'Đang tính…' : 'Tính điểm rủi ro'}
-                </button>
-              </form>
-
-              <div aria-live="polite" className="space-y-3">
-                {predictMutation.isError && (
-                  <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300">
-                    {predictMutation.error instanceof Error
-                      ? predictMutation.error.message
-                      : 'Lỗi gọi /predict'}
-                  </div>
-                )}
-
-                {predictMutation.data && !predictMutation.data.model_loaded && (
-                  <div role="status" className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] p-3 text-xs">
-                    {predictMutation.data.message}
-                  </div>
-                )}
-
-                {predictMutation.data && predictMutation.data.model_loaded && (
-                  <ShapExplanationPanel
-                    riskScore={predictMutation.data.risk_score}
-                    rawRiskScore={predictMutation.data.raw_risk_score}
-                    threshold={predictMutation.data.threshold}
-                    alert={predictMutation.data.alert}
-                    modelId={predictMutation.data.model_id}
-                    modelFamily={predictMutation.data.model_family}
-                    brierScore={predictMutation.data.brier_score}
-                    calibrationNote={predictMutation.data.calibration_note}
-                    baseValue={predictMutation.data.base_value}
-                    shapSpace={predictMutation.data.shap_space}
-                    contributions={predictMutation.data.shap_contributions ?? []}
-                    title="Giải thích SHAP cho đơn nhập thử (What-if)"
-                  />
-                )}
-              </div>
-            </section>
           )}
         </div>
       </div>
