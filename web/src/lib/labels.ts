@@ -43,3 +43,32 @@ export function formatOrderStatus(status: string | null | undefined): string {
   if (!status) return '—'
   return ORDER_STATUS_LABELS[status] ?? status
 }
+
+export function formatModelLabel(
+  modelName: unknown,
+  modelFamily?: unknown,
+): string {
+  const key = String(modelName ?? '').trim().toLowerCase()
+  const fam = String(modelFamily ?? '').trim().toLowerCase()
+
+  switch (key) {
+    case 'b0':
+      return 'B0 · Baseline tỷ lệ'
+    case 'b1':
+      return 'B1 · Logistic Regression'
+    case 'b2':
+      return 'B2 · Linear SVM (Platt)'
+    case 'b3':
+      return fam === 'hist_gradient_boosting'
+        ? 'B3 · HistGradientBoosting'
+        : 'B3 · Spark GBT'
+    case 'rf':
+      return 'RF · Random Forest'
+    case 'xgb':
+      return 'XGB · XGBoost'
+    case 'mlp':
+      return 'MLP · Mạng nơ-ron'
+    default:
+      return key ? key.toUpperCase() : '—'
+  }
+}

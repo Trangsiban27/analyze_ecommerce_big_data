@@ -28,7 +28,8 @@ export default function App() {
             <Route path="/orders/:orderId" element={<OrderDetailPage />} />
             <Route path="/spark-sql" element={<SparkSqlPage />} />
             <Route path="/quality" element={<QualityPage />} />
-            <Route path="/analytics" element={<AnalyticsRoadmapPage />} />
+            <Route path="/analytics" element={<Navigate to="/analytics/ml-r" replace />} />
+            <Route path="/analytics/:section" element={<AnalyticsRoadmapPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AppShell>

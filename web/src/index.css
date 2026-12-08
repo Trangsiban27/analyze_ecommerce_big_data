@@ -184,6 +184,12 @@ h3 {
   font-weight: 600;
 }
 
+.nav-sublink-item[aria-current="page"] {
+  background-color: var(--bg-subtle);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
@@ -229,7 +235,7 @@ h3 {
 
 .data-table.data-table-compact th,
 .data-table.data-table-compact td {
-  padding: 0.45rem 0.55rem;
+  padding: 0.45rem 0.4rem;
   font-size: 0.78rem;
 }
 

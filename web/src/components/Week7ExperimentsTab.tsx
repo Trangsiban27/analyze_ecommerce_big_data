@@ -1,6 +1,7 @@
 import type { EChartsOption } from 'echarts'
 import { AlertTriangle, CheckCircle2, Gauge, Layers, ShieldAlert } from 'lucide-react'
 import { useId, useMemo } from 'react'
+import { formatModelLabel } from '../lib/labels'
 import type { ArtifactStatusResponse } from '../types/api'
 import { EChartBox } from './EChartBox'
 
@@ -427,7 +428,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
         </h2>
 
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold m-0">Kết quả huấn luyện B0, B1, RF, XGB trên nhãn M1</h3>
+          <h3 className="text-sm font-semibold m-0">Kết quả huấn luyện các mô hình trên nhãn M1</h3>
           <div tabIndex={0} role="region" aria-labelledby={e6M1CapId} className="table-wrapper">
             <table className="data-table">
               <caption id={e6M1CapId} className="visually-hidden">
@@ -435,29 +436,29 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
               </caption>
             <thead>
               <tr>
-                <th scope="col">Run ID</th>
-                <th scope="col">Kịch bản</th>
                 <th scope="col">Mô hình</th>
-                <th scope="col">AP_low</th>
-                <th scope="col">F1_low</th>
-                <th scope="col">Precision</th>
-                <th scope="col">Recall</th>
-                <th scope="col">ROC-AUC</th>
-                <th scope="col">Brier</th>
+                <th scope="col">Kịch bản</th>
+                <th scope="col" className="col-num">AP_low</th>
+                <th scope="col" className="col-num">F1_low</th>
+                <th scope="col" className="col-num">Precision</th>
+                <th scope="col" className="col-num">Recall</th>
+                <th scope="col" className="col-num">ROC-AUC</th>
+                <th scope="col" className="col-num">Brier</th>
               </tr>
             </thead>
             <tbody>
               {e6M1Runs.map((r) => (
                 <tr key={String(r.run_id)}>
-                  <th scope="row" className="font-mono text-xs">{String(r.run_id)}</th>
+                  <th scope="row" className="font-semibold text-xs" title={String(r.run_id)}>
+                    {formatModelLabel(r.model_name, r.model_family)}
+                  </th>
                   <td>{String(r.scenario)}</td>
-                  <td className="font-semibold text-xs">{String(r.model_name).toUpperCase()}</td>
-                  <td className="tabular-nums font-semibold">{Number(r.ap_low ?? 0).toFixed(4)}</td>
-                  <td className="tabular-nums">{Number(r.f1_low ?? 0).toFixed(4)}</td>
-                  <td className="tabular-nums">{Number(r.precision_low ?? 0).toFixed(4)}</td>
-                  <td className="tabular-nums">{Number(r.recall_low ?? 0).toFixed(4)}</td>
-                  <td className="tabular-nums">{Number(r.roc_auc ?? 0).toFixed(4)}</td>
-                  <td className="tabular-nums">{Number(r.brier ?? 0).toFixed(4)}</td>
+                  <td className="tabular-nums font-semibold col-num">{Number(r.ap_low ?? 0).toFixed(4)}</td>
+                  <td className="tabular-nums col-num">{Number(r.f1_low ?? 0).toFixed(4)}</td>
+                  <td className="tabular-nums col-num">{Number(r.precision_low ?? 0).toFixed(4)}</td>
+                  <td className="tabular-nums col-num">{Number(r.recall_low ?? 0).toFixed(4)}</td>
+                  <td className="tabular-nums col-num">{Number(r.roc_auc ?? 0).toFixed(4)}</td>
+                  <td className="tabular-nums col-num">{Number(r.brier ?? 0).toFixed(4)}</td>
                 </tr>
               ))}
             </tbody>

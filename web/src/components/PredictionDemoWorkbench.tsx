@@ -228,7 +228,7 @@ export function PredictionDemoWorkbench({
             </span>
             {showAnalyticsLink && (
               <Link
-                to="/analytics"
+                to="/analytics/ml-r"
                 className="text-xs font-medium text-[var(--accent)] hover:underline"
               >
                 Chi tiết mô hình →

@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3,
   BrainCircuit,
+  ChevronDown,
+  ChevronRight,
   Database,
   LayoutDashboard,
   Menu,
@@ -11,7 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { apiClient } from '../api/client'
 
 type ThemeChoice = 'light' | 'dark'
@@ -21,7 +23,15 @@ const NAV_ITEMS = [
   { to: '/orders', label: 'Khám phá đơn hàng', icon: PackageSearch, end: false },
   { to: '/spark-sql', label: 'Spark SQL & Tuyến giao', icon: BarChart3, end: false },
   { to: '/quality', label: 'Chất lượng & MongoDB', icon: Database, end: false },
-  { to: '/analytics', label: 'Mô hình ML, R & XAI', icon: BrainCircuit, end: false },
+] as const
+
+const ANALYTICS_SUB_ITEMS = [
+  { to: '/analytics/ml-r', label: 'So sánh ML & R' },
+  { to: '/analytics/validation', label: 'Kiểm chứng & Hiệu chỉnh' },
+  { to: '/analytics/xai', label: 'Giải thích SHAP toàn cục' },
+  { to: '/analytics/mapreduce', label: 'Phân tích MapReduce' },
+  { to: '/analytics/benchmarks', label: 'Hiệu năng hệ thống' },
+  { to: '/analytics/demo', label: 'Demo dự đoán rủi ro' },
 ] as const
 
 function applyThemeChoice(choice: ThemeChoice) {
@@ -34,7 +44,17 @@ function applyThemeChoice(choice: ThemeChoice) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const isAnalyticsRoute = pathname.startsWith('/analytics')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [analyticsMenuOpen, setAnalyticsMenuOpen] = useState(true)
+  const [prevAnalyticsRoute, setPrevAnalyticsRoute] = useState(isAnalyticsRoute)
+  if (isAnalyticsRoute !== prevAnalyticsRoute) {
+    setPrevAnalyticsRoute(isAnalyticsRoute)
+    if (isAnalyticsRoute) {
+      setAnalyticsMenuOpen(true)
+    }
+  }
   const [theme, setTheme] = useState<ThemeChoice>(() => {
     const saved = localStorage.getItem('olist-theme')
     return saved === 'dark' ? 'dark' : 'light'
@@ -183,6 +203,50 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </NavLink>
                 </li>
               ))}
+
+              <li>
+                <button
+                  type="button"
+                  aria-expanded={analyticsMenuOpen}
+                  aria-controls="analytics-submenu"
+                  onClick={() => setAnalyticsMenuOpen((v) => !v)}
+                  className={`nav-link-item w-full flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-sm border-0 bg-transparent cursor-pointer text-left hover:bg-[var(--bg-subtle)] ${
+                    isAnalyticsRoute
+                      ? 'text-[var(--accent)] font-semibold'
+                      : 'text-[var(--text-primary)] font-normal'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <BrainCircuit className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Mô hình ML, R &amp; XAI</span>
+                  </span>
+                  {analyticsMenuOpen ? (
+                    <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                  )}
+                </button>
+
+                {analyticsMenuOpen && (
+                  <ul
+                    id="analytics-submenu"
+                    className="m-0 mt-1 ms-4 border-s border-[var(--border-color)] ps-2 py-0 pe-0 list-none space-y-0.5"
+                  >
+                    {ANALYTICS_SUB_ITEMS.map((sub) => (
+                      <li key={sub.to}>
+                        <NavLink
+                          to={sub.to}
+                          end
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="nav-sublink-item block rounded-md px-2.5 py-2 text-[13px] leading-snug no-underline text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                        >
+                          {sub.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
             </ul>
 
             <div className="mt-4 border-t border-[var(--border-color)] pt-3 px-2 text-xs text-[var(--text-muted)]">
