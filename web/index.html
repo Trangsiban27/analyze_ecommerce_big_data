@@ -1,9 +1,20 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var saved = localStorage.getItem("olist-theme");
+        var mode = saved === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", mode);
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute("content", mode);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    </script>
     <title>Olist Analytics — Phân tích dữ liệu TMĐT</title>
   </head>
   <body>

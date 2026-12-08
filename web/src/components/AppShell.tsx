@@ -16,7 +16,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { apiClient } from '../api/client'
 
-type ThemeChoice = 'system' | 'light' | 'dark'
+type ThemeChoice = 'light' | 'dark'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Tổng quan', icon: LayoutDashboard, end: true },
@@ -28,10 +28,10 @@ const NAV_ITEMS = [
 
 function applyThemeChoice(choice: ThemeChoice) {
   const root = document.documentElement
-  if (choice === 'system') {
-    root.removeAttribute('data-theme')
-  } else {
-    root.setAttribute('data-theme', choice)
+  root.setAttribute('data-theme', choice)
+  const meta = document.querySelector('meta[name="color-scheme"]')
+  if (meta) {
+    meta.setAttribute('content', choice)
   }
 }
 
@@ -39,13 +39,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeChoice>(() => {
     const saved = localStorage.getItem('olist-theme')
-    return saved === 'light' || saved === 'dark' ? saved : 'system'
+    return saved === 'dark' ? 'dark' : 'light'
   })
 
   useEffect(() => {
     applyThemeChoice(theme)
     localStorage.setItem('olist-theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'olist-theme') {
+        setTheme(e.newValue === 'dark' ? 'dark' : 'light')
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const healthQuery = useQuery({
     queryKey: ['health'],
@@ -60,11 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
   }
 
-  const effectiveDark =
-    theme === 'dark' ||
-    (theme === 'system' &&
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const effectiveDark = theme === 'dark'
 
   return (
     <div className="min-h-dvh flex flex-col">

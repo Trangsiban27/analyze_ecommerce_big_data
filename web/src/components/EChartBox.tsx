@@ -3,10 +3,7 @@ import type { EChartsOption } from 'echarts'
 import { useEffect, useRef, useState } from 'react'
 
 function resolveIsDark(): boolean {
-  const attr = document.documentElement.getAttribute('data-theme')
-  if (attr === 'dark') return true
-  if (attr === 'light') return false
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
+  return document.documentElement.getAttribute('data-theme') === 'dark'
 }
 
 interface EChartBoxProps {
