@@ -1,5 +1,5 @@
 import type { EChartsOption } from 'echarts'
-import { CheckCircle2, Cpu, Gauge, Server, Zap } from 'lucide-react'
+import { Cpu, Gauge, Server, Zap } from 'lucide-react'
 import { useId, useMemo } from 'react'
 import type { ArtifactStatusResponse } from '../types/api'
 import { EChartBox } from './EChartBox'
@@ -10,6 +10,13 @@ interface SystemBenchmarksTabProps {
 }
 
 type JsonRec = Record<string, unknown>
+
+const CACHE_REGIME_LABELS: Record<string, string> = {
+  C0_off: 'C0 No Cache',
+  C1_memory: 'C1 Memory',
+  C2_redis_cold: 'C2 Redis Cold',
+  C2_redis_warm: 'C2 Redis Warm',
+}
 
 export function SystemBenchmarksTab({
   pipelineData,
@@ -84,7 +91,7 @@ export function SystemBenchmarksTab({
       legend: {
         top: 0,
         left: 'center',
-        data: ['P1 Spark (Py)', 'P2 Mongo Push-down', 'P3 pandas RAM'],
+        data: ['P1 Spark DF', 'P2 MongoDB Agg', 'P3 PyMongo + pandas'],
       },
       grid: { left: 62, right: 24, top: 78, bottom: 44 },
       xAxis: {
@@ -96,9 +103,9 @@ export function SystemBenchmarksTab({
       },
       yAxis: { type: 'value', name: 'Đỉnh RAM Python (MB)' },
       series: [
-        seriesFor('P1', 'P1 Spark (Py)', '#0284c7'),
-        seriesFor('P2', 'P2 Mongo Push-down', '#0f766e'),
-        seriesFor('P3', 'P3 pandas RAM', '#e11d48'),
+        seriesFor('P1', 'P1 Spark DF', '#0284c7'),
+        seriesFor('P2', 'P2 MongoDB Agg', '#0f766e'),
+        seriesFor('P3', 'P3 PyMongo + pandas', '#e11d48'),
       ],
     }
   }, [e10Runs])
@@ -119,7 +126,7 @@ export function SystemBenchmarksTab({
       grid: { left: 56, right: 24, top: 76, bottom: 44 },
       xAxis: {
         type: 'category',
-        data: users.map((u) => `${u} users`),
+        data: users.map((u) => String(u)),
         name: 'Người dùng đồng thời',
         nameLocation: 'middle',
         nameGap: 26,
@@ -154,12 +161,12 @@ export function SystemBenchmarksTab({
       grid: { left: 56, right: 24, top: 76, bottom: 44 },
       xAxis: {
         type: 'category',
-        data: users.map((u) => `${u} users`),
+        data: users.map((u) => String(u)),
         name: 'Người dùng đồng thời',
         nameLocation: 'middle',
         nameGap: 26,
       },
-      yAxis: { type: 'value', name: 'p95 Latency (ms)' },
+      yAxis: { type: 'value', name: 'Độ trễ p95 (ms)' },
       series: regimes.map(([id, name, color]) => ({
         name,
         type: 'bar',
@@ -175,8 +182,7 @@ export function SystemBenchmarksTab({
   if (!pipelineData?.available && !apiCacheData?.available) {
     return (
       <div className="surface-card p-5 text-sm text-[var(--text-muted)]">
-        Chưa có kết quả benchmark E10 / E13 (chạy `benchmarks/e10_pipeline_scale.py --write-mongo` và
-        `benchmarks/e13_api_cache_bench.py --write-mongo`).
+        Chưa có dữ liệu benchmark hệ thống (E10, E13).
       </div>
     )
   }
@@ -193,7 +199,7 @@ export function SystemBenchmarksTab({
             {Number(e10Summary.p2_speedup_vs_p3_at_max_scale ?? 0).toFixed(2)}×
           </div>
           <p className="text-xs text-[var(--text-muted)] m-0">
-            {e10Summary.h5_passed ? 'H5 Đạt: P2 nhanh hơn & ít RAM hơn' : 'Đang đánh giá H5'}
+            {e10Summary.h5_passed ? 'Đạt chuẩn: nhanh hơn & ít RAM hơn' : 'Đang đánh giá H5'}
           </p>
         </article>
 
@@ -207,7 +213,7 @@ export function SystemBenchmarksTab({
             {Number(e10Summary.p3_python_ram_max_mb ?? 0).toFixed(1)} MB
           </div>
           <p className="text-xs text-[var(--text-muted)] m-0">
-            Parity nhóm: {e10Summary.parity_all_scales_passed ? 'Khớp 100%' : 'Cần kiểm tra'}
+            P2 dùng ít hơn P3 · {e10Summary.parity_all_scales_passed ? 'Khớp 100% nhóm' : 'Cần kiểm tra'}
           </p>
         </article>
 
@@ -221,13 +227,13 @@ export function SystemBenchmarksTab({
           </div>
           <p className="text-xs text-[var(--text-muted)] m-0 tabular-nums">
             {Number(e13Summary.c2_warm_rps_at_max ?? 0).toFixed(1)} vs{' '}
-            {Number(e13Summary.c0_rps_at_max ?? 0).toFixed(1)} RPS ({String(e13Summary.max_concurrency ?? 100)} users)
+            {Number(e13Summary.c0_rps_at_max ?? 0).toFixed(1)} RPS ({String(e13Summary.max_concurrency ?? 100)} người dùng)
           </p>
         </article>
 
         <article className="surface-card p-4 space-y-1">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>E13 · Giảm p95 Latency</span>
+            <span>E13 · Giảm độ trễ p95</span>
             <Gauge className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
           </div>
           <div className="text-xl font-bold tabular-nums">
@@ -243,17 +249,9 @@ export function SystemBenchmarksTab({
       {/* E10 Pipeline Scale */}
       {e10Runs.length > 0 && (
         <section aria-label="E10 Hiệu năng mở rộng Pipeline P1 vs P2 vs P3" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold m-0">
-              E10 (H5) · So sánh Pipeline P1 (Spark DF) vs P2 (MongoDB Agg) vs P3 (PyMongo + pandas)
-            </h2>
-            {e10Summary.h5_passed ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>H5 Đạt</span>
-              </span>
-            ) : null}
-          </div>
+          <h2 className="text-lg font-semibold m-0">
+            E10 (H5) · So sánh Pipeline P1 (Spark DF) vs P2 (MongoDB Agg) vs P3 (PyMongo + pandas)
+          </h2>
           {e10Summary.h5_conclusion ? (
             <p className="text-xs text-[var(--text-muted)] m-0">{String(e10Summary.h5_conclusion)}</p>
           ) : null}
@@ -261,54 +259,57 @@ export function SystemBenchmarksTab({
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <EChartBox
               title="Thời gian thực thi trung vị theo quy mô dữ liệu (×1..×10)"
-              caption="Trung vị 3 lượt đo sau warm-up cho bài toán tổng hợp doanh thu, giao trễ và đánh giá theo bang × tháng."
+              caption="Trung vị 3 lượt đo sau khởi động (tổng hợp bang × tháng)."
               option={e10LatencyOption}
               height={320}
             />
             <EChartBox
-              title="Mức tiêu thụ đỉnh RAM Python (`tracemalloc`) theo quy mô"
-              caption="P3 phải kéo toàn bộ bản ghi về Python DataFrame trong khi P2 tổng hợp push-down ngay trong MongoDB."
+              title="Đỉnh RAM Python theo quy mô dữ liệu"
+              caption="P3 phải kéo toàn bộ bản ghi về pandas, còn P2 tổng hợp push-down trong MongoDB."
               option={e10RamOption}
               height={320}
             />
           </div>
 
-          <div tabIndex={0} role="region" aria-labelledby={e10CapId} className="table-wrapper">
-            <table className="data-table">
-              <caption id={e10CapId} className="p-3 text-left text-sm font-semibold">
-                Số liệu chi tiết E10 theo từng hệ số nhân bản
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Scale</th>
-                  <th scope="col">Số dòng</th>
-                  <th scope="col">Pipeline</th>
-                  <th scope="col">Median (ms)</th>
-                  <th scope="col">p95 (ms)</th>
-                  <th scope="col">Min / Max (ms)</th>
-                  <th scope="col">Py RAM (MB)</th>
-                  <th scope="col">JVM Heap (MB)</th>
-                  <th scope="col">Số nhóm</th>
-                </tr>
-              </thead>
-              <tbody>
-                {e10Runs.map((r, idx) => (
-                  <tr key={`${r.scale}-${r.pipeline}-${idx}`}>
-                    <th scope="row" className="font-mono text-xs">×{String(r.scale)}</th>
-                    <td className="tabular-nums">{Number(r.row_count ?? 0).toLocaleString('vi-VN')}</td>
-                    <td className="text-xs font-semibold">{String(r.pipeline)} — {String(r.label)}</td>
-                    <td className="tabular-nums font-semibold">{Number(r.median_ms ?? 0).toFixed(1)}</td>
-                    <td className="tabular-nums">{Number(r.p95_ms ?? 0).toFixed(1)}</td>
-                    <td className="tabular-nums text-xs">
-                      {Number(r.min_ms ?? 0).toFixed(1)} / {Number(r.max_ms ?? 0).toFixed(1)}
-                    </td>
-                    <td className="tabular-nums">{Number(r.python_peak_mb ?? 0).toFixed(2)}</td>
-                    <td className="tabular-nums">{Number(r.jvm_used_mb ?? 0).toFixed(1)}</td>
-                    <td className="tabular-nums">{Number(r.result_groups ?? 0)}</td>
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold m-0">Số liệu chi tiết E10 theo từng quy mô</h3>
+            <div tabIndex={0} role="region" aria-labelledby={e10CapId} className="table-wrapper">
+              <table className="data-table">
+                <caption id={e10CapId} className="visually-hidden">
+                  Số liệu chi tiết E10 theo từng quy mô
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Quy mô</th>
+                    <th scope="col" className="col-num">Số dòng</th>
+                    <th scope="col">Pipeline</th>
+                    <th scope="col" className="col-num">Trung vị (ms)</th>
+                    <th scope="col" className="col-num">p95 (ms)</th>
+                    <th scope="col" className="col-num">Min / Max (ms)</th>
+                    <th scope="col" className="col-num">Py RAM (MB)</th>
+                    <th scope="col" className="col-num">JVM Heap (MB)</th>
+                    <th scope="col" className="col-num">Số nhóm</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {e10Runs.map((r, idx) => (
+                    <tr key={`${r.scale}-${r.pipeline}-${idx}`}>
+                      <th scope="row" className="font-mono text-xs">×{String(r.scale)}</th>
+                      <td className="tabular-nums col-num">{Number(r.row_count ?? 0).toLocaleString('vi-VN')}</td>
+                      <td className="text-xs font-semibold">{String(r.pipeline)} — {String(r.label)}</td>
+                      <td className="tabular-nums font-semibold col-num">{Number(r.median_ms ?? 0).toFixed(1)}</td>
+                      <td className="tabular-nums col-num">{Number(r.p95_ms ?? 0).toFixed(1)}</td>
+                      <td className="tabular-nums text-xs col-num">
+                        {Number(r.min_ms ?? 0).toFixed(1)} / {Number(r.max_ms ?? 0).toFixed(1)}
+                      </td>
+                      <td className="tabular-nums col-num">{Number(r.python_peak_mb ?? 0).toFixed(2)}</td>
+                      <td className="tabular-nums col-num">{Number(r.jvm_used_mb ?? 0).toFixed(1)}</td>
+                      <td className="tabular-nums col-num">{Number(r.result_groups ?? 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       )}
@@ -316,74 +317,72 @@ export function SystemBenchmarksTab({
       {/* E13 API Cache */}
       {e13Runs.length > 0 && (
         <section aria-label="E13 Benchmark API Cache C0 C1 C2" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold m-0">
-              E13 (H9) · Benchmark FastAPI Cache (`C0 off` vs `C1 LRU memory` vs `C2 Redis`)
-            </h2>
-            {e13Summary.h9_passed ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>H9 Đạt</span>
-              </span>
-            ) : null}
-          </div>
+          <h2 className="text-lg font-semibold m-0">
+            E13 (H9) · Benchmark Cache API (C0 · C1 LRU · C2 Redis)
+          </h2>
           {e13Summary.h9_conclusion ? (
             <p className="text-xs text-[var(--text-muted)] m-0">{String(e13Summary.h9_conclusion)}</p>
           ) : null}
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <EChartBox
-              title="Thông lượng API (RPS) ở 10 / 50 / 100 người dùng đồng thời"
-              caption="Đo trực tiếp trên tải hỗn hợp đọc `/stats/*`, `/geo/*`, `/orders`, `/sellers`."
+              title="Thông lượng API (RPS) theo mức tải"
+              caption="Tải hỗn hợp các nhóm endpoint đọc (thống kê, địa lý, đơn hàng, người bán)."
               option={e13RpsOption}
               height={320}
             />
             <EChartBox
               title="Độ trễ p95 (ms) theo chế độ Cache"
-              caption="So sánh truy vấn thẳng MongoDB (C0), LRU RAM nội bộ (C1), Redis lạnh (C2 cold) và Redis ấm (C2 warm)."
+              caption="So sánh truy vấn thẳng MongoDB (C0), LRU RAM nội bộ (C1), Redis lạnh (C2 Cold) và Redis ấm (C2 Warm)."
               option={e13P95Option}
               height={320}
             />
           </div>
 
-          <div tabIndex={0} role="region" aria-labelledby={e13CapId} className="table-wrapper">
-            <table className="data-table">
-              <caption id={e13CapId} className="p-3 text-left text-sm font-semibold">
-                Bảng chi tiết hiệu năng E13 API Cache
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Chế độ</th>
-                  <th scope="col">Users</th>
-                  <th scope="col">RPS</th>
-                  <th scope="col">p50 (ms)</th>
-                  <th scope="col">p95 (ms)</th>
-                  <th scope="col">p99 (ms)</th>
-                  <th scope="col">Cache Hit</th>
-                  <th scope="col">Lỗi (%)</th>
-                  <th scope="col">Tăng tốc vs C0</th>
-                </tr>
-              </thead>
-              <tbody>
-                {e13Runs.map((r, idx) => (
-                  <tr key={`${r.regime}-${r.concurrent_users}-${idx}`}>
-                    <th scope="row" className="text-xs font-mono">{String(r.regime)}</th>
-                    <td className="tabular-nums">{String(r.concurrent_users)}</td>
-                    <td className="tabular-nums font-semibold">{Number(r.rps ?? 0).toFixed(1)}</td>
-                    <td className="tabular-nums">{Number(r.p50_ms ?? 0).toFixed(1)}</td>
-                    <td className="tabular-nums">{Number(r.p95_ms ?? 0).toFixed(1)}</td>
-                    <td className="tabular-nums">{Number(r.p99_ms ?? 0).toFixed(1)}</td>
-                    <td className="tabular-nums">{(Number(r.cache_hit_rate ?? 0) * 100).toFixed(1)}%</td>
-                    <td className="tabular-nums">{Number(r.error_rate_pct ?? 0).toFixed(2)}%</td>
-                    <td className="tabular-nums font-semibold">
-                      {r.speedup_vs_c0_rps !== null && r.speedup_vs_c0_rps !== undefined
-                        ? `${Number(r.speedup_vs_c0_rps).toFixed(2)}×`
-                        : '—'}
-                    </td>
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold m-0">Bảng chi tiết hiệu năng E13 API Cache</h3>
+            <div tabIndex={0} role="region" aria-labelledby={e13CapId} className="table-wrapper">
+              <table className="data-table">
+                <caption id={e13CapId} className="visually-hidden">
+                  Bảng chi tiết hiệu năng E13 API Cache
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Chế độ</th>
+                    <th scope="col" className="col-num">Người dùng</th>
+                    <th scope="col" className="col-num">RPS</th>
+                    <th scope="col" className="col-num">p50 (ms)</th>
+                    <th scope="col" className="col-num">p95 (ms)</th>
+                    <th scope="col" className="col-num">p99 (ms)</th>
+                    <th scope="col" className="col-num">Cache Hit</th>
+                    <th scope="col" className="col-num">Lỗi (%)</th>
+                    <th scope="col" className="col-num">Tăng tốc vs C0</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {e13Runs.map((r, idx) => {
+                    const regimeKey = String(r.regime ?? '')
+                    return (
+                      <tr key={`${regimeKey}-${r.concurrent_users}-${idx}`}>
+                        <th scope="row" className="text-xs">{CACHE_REGIME_LABELS[regimeKey] ?? regimeKey}</th>
+                        <td className="tabular-nums col-num">{String(r.concurrent_users)}</td>
+                        <td className="tabular-nums font-semibold col-num">{Number(r.rps ?? 0).toFixed(1)}</td>
+                        <td className="tabular-nums col-num">{Number(r.p50_ms ?? 0).toFixed(1)}</td>
+                        <td className="tabular-nums col-num">{Number(r.p95_ms ?? 0).toFixed(1)}</td>
+                        <td className="tabular-nums col-num">{Number(r.p99_ms ?? 0).toFixed(1)}</td>
+                        <td className="tabular-nums col-num">{(Number(r.cache_hit_rate ?? 0) * 100).toFixed(1)}%</td>
+                        <td className="tabular-nums col-num">{Number(r.error_rate_pct ?? 0).toFixed(2)}%</td>
+                        <td className="tabular-nums font-semibold col-num">
+                          {r.speedup_vs_c0_rps !== null && r.speedup_vs_c0_rps !== undefined
+                            ? `${Number(r.speedup_vs_c0_rps).toFixed(2)}×`
+                            : '—'}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       )}

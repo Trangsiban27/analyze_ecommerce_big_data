@@ -48,7 +48,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
         left: 'center',
         data: ['Mức giảm AP_low (×1000)', 'Tổng mean(|SHAP|) nhóm'],
       },
-      grid: { left: 16, right: 32, top: 68, bottom: 44, containLabel: true },
+      grid: { left: 16, right: 32, top: 86, bottom: 44, containLabel: true },
       xAxis: [
         {
           type: 'value',
@@ -90,14 +90,22 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
   }, [e3Groups])
 
   const e4Option = useMemo<EChartsOption>(() => {
+    const shortLabels: Record<string, string> = {
+      clean_baseline: 'Chuẩn\n(Kịch bản A)',
+      leak_review_comment_length: 'Biến\nhậu kiểm',
+      leak_seller_leaky_low_rate: 'Rò rỉ\nchia tập',
+      leak_combined: 'Cả hai\nrò rỉ',
+    }
     return {
       tooltip: { trigger: 'axis', confine: true, axisPointer: { type: 'shadow' } },
       legend: { top: 0, left: 'center', data: ['AP_low (PR-AUC)', 'ROC-AUC'] },
-      grid: { left: 16, right: 24, top: 48, bottom: 24, containLabel: true },
+      grid: { left: 16, right: 24, top: 48, bottom: 32, containLabel: true },
       xAxis: {
         type: 'category',
-        data: e4Variants.map((v) => String(v.variant_id)),
-        axisLabel: { rotate: 15, interval: 0 },
+        data: e4Variants.map(
+          (v) => shortLabels[String(v.variant_id)] ?? String(v.label ?? v.variant_id),
+        ),
+        axisLabel: { rotate: 0, interval: 0, lineHeight: 16 },
       },
       yAxis: { type: 'value', min: 0, max: 1 },
       series: [
@@ -225,8 +233,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
   if (!week7Data?.available || !payload) {
     return (
       <div className="surface-card p-5 text-sm text-[var(--text-muted)]">
-        {week7Data?.message ??
-          'Chưa có dữ liệu thực nghiệm Tuần 7 (chạy `04_ml/run_week7_experiments.py --write-mongo`).'}
+        {week7Data?.message ?? 'Chưa có dữ liệu thực nghiệm Tuần 7 (E3–E7).'}
       </div>
     )
   }
@@ -259,7 +266,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
             +{Number(leakCombined?.delta_ap_low ?? 0).toFixed(3)} AP
           </div>
           <p className="text-xs text-[var(--text-muted)] m-0">
-            Guard mặc định: {e4.leakage_guard_verified ? 'Đã chặn thành công' : 'Kiểm tra lại'}
+            Cơ chế chống rò rỉ: {e4.leakage_guard_verified ? 'Đã chặn thành công' : 'Kiểm tra lại'}
           </p>
         </article>
 
@@ -285,7 +292,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
             {Number(plattCal?.ece_10bin ?? 0).toFixed(4)}
           </div>
           <p className="text-xs text-[var(--text-muted)] m-0 tabular-nums">
-            Giảm từ {Number(rawCal?.ece_10bin ?? 0).toFixed(4)} (Raw) · Brier{' '}
+            Trước hiệu chỉnh: {Number(rawCal?.ece_10bin ?? 0).toFixed(4)} · Brier{' '}
             {Number(plattCal?.brier ?? 0).toFixed(4)}
           </p>
         </article>
@@ -298,7 +305,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
             E3 · Phân tích loại trừ (Ablation Study) theo 5 nhóm đặc trưng
           </h2>
           <span className="text-xs text-[var(--text-muted)] tabular-nums">
-            Baseline Scenario A M0 Clean: AP_low ={' '}
+            Kịch bản A · M0: AP_low ={' '}
             {Number((e3.baseline as JsonRec | undefined)?.ap_low ?? 0).toFixed(4)} · ROC-AUC ={' '}
             {Number((e3.baseline as JsonRec | undefined)?.roc_auc ?? 0).toFixed(4)}
           </span>
@@ -307,15 +314,17 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <EChartBox
             title="So sánh mức giảm AP_low (×1000) và SHAP nhóm"
-            caption="Loại bỏ từng nhóm biến trên tập kiểm thử Scenario A M0 Clean (giữ nguyên siêu tham số XGBoost)."
+            caption="Loại bỏ từng nhóm biến trên mô hình chuẩn (Kịch bản A · M0)."
             option={e3Option}
             height={320}
           />
-          <div tabIndex={0} role="region" aria-labelledby={e3CapId} className="table-wrapper">
-            <table className="data-table">
-              <caption id={e3CapId} className="p-3 text-left text-sm font-semibold">
-                Bảng kết quả Ablation 5 nhóm vs Xếp hạng SHAP
-              </caption>
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold m-0">Xếp hạng Ablation vs SHAP</h3>
+            <div tabIndex={0} role="region" aria-labelledby={e3CapId} className="table-wrapper">
+              <table className="data-table">
+                <caption id={e3CapId} className="visually-hidden">
+                  Xếp hạng Ablation vs SHAP
+                </caption>
               <thead>
                 <tr>
                   <th scope="col">Nhóm bỏ</th>
@@ -350,6 +359,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
               </tbody>
             </table>
           </div>
+          </div>
         </div>
       </section>
 
@@ -357,26 +367,28 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
       <section aria-label="E4 Thí nghiệm rò rỉ dữ liệu có chủ đích" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold m-0">
-            E4 · Minh họa sai lệch ảo do rò rỉ dữ liệu (`allow_leakage_demo=True`)
+            E4 · Thử nghiệm rò rỉ dữ liệu có chủ đích
           </h2>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-800 dark:text-amber-300">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Chỉ dùng để minh họa — Pipeline chính chặn rò rỉ</span>
+            <span>Minh họa rò rỉ (đã chặn ở pipeline chính)</span>
           </span>
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <EChartBox
-            title="Ảo giác hiệu năng khi lọt biến hậu kiểm / rò rỉ chia tập"
-            caption="So sánh Kịch bản A chuẩn với `review_comment_length` (biết sau khi đánh giá) và `seller_leaky_low_rate` (tính trên cả val/test)."
+            title="Sai lệch hiệu năng khi lọt biến hậu kiểm / rò rỉ chia tập"
+            caption="So sánh Kịch bản A sạch với biến hậu kiểm (độ dài nhận xét) và biến rò rỉ chia tập (tỷ lệ 1–2★ của người bán)."
             option={e4Option}
             height={320}
           />
-          <div tabIndex={0} role="region" aria-labelledby={e4CapId} className="table-wrapper">
-            <table className="data-table">
-              <caption id={e4CapId} className="p-3 text-left text-sm font-semibold">
-                So sánh Baseline sạch vs Các biến thể rò rỉ có chủ đích
-              </caption>
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold m-0">So sánh các biến thể rò rỉ</h3>
+            <div tabIndex={0} role="region" aria-labelledby={e4CapId} className="table-wrapper">
+              <table className="data-table">
+                <caption id={e4CapId} className="visually-hidden">
+                  So sánh các biến thể rò rỉ
+                </caption>
               <thead>
                 <tr>
                   <th scope="col">Biến thể</th>
@@ -404,20 +416,23 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
               </tbody>
             </table>
           </div>
+          </div>
         </div>
       </section>
 
       {/* E6 M1 & 3-tier Literature */}
       <section aria-label="E6 Nhãn M1 và Đối chiếu 3 tầng tài liệu" className="space-y-4">
         <h2 className="text-lg font-semibold m-0">
-          E6 · Thực nghiệm nhãn M1 (1–2★ vs 3–5★) & Đối chiếu 3 tầng (Spec §6.3)
+          E6 · Nhãn M1 (1–2★ vs 3–5★) &amp; Đối chiếu 3 tầng
         </h2>
 
-        <div tabIndex={0} role="region" aria-labelledby={e6M1CapId} className="table-wrapper">
-          <table className="data-table">
-            <caption id={e6M1CapId} className="p-3 text-left text-sm font-semibold">
-              Kết quả huấn luyện B0, B1, RF, XGB trên nhãn M1 (bao gồm đánh giá 3★ vào lớp 0)
-            </caption>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold m-0">Kết quả huấn luyện B0, B1, RF, XGB trên nhãn M1</h3>
+          <div tabIndex={0} role="region" aria-labelledby={e6M1CapId} className="table-wrapper">
+            <table className="data-table">
+              <caption id={e6M1CapId} className="visually-hidden">
+                Kết quả huấn luyện trên nhãn M1
+              </caption>
             <thead>
               <tr>
                 <th scope="col">Run ID</th>
@@ -447,13 +462,16 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
 
-        <div tabIndex={0} role="region" aria-labelledby={e6LitCapId} className="table-wrapper">
-          <table className="data-table">
-            <caption id={e6LitCapId} className="p-3 text-left text-sm font-semibold">
-              Bảng đối chiếu 3 tầng: Nội bộ (Tầng 1) · Madane &amp; Azeroual 2026 (Tầng 2) · Zaghloul et al. 2024 (Tầng 3)
-            </caption>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold m-0">Tổng hợp đối chiếu với các nghiên cứu công bố</h3>
+          <div tabIndex={0} role="region" aria-labelledby={e6LitCapId} className="table-wrapper">
+            <table className="data-table">
+              <caption id={e6LitCapId} className="visually-hidden">
+                Đối chiếu với các nghiên cứu công bố
+              </caption>
             <thead>
               <tr>
                 <th scope="col">Tầng đối chiếu</th>
@@ -488,6 +506,7 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </section>
 
@@ -500,77 +519,83 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <EChartBox
             title="Đánh đổi Precision–Recall–F1 theo ngưỡng θ"
-            caption="Quét ngưỡng trên đầu ra Scenario A M0 Clean nhằm chọn điểm vận hành phù hợp nghiệp vụ."
+            caption="Biến thiên chỉ số theo ngưỡng θ (Kịch bản A · M0)."
             option={e7SweepOption}
             height={340}
           />
           <EChartBox
             title="Biểu đồ độ tin cậy (Reliability Diagram — 10 bins)"
-            caption="Platt Scaling &amp; Isotonic Regression được fit hoàn toàn trên validation rồi kiểm thử trên test (0 rò rỉ)."
+            caption="Hiệu chỉnh trên tập validation và đánh giá trên tập test."
             option={e7CalOption}
             height={340}
           />
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div tabIndex={0} role="region" aria-labelledby={e7OpsCapId} className="table-wrapper">
-            <table className="data-table">
-              <caption id={e7OpsCapId} className="p-3 text-left text-sm font-semibold">
-                3 Điểm vận hành đề xuất (chọn trên validation, đánh giá trên test)
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Điểm vận hành</th>
-                  <th scope="col">Ngưỡng θ</th>
-                  <th scope="col">Precision</th>
-                  <th scope="col">Recall</th>
-                  <th scope="col">F1_low</th>
-                  <th scope="col">Tỷ lệ cảnh báo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {e7Ops.map((op) => (
-                  <tr key={String(op.name)}>
-                    <th scope="row" className="text-xs">{String(op.name)}</th>
-                    <td className="tabular-nums font-semibold">{Number(op.threshold ?? 0).toFixed(4)}</td>
-                    <td className="tabular-nums">{Number(op.precision_low ?? 0).toFixed(4)}</td>
-                    <td className="tabular-nums">{Number(op.recall_low ?? 0).toFixed(4)}</td>
-                    <td className="tabular-nums">{Number(op.f1_low ?? 0).toFixed(4)}</td>
-                    <td className="tabular-nums">{(Number(op.predicted_positive_rate ?? 0) * 100).toFixed(1)}%</td>
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold m-0">Điểm vận hành đề xuất theo ngưỡng θ</h3>
+            <div tabIndex={0} role="region" aria-labelledby={e7OpsCapId} className="table-wrapper">
+              <table className="data-table">
+                <caption id={e7OpsCapId} className="visually-hidden">
+                  Điểm vận hành đề xuất theo ngưỡng θ
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Điểm vận hành</th>
+                    <th scope="col" className="col-num">Ngưỡng θ</th>
+                    <th scope="col" className="col-num">Precision</th>
+                    <th scope="col" className="col-num">Recall</th>
+                    <th scope="col" className="col-num">F1_low</th>
+                    <th scope="col" className="col-num">Tỷ lệ cảnh báo</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {e7Ops.map((op) => (
+                    <tr key={String(op.name)}>
+                      <th scope="row" className="text-xs">{String(op.name)}</th>
+                      <td className="tabular-nums font-semibold col-num">{Number(op.threshold ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">{Number(op.precision_low ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">{Number(op.recall_low ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">{Number(op.f1_low ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">{(Number(op.predicted_positive_rate ?? 0) * 100).toFixed(1)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          <div tabIndex={0} role="region" aria-labelledby={e7CalCapId} className="table-wrapper">
-            <table className="data-table">
-              <caption id={e7CalCapId} className="p-3 text-left text-sm font-semibold">
-                So sánh sai số hiệu chỉnh ECE (10-bin) &amp; Brier Score trên tập test
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Phương pháp</th>
-                  <th scope="col">ECE (10-bin)</th>
-                  <th scope="col">Brier</th>
-                  <th scope="col">Xác suất TB</th>
-                  <th scope="col">Tỷ lệ thực</th>
-                  <th scope="col">AP_low</th>
-                </tr>
-              </thead>
-              <tbody>
-                {e7CalMethods.map((m) => (
-                  <tr key={String(m.method)}>
-                    <th scope="row" className="text-xs">{String(m.label)}</th>
-                    <td className="tabular-nums font-semibold">{Number(m.ece_10bin ?? 0).toFixed(4)}</td>
-                    <td className="tabular-nums">{Number(m.brier ?? 0).toFixed(4)}</td>
-                    <td className="tabular-nums">{Number(m.mean_pred_prob ?? 0).toFixed(4)}</td>
-                    <td className="tabular-nums">{Number(m.true_prevalence ?? 0).toFixed(4)}</td>
-                    <td className="tabular-nums">{Number(m.ap_low ?? 0).toFixed(4)}</td>
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold m-0">Sai số hiệu chỉnh ECE (10-bin) &amp; Brier trên tập test</h3>
+            <div tabIndex={0} role="region" aria-labelledby={e7CalCapId} className="table-wrapper">
+              <table className="data-table">
+                <caption id={e7CalCapId} className="visually-hidden">
+                  Sai số hiệu chỉnh ECE và Brier trên tập test
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Phương pháp</th>
+                    <th scope="col" className="col-num">ECE (10-bin)</th>
+                    <th scope="col" className="col-num">Brier</th>
+                    <th scope="col" className="col-num">Xác suất TB</th>
+                    <th scope="col" className="col-num">Tỷ lệ thực</th>
+                    <th scope="col" className="col-num">AP_low</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {e7CalMethods.map((m) => (
+                    <tr key={String(m.method)}>
+                      <th scope="row" className="text-xs">{String(m.label)}</th>
+                      <td className="tabular-nums font-semibold col-num">{Number(m.ece_10bin ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">{Number(m.brier ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">{Number(m.mean_pred_prob ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">{Number(m.true_prevalence ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">{Number(m.ap_low ?? 0).toFixed(4)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>

@@ -4,10 +4,46 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { EChartBox } from '../components/EChartBox'
-import { CacheStatusPill } from '../components/StatusBadges'
 import { formatBRL, formatNumber, formatPct } from '../lib/format'
+import { formatSourceLabel } from '../lib/labels'
 
 type TabId = 'queries' | 'routes' | 'sellers'
+
+const SPARK_COLUMN_LABELS: Record<string, string> = {
+  order_year_month: 'Tháng',
+  order_month: 'Tháng',
+  year_month: 'Tháng',
+  month: 'Tháng',
+  revenue: 'Doanh thu (BRL)',
+  order_count: 'Số đơn',
+  customer_state: 'Bang khách hàng',
+  seller_state: 'Bang người bán',
+  late_order_count: 'Số đơn trễ',
+  eligible_order_count: 'Số đơn hợp lệ',
+  late_rate_pct: 'Tỷ lệ trễ (%)',
+  delivery_group: 'Nhóm giao hàng',
+  reviewed_order_count: 'Số đơn có đánh giá',
+  average_review_score: 'Điểm đánh giá TB',
+  category_name_en: 'Danh mục',
+  category: 'Danh mục',
+  low_rating_count: 'Số đơn 1–2★',
+  low_rating_rate_pct: 'Tỷ lệ 1–2★ (%)',
+  distance_band: 'Khoảng cách',
+  average_max_distance_km: 'Khoảng cách TB (km)',
+  average_delivery_days: 'Ngày giao TB',
+  main_payment_method: 'Thanh toán',
+  payment_type: 'Thanh toán',
+  max_installments: 'Số kỳ trả góp',
+  payment_segment: 'Phân khúc thanh toán',
+  share_pct: 'Tỷ trọng (%)',
+  state_group: 'Tuyến giao hàng',
+  average_total_freight: 'Phí vận chuyển TB',
+  seller_count: 'Số người bán',
+}
+
+function formatSparkColumn(col: string): string {
+  return SPARK_COLUMN_LABELS[col] ?? col
+}
 
 export function SparkSqlPage() {
   const [activeTab, setActiveTab] = useState<TabId>('queries')
@@ -90,6 +126,8 @@ export function SparkSqlPage() {
         ['revenue', 'late_rate_pct', 'low_rating_rate_pct', 'average_review_score', 'average_delivery_days', 'order_count', 'average_total_freight'].includes(k),
       ) ?? keys.find((k) => typeof rows[0][k] === 'number') ?? keys[1]
 
+    const metricLabel = formatSparkColumn(metricKey)
+
     return {
       tooltip: { trigger: 'axis', confine: true },
       grid: { left: 16, right: 24, top: 40, bottom: 16, containLabel: true },
@@ -100,13 +138,13 @@ export function SparkSqlPage() {
       },
       yAxis: {
         type: 'value',
-        name: metricKey,
+        name: metricLabel,
         nameGap: 12,
         nameTextStyle: { align: 'left' },
       },
       series: [
         {
-          name: metricKey,
+          name: metricLabel,
           type: 'bar',
           data: rows.slice(0, 25).map((r) => Number(r[metricKey] ?? 0)),
           itemStyle: { color: '#0f766e', borderRadius: [4, 4, 0, 0] },
@@ -123,7 +161,7 @@ export function SparkSqlPage() {
         top: 0,
         left: 'center',
         itemGap: 14,
-        data: ['Đọc MongoDB (ms)', 'Spark SQL (ms)', 'Ghi MongoDB (ms)'],
+        data: ['Đọc MongoDB', 'Spark SQL', 'Ghi MongoDB'],
       },
       grid: { left: 16, right: 24, top: 58, bottom: 16, containLabel: true },
       xAxis: {
@@ -134,21 +172,21 @@ export function SparkSqlPage() {
       yAxis: { type: 'value', name: 'ms', nameGap: 12 },
       series: [
         {
-          name: 'Đọc MongoDB (ms)',
+          name: 'Đọc MongoDB',
           type: 'bar',
           stack: 'total',
           data: timings.map((t) => t.source_read_ms),
           itemStyle: { color: '#64748b' },
         },
         {
-          name: 'Spark SQL (ms)',
+          name: 'Spark SQL',
           type: 'bar',
           stack: 'total',
           data: timings.map((t) => t.execution_ms),
           itemStyle: { color: '#0f766e' },
         },
         {
-          name: 'Ghi MongoDB (ms)',
+          name: 'Ghi MongoDB',
           type: 'bar',
           stack: 'total',
           data: timings.map((t) => t.write_ms),
@@ -162,10 +200,10 @@ export function SparkSqlPage() {
     const cells = geoGridQuery.data?.cells ?? []
     const metricLabel =
       gridMetric === 'low_rating_rate_pct'
-        ? 'Tỷ lệ 1–2 sao (%)'
+        ? 'Tỷ lệ 1–2★ (%)'
         : gridMetric === 'late_rate_pct'
           ? 'Tỷ lệ giao trễ (%)'
-          : 'Điểm review TB'
+          : 'Điểm đánh giá TB'
     const points = cells.map((c) => {
       const val =
         gridMetric === 'low_rating_rate_pct'
@@ -215,7 +253,7 @@ export function SparkSqlPage() {
       grid: { left: 56, right: 120, top: 28, bottom: 44 },
       xAxis: {
         type: 'value',
-        name: 'Kinh độ (Longitude)',
+        name: 'Kinh độ',
         nameLocation: 'middle',
         nameGap: 26,
         min: -74,
@@ -223,7 +261,7 @@ export function SparkSqlPage() {
       },
       yAxis: {
         type: 'value',
-        name: 'Vĩ độ (Latitude)',
+        name: 'Vĩ độ',
         min: -34,
         max: 6,
       },
@@ -242,7 +280,7 @@ export function SparkSqlPage() {
       },
       series: [
         {
-          name: 'geo_grid (0.5°)',
+          name: 'Ô lưới 0.5°',
           type: 'scatter',
           data: points,
           symbolSize: (val: Array<number>) =>
@@ -255,20 +293,14 @@ export function SparkSqlPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold m-0">Phân tích Spark SQL, Tuyến giao & Người bán</h1>
-          <p className="text-sm text-[var(--text-muted)] m-0 mt-1">
-            Chuyển đổi từ trang Phân tích Spark SQL của Streamlit kèm ma trận tuyến bang × bang và xếp hạng người bán
-          </p>
-        </div>
-        <CacheStatusPill cached={bundle?.cached} />
+      <div>
+        <h1 className="text-2xl font-bold m-0">Phân tích Spark SQL, Tuyến giao &amp; Người bán</h1>
       </div>
 
       <div
         role="tablist"
         aria-label="Phân hệ Spark SQL và tuyến giao"
-        className="flex border-b border-[var(--border-color)] gap-1 overflow-x-auto"
+        className="analytics-tablist"
       >
         {(
           [
@@ -285,11 +317,7 @@ export function SparkSqlPage() {
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveTab(id)}
-              className={`px-4 py-2.5 text-sm font-medium border-0 bg-transparent cursor-pointer whitespace-nowrap border-b-2 ${
-                selected
-                  ? 'border-[var(--accent)] text-[var(--accent)] font-semibold'
-                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
+              className="analytics-tab"
             >
               {label}
             </button>
@@ -302,7 +330,7 @@ export function SparkSqlPage() {
           <div className="surface-card p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <label htmlFor="spark-source" className="text-xs font-medium text-[var(--text-muted)]">
-                Nguồn `order_features`
+                Nguồn dữ liệu
               </label>
               <select
                 id="spark-source"
@@ -312,7 +340,7 @@ export function SparkSqlPage() {
               >
                 {(bundle?.available_sources ?? ['orders']).map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {formatSourceLabel(s)}
                   </option>
                 ))}
               </select>
@@ -320,7 +348,7 @@ export function SparkSqlPage() {
 
             <div className="flex flex-col gap-1">
               <label htmlFor="spark-query-select" className="text-xs font-medium text-[var(--text-muted)]">
-                Chọn truy vấn Spark SQL (Q1–Q7)
+                Truy vấn
               </label>
               <select
                 id="spark-query-select"
@@ -330,7 +358,7 @@ export function SparkSqlPage() {
               >
                 {(bundle?.queries ?? []).map((q) => (
                   <option key={q.name} value={q.name}>
-                    {q.name} — {q.purpose}
+                    {q.purpose}
                   </option>
                 ))}
               </select>
@@ -375,75 +403,74 @@ export function SparkSqlPage() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <EChartBox
               title={currentQuery?.purpose ?? 'Kết quả Spark SQL'}
-              caption={`Đọc từ collection \`${currentQuery?.collection ?? ''}\`.`}
               option={queryChartOption}
             />
             <EChartBox
-              title="Thời gian thực thi 7 truy vấn (query_timings)"
-              caption="So sánh thời gian đọc nguồn cache, tính toán Spark SQL và ghi ra MongoDB."
+              title="Thời gian thực thi 7 truy vấn"
               option={timingsOption}
             />
           </div>
 
-          {currentQuery && currentQuery.rows.length > 0 && (
-            <div tabIndex={0} role="region" aria-labelledby="spark-table-cap" className="table-wrapper">
-              <table className="data-table">
-                <caption id="spark-table-cap" className="visually-hidden">
-                  Bảng kết quả truy vấn Spark SQL
-                </caption>
-                <thead>
-                  <tr>
-                    {Object.keys(currentQuery.rows[0]).map((col) => (
-                      <th key={col} scope="col">
-                        {col}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {currentQuery.rows.map((row, idx) => (
-                    <tr key={idx}>
-                      {Object.keys(currentQuery.rows[0]).map((col, cIdx) => {
-                        const val = row[col]
-                        const text =
-                          typeof val === 'number' ? formatNumber(val, Number.isInteger(val) ? 0 : 2) : String(val ?? '—')
-                        return cIdx === 0 ? (
-                          <th key={col} scope="row">
-                            {text}
-                          </th>
-                        ) : (
-                          <td key={col} className={typeof val === 'number' ? 'tabular-nums' : ''}>
-                            {text}
-                          </td>
-                        )
-                      })}
+          {currentQuery && currentQuery.rows.length > 0 && (() => {
+            const visibleCols = Object.keys(currentQuery.rows[0]).filter(
+              (col) => col !== 'source_collection' && col !== '_id',
+            )
+            return (
+              <div tabIndex={0} role="region" aria-labelledby="spark-table-cap" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="spark-table-cap" className="visually-hidden">
+                    Bảng kết quả truy vấn Spark SQL
+                  </caption>
+                  <thead>
+                    <tr>
+                      {visibleCols.map((col) => (
+                        <th
+                          key={col}
+                          scope="col"
+                          className={typeof currentQuery.rows[0][col] === 'number' ? 'col-num' : ''}
+                        >
+                          {formatSparkColumn(col)}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody>
+                    {currentQuery.rows.map((row, idx) => (
+                      <tr key={idx}>
+                        {visibleCols.map((col, cIdx) => {
+                          const val = row[col]
+                          const text =
+                            typeof val === 'number' ? formatNumber(val, Number.isInteger(val) ? 0 : 2) : String(val ?? '—')
+                          return cIdx === 0 ? (
+                            <th key={col} scope="row">
+                              {text}
+                            </th>
+                          ) : (
+                            <td key={col} className={typeof val === 'number' ? 'tabular-nums col-num' : ''}>
+                              {text}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          })()}
         </div>
       )}
 
       {activeTab === 'routes' && (
         <div role="tabpanel" className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold m-0">
-                Bản đồ phân bố không gian Brazil (lưới 0.5° `geo_grid`)
-              </h2>
-              <p className="text-xs text-[var(--text-muted)] m-0 mt-0.5">
-                {formatNumber(geoGridQuery.data?.total_cells)} ô lưới 0.5° tổng hợp sẵn trong MongoDB (`geo_grid`)
-              </p>
-            </div>
-            <CacheStatusPill cached={geoGridQuery.data?.cached ?? geoQuery.data?.cached} />
-          </div>
+          <h2 className="text-lg font-semibold m-0">
+            Phân bố đơn hàng theo không gian (lưới 0.5°)
+          </h2>
 
           <div className="surface-card p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor="geo-grid-metric" className="text-xs font-medium text-[var(--text-muted)]">
-                Chỉ số tô màu điểm nóng
+                Chỉ số hiển thị
               </label>
               <select
                 id="geo-grid-metric"
@@ -455,14 +482,14 @@ export function SparkSqlPage() {
                 }
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
-                <option value="low_rating_rate_pct">Tỷ lệ đánh giá 1–2 sao (%)</option>
-                <option value="late_rate_pct">Tỷ lệ giao hàng trễ (%)</option>
-                <option value="avg_review_score">Điểm đánh giá trung bình</option>
+                <option value="low_rating_rate_pct">Tỷ lệ 1–2★ (%)</option>
+                <option value="late_rate_pct">Tỷ lệ giao trễ (%)</option>
+                <option value="avg_review_score">Điểm đánh giá TB</option>
               </select>
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="geo-grid-state" className="text-xs font-medium text-[var(--text-muted)]">
-                Lọc theo bang chủ đạo (tùy chọn)
+                Bang chủ đạo
               </label>
               <select
                 id="geo-grid-state"
@@ -470,7 +497,7 @@ export function SparkSqlPage() {
                 onChange={(e) => setGridState(e.target.value)}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
-                <option value="">Tất cả các bang</option>
+                <option value="">Tất cả</option>
                 {(geoQuery.data?.states ?? []).map((st) => (
                   <option key={st.state} value={st.state}>
                     {st.state} ({formatNumber(st.order_count)} đơn)
@@ -481,54 +508,54 @@ export function SparkSqlPage() {
           </div>
 
           <EChartBox
-            title="Phân bố tọa độ đơn hàng theo ô lưới 0.5° × 0.5°"
-            caption="Kích thước bong bóng tỷ lệ theo căn bậc hai số đơn; màu sắc biểu thị tỷ lệ 1–2★, tỷ lệ trễ hoặc điểm TB."
+            title="Mật độ &amp; chất lượng giao hàng theo tọa độ"
+            caption={`${formatNumber(geoGridQuery.data?.total_cells)} ô lưới · Kích thước: số đơn · Màu: theo chỉ số đang chọn`}
             option={geoGridOption}
             height={380}
           />
 
           {(geoGridQuery.data?.cells ?? []).length > 0 && (
-            <div tabIndex={0} role="region" aria-labelledby="geo-grid-cap" className="table-wrapper">
-              <table className="data-table">
-                <caption id="geo-grid-cap" className="p-3 text-left text-sm font-semibold">
-                  Top 15 ô lưới không gian có sản lượng đơn hàng lớn nhất (`geo_grid`)
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Tâm ô (Lat, Lng)</th>
-                    <th scope="col">Bang chủ đạo</th>
-                    <th scope="col">Số đơn</th>
-                    <th scope="col">Doanh thu</th>
-                    <th scope="col">Tỷ lệ 1–2★</th>
-                    <th scope="col">Tỷ lệ trễ</th>
-                    <th scope="col">Giao TB</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(geoGridQuery.data?.cells ?? []).slice(0, 15).map((c) => (
-                    <tr key={`${c.lat_bin}_${c.lng_bin}`}>
-                      <th scope="row" className="font-mono text-xs tabular-nums">
-                        {c.lat_center.toFixed(2)}, {c.lng_center.toFixed(2)}
-                      </th>
-                      <td className="font-semibold">{c.dominant_state ?? '—'}</td>
-                      <td className="tabular-nums">{formatNumber(c.order_count)}</td>
-                      <td className="tabular-nums">{formatBRL(c.total_revenue)}</td>
-                      <td className="tabular-nums">{formatPct(c.low_rating_rate_pct)}</td>
-                      <td className="tabular-nums">{formatPct(c.late_rate_pct)}</td>
-                      <td className="tabular-nums">{formatNumber(c.avg_delivery_days, 1)}d</td>
+            <section className="space-y-2">
+              <h3 className="text-base font-semibold m-0">Top 15 ô lưới nhiều đơn nhất</h3>
+              <div tabIndex={0} role="region" aria-labelledby="geo-grid-cap" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="geo-grid-cap" className="visually-hidden">
+                    Top 15 ô lưới nhiều đơn nhất
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Tọa độ (Vĩ, Kinh)</th>
+                      <th scope="col">Bang chủ đạo</th>
+                      <th scope="col" className="col-num">Số đơn</th>
+                      <th scope="col" className="col-num">Doanh thu</th>
+                      <th scope="col" className="col-num">Tỷ lệ 1–2★</th>
+                      <th scope="col" className="col-num">Tỷ lệ trễ</th>
+                      <th scope="col" className="col-num">Giao TB</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {(geoGridQuery.data?.cells ?? []).slice(0, 15).map((c) => (
+                      <tr key={`${c.lat_bin}_${c.lng_bin}`}>
+                        <th scope="row" className="font-mono text-xs tabular-nums">
+                          {c.lat_center.toFixed(2)}, {c.lng_center.toFixed(2)}
+                        </th>
+                        <td className="font-semibold">{c.dominant_state ?? '—'}</td>
+                        <td className="tabular-nums col-num">{formatNumber(c.order_count)}</td>
+                        <td className="tabular-nums col-num">{formatBRL(c.total_revenue)}</td>
+                        <td className="tabular-nums col-num">{formatPct(c.low_rating_rate_pct)}</td>
+                        <td className="tabular-nums col-num">{formatPct(c.late_rate_pct)}</td>
+                        <td className="tabular-nums col-num">{formatNumber(c.avg_delivery_days, 1)} ngày</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           )}
 
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold m-0">
-              Ma trận tuyến bang người bán → bang người mua (Top 150 tuyến)
-            </h2>
-            <CacheStatusPill cached={geoQuery.data?.cached} />
-          </div>
+          <h2 className="text-lg font-semibold m-0">
+            Tuyến giao hàng theo bang (Top 150)
+          </h2>
           <div tabIndex={0} role="region" aria-labelledby="routes-cap" className="table-wrapper">
             <table className="data-table">
               <caption id="routes-cap" className="visually-hidden">
@@ -538,10 +565,10 @@ export function SparkSqlPage() {
                 <tr>
                   <th scope="col">Bang người bán</th>
                   <th scope="col">Bang người mua</th>
-                  <th scope="col">Số đơn</th>
-                  <th scope="col">Ngày giao TB</th>
-                  <th scope="col">Tỷ lệ trễ</th>
-                  <th scope="col">Tỷ lệ 1–2 sao</th>
+                  <th scope="col" className="col-num">Số đơn</th>
+                  <th scope="col" className="col-num">Ngày giao TB</th>
+                  <th scope="col" className="col-num">Tỷ lệ trễ</th>
+                  <th scope="col" className="col-num">Tỷ lệ 1–2★</th>
                 </tr>
               </thead>
               <tbody>
@@ -549,10 +576,10 @@ export function SparkSqlPage() {
                   <tr key={`${r.seller_state}-${r.customer_state}-${idx}`}>
                     <th scope="row">{r.seller_state}</th>
                     <td>{r.customer_state}</td>
-                    <td className="tabular-nums">{formatNumber(r.order_count)}</td>
-                    <td className="tabular-nums">{formatNumber(r.avg_delivery_days, 1)}d</td>
-                    <td className="tabular-nums">{formatPct(r.late_rate_pct)}</td>
-                    <td className="tabular-nums">{formatPct(r.low_rating_rate_pct)}</td>
+                    <td className="tabular-nums col-num">{formatNumber(r.order_count)}</td>
+                    <td className="tabular-nums col-num">{formatNumber(r.avg_delivery_days, 1)} ngày</td>
+                    <td className="tabular-nums col-num">{formatPct(r.late_rate_pct)}</td>
+                    <td className="tabular-nums col-num">{formatPct(r.low_rating_rate_pct)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -583,7 +610,7 @@ export function SparkSqlPage() {
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="seller-state" className="text-xs font-medium text-[var(--text-muted)]">
-                Bang người bán (ví dụ SP, RJ)
+                Bang người bán
               </label>
               <input
                 id="seller-state"
@@ -594,13 +621,13 @@ export function SparkSqlPage() {
                   setSellerCursorStack([null])
                   setSellerState(e.target.value.toUpperCase())
                 }}
-                placeholder="Tất cả"
+                placeholder="Tất cả (VD: SP, RJ)"
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               />
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="seller-sort" className="text-xs font-medium text-[var(--text-muted)]">
-                Sắp xếp giảm dần theo
+                Sắp xếp theo
               </label>
               <select
                 id="seller-sort"
@@ -613,7 +640,7 @@ export function SparkSqlPage() {
               >
                 <option value="order_count">Số đơn</option>
                 <option value="gross_revenue">Doanh thu</option>
-                <option value="low_rating_rate_pct">Tỷ lệ 1–2 sao</option>
+                <option value="low_rating_rate_pct">Tỷ lệ 1–2★</option>
                 <option value="late_rate_pct">Tỷ lệ giao trễ</option>
                 <option value="avg_delivery_days">Ngày giao TB</option>
               </select>
@@ -627,15 +654,15 @@ export function SparkSqlPage() {
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Seller ID</th>
+                  <th scope="col">Mã người bán</th>
                   <th scope="col">Bang / Thành phố</th>
-                  <th scope="col">Số đơn</th>
-                  <th scope="col">Mặt hàng</th>
-                  <th scope="col">Doanh thu</th>
-                  <th scope="col">Điểm TB</th>
-                  <th scope="col">Tỷ lệ 1–2★</th>
-                  <th scope="col">Tỷ lệ trễ</th>
-                  <th scope="col">Giao TB</th>
+                  <th scope="col" className="col-num">Số đơn</th>
+                  <th scope="col" className="col-num">Số SP</th>
+                  <th scope="col" className="col-num">Doanh thu</th>
+                  <th scope="col" className="col-num">Điểm TB</th>
+                  <th scope="col" className="col-num">Tỷ lệ 1–2★</th>
+                  <th scope="col" className="col-num">Tỷ lệ trễ</th>
+                  <th scope="col" className="col-num">Giao TB</th>
                 </tr>
               </thead>
               <tbody>
@@ -653,13 +680,13 @@ export function SparkSqlPage() {
                     <td>
                       {s.seller_state ?? '—'} · {s.seller_city ?? '—'}
                     </td>
-                    <td className="tabular-nums">{formatNumber(s.order_count)}</td>
-                    <td className="tabular-nums">{formatNumber(s.item_count)}</td>
-                    <td className="tabular-nums">{formatBRL(s.gross_revenue)}</td>
-                    <td className="tabular-nums">{formatNumber(s.avg_review_score, 2)}</td>
-                    <td className="tabular-nums">{formatPct(s.low_rating_rate_pct)}</td>
-                    <td className="tabular-nums">{formatPct(s.late_rate_pct)}</td>
-                    <td className="tabular-nums">{formatNumber(s.avg_delivery_days, 1)}d</td>
+                    <td className="tabular-nums col-num">{formatNumber(s.order_count)}</td>
+                    <td className="tabular-nums col-num">{formatNumber(s.item_count)}</td>
+                    <td className="tabular-nums col-num">{formatBRL(s.gross_revenue)}</td>
+                    <td className="tabular-nums col-num">{formatNumber(s.avg_review_score, 2)}</td>
+                    <td className="tabular-nums col-num">{formatPct(s.low_rating_rate_pct)}</td>
+                    <td className="tabular-nums col-num">{formatPct(s.late_rate_pct)}</td>
+                    <td className="tabular-nums col-num">{formatNumber(s.avg_delivery_days, 1)} ngày</td>
                   </tr>
                 ))}
               </tbody>
@@ -676,7 +703,7 @@ export function SparkSqlPage() {
               ← Trang trước
             </button>
             <span className="text-xs text-[var(--text-muted)]">
-              Tổng {formatNumber(sellersQuery.data?.total_sellers)} người bán thỏa mãn
+              {formatNumber(sellersQuery.data?.total_sellers)} người bán phù hợp
             </span>
             <button
               type="button"
@@ -702,8 +729,8 @@ export function SparkSqlPage() {
       >
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <h2 id="seller-modal-title" className="text-lg font-bold m-0 font-mono">
-              Seller {activeSellerId}
+            <h2 id="seller-modal-title" className="text-lg font-bold m-0">
+              Người bán <span className="font-mono">{activeSellerId}</span>
             </h2>
             <p className="text-xs text-[var(--text-muted)] m-0 mt-1">
               {sellerDetailQuery.data?.summary.seller_state ?? '—'} ·{' '}
@@ -741,7 +768,7 @@ export function SparkSqlPage() {
 
             <div>
               <h3 className="text-xs font-semibold uppercase text-[var(--text-muted)] mb-2">
-                Đơn hàng gần đây (tối đa 25)
+                Đơn hàng gần đây
               </h3>
               <ul className="m-0 list-none p-0 space-y-1.5 max-h-60 overflow-auto">
                 {sellerDetailQuery.data.recent_orders.map((o) => (

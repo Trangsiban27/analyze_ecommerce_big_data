@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiClient } from '../api/client'
 import { EChartBox } from '../components/EChartBox'
 import { PredictionDemoWorkbench } from '../components/PredictionDemoWorkbench'
-import { CacheStatusPill } from '../components/StatusBadges'
 import { formatBRL, formatNumber, formatPct } from '../lib/format'
+import { formatSourceLabel } from '../lib/labels'
 import type { TimeseriesPoint } from '../types/api'
 
 const EMPTY_POINTS: TimeseriesPoint[] = []
@@ -142,9 +142,15 @@ export function DashboardPage() {
     const states = [...(geoQuery.data?.states ?? [])]
       .filter((s) => s.lat !== null && s.lng !== null)
       .sort((a, b) => b.order_count - a.order_count)
-    const eastCoastStates = new Set(['PB', 'PE', 'AL', 'SE', 'ES', 'RJ'])
+    const eastCoastStates = new Set(['PB', 'AL', 'SE', 'ES', 'RJ'])
     const labelOverrides: Record<string, 'left' | 'right' | 'top' | 'bottom'> = {
-      SC: 'left',
+      SP: 'left',
+      PR: 'left',
+      SC: 'bottom',
+      RS: 'bottom',
+      MG: 'top',
+      PE: 'top',
+      RN: 'top',
     }
     return {
       tooltip: {
@@ -201,7 +207,7 @@ export function DashboardPage() {
             return {
               name: s.state,
               value: [s.lng, s.lat, s.late_rate_pct ?? 0, s.order_count],
-              symbolSize: Math.max(10, Math.min(44, Math.sqrt(s.order_count) * 0.25)),
+              symbolSize: Math.max(8, Math.min(34, Math.sqrt(s.order_count) * 0.2)),
               ...(pos ? { label: { position: pos } } : {}),
               raw: s,
             }
@@ -251,24 +257,14 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold m-0">Dashboard tổng quan &amp; Demo Dự đoán Rủi ro</h1>
-          <p className="text-sm text-[var(--text-muted)] m-0 mt-1">
-            Thử trực tiếp mô hình XGBoost hiệu chỉnh Platt ở đầu trang, kèm theo toàn bộ bộ lọc và KPI tổng quan từ MongoDB &amp; Spark SQL
-            {kpis ? ` · nguồn ${kpis.feature_collection}` : ''}
-          </p>
-        </div>
-        <CacheStatusPill cached={kpis?.cached} />
+      <div>
+        <h1 className="text-2xl font-bold m-0">Tổng quan vận hành &amp; Rủi ro đơn hàng</h1>
       </div>
 
       <PredictionDemoWorkbench showAnalyticsLink />
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-2">
-        <h2 className="text-lg font-semibold m-0">Thống kê &amp; Xu hướng hệ thống Olist</h2>
-        <span className="text-xs text-[var(--text-muted)]">
-          Bộ lọc áp dụng cho 5 thẻ KPI và biểu đồ tổng quan bên dưới
-        </span>
+      <div className="pt-2">
+        <h2 className="text-lg font-semibold m-0">Số liệu tổng quan</h2>
       </div>
 
       <search>
@@ -288,9 +284,9 @@ export function DashboardPage() {
               onChange={(e) => setSource(e.target.value)}
               className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
             >
-              <option value="auto">Tự động (mới nhất)</option>
-              <option value="orders">orders (Raw)</option>
-              <option value="clean_orders">clean_orders (Repaired)</option>
+              <option value="auto">{formatSourceLabel('auto')}</option>
+              <option value="orders">{formatSourceLabel('orders')}</option>
+              <option value="clean_orders">{formatSourceLabel('clean_orders')}</option>
             </select>
           </div>
 
@@ -336,7 +332,7 @@ export function DashboardPage() {
 
           <div className="flex flex-col gap-1">
             <label htmlFor="dash-from" className="text-xs font-medium text-[var(--text-muted)]">
-              Từ ngày đặt
+              Từ ngày
             </label>
             <input
               id="dash-from"
@@ -350,7 +346,7 @@ export function DashboardPage() {
 
           <div className="flex flex-col gap-1">
             <label htmlFor="dash-to" className="text-xs font-medium text-[var(--text-muted)]">
-              Đến ngày đặt
+              Đến ngày
             </label>
             <input
               id="dash-to"
@@ -368,14 +364,14 @@ export function DashboardPage() {
             className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-color)] px-3 py-2 text-sm font-medium min-h-[40px] cursor-pointer hover:bg-[var(--bg-subtle)]"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            <span>Đặt lại lọc</span>
+            <span>Đặt lại</span>
           </button>
         </form>
       </search>
 
       {overviewQuery.isError && (
         <div role="alert" className="surface-card p-4 border-rose-500/40 bg-rose-500/10 text-sm">
-          Không tải được dữ liệu từ FastAPI/MongoDB. Hãy đảm bảo MongoDB (`docker compose up -d`) và API đang chạy.
+          Không tải được dữ liệu tổng quan. Vui lòng kiểm tra kết nối máy chủ và thử lại.
         </div>
       )}
 
@@ -385,11 +381,11 @@ export function DashboardPage() {
             <span>Tổng đơn hàng</span>
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums">
+          <div className="mt-2 text-[clamp(1.05rem,1.35vw,1.375rem)] font-bold tabular-nums tracking-tight leading-snug">
             {overviewQuery.isLoading ? '…' : formatNumber(kpis?.order_count)}
           </div>
           <div className="mt-1 text-xs text-[var(--text-muted)]">
-            {formatNumber(kpis?.delivered_count)} đơn delivered
+            {formatNumber(kpis?.delivered_count)} đã giao
           </div>
         </article>
 
@@ -398,11 +394,11 @@ export function DashboardPage() {
             <span>Doanh thu</span>
             <Wallet className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums">
+          <div className="mt-2 text-[clamp(1.05rem,1.35vw,1.375rem)] font-bold tabular-nums tracking-tight leading-snug">
             {overviewQuery.isLoading ? '…' : formatBRL(kpis?.revenue)}
           </div>
           <div className="mt-1 text-xs text-[var(--text-muted)]">
-            Tổng payment hoặc giá + ship
+            Gồm tiền hàng &amp; vận chuyển
           </div>
         </article>
 
@@ -411,7 +407,7 @@ export function DashboardPage() {
             <span>Tỷ lệ giao trễ</span>
             <Truck className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums">
+          <div className="mt-2 text-[clamp(1.05rem,1.35vw,1.375rem)] font-bold tabular-nums tracking-tight leading-snug">
             {overviewQuery.isLoading ? '…' : formatPct(kpis?.late_percentage)}
           </div>
           <div className="mt-1 text-xs text-[var(--text-muted)]">
@@ -421,10 +417,10 @@ export function DashboardPage() {
 
         <article className="surface-card p-4">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>Điểm review TB</span>
+            <span>Điểm đánh giá TB</span>
             <Star className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums">
+          <div className="mt-2 text-[clamp(1.05rem,1.35vw,1.375rem)] font-bold tabular-nums tracking-tight leading-snug">
             {overviewQuery.isLoading
               ? '…'
               : kpis?.average_score !== null && kpis?.average_score !== undefined
@@ -432,7 +428,7 @@ export function DashboardPage() {
                 : '—'}
           </div>
           <div className="mt-1 text-xs text-[var(--text-muted)]">
-            1–2 sao: {formatPct(kpis?.low_rating_rate_pct)} ({formatNumber(kpis?.review_count)} review)
+            1–2★: {formatPct(kpis?.low_rating_rate_pct)} ({formatNumber(kpis?.review_count)} lượt)
           </div>
         </article>
 
@@ -441,15 +437,12 @@ export function DashboardPage() {
             <span>Khoảng cách TB</span>
             <MapPin className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="mt-2 text-2xl font-bold tabular-nums">
+          <div className="mt-2 text-[clamp(1.05rem,1.35vw,1.375rem)] font-bold tabular-nums tracking-tight leading-snug">
             {overviewQuery.isLoading
               ? '…'
               : kpis?.average_distance_km !== null && kpis?.average_distance_km !== undefined
                 ? `${formatNumber(kpis.average_distance_km, 1)} km`
                 : '—'}
-          </div>
-          <div className="mt-1 text-xs text-[var(--text-muted)]">
-            Đơn ≥2 người bán: {formatPct(kpis?.multi_seller_pct)}
           </div>
         </article>
       </section>
@@ -458,7 +451,7 @@ export function DashboardPage() {
         <h2 className="text-lg font-semibold m-0">Xu hướng theo thời gian</h2>
         <div className="flex items-center gap-2">
           <label htmlFor="granularity-select" className="text-xs text-[var(--text-muted)]">
-            Chu kỳ gộp:
+            Xem theo:
           </label>
           <select
             id="granularity-select"
@@ -466,9 +459,9 @@ export function DashboardPage() {
             onChange={(e) => setGranularity(e.target.value as 'month' | 'week' | 'day')}
             className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs min-h-[34px]"
           >
-            <option value="month">Theo tháng</option>
-            <option value="week">Theo tuần</option>
-            <option value="day">Theo ngày</option>
+            <option value="month">Tháng</option>
+            <option value="week">Tuần</option>
+            <option value="day">Ngày</option>
           </select>
         </div>
       </div>
@@ -476,25 +469,25 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <EChartBox
           title="Doanh thu và số đơn theo thời gian"
-          caption="Kéo thanh dataZoom bên dưới để phóng to giai đoạn cao điểm (ví dụ Black Friday 11/2017)."
           option={revenueOrdersOption}
         />
         <EChartBox
-          title="Tỷ lệ giao trễ và đánh giá thấp (1–2 sao)"
-          caption="Biến động tỷ lệ giao trễ theo ngày lịch và tỷ lệ review tiêu cực theo thời gian."
+          title="Tỷ lệ giao trễ và đánh giá thấp (1–2★)"
           option={qualityTrendOption}
         />
       </div>
 
+      <h2 className="text-lg font-semibold m-0 pt-2">Phân bố theo địa lý &amp; danh mục</h2>
+
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <EChartBox
-          title="Phân bố bang theo tọa độ Brazil (từ geo_zip)"
-          caption="Kích thước điểm thể hiện số đơn; màu sắc thể hiện tỷ lệ giao trễ (%) tại từng bang."
+          title="Mật độ đơn và tỷ lệ giao trễ theo bang"
+          caption="Kích thước: số đơn · Màu: tỷ lệ trễ"
           option={stateScatterOption}
         />
         <EChartBox
-          title="Top 10 danh mục có tỷ lệ 1–2 sao cao nhất (≥ 100 đơn)"
-          caption="Kết quả tính sẵn từ Spark SQL (agg_low_rating_by_category) theo mặt hàng đắt nhất của đơn."
+          title="Top 10 danh mục có tỷ lệ 1–2★ cao nhất (≥ 100 đơn)"
+          caption="Tính theo danh mục có giá trị cao nhất trong đơn."
           option={categoryOption}
         />
       </div>

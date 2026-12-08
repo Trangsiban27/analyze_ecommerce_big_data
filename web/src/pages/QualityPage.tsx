@@ -1,10 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { apiClient } from '../api/client'
-import { CacheStatusPill } from '../components/StatusBadges'
 import { formatNumber } from '../lib/format'
 
 type QualityTab = 'profile' | 'mongodb' | 'cache'
+
+const QUALITY_STATUS_LABELS: Record<string, string> = {
+  anomaly: 'Bất thường',
+  ok: 'Hợp lệ',
+  info: 'Thông tin',
+  not_configured: 'Chưa cấu hình',
+}
+
+const CACHE_TOTAL_LABELS: Record<string, string> = {
+  hits: 'Hits',
+  misses: 'Misses',
+  bypassed: 'Bỏ qua',
+  errors: 'Lỗi',
+}
 
 export function QualityPage() {
   const [tab, setTab] = useState<QualityTab>('profile')
@@ -41,24 +54,20 @@ export function QualityPage() {
     statusFilter === 'all' ? true : c.status === statusFilter,
   )
 
+  const namespaceEntries = Object.entries(cacheQuery.data?.by_namespace ?? {})
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold m-0">Chất lượng dữ liệu, MongoDB & Redis Cache</h1>
-          <p className="text-sm text-[var(--text-muted)] m-0 mt-1">
-            Kết hợp báo cáo profiling CSV, nhật ký sửa dữ liệu (`repair_log`) và trình kiểm tra MongoDB từ Streamlit
-          </p>
-        </div>
-        <CacheStatusPill cached={profileQuery.data?.cached || mongoQuery.data?.cached} />
+      <div>
+        <h1 className="text-2xl font-bold m-0">Chất lượng dữ liệu &amp; Hệ thống</h1>
       </div>
 
-      <div role="tablist" aria-label="Phân hệ chất lượng và hệ thống" className="flex border-b border-[var(--border-color)] gap-1">
+      <div role="tablist" aria-label="Phân hệ chất lượng và hệ thống" className="analytics-tablist">
         {(
           [
-            ['profile', 'Profiling & Repair Log'],
-            ['mongodb', 'MongoDB Inspector'],
-            ['cache', 'Redis Cache Metrics'],
+            ['profile', 'Profiling & Nhật ký sửa'],
+            ['mongodb', 'Kiểm tra MongoDB'],
+            ['cache', 'Redis Cache'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -67,11 +76,7 @@ export function QualityPage() {
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`px-4 py-2.5 text-sm font-medium border-0 bg-transparent cursor-pointer border-b-2 ${
-              tab === id
-                ? 'border-[var(--accent)] text-[var(--accent)] font-semibold'
-                : 'border-transparent text-[var(--text-muted)]'
-            }`}
+            className="analytics-tab"
           >
             {label}
           </button>
@@ -79,32 +84,37 @@ export function QualityPage() {
       </div>
 
       {tab === 'profile' && (
-        <div role="tabpanel" className="space-y-5">
+        <div role="tabpanel" className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {Object.entries(profileQuery.data?.summary_counts ?? {}).map(([k, v]) => (
               <div key={k} className="surface-card p-3">
-                <div className="text-xs text-[var(--text-muted)] uppercase">{k}</div>
+                <div className="text-xs text-[var(--text-muted)]">
+                  {QUALITY_STATUS_LABELS[k] ?? k}
+                </div>
                 <div className="text-xl font-bold tabular-nums">{formatNumber(v)}</div>
               </div>
             ))}
           </div>
 
-          <section className="surface-card p-4 space-y-3">
-            <h2 className="text-base font-semibold m-0">
-              Nhật ký sửa dữ liệu (R1 — `repair_log`, {repairQuery.data?.rules.length ?? 0} quy tắc)
-            </h2>
+          <section className="space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold m-0">Nhật ký sửa dữ liệu (R1)</h2>
+              <span className="text-xs text-[var(--text-muted)]">
+                {repairQuery.data?.rules.length ?? 0} quy tắc
+              </span>
+            </div>
             {repairQuery.data?.available ? (
               <div tabIndex={0} role="region" aria-labelledby="repair-cap" className="table-wrapper">
                 <table className="data-table">
                   <caption id="repair-cap" className="visually-hidden">
-                    Nhật ký 14 quy tắc sửa dữ liệu tầng R1
+                    Nhật ký các quy tắc sửa dữ liệu tầng R1
                   </caption>
                   <thead>
                     <tr>
                       <th scope="col">Mã</th>
                       <th scope="col">Collection</th>
                       <th scope="col">Hành động</th>
-                      <th scope="col">Bản ghi ảnh hưởng</th>
+                      <th scope="col" className="col-num">Bản ghi ảnh hưởng</th>
                       <th scope="col">Mô tả</th>
                       <th scope="col">Chi tiết</th>
                     </tr>
@@ -117,11 +127,11 @@ export function QualityPage() {
                         </th>
                         <td className="font-mono text-xs">{String(rule.collection ?? '—')}</td>
                         <td className="text-xs">{String(rule.action ?? '—')}</td>
-                        <td className="tabular-nums font-semibold">
+                        <td className="tabular-nums font-semibold col-num">
                           {formatNumber(Number(rule.affected ?? 0))}
                         </td>
-                        <td className="text-xs">{String(rule.description ?? '')}</td>
-                        <td className="text-xs text-[var(--text-muted)]">
+                        <td className="text-xs cell-wrap">{String(rule.description ?? '')}</td>
+                        <td className="text-xs text-[var(--text-muted)] cell-wrap">
                           {String(rule.details ?? '')}
                         </td>
                       </tr>
@@ -130,195 +140,224 @@ export function QualityPage() {
                 </table>
               </div>
             ) : (
-              <p className="text-xs text-[var(--text-muted)] m-0">
-                Collection `repair_log` chưa được tạo (bước tiếp theo P1: viết `02_spark/repair.py` và chạy tầng R1).
+              <p className="surface-card p-4 text-xs text-[var(--text-muted)] m-0">
+                Chưa có nhật ký sửa dữ liệu (collection <code className="font-mono">repair_log</code> chưa được khởi tạo).
               </p>
             )}
           </section>
 
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold m-0">
-              Báo cáo Profiling dữ liệu gốc (`profile_report.csv`)
-            </h2>
-            <div className="flex items-center gap-2">
-              <label htmlFor="profile-status-filter" className="text-xs text-[var(--text-muted)]">
-                Trạng thái:
-              </label>
-              <select
-                id="profile-status-filter"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
-              >
-                <option value="all">Tất cả ({profileQuery.data?.checks.length ?? 0})</option>
-                <option value="anomaly">Bất thường (anomaly)</option>
-                <option value="ok">Hợp lệ (ok)</option>
-                <option value="info">Thông tin (info)</option>
-                <option value="not_configured">Chưa cấu hình</option>
-              </select>
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold m-0">Báo cáo kiểm tra dữ liệu gốc</h2>
+              <div className="flex items-center gap-2">
+                <label htmlFor="profile-status-filter" className="text-xs text-[var(--text-muted)]">
+                  Trạng thái:
+                </label>
+                <select
+                  id="profile-status-filter"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
+                >
+                  <option value="all">Tất cả ({profileQuery.data?.checks.length ?? 0})</option>
+                  <option value="anomaly">Bất thường</option>
+                  <option value="ok">Hợp lệ</option>
+                  <option value="info">Thông tin</option>
+                  <option value="not_configured">Chưa cấu hình</option>
+                </select>
+              </div>
             </div>
-          </div>
 
-          <div tabIndex={0} role="region" aria-labelledby="profile-cap" className="table-wrapper">
-            <table className="data-table">
-              <caption id="profile-cap" className="visually-hidden">
-                Kết quả kiểm tra profiling dữ liệu gốc Olist
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Bảng</th>
-                  <th scope="col">Loại kiểm tra</th>
-                  <th scope="col">Mô tả</th>
-                  <th scope="col">Cột</th>
-                  <th scope="col">Giá trị</th>
-                  <th scope="col">Tỷ lệ (%)</th>
-                  <th scope="col">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {checks.map((c, idx) => (
-                  <tr key={`${c.table}-${c.metric}-${c.column ?? ''}-${idx}`}>
-                    <th scope="row" className="font-mono text-xs">
-                      {c.table}
-                    </th>
-                    <td className="text-xs">{c.check_type}</td>
-                    <td>{c.description}</td>
-                    <td className="font-mono text-xs">{c.column ?? '—'}</td>
-                    <td className="tabular-nums">{formatNumber(c.value)}</td>
-                    <td className="tabular-nums">
-                      {c.percentage !== null ? `${c.percentage}%` : '—'}
-                    </td>
-                    <td>
-                      <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium border ${
-                          c.status === 'anomaly'
-                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
-                            : c.status === 'ok'
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                              : 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30'
-                        }`}
-                      >
-                        {c.status}
-                      </span>
-                    </td>
+            <div tabIndex={0} role="region" aria-labelledby="profile-cap" className="table-wrapper">
+              <table className="data-table">
+                <caption id="profile-cap" className="visually-hidden">
+                  Kết quả kiểm tra dữ liệu gốc Olist
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Bảng</th>
+                    <th scope="col">Loại kiểm tra</th>
+                    <th scope="col">Mô tả</th>
+                    <th scope="col">Cột</th>
+                    <th scope="col" className="col-num">Giá trị</th>
+                    <th scope="col" className="col-num">Tỷ lệ (%)</th>
+                    <th scope="col">Trạng thái</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {checks.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-6 text-xs text-[var(--text-muted)]">
+                        {profileQuery.isLoading ? 'Đang tải…' : 'Không có bản ghi phù hợp.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    checks.map((c, idx) => (
+                      <tr key={`${c.table}-${c.metric}-${c.column ?? ''}-${idx}`}>
+                        <th scope="row" className="font-mono text-xs">
+                          {c.table}
+                        </th>
+                        <td className="text-xs">{c.check_type}</td>
+                        <td className="cell-wrap">{c.description}</td>
+                        <td className="font-mono text-xs">{c.column ?? '—'}</td>
+                        <td className="tabular-nums col-num">{formatNumber(c.value)}</td>
+                        <td className="tabular-nums col-num">
+                          {c.percentage !== null ? `${c.percentage}%` : '—'}
+                        </td>
+                        <td>
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                              c.status === 'anomaly'
+                                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                : c.status === 'ok'
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            {QUALITY_STATUS_LABELS[c.status] ?? c.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       )}
 
       {tab === 'mongodb' && (
         <div role="tabpanel" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div tabIndex={0} role="region" aria-labelledby="coll-cap" className="table-wrapper">
-              <table className="data-table">
-                <caption id="coll-cap" className="p-3 text-left text-sm font-semibold">
-                  Số document theo collection ({mongoQuery.data?.database ?? 'olist'})
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Collection</th>
-                    <th scope="col">Số document</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(mongoQuery.data?.collections ?? []).map((c) => (
-                    <tr key={c.collection}>
-                      <th scope="row" className="font-mono text-xs">
-                        {c.collection}
-                      </th>
-                      <td className="tabular-nums">{formatNumber(c.document_count)}</td>
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold m-0">
+                Số document theo collection ({mongoQuery.data?.database ?? 'olist'})
+              </h2>
+              <div tabIndex={0} role="region" aria-labelledby="coll-cap" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="coll-cap" className="visually-hidden">
+                    Số document theo collection
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Collection</th>
+                      <th scope="col" className="col-num">Số document</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {(mongoQuery.data?.collections ?? []).map((c) => (
+                      <tr key={c.collection}>
+                        <th scope="row" className="font-mono text-xs">
+                          {c.collection}
+                        </th>
+                        <td className="tabular-nums col-num">{formatNumber(c.document_count)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
-            <div tabIndex={0} role="region" aria-labelledby="idx-cap" className="table-wrapper">
-              <table className="data-table">
-                <caption id="idx-cap" className="p-3 text-left text-sm font-semibold">
-                  Index MongoDB
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Collection</th>
-                    <th scope="col">Tên Index</th>
-                    <th scope="col">Khóa</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(mongoQuery.data?.indexes ?? []).map((idx) => (
-                    <tr key={`${idx.collection}-${idx.index}`}>
-                      <th scope="row" className="font-mono text-xs">
-                        {idx.collection}
-                      </th>
-                      <td className="font-mono text-xs">{idx.index}</td>
-                      <td className="font-mono text-xs">{idx.keys}</td>
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold m-0">Index MongoDB</h2>
+              <div tabIndex={0} role="region" aria-labelledby="idx-cap" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="idx-cap" className="visually-hidden">
+                    Index MongoDB
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Collection</th>
+                      <th scope="col">Tên index</th>
+                      <th scope="col">Khóa</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {(mongoQuery.data?.indexes ?? []).map((idx) => (
+                      <tr key={`${idx.collection}-${idx.index}`}>
+                        <th scope="row" className="font-mono text-xs">
+                          {idx.collection}
+                        </th>
+                        <td className="font-mono text-xs">{idx.index}</td>
+                        <td className="font-mono text-xs">{idx.keys}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <section className="surface-card p-4 space-y-2">
-              <h2 className="text-base font-semibold m-0">Document mẫu trong `orders`</h2>
-              <pre className="code-surface m-0">
-                {mongoQuery.data?.sample_order
-                  ? JSON.stringify(mongoQuery.data.sample_order, null, 2)
-                  : 'Chưa có document mẫu.'}
-              </pre>
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold m-0">
+                Document mẫu (<code className="font-mono">orders</code>)
+              </h2>
+              <div className="surface-card p-3">
+                <pre className="code-surface m-0">
+                  {mongoQuery.data?.sample_order
+                    ? JSON.stringify(mongoQuery.data.sample_order, null, 2)
+                    : 'Chưa có document mẫu.'}
+                </pre>
+              </div>
             </section>
 
-            <div tabIndex={0} role="region" aria-labelledby="schema-cap" className="table-wrapper">
-              <table className="data-table">
-                <caption id="schema-cap" className="p-3 text-left text-sm font-semibold">
-                  Schema BSON suy ra từ document mẫu
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Đường dẫn trường</th>
-                    <th scope="col">Kiểu BSON</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(mongoQuery.data?.inferred_schema ?? []).map((f, i) => (
-                    <tr key={`${f.field}-${i}`}>
-                      <th scope="row" className="font-mono text-xs">
-                        {f.field}
-                      </th>
-                      <td className="font-mono text-xs">{f.bson_type}</td>
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold m-0">Cấu trúc BSON (từ mẫu)</h2>
+              <div tabIndex={0} role="region" aria-labelledby="schema-cap" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="schema-cap" className="visually-hidden">
+                    Cấu trúc BSON từ document mẫu
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Trường dữ liệu</th>
+                      <th scope="col">Kiểu BSON</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {(mongoQuery.data?.inferred_schema ?? []).map((f, i) => (
+                      <tr key={`${f.field}-${i}`}>
+                        <th scope="row" className="font-mono text-xs">
+                          {f.field}
+                        </th>
+                        <td className="font-mono text-xs">{f.bson_type}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </div>
       )}
 
       {tab === 'cache' && (
         <div role="tabpanel" className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
             <div className="surface-card p-3">
               <div className="text-xs text-[var(--text-muted)]">Trạng thái Redis</div>
-              <div className="text-lg font-bold">
-                {cacheQuery.data?.redis_connected ? 'Đang bật' : 'Tắt (Fallback DB)'}
+              <div className="text-base font-bold mt-0.5">
+                {cacheQuery.data
+                  ? cacheQuery.data.redis_connected
+                    ? 'Đã kết nối'
+                    : 'Ngắt kết nối (dùng DB)'
+                  : '—'}
               </div>
             </div>
             <div className="surface-card p-3">
-              <div className="text-xs text-[var(--text-muted)]">Tỷ lệ trúng (Hit rate)</div>
-              <div className="text-lg font-bold tabular-nums">
-                {((cacheQuery.data?.hit_rate ?? 0) * 100).toFixed(1)}%
+              <div className="text-xs text-[var(--text-muted)]">Tỷ lệ Cache Hit</div>
+              <div className="text-lg font-bold tabular-nums mt-0.5">
+                {cacheQuery.data ? `${((cacheQuery.data.hit_rate ?? 0) * 100).toFixed(1)}%` : '—'}
               </div>
             </div>
             {Object.entries(cacheQuery.data?.totals ?? {}).map(([k, v]) => (
               <div key={k} className="surface-card p-3">
-                <div className="text-xs text-[var(--text-muted)] uppercase">{k}</div>
-                <div className="text-lg font-bold tabular-nums">{formatNumber(v)}</div>
+                <div className="text-xs text-[var(--text-muted)]">
+                  {CACHE_TOTAL_LABELS[k] ?? k}
+                </div>
+                <div className="text-lg font-bold tabular-nums mt-0.5">{formatNumber(v)}</div>
               </div>
             ))}
           </div>
@@ -326,29 +365,37 @@ export function QualityPage() {
           <div tabIndex={0} role="region" aria-labelledby="cache-ns-cap" className="table-wrapper">
             <table className="data-table">
               <caption id="cache-ns-cap" className="visually-hidden">
-                Thống kê hit/miss cache theo nhóm endpoint
+                Thống kê cache theo nhóm endpoint
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Nhóm Endpoint</th>
-                  <th scope="col">Hits</th>
-                  <th scope="col">Misses</th>
-                  <th scope="col">Bypassed</th>
-                  <th scope="col">Errors</th>
+                  <th scope="col">Nhóm endpoint</th>
+                  <th scope="col" className="col-num">Hits</th>
+                  <th scope="col" className="col-num">Misses</th>
+                  <th scope="col" className="col-num">Bỏ qua</th>
+                  <th scope="col" className="col-num">Lỗi</th>
                 </tr>
               </thead>
               <tbody>
-                {Object.entries(cacheQuery.data?.by_namespace ?? {}).map(([ns, counts]) => (
-                  <tr key={ns}>
-                    <th scope="row" className="font-mono text-xs">
-                      {ns}
-                    </th>
-                    <td className="tabular-nums">{formatNumber(counts.hits)}</td>
-                    <td className="tabular-nums">{formatNumber(counts.misses)}</td>
-                    <td className="tabular-nums">{formatNumber(counts.bypassed)}</td>
-                    <td className="tabular-nums">{formatNumber(counts.errors)}</td>
+                {namespaceEntries.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-6 text-xs text-[var(--text-muted)]">
+                      {cacheQuery.isLoading ? 'Đang tải…' : 'Chưa có dữ liệu thống kê cache.'}
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  namespaceEntries.map(([ns, counts]) => (
+                    <tr key={ns}>
+                      <th scope="row" className="font-mono text-xs">
+                        {ns}
+                      </th>
+                      <td className="tabular-nums col-num">{formatNumber(counts.hits)}</td>
+                      <td className="tabular-nums col-num">{formatNumber(counts.misses)}</td>
+                      <td className="tabular-nums col-num">{formatNumber(counts.bypassed)}</td>
+                      <td className="tabular-nums col-num">{formatNumber(counts.errors)}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

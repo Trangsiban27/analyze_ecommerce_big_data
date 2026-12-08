@@ -1,21 +1,14 @@
 import type { EChartsOption } from 'echarts'
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
-import { useId, useMemo } from 'react'
-import { EChartBox } from './EChartBox'
-import { formatNumber } from '../lib/format'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
 import type { ShapContributionItem } from '../types/api'
+import { EChartBox } from './EChartBox'
 
 interface ShapExplanationPanelProps {
   riskScore: number | null | undefined
   rawRiskScore?: number | null | undefined
   threshold: number | null | undefined
   alert: boolean | null | undefined
-  modelId?: string | null
-  modelFamily?: string | null
-  brierScore?: number | null
-  calibrationNote?: string | null
-  baseValue?: number | null
-  shapSpace?: string | null
   contributions: ShapContributionItem[]
   title?: string
 }
@@ -25,16 +18,11 @@ export function ShapExplanationPanel({
   rawRiskScore,
   threshold,
   alert,
-  modelId,
-  modelFamily,
-  brierScore,
-  calibrationNote,
-  baseValue,
-  shapSpace,
   contributions,
-  title = 'Đóng góp SHAP theo từng đặc trưng (cục bộ)',
+  title = 'Yếu tố ảnh hưởng chính (SHAP)',
 }: ShapExplanationPanelProps) {
   const tableCapId = useId()
+  const [showTable, setShowTable] = useState(false)
   const topContribs = useMemo(
     () => [...contributions].sort((a, b) => Math.abs(b.shap_value) - Math.abs(a.shap_value)).slice(0, 12),
     [contributions],
@@ -47,7 +35,7 @@ export function ShapExplanationPanel({
       grid: { left: 16, right: 28, top: 18, bottom: 42, containLabel: true },
       xAxis: {
         type: 'value',
-        name: shapSpace === 'log_odds' ? 'SHAP (log-odds)' : 'SHAP',
+        name: 'Mức tác động SHAP',
         nameLocation: 'middle',
         nameGap: 24,
       },
@@ -73,14 +61,14 @@ export function ShapExplanationPanel({
         },
       ],
     }
-  }, [topContribs, shapSpace])
+  }, [topContribs])
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-        <div className="surface-card p-3">
-          <div className="text-xs text-[var(--text-muted)]">Điểm rủi ro 1–2 sao</div>
-          <div className="text-xl font-bold tabular-nums">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-xl bg-[var(--bg-subtle)]/55 p-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Xác suất rủi ro</div>
+          <div className="text-xl font-bold tabular-nums mt-0.5">
             {riskScore !== null && riskScore !== undefined ? `${(riskScore * 100).toFixed(1)}%` : '—'}
           </div>
           {rawRiskScore !== null &&
@@ -88,96 +76,104 @@ export function ShapExplanationPanel({
             riskScore !== null &&
             riskScore !== undefined &&
             Math.abs(rawRiskScore - riskScore) >= 0.005 && (
-              <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                Điểm thô: {(rawRiskScore * 100).toFixed(1)}%
+              <div className="text-xs text-[var(--text-muted)] tabular-nums">
+                Trước hiệu chỉnh: {(rawRiskScore * 100).toFixed(1)}%
               </div>
             )}
         </div>
-        <div className="surface-card p-3">
-          <div className="text-xs text-[var(--text-muted)]">Ngưỡng cảnh báo θ</div>
-          <div className="text-xl font-bold tabular-nums">
+        <div className="rounded-xl bg-[var(--bg-subtle)]/55 p-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Ngưỡng rủi ro</div>
+          <div className="text-xl font-bold tabular-nums mt-0.5">
             {threshold !== null && threshold !== undefined ? `${(threshold * 100).toFixed(1)}%` : '—'}
           </div>
         </div>
-        <div className="surface-card p-3">
-          <div className="text-xs text-[var(--text-muted)]">Quyết định cảnh báo</div>
-          <div className="mt-1">
+        <div className="rounded-xl bg-[var(--bg-subtle)]/55 p-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Đánh giá</div>
+          <div className="mt-1.5">
             {alert ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Cảnh báo rủi ro cao</span>
+                <span>Rủi ro cao</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Dưới ngưỡng cảnh báo</span>
+                <span>Dưới ngưỡng</span>
               </span>
             )}
           </div>
         </div>
-        <div className="surface-card p-3">
-          <div className="text-xs text-[var(--text-muted)]">Mô hình & Brier test</div>
-          <div className="text-xs font-mono mt-1 truncate">{modelId ?? modelFamily ?? '—'}</div>
-          <div className="text-xs text-[var(--text-muted)] tabular-nums">
-            Brier: {brierScore !== null && brierScore !== undefined ? formatNumber(brierScore, 4) : '—'}
-          </div>
-        </div>
       </div>
 
-      {calibrationNote && (
-        <p className="text-xs text-[var(--text-muted)] m-0">
-          {calibrationNote}
-          {baseValue !== null && baseValue !== undefined
-            ? ` · Giá trị nền φ₀ (${shapSpace ?? 'score'}): ${baseValue.toFixed(4)}.`
-            : ''}
-        </p>
-      )}
-
       {topContribs.length > 0 && (
-        <>
+        <div className="space-y-3">
           <EChartBox
+            variant="plain"
             title={title}
-            caption="Thanh đỏ đẩy điểm rủi ro đánh giá 1–2 sao tăng lên; thanh xanh kéo giảm rủi ro (đã gộp one-hot về biến gốc)."
+            caption="Đỏ: tăng rủi ro · Xanh: giảm rủi ro"
             option={chartOption}
             height={Math.max(260, topContribs.length * 28 + 70)}
           />
 
-          <div tabIndex={0} role="region" aria-labelledby={tableCapId} className="table-wrapper">
-            <table className="data-table">
-              <caption id={tableCapId} className="visually-hidden">
-                Bảng giá trị đóng góp SHAP cho từng đặc trưng của đơn hàng
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Đặc trưng</th>
-                  <th scope="col">Giá trị đầu vào</th>
-                  <th scope="col">SHAP ({shapSpace ?? 'value'})</th>
-                  <th scope="col">Tác động</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topContribs.map((item) => (
-                  <tr key={item.feature}>
-                    <th scope="row" className="text-xs">
-                      {item.label ?? item.feature}
-                    </th>
-                    <td className="font-mono text-xs">
-                      {item.display_value !== undefined && item.display_value !== null
-                        ? String(item.display_value)
-                        : '—'}
-                    </td>
-                    <td className="tabular-nums font-semibold">
-                      {item.shap_value >= 0 ? `+${item.shap_value.toFixed(4)}` : item.shap_value.toFixed(4)}
-                    </td>
-                    <td className="text-xs">
-                      {item.shap_value >= 0 ? 'Tăng rủi ro' : 'Giảm rủi ro'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              aria-expanded={showTable}
+              onClick={() => setShowTable((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium min-h-[36px] cursor-pointer hover:bg-[var(--bg-subtle)]"
+            >
+              {showTable ? (
+                <>
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                  <span>Ẩn bảng số liệu</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  <span>Xem bảng số liệu ({topContribs.length})</span>
+                </>
+              )}
+            </button>
           </div>
-        </>
+
+          {showTable && (
+            <div tabIndex={0} role="region" aria-labelledby={tableCapId} className="table-wrapper">
+              <table className="data-table">
+                <caption id={tableCapId} className="visually-hidden">
+                  Chi tiết tác động SHAP
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Đặc trưng</th>
+                    <th scope="col">Giá trị đầu vào</th>
+                    <th scope="col" className="col-num">Tác động (SHAP)</th>
+                    <th scope="col">Hướng ảnh hưởng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topContribs.map((item) => (
+                    <tr key={item.feature}>
+                      <th scope="row" className="text-xs">
+                        {item.label ?? item.feature}
+                      </th>
+                      <td className="font-mono text-xs">
+                        {item.display_value !== undefined && item.display_value !== null
+                          ? String(item.display_value)
+                          : '—'}
+                      </td>
+                      <td className="tabular-nums font-semibold col-num">
+                        {item.shap_value >= 0 ? `+${item.shap_value.toFixed(4)}` : item.shap_value.toFixed(4)}
+                      </td>
+                      <td className="text-xs">
+                        {item.shap_value >= 0 ? 'Tăng rủi ro' : 'Giảm rủi ro'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

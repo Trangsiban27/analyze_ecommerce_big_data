@@ -9,11 +9,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import {
-  CacheStatusPill,
   DeliveryStatusBadge,
   ReviewScoreBadge,
 } from '../components/StatusBadges'
 import { formatBRL, formatDateTime, formatNumber } from '../lib/format'
+import { formatPaymentMethod, formatSourceLabel } from '../lib/labels'
 import type { OrderListItem } from '../types/api'
 
 const features = tableFeatures({})
@@ -36,7 +36,7 @@ const ORDERS_COLUMNS = columnHelper.columns([
     },
   }),
   columnHelper.accessor('purchase_timestamp', {
-    header: 'Ngày đặt (UTC)',
+    header: 'Ngày đặt',
     cell: (info) => (
       <span className="tabular-nums text-xs">{formatDateTime(info.getValue())}</span>
     ),
@@ -47,12 +47,20 @@ const ORDERS_COLUMNS = columnHelper.columns([
   }),
   columnHelper.accessor('most_expensive_item_category', {
     header: 'Danh mục chính',
-    cell: (info) => (
-      <span className="text-xs">{info.getValue() ?? 'unknown'}</span>
-    ),
+    cell: (info) => {
+      const val = info.getValue()
+      return (
+        <span
+          className="text-xs block max-w-[160px] truncate"
+          title={val ?? undefined}
+        >
+          {val ?? 'Chưa phân loại'}
+        </span>
+      )
+    },
   }),
   columnHelper.accessor('seller_count', {
-    header: 'SP / NB',
+    header: 'SP / Người bán',
     cell: (info) => (
       <span className="tabular-nums text-xs">
         {info.row.original.item_count} / {info.getValue()}
@@ -66,7 +74,7 @@ const ORDERS_COLUMNS = columnHelper.columns([
     ),
   }),
   columnHelper.accessor('total_freight', {
-    header: 'Phí ship',
+    header: 'Phí vận chuyển',
     cell: (info) => (
       <span className="tabular-nums">{formatBRL(info.getValue())}</span>
     ),
@@ -82,11 +90,11 @@ const ORDERS_COLUMNS = columnHelper.columns([
     ),
   }),
   columnHelper.accessor('delivery_days', {
-    header: 'Ngày giao',
+    header: 'Thời gian giao',
     cell: (info) => (
       <span className="tabular-nums">
         {info.getValue() !== null && info.getValue() !== undefined
-          ? `${formatNumber(info.getValue(), 1)}d`
+          ? `${formatNumber(info.getValue(), 1)} ngày`
           : '—'}
       </span>
     ),
@@ -108,8 +116,8 @@ const ORDERS_COLUMNS = columnHelper.columns([
     header: 'Thanh toán',
     cell: (info) => (
       <span className="text-xs">
-        {info.getValue() ?? '—'}
-        {info.row.original.max_installments
+        {formatPaymentMethod(info.getValue())}
+        {info.row.original.max_installments && info.row.original.max_installments > 1
           ? ` (${info.row.original.max_installments} kỳ)`
           : ''}
       </span>
@@ -249,23 +257,15 @@ export function OrdersPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold m-0">Khám phá đơn hàng</h1>
-          <p className="text-sm text-[var(--text-muted)] m-0 mt-1">
-            Phân trang theo con trỏ keyset (không dùng skip), lọc đa chiều kèm facet và xuất CSV dạng luồng
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <CacheStatusPill cached={data?.cached} />
-          <a
-            href={exportUrl}
-            download="olist_orders_export.csv"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-sm font-medium text-[var(--accent-text)] no-underline min-h-[40px]"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span>Xuất CSV</span>
-          </a>
-        </div>
+        <h1 className="text-2xl font-bold m-0">Khám phá đơn hàng</h1>
+        <a
+          href={exportUrl}
+          download="olist_orders_export.csv"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-sm font-medium text-[var(--accent-text)] no-underline min-h-[40px]"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          <span>Xuất CSV</span>
+        </a>
       </div>
 
       <search>
@@ -281,7 +281,7 @@ export function OrdersPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div className="flex flex-col gap-1 lg:col-span-2">
               <label htmlFor="order-q" className="text-xs font-medium text-[var(--text-muted)]">
-                Tìm theo tiền tố hoặc mã đơn hàng (order_id)
+                Mã đơn hàng
               </label>
               <div className="flex gap-2">
                 <input
@@ -307,7 +307,7 @@ export function OrdersPage() {
 
             <div className="flex flex-col gap-1">
               <label htmlFor="order-source" className="text-xs font-medium text-[var(--text-muted)]">
-                Nguồn bảng đặc trưng
+                Nguồn dữ liệu
               </label>
               <select
                 id="order-source"
@@ -318,9 +318,9 @@ export function OrdersPage() {
                 }}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
-                <option value="auto">Tự động</option>
-                <option value="orders">orders</option>
-                <option value="clean_orders">clean_orders</option>
+                <option value="auto">{formatSourceLabel('auto')}</option>
+                <option value="orders">{formatSourceLabel('orders')}</option>
+                <option value="clean_orders">{formatSourceLabel('clean_orders')}</option>
               </select>
             </div>
 
@@ -406,7 +406,7 @@ export function OrdersPage() {
                 <option value="">Tất cả</option>
                 {(facetsQuery.data?.payment_methods ?? []).map((p) => (
                   <option key={p.value} value={p.value}>
-                    {p.value} ({formatNumber(p.count)})
+                    {formatPaymentMethod(p.value)} ({formatNumber(p.count)})
                   </option>
                 ))}
               </select>
@@ -414,7 +414,7 @@ export function OrdersPage() {
 
             <fieldset className="border-0 p-0 m-0">
               <legend className="text-xs font-medium text-[var(--text-muted)] mb-1">
-                Lọc theo điểm sao
+                Điểm sao
               </legend>
               <div className="flex flex-wrap gap-2">
                 {[1, 2, 3, 4, 5].map((s) => {
@@ -466,7 +466,7 @@ export function OrdersPage() {
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-color)] px-3 py-2 text-xs font-medium min-h-[36px] cursor-pointer hover:bg-[var(--bg-subtle)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Xóa lọc</span>
+                <span>Đặt lại</span>
               </button>
             </div>
           </div>
@@ -480,9 +480,9 @@ export function OrdersPage() {
       >
         <div>
           {ordersQuery.isLoading
-            ? 'Đang truy vấn MongoDB…'
+            ? 'Đang tải…'
             : data
-              ? `${data.total_is_estimate ? 'Ước lượng ' : ''}${formatNumber(data.total_matching)} đơn phù hợp · Trang ${cursorStack.length} · Collection \`${data.collection}\``
+              ? `${data.total_is_estimate ? 'Khoảng ' : ''}${formatNumber(data.total_matching)} đơn phù hợp`
               : ''}
         </div>
         <div className="flex items-center gap-2">
@@ -511,7 +511,7 @@ export function OrdersPage() {
       >
         <table className="data-table">
           <caption id="orders-table-caption" className="visually-hidden">
-            Danh sách đơn hàng Olist đã phân trang theo con trỏ
+            Danh sách đơn hàng
           </caption>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (

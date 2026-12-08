@@ -5,11 +5,11 @@ import { Link, useParams } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { ShapExplanationPanel } from '../components/ShapExplanationPanel'
 import {
-  CacheStatusPill,
   DeliveryStatusBadge,
   ReviewScoreBadge,
 } from '../components/StatusBadges'
 import { formatBRL, formatDateTime, formatNumber } from '../lib/format'
+import { formatOrderStatus, formatPaymentMethod } from '../lib/labels'
 import type { ShapContributionItem } from '../types/api'
 
 export function OrderDetailPage() {
@@ -37,7 +37,7 @@ export function OrderDetailPage() {
           <span>Quay lại danh sách</span>
         </Link>
         <div role="alert" className="surface-card p-6 text-sm text-rose-600 dark:text-rose-300">
-          Không tìm thấy đơn hàng `{orderId}`.
+          Không tìm thấy đơn hàng <span className="font-mono">{orderId}</span>.
         </div>
       </div>
     )
@@ -73,14 +73,13 @@ export function OrderDetailPage() {
             Đơn #{order.order_id}
           </h1>
           <p className="text-xs text-[var(--text-muted)] m-0 mt-1">
-            Trạng thái: <strong>{order.order_status ?? '—'}</strong> · Collection `{order.source_collection}`
+            Trạng thái: <strong>{formatOrderStatus(order.order_status)}</strong>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <DeliveryStatusBadge isLate={isLate} delayDays={delayDays} />
           <ReviewScoreBadge score={reviewScore} />
-          <CacheStatusPill cached={order.cached} />
         </div>
       </div>
 
@@ -117,11 +116,11 @@ export function OrderDetailPage() {
         <article className="surface-card p-4 space-y-2">
           <h2 className="text-sm font-semibold m-0 flex items-center gap-1.5">
             <MapPin className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            <span>Đặc trưng giao hàng</span>
+            <span>Thông tin giao hàng</span>
           </h2>
           <dl className="text-xs space-y-1 m-0 tabular-nums">
             <div className="flex justify-between gap-2">
-              <dt className="text-[var(--text-muted)]">Khoảng cách lớn nhất:</dt>
+              <dt className="text-[var(--text-muted)]">Khoảng cách giao:</dt>
               <dd className="m-0 font-medium">
                 {features?.max_distance_km !== null && features?.max_distance_km !== undefined
                   ? `${formatNumber(Number(features.max_distance_km), 1)} km`
@@ -131,8 +130,8 @@ export function OrderDetailPage() {
             <div className="flex justify-between gap-2">
               <dt className="text-[var(--text-muted)]">Dự kiến / Thực tế:</dt>
               <dd className="m-0">
-                {formatNumber(features?.est_days as number | null, 1)}d /{' '}
-                {formatNumber(features?.delivery_days as number | null, 1)}d
+                {formatNumber(features?.est_days as number | null, 1)} /{' '}
+                {formatNumber(features?.delivery_days as number | null, 1)} ngày
               </dd>
             </div>
             <div className="flex justify-between gap-2">
@@ -148,7 +147,7 @@ export function OrderDetailPage() {
         <article className="surface-card p-4 space-y-2">
           <h2 className="text-sm font-semibold m-0 flex items-center gap-1.5">
             <Calendar className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            <span>Dòng thời gian (UTC)</span>
+            <span>Mốc thời gian</span>
           </h2>
           <dl className="text-xs space-y-1 m-0 tabular-nums">
             {milestones.map((m) => (
@@ -164,7 +163,7 @@ export function OrderDetailPage() {
       <section className="space-y-2">
         <h2 className="text-base font-semibold m-0 flex items-center gap-2">
           <Package className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-          <span>Mặt hàng nhúng ({order.items.length})</span>
+          <span>Sản phẩm trong đơn ({order.items.length})</span>
         </h2>
         <div tabIndex={0} role="region" aria-labelledby="items-caption" className="table-wrapper">
           <table className="data-table">
@@ -177,31 +176,36 @@ export function OrderDetailPage() {
                 <th scope="col">Danh mục</th>
                 <th scope="col">Người bán</th>
                 <th scope="col">Vị trí người bán</th>
-                <th scope="col">Khối lượng (g)</th>
-                <th scope="col">Giá hàng</th>
-                <th scope="col">Phí vận chuyển</th>
+                <th scope="col" className="col-num">Khối lượng (g)</th>
+                <th scope="col" className="col-num">Giá hàng</th>
+                <th scope="col" className="col-num">Phí vận chuyển</th>
               </tr>
             </thead>
             <tbody>
-              {order.items.map((item, index) => (
-                <tr key={`${String(item.order_item_id ?? index)}-${String(item.product_id ?? '')}`}>
-                  <th scope="row" className="tabular-nums">
-                    #{String(item.order_item_id ?? index + 1)}
-                  </th>
-                  <td>{String(item.category_en ?? item.category_pt ?? 'unknown')}</td>
-                  <td className="font-mono text-xs">{String(item.seller_id ?? '—')}</td>
-                  <td>
-                    {String(item.seller_state ?? '—')} · {String(item.seller_city ?? '—')}
-                  </td>
-                  <td className="tabular-nums">
-                    {formatNumber(item.weight_g as number | null)}
-                  </td>
-                  <td className="tabular-nums">{formatBRL(item.price as number | null)}</td>
-                  <td className="tabular-nums">
-                    {formatBRL(item.freight_value as number | null)}
-                  </td>
-                </tr>
-              ))}
+              {order.items.map((item, index) => {
+                const sellerId = item.seller_id ? String(item.seller_id) : ''
+                return (
+                  <tr key={`${String(item.order_item_id ?? index)}-${String(item.product_id ?? '')}`}>
+                    <th scope="row" className="tabular-nums">
+                      {String(item.order_item_id ?? index + 1)}
+                    </th>
+                    <td>{String(item.category_en ?? item.category_pt ?? 'Chưa phân loại')}</td>
+                    <td className="font-mono text-xs" title={sellerId || undefined}>
+                      {sellerId ? `${sellerId.slice(0, 12)}…` : '—'}
+                    </td>
+                    <td>
+                      {String(item.seller_state ?? '—')} · {String(item.seller_city ?? '—')}
+                    </td>
+                    <td className="tabular-nums col-num">
+                      {formatNumber(item.weight_g as number | null)}
+                    </td>
+                    <td className="tabular-nums col-num">{formatBRL(item.price as number | null)}</td>
+                    <td className="tabular-nums col-num">
+                      {formatBRL(item.freight_value as number | null)}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -214,21 +218,26 @@ export function OrderDetailPage() {
             <span>Thanh toán ({order.payments.length})</span>
           </h2>
           <div className="space-y-2 text-sm">
-            {order.payments.map((pay, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between rounded-lg bg-[var(--bg-subtle)] px-3 py-2 text-xs"
-              >
-                <span>
-                  Lần #{String(pay.payment_sequential ?? idx + 1)} ·{' '}
-                  <strong>{String(pay.payment_type ?? '—')}</strong> (
-                  {String(pay.payment_installments ?? 1)} kỳ)
-                </span>
-                <span className="font-semibold tabular-nums">
-                  {formatBRL(pay.payment_value as number | null)}
-                </span>
-              </div>
-            ))}
+            {order.payments.map((pay, idx) => {
+              const installments = Number(pay.payment_installments ?? 1)
+              return (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between rounded-lg bg-[var(--bg-subtle)] px-3 py-2 text-xs"
+                >
+                  <span>
+                    {order.payments.length > 1
+                      ? `Lần ${String(pay.payment_sequential ?? idx + 1)} · `
+                      : ''}
+                    <strong>{formatPaymentMethod(pay.payment_type as string | null)}</strong>
+                    {installments > 1 ? ` (${installments} kỳ)` : ''}
+                  </span>
+                  <span className="font-semibold tabular-nums">
+                    {formatBRL(pay.payment_value as number | null)}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         </section>
 
@@ -237,7 +246,7 @@ export function OrderDetailPage() {
             Đánh giá của khách hàng ({order.reviews.length})
           </h2>
           {order.reviews.length === 0 ? (
-            <p className="text-xs text-[var(--text-muted)] m-0">Đơn hàng không có review.</p>
+            <p className="text-xs text-[var(--text-muted)] m-0">Chưa có đánh giá.</p>
           ) : (
             <div className="space-y-3">
               {order.reviews.map((rev, idx) => (
@@ -248,7 +257,7 @@ export function OrderDetailPage() {
                   <div className="flex items-center justify-between gap-2">
                     <ReviewScoreBadge score={rev.review_score as number | null} />
                     <span className="text-[var(--text-muted)]">
-                      Trả lời: {formatDateTime(rev.answer_timestamp as string | null)}
+                      Cập nhật: {formatDateTime(rev.answer_timestamp as string | null)}
                     </span>
                   </div>
                   {rev.comment_title ? (
@@ -262,7 +271,7 @@ export function OrderDetailPage() {
                     </p>
                   ) : (
                     <p className="m-0 text-[var(--text-muted)] italic">
-                      (Khách hàng không để lại bình luận văn bản)
+                      Không có nhận xét kèm theo.
                     </p>
                   )}
                 </article>
@@ -273,7 +282,7 @@ export function OrderDetailPage() {
       </div>
 
       <section className="surface-card p-4 space-y-3">
-        <h2 className="text-base font-semibold m-0">Cảnh báo sớm & Giải thích SHAP</h2>
+        <h2 className="text-base font-semibold m-0">Rủi ro đánh giá thấp (SHAP)</h2>
         {order.prediction || order.shap_explanation ? (
           <ShapExplanationPanel
             riskScore={(order.prediction?.risk_score as number | null | undefined) ?? null}
@@ -284,22 +293,13 @@ export function OrderDetailPage() {
                 ? Boolean(order.prediction.y_pred)
                 : null)
             }
-            modelId={
-              (order.prediction?.model_id as string | null | undefined) ??
-              (order.prediction?.run_id as string | null | undefined) ??
-              null
-            }
-            modelFamily={(order.prediction?.model_family as string | null | undefined) ?? null}
-            brierScore={(order.prediction?.brier_score as number | null | undefined) ?? null}
-            baseValue={(order.shap_explanation?.base_value as number | null | undefined) ?? null}
-            shapSpace={(order.shap_explanation?.shap_space as string | null | undefined) ?? null}
             contributions={
               (order.shap_explanation?.contributions as ShapContributionItem[] | undefined) ?? []
             }
           />
         ) : (
           <p className="text-xs text-[var(--text-muted)] m-0">
-            Chưa có điểm dự đoán / giá trị SHAP cho đơn này trong `predictions` / `shap_values`. Khu vực này sẽ tự động hiển thị điểm rủi ro và biểu đồ SHAP sau khi huấn luyện mô hình Tuần 5–6.
+            Chưa có dữ liệu dự báo rủi ro cho đơn hàng này.
           </p>
         )}
       </section>

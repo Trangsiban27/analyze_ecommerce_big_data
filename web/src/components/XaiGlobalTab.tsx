@@ -146,7 +146,7 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
   if (!xaiData?.available && !valDoc) {
     return (
       <div className="surface-card p-5 text-sm text-[var(--text-muted)]">
-        {xaiData?.message ?? 'Chưa có dữ liệu XAI toàn cục (chạy `02_spark/shap_batch.py` và `04_ml/explain_eval.py`).'}
+        {xaiData?.message ?? 'Chưa có dữ liệu giải thích XAI toàn cục (E11).'}
       </div>
     )
   }
@@ -156,7 +156,7 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <article className="surface-card p-4 space-y-1">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>Spark `mapInPandas` SHAP</span>
+            <span>Spark mapInPandas SHAP</span>
             <Cpu className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
           </div>
           <div className="text-xl font-bold tabular-nums">
@@ -173,10 +173,10 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
             <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           </div>
           <div className="text-xl font-bold tabular-nums">
-            {additivity.verified ? 'Đạt chuẩn' : 'Chưa rõ'}
+            {additivity.verified ? 'Khớp chính xác' : 'Cần kiểm tra'}
           </div>
           <p className="text-xs text-[var(--text-muted)] m-0 tabular-nums">
-            Sai số max: {additivity.max_raw_error !== undefined ? Number(additivity.max_raw_error).toExponential(2) : '—'} (log-odds)
+            Sai số tối đa: {additivity.max_raw_error !== undefined ? Number(additivity.max_raw_error).toExponential(2) : '—'} (log-odds)
           </p>
         </article>
 
@@ -186,20 +186,20 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
             <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           </div>
           <div className="text-xl font-bold tabular-nums">
-            Trùng {String(e11Summary.h6_top5_overlap_max ?? '—')}/5 Top-5
+            Trùng {String(e11Summary.h6_top5_overlap_max ?? '—')}/5 biến đầu
           </div>
           <p className="text-xs text-[var(--text-muted)] m-0 tabular-nums">
-            Perm vs SHAP ρ = {e11Summary.perm_vs_shap_spearman_rho !== undefined ? Number(e11Summary.perm_vs_shap_spearman_rho).toFixed(3) : '—'} (Top-5: {String(e11Summary.perm_vs_shap_top5_overlap ?? '—')}/5)
+            Permutation vs SHAP ρ = {e11Summary.perm_vs_shap_spearman_rho !== undefined ? Number(e11Summary.perm_vs_shap_spearman_rho).toFixed(3) : '—'} (Top 5: {String(e11Summary.perm_vs_shap_top5_overlap ?? '—')}/5)
           </p>
         </article>
 
         <article className="surface-card p-4 space-y-1">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>Giả thuyết H7 (Ổn định 5-seed)</span>
+            <span>Giả thuyết H7 (Ổn định 5 seed)</span>
             <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
           </div>
           <div className="text-xl font-bold tabular-nums">
-            Min ρ = {e11Summary.h7_xgb_min_spearman_rho !== undefined ? Number(e11Summary.h7_xgb_min_spearman_rho).toFixed(3) : '—'}
+            ρ tối thiểu = {e11Summary.h7_xgb_min_spearman_rho !== undefined ? Number(e11Summary.h7_xgb_min_spearman_rho).toFixed(3) : '—'}
           </div>
           <p className="text-xs text-[var(--text-muted)] m-0 tabular-nums">
             RF vs XGB Spearman ρ = {e11Summary.h7_rf_vs_xgb_spearman_rho !== undefined ? Number(e11Summary.h7_rf_vs_xgb_spearman_rho).toFixed(3) : '—'}
@@ -210,24 +210,22 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {globalFeatures.length > 0 && (
           <EChartBox
-            title="Mức quan trọng SHAP toàn cục (12 nhóm đặc trưng gốc)"
-            caption="Trung bình |SHAP| (log-odds) trên toàn bộ tập test Kịch bản A của `xgb_scenario_a_m0_clean`."
+            title="Độ quan trọng SHAP toàn cục (Top 12 đặc trưng)"
+            caption="Trung bình |SHAP| (log-odds) trên tập test (XGBoost · Kịch bản A · M0)."
             option={globalBarOption}
             height={380}
           />
         )}
 
         {depKeys.length > 0 && (
-          <div className="surface-card p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="dep-feature-select" className="text-sm font-semibold">
-                Biểu đồ phụ thuộc SHAP (Dependence)
-              </label>
+          <EChartBox
+            title="Biểu đồ phụ thuộc SHAP"
+            headerRight={
               <select
-                id="dep-feature-select"
+                aria-label="Chọn đặc trưng phụ thuộc SHAP"
                 value={activeDepFeature}
                 onChange={(e) => setSelectedDepFeature(e.target.value)}
-                className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs min-h-[38px]"
+                className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs min-h-[36px]"
               >
                 {depKeys.map((k) => {
                   const lbl = (depDoc?.features as Record<string, JsonRec> | undefined)?.[k]?.label
@@ -238,14 +236,11 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
                   )
                 })}
               </select>
-            </div>
-            <EChartBox
-              title=""
-              caption={`Mẫu ${Number(depDoc?.points_per_feature ?? 0).toLocaleString('vi-VN')} đơn tập test, tô màu theo nhãn thực tế (1–2 sao vs 4–5 sao).`}
-              option={dependenceOption}
-              height={320}
-            />
-          </div>
+            }
+            caption={`Mẫu ${Number(depDoc?.points_per_feature ?? 0).toLocaleString('vi-VN')} đơn tập test, tô màu theo nhãn thực tế (1–2★ vs 4–5★).`}
+            option={dependenceOption}
+            height={365}
+          />
         )}
       </div>
 
@@ -274,12 +269,16 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
                     </span>
                   </div>
                   <div className="text-xs text-[var(--text-muted)] tabular-nums">
-                    Điểm TB: <strong>{Number(info.mean_risk_score ?? 0).toFixed(3)}</strong>
+                    Xác suất rủi ro TB: <strong>{Number(info.mean_risk_score ?? 0).toFixed(3)}</strong>
                   </div>
                   <ul className="m-0 pl-4 space-y-1 text-xs">
                     {topFeats.map((tf) => (
                       <li key={String(tf.feature)} className="tabular-nums">
-                        {String(tf.label ?? tf.feature)}: <code>{Number(tf.mean_shap ?? 0) >= 0 ? '+' : ''}{Number(tf.mean_shap ?? 0).toFixed(3)}</code>
+                        {String(tf.label ?? tf.feature)}:{' '}
+                        <span className="font-mono font-medium">
+                          {Number(tf.mean_shap ?? 0) >= 0 ? '+' : ''}
+                          {Number(tf.mean_shap ?? 0).toFixed(3)}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -293,21 +292,21 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
       {h6PerFeature.length > 0 && (
         <section aria-label="Đối chiếu E11 SHAP với Hồi quy R và Permutation Importance" className="space-y-3">
           <h3 className="text-base font-semibold m-0">
-            Kiểm chứng E11: Đối chiếu SHAP với Permutation Importance & Odds Ratio trong R (H6)
+            Kiểm chứng E11: Đối chiếu SHAP với Permutation Importance &amp; Odds Ratio trong R (H6)
           </h3>
           <div tabIndex={0} role="region" aria-labelledby={e11CapId} className="table-wrapper">
             <table className="data-table">
-              <caption id={e11CapId} className="p-3 text-left text-sm font-semibold">
-                So sánh thứ hạng toàn cục giữa SHAP TreeExplainer, Permutation Importance (AP_low) và Hồi quy Logistic trong R
+              <caption id={e11CapId} className="visually-hidden">
+                Thứ hạng toàn cục giữa SHAP TreeExplainer, Permutation Importance và Hồi quy Logistic trong R
               </caption>
               <thead>
                 <tr>
                   <th scope="col">Đặc trưng</th>
-                  <th scope="col">Hạng SHAP</th>
-                  <th scope="col">mean(|SHAP|)</th>
-                  <th scope="col">Hạng Perm</th>
-                  <th scope="col">ΔAP_low (Perm)</th>
-                  <th scope="col">Hạng R |log(OR)|</th>
+                  <th scope="col" className="col-num">Hạng SHAP</th>
+                  <th scope="col" className="col-num">mean(|SHAP|)</th>
+                  <th scope="col" className="col-num">Hạng Perm</th>
+                  <th scope="col" className="col-num">ΔAP_low (Perm)</th>
+                  <th scope="col" className="col-num">Hạng R |log(OR)|</th>
                   <th scope="col">Odds Ratio mạnh nhất (R)</th>
                 </tr>
               </thead>
@@ -320,18 +319,20 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
                       <th scope="row" className="text-xs">
                         {String(row.label ?? feat)}
                       </th>
-                      <td className="tabular-nums font-semibold">#{String(row.shap_rank)}</td>
-                      <td className="tabular-nums">{Number(row.mean_abs_shap ?? 0).toFixed(4)}</td>
-                      <td className="tabular-nums">
+                      <td className="tabular-nums font-semibold col-num">#{String(row.shap_rank)}</td>
+                      <td className="tabular-nums col-num">{Number(row.mean_abs_shap ?? 0).toFixed(4)}</td>
+                      <td className="tabular-nums col-num">
                         {pInfo?.perm_rank !== undefined ? `#${String(pInfo.perm_rank)}` : '—'}
                       </td>
-                      <td className="tabular-nums">
+                      <td className="tabular-nums col-num">
                         {pInfo?.importance_mean !== undefined ? Number(pInfo.importance_mean).toFixed(5) : '—'}
                       </td>
-                      <td className="tabular-nums">#{String(row.r_max_rank ?? '—')}</td>
+                      <td className="tabular-nums col-num">#{String(row.r_max_rank ?? '—')}</td>
                       <td className="font-mono text-xs tabular-nums">
-                        {row.strongest_odds_ratio !== undefined ? Number(row.strongest_odds_ratio).toFixed(3) : '—'}{' '}
-                        <span className="text-[var(--text-muted)]">({String(row.strongest_r_term ?? '')})</span>
+                        {row.strongest_odds_ratio !== undefined ? Number(row.strongest_odds_ratio).toFixed(3) : '—'}
+                        {row.strongest_r_term ? (
+                          <span className="text-[var(--text-muted)]"> ({String(row.strongest_r_term)})</span>
+                        ) : null}
                       </td>
                     </tr>
                   )

@@ -10,16 +10,9 @@ import {
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
-import { formatNumber } from '../lib/format'
+import { PAYMENT_OPTIONS } from '../lib/labels'
 import type { PredictRequest } from '../types/api'
 import { EChartBox } from './EChartBox'
-
-const PAYMENT_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: 'credit_card', label: 'Thẻ tín dụng (credit_card)' },
-  { value: 'boleto', label: 'Boleto (boleto)' },
-  { value: 'voucher', label: 'Voucher (voucher)' },
-  { value: 'debit_card', label: 'Thẻ ghi nợ (debit_card)' },
-]
 
 const CATEGORY_SUGGESTIONS = [
   'bed_bath_table',
@@ -38,15 +31,13 @@ const CATEGORY_SUGGESTIONS = [
 interface DemoPreset {
   id: 'default' | 'high_risk' | 'safe'
   label: string
-  hint: string
   payload: PredictRequest
 }
 
 const DEMO_PRESETS: readonly DemoPreset[] = [
   {
     id: 'default',
-    label: 'Đơn chuẩn RJ ← SP',
-    hint: '435 km · 12 ngày',
+    label: 'Đơn chuẩn (SP → RJ)',
     payload: {
       item_count: 1,
       seller_count: 1,
@@ -64,8 +55,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'high_risk',
-    label: 'Rủi ro cao (Xa + Đa seller)',
-    hint: '1,850 km · 24 ngày',
+    label: 'Rủi ro cao (Xa · Nhiều người bán)',
     payload: {
       item_count: 3,
       seller_count: 2,
@@ -84,7 +74,6 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   {
     id: 'safe',
     label: 'An toàn (Nội bang SP)',
-    hint: '18 km · 6 ngày',
     payload: {
       item_count: 1,
       seller_count: 1,
@@ -109,7 +98,7 @@ interface PredictionDemoWorkbenchProps {
 }
 
 export function PredictionDemoWorkbench({
-  subtitle = 'Dự đoán ngay xác suất đánh giá 1–2★ tại thời điểm đặt hàng (Kịch bản A — trước khi giao) kèm giải thích SHAP.',
+  subtitle,
   showAnalyticsLink = false,
   showShapTableDefault = false,
 }: PredictionDemoWorkbenchProps) {
@@ -183,7 +172,7 @@ export function PredictionDemoWorkbench({
       grid: { left: 8, right: 20, top: 14, bottom: 38, containLabel: true },
       xAxis: {
         type: 'value',
-        name: result?.shap_space === 'log_odds' ? 'SHAP (log-odds)' : 'SHAP',
+        name: 'Mức tác động SHAP',
         nameLocation: 'middle',
         nameGap: 22,
         splitNumber: 3,
@@ -215,10 +204,9 @@ export function PredictionDemoWorkbench({
         },
       ],
     }
-  }, [topContribs, result?.shap_space])
+  }, [topContribs])
 
   const riskScore = result?.risk_score ?? null
-  const rawRiskScore = result?.raw_risk_score ?? null
   const threshold = result?.threshold ?? null
   const isAlert = Boolean(result?.alert)
   const scaleMax = useMemo(() => {
@@ -234,35 +222,34 @@ export function PredictionDemoWorkbench({
   return (
     <article
       aria-labelledby={headingId}
-      className="surface-card border-2 border-[var(--accent)]/60 p-4 sm:p-5 space-y-4"
+      className="hero-workbench-shell surface-card p-4 sm:p-5 space-y-5"
     >
       <header className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--border-color)]">
-        <div className="space-y-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-text)]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Demo Trực tiếp · Trước khi giao</span>
-            </span>
-            <span className="rounded-full border border-[var(--border-color)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs text-[var(--text-muted)]">
-              XGBoost + Platt Calibration (ECE = 0.0065)
+              <span>Trước khi giao</span>
             </span>
             {showAnalyticsLink && (
               <Link
                 to="/analytics"
                 className="text-xs font-medium text-[var(--accent)] hover:underline"
               >
-                Xem 13 thực nghiệm E1–E13 →
+                Chi tiết mô hình →
               </Link>
             )}
           </div>
           <h2 id={headingId} className="text-lg sm:text-xl font-bold m-0">
-            Dự đoán Rủi ro Đánh giá Kém (1–2★) &amp; Giải thích SHAP
+            Dự đoán rủi ro đánh giá thấp (1–2★)
           </h2>
-          <p className="text-xs text-[var(--text-muted)] m-0">{subtitle}</p>
+          {subtitle && (
+            <p className="text-xs text-[var(--text-muted)] m-0">{subtitle}</p>
+          )}
         </div>
 
         <div className="space-y-1">
-          <div className="text-xs font-medium text-[var(--text-muted)]">Chọn nhanh kịch bản thử:</div>
+          <div className="text-xs font-medium text-[var(--text-muted)]">Mẫu thử:</div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Mẫu đơn hàng thử nhanh">
             {DEMO_PRESETS.map((preset) => {
               const selected = activePreset === preset.id
@@ -288,10 +275,10 @@ export function PredictionDemoWorkbench({
         <form
           onSubmit={handleSubmit}
           aria-label="Nhập thông số đơn hàng dự đoán"
-          className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)]/40 p-4 space-y-3 min-w-0"
+          className="rounded-xl bg-[var(--bg-subtle)]/55 p-4 space-y-3 min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold m-0">Thông số đơn hàng (Kịch bản A)</h3>
+            <h3 className="text-sm font-semibold m-0">Thông số đơn hàng</h3>
             <span className="text-xs font-medium text-[var(--text-muted)]">
               {form.same_state_flag === 1 ? 'Giao nội bang' : 'Giao liên bang'} (
               {form.seller_state || '—'} → {form.customer_state || '—'})
@@ -506,11 +493,10 @@ export function PredictionDemoWorkbench({
             disabled={predictMutation.isPending}
             className="w-full rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-text)] min-h-[44px] cursor-pointer border-0"
           >
-            {predictMutation.isPending ? 'Đang tính điểm & SHAP…' : 'Phân tích & Dự đoán Rủi ro'}
+            {predictMutation.isPending ? 'Đang dự đoán…' : 'Dự đoán rủi ro'}
           </button>
         </form>
 
-        {/* Cột phải: Kết quả hiệu chỉnh Platt + Gauge + SHAP */}
         <div aria-live="polite" className="space-y-4 min-w-0">
           {predictMutation.isError && (
             <div
@@ -519,18 +505,18 @@ export function PredictionDemoWorkbench({
             >
               {predictMutation.error instanceof Error
                 ? predictMutation.error.message
-                : 'Lỗi gọi /api/predict'}
+                : 'Không thể kết nối dịch vụ dự đoán.'}
             </div>
           )}
 
           {predictMutation.isPending && !result && (
-            <div role="status" className="surface-card p-5 text-sm text-[var(--text-muted)]">
-              Đang nạp mô hình serving và tính SHAP cho đơn hàng mẫu…
+            <div role="status" className="rounded-xl bg-[var(--bg-subtle)]/55 p-5 text-sm text-[var(--text-muted)]">
+              Đang tính mức độ rủi ro…
             </div>
           )}
 
           {result && !result.model_loaded && (
-            <div role="status" className="surface-card p-4 text-xs text-[var(--text-muted)]">
+            <div role="status" className="rounded-xl bg-[var(--bg-subtle)]/55 p-4 text-xs text-[var(--text-muted)]">
               {result.message}
             </div>
           )}
@@ -538,63 +524,46 @@ export function PredictionDemoWorkbench({
           {result && result.model_loaded && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="surface-card p-3">
-                  <div className="text-xs text-[var(--text-muted)]">Xác suất rủi ro (Platt)</div>
+                <div className="rounded-xl bg-[var(--bg-subtle)]/55 p-3.5">
+                  <div className="text-xs text-[var(--text-muted)]">Xác suất rủi ro</div>
                   <div className="text-2xl font-bold tabular-nums mt-0.5">
                     {riskScore !== null ? `${(riskScore * 100).toFixed(1)}%` : '—'}
                   </div>
-                  {rawRiskScore !== null &&
-                    riskScore !== null &&
-                    Math.abs(rawRiskScore - riskScore) >= 0.005 && (
-                      <div className="text-xs text-[var(--text-muted)] tabular-nums">
-                        Điểm thô: {(rawRiskScore * 100).toFixed(1)}%
-                      </div>
-                    )}
                 </div>
 
-                <div className="surface-card p-3">
-                  <div className="text-xs text-[var(--text-muted)]">Ngưỡng cảnh báo θ</div>
+                <div className="rounded-xl bg-[var(--bg-subtle)]/55 p-3.5">
+                  <div className="text-xs text-[var(--text-muted)]">Ngưỡng rủi ro</div>
                   <div className="text-2xl font-bold tabular-nums mt-0.5">
                     {threshold !== null ? `${(threshold * 100).toFixed(1)}%` : '—'}
                   </div>
-                  <div className="text-xs text-[var(--text-muted)] truncate">
-                    {result.model_id ?? result.model_family ?? '—'}
-                  </div>
                 </div>
 
-                <div className="surface-card p-3">
-                  <div className="text-xs text-[var(--text-muted)]">Quyết định cảnh báo</div>
+                <div className="rounded-xl bg-[var(--bg-subtle)]/55 p-3.5">
+                  <div className="text-xs text-[var(--text-muted)]">Đánh giá</div>
                   <div className="mt-1.5">
                     {isAlert ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Cảnh báo rủi ro cao</span>
+                        <span>Rủi ro cao</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Dưới ngưỡng cảnh báo</span>
+                        <span>Dưới ngưỡng</span>
                       </span>
                     )}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] tabular-nums mt-1">
-                    Brier:{' '}
-                    {result.brier_score !== null && result.brier_score !== undefined
-                      ? formatNumber(result.brier_score, 4)
-                      : '—'}
                   </div>
                 </div>
               </div>
 
-              {/* Thanh so sánh xác suất với ngưỡng cảnh báo */}
               {riskScore !== null && (
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                    <span>Thang rủi ro hiệu chỉnh (0% → {Math.round(scaleMax * 100)}%)</span>
+                    <span>Thang rủi ro (0–{Math.round(scaleMax * 100)}%)</span>
                     {threshold !== null && (
                       <span className="tabular-nums font-medium">
-                        {riskScore >= threshold ? '+' : ''}
-                        {((riskScore - threshold) * 100).toFixed(1)} điểm % so với ngưỡng θ
+                        {riskScore >= threshold ? 'Cao hơn' : 'Thấp hơn'} ngưỡng{' '}
+                        {Math.abs((riskScore - threshold) * 100).toFixed(1)}%
                       </span>
                     )}
                   </div>
@@ -607,7 +576,7 @@ export function PredictionDemoWorkbench({
                     />
                     {thresholdMarkerPct !== null && (
                       <div
-                        title={`Ngưỡng θ = ${(threshold! * 100).toFixed(1)}%`}
+                        title={`Ngưỡng rủi ro ${(threshold! * 100).toFixed(1)}%`}
                         className="absolute inset-y-0 w-0.5 bg-[var(--text-primary)]"
                         style={{ left: `${thresholdMarkerPct}%` }}
                       />
@@ -616,20 +585,12 @@ export function PredictionDemoWorkbench({
                 </div>
               )}
 
-              {result.calibration_note && (
-                <p className="text-xs text-[var(--text-muted)] m-0">
-                  {result.calibration_note}
-                  {result.base_value !== null && result.base_value !== undefined
-                    ? ` · Giá trị nền φ₀ (${result.shap_space ?? 'score'}): ${result.base_value.toFixed(4)}.`
-                    : ''}
-                </p>
-              )}
-
               {topContribs.length > 0 && (
                 <div className="space-y-3">
                   <EChartBox
-                    title="Top yếu tố SHAP tác động đến đơn hàng này"
-                    caption="Thanh đỏ kéo xác suất rủi ro 1–2★ tăng lên; thanh xanh kéo giảm rủi ro."
+                    variant="plain"
+                    title="Yếu tố ảnh hưởng chính (SHAP)"
+                    caption="Đỏ: tăng rủi ro · Xanh: giảm rủi ro"
                     option={shapChartOption}
                     height={Math.max(250, topContribs.length * 26 + 56)}
                   />
@@ -644,12 +605,12 @@ export function PredictionDemoWorkbench({
                       {showTable ? (
                         <>
                           <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                          <span>Thu gọn bảng chi tiết SHAP</span>
+                          <span>Ẩn bảng số liệu</span>
                         </>
                       ) : (
                         <>
                           <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                          <span>Xem bảng chi tiết SHAP ({topContribs.length} yếu tố)</span>
+                          <span>Xem bảng số liệu ({topContribs.length})</span>
                         </>
                       )}
                     </button>
@@ -665,8 +626,8 @@ export function PredictionDemoWorkbench({
                           <tr>
                             <th scope="col">Đặc trưng</th>
                             <th scope="col">Giá trị đầu vào</th>
-                            <th scope="col">SHAP ({result.shap_space ?? 'value'})</th>
-                            <th scope="col">Tác động</th>
+                            <th scope="col">Tác động (SHAP)</th>
+                            <th scope="col">Hướng ảnh hưởng</th>
                           </tr>
                         </thead>
                         <tbody>

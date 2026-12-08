@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  Activity,
   BarChart3,
   BrainCircuit,
   Database,
@@ -8,7 +7,6 @@ import {
   Menu,
   Moon,
   PackageSearch,
-  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react'
@@ -101,43 +99,41 @@ export function AppShell({ children }: { children: ReactNode }) {
                 OL
               </span>
               <div>
-                <div className="text-sm font-bold leading-tight">Olist Big Data</div>
+                <div className="text-sm font-bold leading-tight">Olist Analytics</div>
                 <div className="text-xs text-[var(--text-muted)]">
-                  MongoDB · PySpark · FastAPI · React
+                  Phân tích TMĐT Brazil
                 </div>
               </div>
             </NavLink>
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border ${
-                health?.mongodb === 'connected'
-                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                  : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30'
-              }`}
-            >
-              <Database className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                MongoDB: {health ? (health.mongodb === 'connected' ? 'Kết nối' : 'Mất kết nối') : 'Đang kiểm tra'}
-              </span>
-            </span>
-
-            <span
-              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border ${
-                health?.redis === 'connected'
-                  ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30'
-                  : 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30'
-              }`}
-            >
-              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Redis: {health?.redis === 'connected' ? 'Bật' : 'Dự phòng DB'}</span>
-            </span>
-
-            <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium border border-[var(--border-color)]">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Read-only API</span>
-            </span>
+            {(() => {
+              const isConnected = health?.mongodb === 'connected'
+              const isError = healthQuery.isError || (health && !isConnected)
+              const dotClass = isError
+                ? 'bg-rose-500'
+                : isConnected
+                  ? 'bg-emerald-500'
+                  : 'bg-amber-500'
+              const label = isError
+                ? 'Mất kết nối dữ liệu'
+                : isConnected
+                  ? 'Hệ thống sẵn sàng'
+                  : 'Đang kết nối…'
+              return (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border ${
+                    isError
+                      ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-[var(--border-color)]'
+                  }`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
+                  <span>{label}</span>
+                </span>
+              )
+            })()}
 
             <button
               type="button"
@@ -189,9 +185,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </ul>
 
-            <div className="mt-4 border-t border-[var(--border-color)] pt-3 px-2 text-xs text-[var(--text-muted)] space-y-1">
-              <div>Phiên bản dữ liệu: v{health?.data_version ?? '1'}</div>
-              <div>Bộ dữ liệu Olist Brazil (2016–2018)</div>
+            <div className="mt-4 border-t border-[var(--border-color)] pt-3 px-2 text-xs text-[var(--text-muted)]">
+              <div>Dữ liệu Olist Brazil (2016–2018)</div>
             </div>
           </nav>
         </aside>

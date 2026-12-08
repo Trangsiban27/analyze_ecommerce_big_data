@@ -106,8 +106,11 @@ h3 {
   text-wrap: balance;
 }
 
-.hero-workbench {
+.hero-workbench-shell {
   container: workbench / inline-size;
+}
+
+.hero-workbench {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
@@ -211,6 +214,17 @@ h3 {
   border-block-end: 1px solid var(--border-color);
   text-align: start;
   white-space: nowrap;
+}
+
+.data-table th.col-num,
+.data-table td.col-num {
+  text-align: end;
+}
+
+.data-table td.cell-wrap,
+.data-table th.cell-wrap {
+  white-space: normal;
+  min-inline-size: 14rem;
 }
 
 .data-table th:has(> button) {
