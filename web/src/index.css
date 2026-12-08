@@ -227,6 +227,18 @@ h3 {
   min-inline-size: 14rem;
 }
 
+.data-table.data-table-compact th,
+.data-table.data-table-compact td {
+  padding: 0.45rem 0.55rem;
+  font-size: 0.78rem;
+}
+
+.data-table.data-table-compact th.cell-wrap,
+.data-table.data-table-compact td.cell-wrap {
+  min-inline-size: 0;
+  white-space: normal;
+}
+
 .data-table th:has(> button) {
   padding: 0;
 }

@@ -1,6 +1,6 @@
 import type { EChartsOption } from 'echarts'
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
+import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { useId, useMemo } from 'react'
 import type { ShapContributionItem } from '../types/api'
 import { EChartBox } from './EChartBox'
 
@@ -22,7 +22,6 @@ export function ShapExplanationPanel({
   title = 'Yếu tố ảnh hưởng chính (SHAP)',
 }: ShapExplanationPanelProps) {
   const tableCapId = useId()
-  const [showTable, setShowTable] = useState(false)
   const topContribs = useMemo(
     () => [...contributions].sort((a, b) => Math.abs(b.shap_value) - Math.abs(a.shap_value)).slice(0, 12),
     [contributions],
@@ -115,64 +114,41 @@ export function ShapExplanationPanel({
             height={Math.max(260, topContribs.length * 28 + 70)}
           />
 
-          <div className="flex items-center justify-end">
-            <button
-              type="button"
-              aria-expanded={showTable}
-              onClick={() => setShowTable((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium min-h-[36px] cursor-pointer hover:bg-[var(--bg-subtle)]"
-            >
-              {showTable ? (
-                <>
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                  <span>Ẩn bảng số liệu</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  <span>Xem bảng số liệu ({topContribs.length})</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {showTable && (
-            <div tabIndex={0} role="region" aria-labelledby={tableCapId} className="table-wrapper">
-              <table className="data-table">
-                <caption id={tableCapId} className="visually-hidden">
-                  Chi tiết tác động SHAP
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Đặc trưng</th>
-                    <th scope="col">Giá trị đầu vào</th>
-                    <th scope="col" className="col-num">Tác động (SHAP)</th>
-                    <th scope="col">Hướng ảnh hưởng</th>
+          <div tabIndex={0} role="region" aria-labelledby={tableCapId} className="table-wrapper">
+            <table className="data-table">
+              <caption id={tableCapId} className="visually-hidden">
+                Chi tiết tác động SHAP
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Đặc trưng</th>
+                  <th scope="col">Giá trị đầu vào</th>
+                  <th scope="col" className="col-num">Tác động (SHAP)</th>
+                  <th scope="col">Hướng ảnh hưởng</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topContribs.map((item) => (
+                  <tr key={item.feature}>
+                    <th scope="row" className="text-xs">
+                      {item.label ?? item.feature}
+                    </th>
+                    <td className="font-mono text-xs">
+                      {item.display_value !== undefined && item.display_value !== null
+                        ? String(item.display_value)
+                        : '—'}
+                    </td>
+                    <td className="tabular-nums font-semibold col-num">
+                      {item.shap_value >= 0 ? `+${item.shap_value.toFixed(4)}` : item.shap_value.toFixed(4)}
+                    </td>
+                    <td className="text-xs">
+                      {item.shap_value >= 0 ? 'Tăng rủi ro' : 'Giảm rủi ro'}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {topContribs.map((item) => (
-                    <tr key={item.feature}>
-                      <th scope="row" className="text-xs">
-                        {item.label ?? item.feature}
-                      </th>
-                      <td className="font-mono text-xs">
-                        {item.display_value !== undefined && item.display_value !== null
-                          ? String(item.display_value)
-                          : '—'}
-                      </td>
-                      <td className="tabular-nums font-semibold col-num">
-                        {item.shap_value >= 0 ? `+${item.shap_value.toFixed(4)}` : item.shap_value.toFixed(4)}
-                      </td>
-                      <td className="text-xs">
-                        {item.shap_value >= 0 ? 'Tăng rủi ro' : 'Giảm rủi ro'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

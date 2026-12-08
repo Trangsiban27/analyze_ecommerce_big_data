@@ -120,7 +120,7 @@ export function AnalyticsRoadmapPage() {
         <h1 className="text-2xl font-bold m-0">Mô hình ML, Thống kê R &amp; XAI</h1>
       </div>
 
-      <PredictionDemoWorkbench showShapTableDefault />
+      <PredictionDemoWorkbench />
 
       <div className="space-y-4">
         <div role="tablist" aria-label="Nhóm phân tích nâng cao" className="analytics-tablist">
