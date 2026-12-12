@@ -23,3 +23,5 @@ mongo_data/
 *.parquet
 web/node_modules/
 web/dist/
+spark-events/*
+!spark-events/.gitkeep

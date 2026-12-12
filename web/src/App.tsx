@@ -6,6 +6,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { QualityPage } from './pages/QualityPage'
+import { SparkHistoryPage } from './pages/SparkHistoryPage'
 import { SparkSqlPage } from './pages/SparkSqlPage'
 
 const queryClient = new QueryClient({
@@ -27,6 +28,8 @@ export default function App() {
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/orders/:orderId" element={<OrderDetailPage />} />
             <Route path="/spark-sql" element={<SparkSqlPage />} />
+            <Route path="/spark-ui" element={<SparkHistoryPage />} />
+            <Route path="/spark-ui/:appId" element={<SparkHistoryPage />} />
             <Route path="/quality" element={<QualityPage />} />
             <Route path="/analytics" element={<Navigate to="/analytics/ml-r" replace />} />
             <Route path="/analytics/:section" element={<AnalyticsRoadmapPage />} />

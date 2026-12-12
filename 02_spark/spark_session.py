@@ -14,6 +14,53 @@ SPARK_SQL_SHUFFLE_PARTITIONS = "8"
 MONGO_DATABASE = os.getenv("MONGO_DATABASE", "olist")
 URI = os.getenv("MONGO_URI", f"mongodb://127.0.0.1:27017/{MONGO_DATABASE}")
 MONGO_CONNECTOR = "org.mongodb.spark:mongo-spark-connector_2.12:10.4.0"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SPARK_EVENTS_DIR = PROJECT_ROOT / "spark-events"
+
+
+def resolve_spark_event_log_dir(create: bool = True) -> Path:
+    """Resolve and optionally create the Spark event-log directory."""
+    raw = os.getenv("SPARK_EVENTLOG_DIR", str(DEFAULT_SPARK_EVENTS_DIR)).strip()
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+    resolved = path.resolve()
+    if create:
+        resolved.mkdir(parents=True, exist_ok=True)
+    return resolved
+
+
+def should_enable_spark_event_log(
+    app_name: str = "",
+    enabled: bool | None = None,
+) -> bool:
+    """Determine whether Spark event logging should be enabled for a session."""
+    if enabled is not None:
+        return enabled
+    env_flag = os.getenv("SPARK_EVENTLOG_ENABLED", "true").strip().lower()
+    if env_flag in {"0", "false", "no", "off"}:
+        return False
+    # Skip automatic event-log emission during automated pytest runs/fixtures.
+    if os.getenv("PYTEST_CURRENT_TEST") or app_name.startswith("test-"):
+        return False
+    return True
+
+
+def apply_event_log_config(
+    builder: SparkSession.Builder,
+    *,
+    app_name: str = "",
+    enabled: bool | None = None,
+) -> SparkSession.Builder:
+    """Attach Spark History Server eventLog configs when enabled."""
+    if not should_enable_spark_event_log(app_name=app_name, enabled=enabled):
+        return builder
+    event_dir = resolve_spark_event_log_dir(create=True)
+    return (
+        builder.config("spark.eventLog.enabled", "true")
+        .config("spark.eventLog.dir", event_dir.as_uri())
+        .config("spark.eventLog.compress", "false")
+    )
 
 
 def configure_java_runtime() -> None:
@@ -53,9 +100,9 @@ def configure_java_runtime() -> None:
 
 
 def create_spark_session(app_name: str = "olist") -> SparkSession:
-    """Create/reuse Spark with the MongoDB connector and UTC SQL timezone."""
+    """Create/reuse Spark with the MongoDB connector, UTC timezone, and event logging."""
     configure_java_runtime()
-    spark = (
+    builder = (
         SparkSession.builder.master("local[*]")
         .appName(app_name)
         .config("spark.jars.packages", MONGO_CONNECTOR)
@@ -64,8 +111,9 @@ def create_spark_session(app_name: str = "olist") -> SparkSession:
         .config("spark.sql.session.timeZone", SPARK_SQL_TIMEZONE)
         .config("spark.sql.shuffle.partitions", SPARK_SQL_SHUFFLE_PARTITIONS)
         .config("spark.driver.memory", "4g")
-        .getOrCreate()
     )
+    builder = apply_event_log_config(builder, app_name=app_name)
+    spark = builder.getOrCreate()
     # Apply the project Spark settings even when this process reuses a session.
     spark.conf.set("spark.sql.session.timeZone", SPARK_SQL_TIMEZONE)
     spark.conf.set("spark.sql.shuffle.partitions", SPARK_SQL_SHUFFLE_PARTITIONS)

@@ -34,6 +34,15 @@ class Settings(BaseModel):
     r_tables_dir: Path = Path(
         os.getenv("R_TABLES_DIR", str(PROJECT_ROOT / "03_r_analysis" / "tables"))
     )
+    spark_events_dir: Path = Path(
+        os.getenv("SPARK_EVENTLOG_DIR", str(PROJECT_ROOT / "spark-events"))
+    )
+    spark_history_url: str = os.getenv(
+        "SPARK_HISTORY_URL", "http://127.0.0.1:18080"
+    ).rstrip("/")
+    spark_history_public_url: str = os.getenv(
+        "SPARK_HISTORY_PUBLIC_URL", "http://127.0.0.1:18080"
+    ).rstrip("/")
     cors_origins: list[str] = [
         origin.strip()
         for origin in os.getenv(

@@ -108,6 +108,7 @@ def create_local_spark_session(
         SPARK_SQL_SHUFFLE_PARTITIONS,
         SPARK_SQL_TIMEZONE,
         URI,
+        apply_event_log_config,
         configure_java_runtime,
     )
 
@@ -121,6 +122,7 @@ def create_local_spark_session(
         .config("spark.ui.enabled", "false")
         .config("spark.driver.memory", "4g")
     )
+    builder = apply_event_log_config(builder, app_name=app_name)
     if shuffle_partitions is not None:
         builder = builder.config("spark.sql.shuffle.partitions", str(shuffle_partitions))
     else:

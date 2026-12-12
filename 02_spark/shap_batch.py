@@ -1275,7 +1275,7 @@ def run_shap_batch(
         _spark_session_mod.configure_java_runtime()
         from pyspark.sql import SparkSession
 
-        spark = (
+        builder = (
             SparkSession.builder.master("local[*]")
             .appName("olist-shap-batch")
             .config("spark.pyspark.python", sys.executable)
@@ -1285,8 +1285,11 @@ def run_shap_batch(
             .config("spark.sql.execution.arrow.pyspark.enabled", "true")
             .config("spark.ui.enabled", "false")
             .config("spark.driver.memory", "4g")
-            .getOrCreate()
         )
+        builder = _spark_session_mod.apply_event_log_config(
+            builder, app_name="olist-shap-batch"
+        )
+        spark = builder.getOrCreate()
 
     try:
         output_dir.mkdir(parents=True, exist_ok=True)

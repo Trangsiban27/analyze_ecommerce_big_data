@@ -15,6 +15,8 @@ import type {
   QualityRepairLogResponse,
   SellerDetailResponse,
   SellersListResponse,
+  SparkHistoryDetailResponse,
+  SparkHistoryListResponse,
   SparkSQLBundleResponse,
   TimeseriesResponse,
 } from '../types/api'
@@ -103,6 +105,10 @@ export const apiClient = {
   explainOrder: (orderId: string) =>
     fetchJson<ArtifactStatusResponse>(`/explain/${encodeURIComponent(orderId)}`),
   mapreduceResults: () => fetchJson<ArtifactStatusResponse>('/mapreduce/results'),
+
+  sparkHistory: () => fetchJson<SparkHistoryListResponse>('/spark/history'),
+  sparkHistoryDetail: (appId: string) =>
+    fetchJson<SparkHistoryDetailResponse>(`/spark/history/${encodeURIComponent(appId)}`),
 
   predict: (payload: PredictRequest) =>
     fetchJson<PredictResponse>('/predict', {

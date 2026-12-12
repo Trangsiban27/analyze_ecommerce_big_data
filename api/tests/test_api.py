@@ -753,3 +753,169 @@ def test_week7_cache_modes_geo_grid_and_analytics_endpoints(tmp_path: Path) -> N
     assert e13_resp.status_code == 200
     assert e13_resp.json()["available"] is True
     assert e13_resp.json()["items"][0]["summary"]["h9_passed"] is True
+
+
+def test_spark_history_endpoints_parse_event_logs(tmp_path: Path) -> None:
+    import json
+
+    spark_dir = tmp_path / "spark-events"
+    spark_dir.mkdir(parents=True)
+
+    app = create_app(
+        Settings(
+            models_dir=tmp_path / "m",
+            redis_url="",
+            spark_events_dir=spark_dir,
+            spark_history_url="",
+            spark_history_public_url="http://127.0.0.1:18080",
+        )
+    )
+    client = TestClient(app)
+
+    empty_resp = client.get("/spark/history")
+    assert empty_resp.status_code == 200
+    empty_body = empty_resp.json()
+    assert empty_body["available"] is False
+    assert empty_body["applications"] == []
+    assert empty_body["history_server"]["reachable"] is False
+
+    # Write one completed Spark event log + one in-progress event log
+    completed_lines = [
+        {"Event": "SparkListenerLogStart", "Spark Version": "3.5.9"},
+        {
+            "Event": "SparkListenerApplicationStart",
+            "App Name": "olist-report-queries-clean_orders",
+            "App ID": "local-1734012000",
+            "Timestamp": 1_734_012_000_000,
+            "User": "trangsiban",
+        },
+        {
+            "Event": "SparkListenerEnvironmentUpdate",
+            "Spark Properties": {
+                "spark.master": "local[*]",
+                "spark.driver.memory": "4g",
+                "spark.sql.shuffle.partitions": "8",
+                "spark.eventLog.enabled": "true",
+            },
+        },
+        {
+            "Event": "SparkListenerJobStart",
+            "Job ID": 0,
+            "Submission Time": 1_734_012_001_000,
+            "Stage IDs": [0, 1],
+            "Stage Infos": [
+                {"Stage ID": 0, "Stage Attempt ID": 0, "Stage Name": "scan clean_orders", "Number of Tasks": 8},
+                {"Stage ID": 1, "Stage Attempt ID": 0, "Stage Name": "agg monthly revenue", "Number of Tasks": 8},
+            ],
+        },
+        {
+            "Event": "SparkListenerStageSubmitted",
+            "Stage Info": {
+                "Stage ID": 0,
+                "Stage Attempt ID": 0,
+                "Stage Name": "scan clean_orders",
+                "Number of Tasks": 8,
+                "Submission Time": 1_734_012_001_000,
+            },
+        },
+        {
+            "Event": "SparkListenerTaskEnd",
+            "Stage ID": 0,
+            "Stage Attempt ID": 0,
+            "Task End Reason": {"Reason": "Success"},
+            "Task Metrics": {
+                "Executor Run Time": 650,
+                "Input Metrics": {"Bytes Read": 1024 * 1024, "Records Read": 96470},
+                "Shuffle Write Metrics": {"Shuffle Bytes Written": 256 * 1024, "Shuffle Records Written": 1000},
+            },
+        },
+        {
+            "Event": "SparkListenerStageCompleted",
+            "Stage Info": {
+                "Stage ID": 0,
+                "Stage Attempt ID": 0,
+                "Stage Name": "scan clean_orders",
+                "Number of Tasks": 8,
+                "Submission Time": 1_734_012_001_000,
+                "Completion Time": 1_734_012_002_250,
+            },
+        },
+        {
+            "Event": "SparkListenerJobEnd",
+            "Job ID": 0,
+            "Completion Time": 1_734_012_002_500,
+            "Job Result": {"Result": "JobSucceeded"},
+        },
+        {
+            "Event": "org.apache.spark.sql.execution.ui.SparkListenerSQLExecutionStart",
+            "executionId": 0,
+            "description": "Q1 monthly revenue",
+            "details": "SELECT order_year_month, SUM(total_price) FROM order_features",
+            "time": 1_734_012_001_000,
+            "physicalPlanDescription": "== Physical Plan ==\nAdaptiveSparkPlan isFinalPlan=true",
+            "sparkPlanInfo": {
+                "nodeName": "HashAggregate",
+                "children": [
+                    {
+                        "nodeName": "Exchange",
+                        "children": [{"nodeName": "Scan MongoDB", "children": []}],
+                    }
+                ],
+            },
+        },
+        {
+            "Event": "org.apache.spark.sql.execution.ui.SparkListenerSQLExecutionEnd",
+            "executionId": 0,
+            "time": 1_734_012_002_400,
+        },
+        {
+            "Event": "SparkListenerApplicationEnd",
+            "Timestamp": 1_734_012_003_500,
+        },
+    ]
+    (spark_dir / "local-1734012000").write_text(
+        "\n".join(json.dumps(ev) for ev in completed_lines),
+        encoding="utf-8",
+    )
+
+    inprog_lines = [
+        {"Event": "SparkListenerLogStart", "Spark Version": "3.5.9"},
+        {
+            "Event": "SparkListenerApplicationStart",
+            "App Name": "olist-shap-batch",
+            "App ID": "local-1734012999",
+            "Timestamp": 1_734_012_999_000,
+            "User": "trangsiban",
+        },
+    ]
+    (spark_dir / "local-1734012999.inprogress").write_text(
+        "\n".join(json.dumps(ev) for ev in inprog_lines),
+        encoding="utf-8",
+    )
+
+    list_resp = client.get("/spark/history")
+    assert list_resp.status_code == 200
+    body = list_resp.json()
+    assert body["available"] is True
+    assert body["summary"]["app_count"] == 2
+    assert body["summary"]["completed_count"] == 1
+    assert body["summary"]["in_progress_count"] == 1
+    assert body["applications"][0]["app_id"] == "local-1734012999"
+    assert body["applications"][0]["status"] == "In Progress"
+    assert body["applications"][1]["app_id"] == "local-1734012000"
+    assert body["applications"][1]["duration_ms"] == 3500
+    assert body["applications"][1]["input_bytes"] == 1024 * 1024
+
+    detail_resp = client.get("/spark/history/local-1734012000")
+    assert detail_resp.status_code == 200
+    detail = detail_resp.json()["application"]
+    assert detail["spark_version"] == "3.5.9"
+    assert detail["stages"][0]["status"] == "Succeeded"
+    assert detail["stages"][0]["shuffle_write_bytes"] == 256 * 1024
+    assert detail["stages"][1]["status"] == "Skipped"
+    assert detail["sql_executions"][0]["operators"] == ["Scan MongoDB", "Exchange", "HashAggregate"]
+    assert detail["spark_properties"]["spark.master"] == "local[*]"
+    assert detail["history_ui_url"] == "http://127.0.0.1:18080/history/local-1734012000/jobs/"
+
+    missing_resp = client.get("/spark/history/does-not-exist")
+    assert missing_resp.status_code == 404

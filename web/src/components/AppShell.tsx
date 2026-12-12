@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
+  Activity,
   BarChart3,
   BrainCircuit,
   ChevronDown,
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'Tổng quan', icon: LayoutDashboard, end: true },
   { to: '/orders', label: 'Khám phá đơn hàng', icon: PackageSearch, end: false },
   { to: '/spark-sql', label: 'Spark SQL & Tuyến giao', icon: BarChart3, end: false },
+  { to: '/spark-ui', label: 'Spark History UI', icon: Activity, end: false },
   { to: '/quality', label: 'Chất lượng & MongoDB', icon: Database, end: false },
 ] as const
 

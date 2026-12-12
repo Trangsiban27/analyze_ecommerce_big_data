@@ -293,8 +293,14 @@ export function SparkSqlPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold m-0">Phân tích Spark SQL, Tuyến giao &amp; Người bán</h1>
+        <Link
+          to="/spark-ui"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold no-underline text-[var(--accent)] hover:bg-[var(--bg-subtle)]"
+        >
+          <span>Mở Spark History UI →</span>
+        </Link>
       </div>
 
       <div

@@ -321,3 +321,115 @@ export interface PredictResponse {
   message: string;
   shap_contributions: ShapContributionItem[];
 }
+
+export interface SparkHistoryServerInfo {
+  reachable: boolean;
+  url: string;
+  api_url: string;
+  app_count: number | null;
+  source_mode: string;
+}
+
+export interface SparkStageItem {
+  stage_id: number;
+  attempt_id: number;
+  name: string;
+  status: string;
+  num_tasks: number;
+  tasks_completed: number;
+  tasks_succeeded: number;
+  tasks_failed: number;
+  submission_time_ms: number | null;
+  completion_time_ms: number | null;
+  duration_ms: number | null;
+  executor_run_time_ms: number;
+  input_bytes: number;
+  input_records: number;
+  output_bytes: number;
+  output_records: number;
+  shuffle_read_bytes: number;
+  shuffle_read_records: number;
+  shuffle_write_bytes: number;
+  shuffle_write_records: number;
+  memory_spilled_bytes: number;
+  disk_spilled_bytes: number;
+  failure_reason: string | null;
+}
+
+export interface SparkJobItem {
+  job_id: number;
+  status: string;
+  submission_time_ms: number | null;
+  completion_time_ms: number | null;
+  duration_ms: number | null;
+  num_stages: number;
+  stage_ids: number[];
+  num_tasks: number;
+}
+
+export interface SparkSQLExecutionItem {
+  execution_id: number;
+  description: string;
+  details: string;
+  start_time_ms: number | null;
+  end_time_ms: number | null;
+  duration_ms: number | null;
+  physical_plan: string;
+  operators: string[];
+}
+
+export interface SparkApplicationSummary {
+  app_id: string;
+  app_name: string;
+  spark_version: string | null;
+  user: string | null;
+  status: string;
+  start_time_ms: number | null;
+  end_time_ms: number | null;
+  duration_ms: number | null;
+  job_count: number;
+  stage_count: number;
+  sql_count: number;
+  task_count: number;
+  input_bytes: number;
+  output_bytes: number;
+  shuffle_read_bytes: number;
+  shuffle_write_bytes: number;
+  event_log_file: string;
+  event_log_size_bytes: number;
+  history_ui_url: string;
+}
+
+export interface SparkApplicationDetail extends SparkApplicationSummary {
+  jobs: SparkJobItem[];
+  stages: SparkStageItem[];
+  sql_executions: SparkSQLExecutionItem[];
+  spark_properties: Record<string, string>;
+}
+
+export interface SparkHistoryOverviewSummary {
+  app_count: number;
+  completed_count: number;
+  in_progress_count: number;
+  total_jobs: number;
+  total_stages: number;
+  total_sql_executions: number;
+  total_input_bytes: number;
+  total_shuffle_bytes: number;
+}
+
+export interface SparkHistoryListResponse {
+  available: boolean;
+  event_log_dir: string;
+  history_server: SparkHistoryServerInfo;
+  summary: SparkHistoryOverviewSummary;
+  applications: SparkApplicationSummary[];
+  latest_detail: SparkApplicationDetail | null;
+  cached: boolean;
+}
+
+export interface SparkHistoryDetailResponse {
+  history_server: SparkHistoryServerInfo;
+  application: SparkApplicationDetail;
+  cached: boolean;
+}

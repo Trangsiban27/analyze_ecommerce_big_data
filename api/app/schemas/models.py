@@ -332,3 +332,115 @@ class PredictResponse(BaseModel):
     cached: bool = False
     message: str
     shap_contributions: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class SparkHistoryServerInfo(BaseModel):
+    reachable: bool
+    url: str
+    api_url: str
+    app_count: int | None = None
+    source_mode: str
+
+
+class SparkStageItem(BaseModel):
+    stage_id: int
+    attempt_id: int = 0
+    name: str
+    status: str
+    num_tasks: int = 0
+    tasks_completed: int = 0
+    tasks_succeeded: int = 0
+    tasks_failed: int = 0
+    submission_time_ms: int | None = None
+    completion_time_ms: int | None = None
+    duration_ms: int | None = None
+    executor_run_time_ms: int = 0
+    input_bytes: int = 0
+    input_records: int = 0
+    output_bytes: int = 0
+    output_records: int = 0
+    shuffle_read_bytes: int = 0
+    shuffle_read_records: int = 0
+    shuffle_write_bytes: int = 0
+    shuffle_write_records: int = 0
+    memory_spilled_bytes: int = 0
+    disk_spilled_bytes: int = 0
+    failure_reason: str | None = None
+
+
+class SparkJobItem(BaseModel):
+    job_id: int
+    status: str
+    submission_time_ms: int | None = None
+    completion_time_ms: int | None = None
+    duration_ms: int | None = None
+    num_stages: int = 0
+    stage_ids: list[int] = Field(default_factory=list)
+    num_tasks: int = 0
+
+
+class SparkSQLExecutionItem(BaseModel):
+    execution_id: int
+    description: str
+    details: str = ""
+    start_time_ms: int | None = None
+    end_time_ms: int | None = None
+    duration_ms: int | None = None
+    physical_plan: str = ""
+    operators: list[str] = Field(default_factory=list)
+
+
+class SparkApplicationSummary(BaseModel):
+    app_id: str
+    app_name: str
+    spark_version: str | None = None
+    user: str | None = None
+    status: str
+    start_time_ms: int | None = None
+    end_time_ms: int | None = None
+    duration_ms: int | None = None
+    job_count: int = 0
+    stage_count: int = 0
+    sql_count: int = 0
+    task_count: int = 0
+    input_bytes: int = 0
+    output_bytes: int = 0
+    shuffle_read_bytes: int = 0
+    shuffle_write_bytes: int = 0
+    event_log_file: str
+    event_log_size_bytes: int = 0
+    history_ui_url: str
+
+
+class SparkApplicationDetail(SparkApplicationSummary):
+    jobs: list[SparkJobItem] = Field(default_factory=list)
+    stages: list[SparkStageItem] = Field(default_factory=list)
+    sql_executions: list[SparkSQLExecutionItem] = Field(default_factory=list)
+    spark_properties: dict[str, str] = Field(default_factory=dict)
+
+
+class SparkHistoryOverviewSummary(BaseModel):
+    app_count: int = 0
+    completed_count: int = 0
+    in_progress_count: int = 0
+    total_jobs: int = 0
+    total_stages: int = 0
+    total_sql_executions: int = 0
+    total_input_bytes: int = 0
+    total_shuffle_bytes: int = 0
+
+
+class SparkHistoryListResponse(BaseModel):
+    available: bool
+    event_log_dir: str
+    history_server: SparkHistoryServerInfo
+    summary: SparkHistoryOverviewSummary
+    applications: list[SparkApplicationSummary] = Field(default_factory=list)
+    latest_detail: SparkApplicationDetail | None = None
+    cached: bool = False
+
+
+class SparkHistoryDetailResponse(BaseModel):
+    history_server: SparkHistoryServerInfo
+    application: SparkApplicationDetail
+    cached: bool = False

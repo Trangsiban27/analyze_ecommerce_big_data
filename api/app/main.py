@@ -12,7 +12,16 @@ from app.cache import CacheService
 from app.config import Settings, get_settings
 from app.db import DatabaseManager
 from app.ml.predictor import load_serving_bundle
-from app.routers import analytics, geo, orders, quality, sellers, stats, system
+from app.routers import (
+    analytics,
+    geo,
+    orders,
+    quality,
+    sellers,
+    spark_history,
+    stats,
+    system,
+)
 
 
 @asynccontextmanager
@@ -64,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(geo.router)
     app.include_router(quality.router)
     app.include_router(analytics.router)
+    app.include_router(spark_history.router)
     return app
 
 
