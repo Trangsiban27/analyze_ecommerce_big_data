@@ -1,0 +1,30 @@
+{
+  "run_id": "v6-t17-censoring-r1",
+  "status": "PASS_SYNTHETIC_REGRESSION",
+  "test_file": "04_ml/tests/test_v6_t17_censoring.py",
+  "test_cases": [
+    "RIGHT_CENSORED has null Y_main/Y_sens, never negative zero",
+    "MISSING_REVIEW_IN_H has null Y_main/Y_sens and is counted by reason",
+    "DELIVERED_AFTER_H and DELIVERY_UNOBSERVED_AT_EVAL remain unlabeled and separately counted",
+    "test_candidate maturity counts use purchase time only and label metrics stay null"
+  ],
+  "horizon_days": 10,
+  "per_development_split": {
+    "n_right_censored": 1,
+    "n_missing_review_in_h": 1,
+    "n_delivered_after_h_observed": 1,
+    "n_delivery_unobserved_at_eval": 1,
+    "n_labeled": 1
+  },
+  "test_candidate": {
+    "n_matured": 1,
+    "n_right_censored": 1,
+    "label_counts_read": false
+  },
+  "pytest_summary": "1 passed in 0.39s",
+  "pytest_output": ".                                                                        [100%]\n1 passed in 0.39s",
+  "generated_at_utc": "2026-12-15T14:50:40.055161+00:00",
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "scope": "synthetic censoring/missing-label regression only"
+}

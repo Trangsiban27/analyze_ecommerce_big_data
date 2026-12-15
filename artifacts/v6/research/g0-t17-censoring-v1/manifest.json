@@ -1,0 +1,16 @@
+{
+  "run_id": "v6-t17-censoring-r1",
+  "status": "PASS_SYNTHETIC_REGRESSION",
+  "protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "code_sha256": {
+    "04_ml/run_v6_t17_censoring_audit.py": "9108c0a744d91437021225c0a3c63b568abf905a2d2a83c33b6214ed5f3b0244",
+    "04_ml/tests/test_v6_t17_censoring.py": "96e396e7bde1eedac3f02bbb142a92d00e29eac4c48d12c180a155964470cb0a",
+    "04_ml/preflight_v6.py": "3f307edddd3027df4c04592ba7a28c2612e960eef8787c9beb3daec8742e1b8f"
+  },
+  "v6_spec_sha256": "9e8c7ca6fc2e04c1416795c77abe43e579354e13708df2399fc88f724bc89970",
+  "summary_sha256": "a605178390b54bcc829238d048aa4a342fed31deffbb90fadca550d0ea2d049d",
+  "report_sha256": "5586add221343a29928376426339dc8a545b2f38e664652a074ce4afcb7b81af",
+  "research_only": true,
+  "uses_real_order_data": false
+}
