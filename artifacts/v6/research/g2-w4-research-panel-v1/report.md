@@ -20,6 +20,7 @@ Trạng thái artifact trả về giữ nguyên `MEASURED_RETROSPECTIVE`, `parti
 ## Kiểm tra mã và giới hạn
 
 - `npm run build`, `python -m compileall -q api/app`, kiểm tra response bằng Pydantic và `git diff --check` thành công.
-- Chưa chạy full API HTTP hoặc kiểm tra UI bằng trình duyệt; W4 chưa được nghiệm thu end-to-end.
+- Smoke check `GET /research/v6` qua HTTP bằng FastAPI harness cô lập trả 200; response model hợp lệ, E1/E8 cùng run, hash đầu vào khớp, trả 5 model/2 CI/4 OR/3 Spearman. Harness không khởi động MongoDB/Redis; đây chưa phải kiểm tra full Compose.
+- Chưa kiểm tra UI bằng trình duyệt; W4 chưa được nghiệm thu end-to-end.
 - E1 hiện không lưu timestamp chạy chính xác; cần bổ sung timestamp trong runner khi tạo run mới.
 - Bundle vẫn `DEVELOPMENT_ONLY`; protocol `draft` và test đã `partially_exposed`, nên W4 và Prototype W1–W4 giữ trạng thái `PARTIAL_V6`.
