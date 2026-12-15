@@ -7,7 +7,9 @@ from hashlib import sha256
 from importlib.metadata import version
 import json
 import math
+import os
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -70,6 +72,10 @@ def fit_preprocess(train: pd.DataFrame, predictors: list[str]) -> dict:
 
 
 def spark_gbt(frames, matrices):
+    spark_image = os.environ.get("V6_SPARK_GBT_DOCKER_IMAGE")
+    if spark_image:
+        return spark_gbt_in_container(frames, matrices, spark_image)
+
     from pyspark.ml.classification import GBTClassifier
     from pyspark.ml.functions import array_to_vector, vector_to_array
     from pyspark.sql import SparkSession, functions as F
@@ -95,6 +101,44 @@ def spark_gbt(frames, matrices):
         return scores, spark.version
     finally:
         spark.stop()
+
+
+def spark_gbt_in_container(frames, matrices, image: str):
+    """Run only Spark GBT in an offline PySpark image when the host lacks a JVM."""
+    with TemporaryDirectory(prefix="olist-v6-spark-gbt-", dir="/private/tmp") as tmp:
+        io_dir = Path(tmp)
+        source = io_dir / "development.jsonl"
+        target = io_dir / "scores.json"
+        with source.open("w", encoding="utf-8") as stream:
+            for split, frame in frames.items():
+                for order_id, label, vector in zip(
+                    frame["order_id"].astype(str), frame["label_main"], matrices[split],
+                ):
+                    stream.write(json.dumps({
+                        "order_id": order_id,
+                        "split": split,
+                        "label_main": int(label),
+                        "vector": vector.astype(float).tolist(),
+                    }, separators=(",", ":"), allow_nan=False) + "\n")
+        root = Path(__file__).resolve().parents[1]
+        worker = root / "04_ml/v6_spark_gbt_worker.py"
+        command = [
+            "docker", "run", "--network", "none", "--rm",
+            "-e", "SPARK_LOCAL_HOSTNAME=localhost", "-e", "SPARK_LOCAL_IP=127.0.0.1",
+            "-v", f"{root}:/workspace:ro", "-v", f"{io_dir}:/io",
+            "-w", "/workspace/04_ml", "--entrypoint", "python", image,
+            "/workspace/04_ml/v6_spark_gbt_worker.py",
+            "--input", "/io/development.jsonl", "--output", "/io/scores.json",
+        ]
+        subprocess.run(command, check=True, text=True)
+        result = json.loads(target.read_text(encoding="utf-8"))
+        scores = {
+            split: frame["order_id"].astype(str).map(result["scores_by_order"][split]).to_numpy(dtype=float)
+            for split, frame in frames.items() if split in EVAL_SPLITS
+        }
+        if any(not np.isfinite(values).all() for values in scores.values()):
+            raise ValueError("Container Spark GBT returned missing or non-finite development scores.")
+        return scores, result["spark_version"]
 
 
 def fit_models(frames, matrices, labels, feature_names):
@@ -231,8 +275,10 @@ def run(g0: Path, source: Path, out: Path):
     protocol["ranking_policy"] = "ceil(5% × n_labeled), score descending then order_id ascending"
     protocol["seed"] = SEED
     protocol["environment"] = {name: version(name) for name in ("numpy", "pandas", "scikit-learn", "xgboost", "pyspark")}
+    protocol["spark_gbt_runtime_image"] = os.environ.get("V6_SPARK_GBT_DOCKER_IMAGE")
     protocol["code_sha256"] = {name: sha_file(ROOT / name) for name in (
         "04_ml/run_v6_development.py", "04_ml/v6_development_protocol.py", "features/transform.py", "features/calibration.py",
+        "04_ml/v6_spark_gbt_worker.py",
     )}
     write_json(out / "protocol_manifest.json", protocol)
     weekly.to_csv(out / "source_timestamp_coverage.csv", index=False)

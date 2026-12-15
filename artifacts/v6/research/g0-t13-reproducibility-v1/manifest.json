@@ -1,0 +1,53 @@
+{
+  "run_id": "v6-t13-reproducibility-r1",
+  "status": "PASS_DEVELOPMENT_REPRODUCIBILITY",
+  "protocol_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "input_sha256": {
+    "g0_protocol_manifest": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "g0_split_manifest": "bd9e30112a533ebc39cf16bde00c18089896e24bd4a7497042912959cb55f9a8",
+    "g0_development_membership": "3f87e8c1c7711e1bd58f53fd987bc5685a2c4d570aec2135bbaaf839faaeaa57",
+    "g0_development_labels": "eaafa577ba5953df62df06dfbcca36912d3234103af323a5182304fa1ddb5510",
+    "g0_development_features": "25f250f83e06413e2c72665bc858b6852f02688abd9b6120aa15c5978ecf0182",
+    "source:olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "source:olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "source:olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "source:olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "source:olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "source:olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "source:olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "source:olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "source:product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "code_sha256": {
+    "04_ml/run_v6_t13_reproducibility.py": "464b2e257e608ad3195b83e811044daa7c69197c213f69f4018b566fc12d3d89",
+    "04_ml/run_v6_development.py": "2c22ecc66a9a51f92435c979a74fa9f939cdf85bf7849aaa5f7d743afdfe0b70",
+    "04_ml/v6_spark_gbt_worker.py": "520d9623e6875bc20a43fe28849d3f285be5993afe6bf02a7f594205f48572a2",
+    "04_ml/v6_development_protocol.py": "6bce80f5b26e6fd6be602ee27abf498fd9cd32a04525d7c6091c9bc596b0cffb",
+    "04_ml/audit_v6.py": "a7ae6a385b6488b55db9904d21767bb7f012abe59741c1e494f1123d5ba45a92",
+    "04_ml/preflight_v6.py": "3f307edddd3027df4c04592ba7a28c2612e960eef8787c9beb3daec8742e1b8f",
+    "04_ml/evaluate.py": "c4f04ce62610825c4044f399ef2767c24d37cf374a94693b2cc8e4e561b1da44",
+    "04_ml/v6_exposure.py": "ef47a7890ae2fd172a2926797afd32091438532a83a86af8faa11cd813dee7de",
+    "features/contract.py": "e7019145e6e4e9ad7e999be86165d93ae00c7160e5287d6f0b1bd8486635d882",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+    "features/calibration.py": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551"
+  },
+  "spark_runtime_image_id": "sha256:9e982a379eba71bb3fadc90eccf8e0f64e82e3d258db36bed69de90c32cf12c5",
+  "repeated_output_sha256": {
+    "protocol_manifest.json": "32b0c58548a1702ee06920c577ab7edfd7c7be3979d332b9c3688c998d10ba70",
+    "source_timestamp_coverage.csv": "55118749965cfdd08cd02c3e1366401e385dd6d73957a582724d2da2b368495c",
+    "development_metrics.csv": "d1d9d552cd8a4b9604e4bc15557dc9b7c29f23daf52cc2a367656261a48252f8",
+    "development_predictions.parquet": "5bbb9ce864947a6dbb0d09b3b7c4914a79d5193ace914e0a83740293d320e510",
+    "development_trials.json": "9e9919cd7ad66c42ff6926b5c7c60d9512fffcbf357291bbe6526842e2f3950e",
+    "development_run.json": "85b5a2f2c03dd968029b02271236e0c08bf7adfd397c51e7fc9ec2aaa4b0e4d7",
+    "xgb_bundle/metadata.json": "fb7f999e4f93eed05112a81b6b2a1aacf58251b0e068212ec5bb76a935f88164",
+    "xgb_bundle/model.json": "f78a0da52db6b9c011a4586e3aabd5f6b81a2eb99c349bcf62faa97733d515e4",
+    "xgb_bundle/preprocess.json": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14",
+    "xgb_bundle/threshold.json": "68cb942c2be090b506bf438904120bacf576e495976d3116bac813b4a8b95061"
+  },
+  "summary_sha256": "1dc34e1ed9a4f15acde2575fa88fe005fe2f30d9864ab839b04a4e37faa7dff3",
+  "report_sha256": "fe97f5893139ea5cb47e327f0ebc1ffb4b2380d136ff83345cd0e79d89c7de9c",
+  "tolerance": 1e-12,
+  "no_test_label_or_metric_use": true,
+  "research_only": true
+}
