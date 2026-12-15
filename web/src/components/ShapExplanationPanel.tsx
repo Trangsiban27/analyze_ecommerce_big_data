@@ -10,6 +10,7 @@ interface ShapExplanationPanelProps {
   threshold: number | null | undefined
   alert: boolean | null | undefined
   contributions: ShapContributionItem[]
+  shapSpace?: string | null
   title?: string
 }
 
@@ -19,9 +20,15 @@ export function ShapExplanationPanel({
   threshold,
   alert,
   contributions,
+  shapSpace,
   title = 'Yếu tố ảnh hưởng chính (SHAP)',
 }: ShapExplanationPanelProps) {
   const tableCapId = useId()
+  const shapSpaceLabel = shapSpace === 'log_odds'
+    ? 'log-odds (raw margin, trước hiệu chỉnh)'
+    : shapSpace === 'probability'
+      ? 'xác suất đầu ra của mô hình'
+      : 'chưa được khai báo'
   const topContribs = useMemo(
     () => [...contributions].sort((a, b) => Math.abs(b.shap_value) - Math.abs(a.shap_value)).slice(0, 12),
     [contributions],
@@ -113,7 +120,7 @@ export function ShapExplanationPanel({
           <EChartBox
             variant="plain"
             title={title}
-            caption="Đỏ: tăng rủi ro · Xanh: giảm rủi ro"
+            caption={`Không gian SHAP: ${shapSpaceLabel} · Đỏ: tăng rủi ro · Xanh: giảm rủi ro`}
             option={chartOption}
             height={Math.max(260, topContribs.length * 28 + 70)}
           />

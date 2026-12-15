@@ -1,0 +1,28 @@
+{
+  "run_id": "v6-t12-shap-audit-r1",
+  "status": "PASS_TECHNICAL_FIXTURE",
+  "input_sha256": {
+    "g2_manifest": "96fd38de128045de20ba8cf0765f07f44504dba486c507a2310b31d7da9452ac",
+    "g2_summary": "048ab35c43886b57203fb09a34524074fa1f55d0bcda6e2678cf93aea46fecc9",
+    "g2_report": "c103a47c8f479e8ef56941761a02adfc6c46896f0a11cc6f76a17c6ffa24bc79",
+    "g2_scores": "68bc008c98a1f622f842de1d1b23c70ceed27f01616abcbb301a87f8a8bc1b84",
+    "technical_fixture_bundle": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7"
+  },
+  "code_sha256": {
+    "04_ml/run_v6_t12_shap_audit.py": "c9645fb307a2ba4c176fd9615050534623e92bc86983be1af7578ab730d8635d",
+    "04_ml/run_v6_g2_serving_parity.py": "330794e1e81376d281f66189132e6ce589baf15b8bf207b5924abcbb22350ae0",
+    "api/app/ml/commerce_risk.py": "e5bc39c0d949ea4b6c75ccbbd471a7b9893df35fcee8ca042454dd363ece0dba",
+    "api/app/ml/explainers.py": "01bff1e64e14dc6ce5a31872263e5114226e63f981422c68916a98943739f898",
+    "api/app/ml/predictor.py": "55d06bfb55f40725fb69f4d033ff9ceef620740dd961e4ec7763d2f319472336",
+    "api/app/services/orders_service.py": "b8035e479563c02f0cc07aabf4147d9be2fe91ff186ede81d7f978234d1f241a",
+    "web/src/components/ShapExplanationPanel.tsx": "cb97f0ab386ba12f68173dd91a434cd42e94c7c104cf2ca428612b71ffdc0d1d",
+    "web/src/pages/OrderDetailPage.tsx": "34fa88b16f7075aa6f169d13bc0e7a21ac02fd0a1381c0b6750e16fd003a970f",
+    "web/src/pages/CommerceAdminPages.tsx": "4066e5661c75a982f18e2f05e9e07148a6b635d591c470ca9509b3cbd1ec556e"
+  },
+  "summary_sha256": "5218ce16114faec3d98d8d72fe8646d940d0d360533d4637d5eb5713abca26a3",
+  "report_sha256": "cb3031007fac855e6e9c4bb8050134b6a727ea52920e20c9a1e3d1b8e1bdc616",
+  "grouped_tolerance": 1e-06,
+  "additivity_tolerance": 1e-05,
+  "research_only": true,
+  "no_model_fit_or_test_metric_recomputation": true
+}

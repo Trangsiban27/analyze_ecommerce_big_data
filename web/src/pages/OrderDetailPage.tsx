@@ -313,6 +313,11 @@ export function OrderDetailPage() {
                   ? []
                   : (order.shap_explanation?.contributions as ShapContributionItem[] | undefined) ?? []
               }
+              shapSpace={
+                typeof order.shap_explanation?.shap_space === 'string'
+                  ? order.shap_explanation.shap_space
+                  : null
+              }
             />
             {typeof order.prediction?.model_id === 'string' && (
               <dl className="grid gap-2 text-xs sm:grid-cols-2">
