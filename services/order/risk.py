@@ -1,7 +1,7 @@
 """Independent OrderPlaced outbox consumer and Admin read API."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
@@ -98,6 +98,10 @@ class CommerceMonitoring(BaseModel):
     retrying_risk_events: int
     stuck_risk_events: int
     oldest_pending_age_seconds: int | None
+    pending_order_work_count: int
+    retrying_order_work_count: int
+    due_order_work_count: int
+    oldest_pending_order_age_seconds: int | None
     matured_commerce_orders: int
     review_labels_eligible_in_horizon: int
     matured_commerce_orders_without_eligible_review: int
@@ -250,6 +254,18 @@ def commerce_monitoring():
         except (KeyError, TypeError, ValueError):
             pass
 
+    order_work_filter = {"status": {"$in": ["PENDING_RESERVATION", "PENDING_PAYMENT", "CANCELLATION_PENDING"]}}
+    pending_order_work_count = orders.count_documents(order_work_filter)
+    retrying_order_work_count = orders.count_documents(order_work_filter | {"attempts": {"$gte": 2}})
+    due_order_work_count = orders.count_documents(order_work_filter | {"work_at": {"$lte": timestamp}})
+    oldest_pending = orders.find_one(order_work_filter, {"updated_at": 1}, sort=[("updated_at", 1)])
+    oldest_pending_order_age = None
+    if oldest_pending and isinstance(oldest_pending.get("updated_at"), datetime):
+        updated_at = oldest_pending["updated_at"]
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        oldest_pending_order_age = max(0, int((timestamp - updated_at).total_seconds()))
+
     cutoff = timestamp - timedelta(days=HORIZON_DAYS)
     matured_filter = {"risk_input_kind": "COMMERCE_DEMO", "placed_at": {"$lte": cutoff}}
     matured_count = orders.count_documents(matured_filter)
@@ -278,6 +294,10 @@ def commerce_monitoring():
         "risk_evidence_counts": counts(risk_facets.get("evidence", [])),
         "pending_risk_events": pending_count, "retrying_risk_events": retrying_count,
         "stuck_risk_events": stuck_count, "oldest_pending_age_seconds": oldest_age,
+        "pending_order_work_count": pending_order_work_count,
+        "retrying_order_work_count": retrying_order_work_count,
+        "due_order_work_count": due_order_work_count,
+        "oldest_pending_order_age_seconds": oldest_pending_order_age,
         "matured_commerce_orders": matured_count,
         "review_labels_eligible_in_horizon": eligible_count,
         "matured_commerce_orders_without_eligible_review": matured_count - eligible_count,

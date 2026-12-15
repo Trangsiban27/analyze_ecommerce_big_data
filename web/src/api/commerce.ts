@@ -79,6 +79,10 @@ export interface CommerceMonitoring {
   retrying_risk_events: number
   stuck_risk_events: number
   oldest_pending_age_seconds: number | null
+  pending_order_work_count: number
+  retrying_order_work_count: number
+  due_order_work_count: number
+  oldest_pending_order_age_seconds: number | null
   matured_commerce_orders: number
   review_labels_eligible_in_horizon: number
   matured_commerce_orders_without_eligible_review: number

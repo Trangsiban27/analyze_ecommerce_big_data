@@ -109,6 +109,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/monitoring:
+    get:
+      tags:
+      - commerce-risk
+      summary: Commerce Monitoring
+      operationId: commerce_monitoring_api_admin_monitoring_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      responses:
+        '200':
+          description: Operational Commerce and risk queue metrics; no online quality metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommerceMonitoring'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /api/admin/orders/{order_id}/risk:
     get:
       tags:
@@ -595,7 +629,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrderDetail'
+                $ref: '#/components/schemas/AdminOrderDetail'
         '503':
           description: Dependency unavailable
           content:
@@ -616,6 +650,47 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '403':
           description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/orders/{order_id}/events:
+    get:
+      summary: Admin Order Event Summaries
+      operationId: admin_order_events_api_admin_orders__order_id__events_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Ordered Order and Payment event metadata without payloads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderEventSummary'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: Payment event service unavailable
           content:
             application/json:
               schema:
@@ -651,7 +726,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrderDetail'
+                $ref: '#/components/schemas/AdminOrderDetail'
         '503':
           description: Dependency unavailable
           content:
@@ -972,6 +1047,39 @@ components:
       - estimated_delivery_at
       - history
       title: OrderDetail
+    AdminOrderDetail:
+      allOf:
+      - $ref: '#/components/schemas/OrderDetail'
+      - type: object
+        required:
+        - correlation_id
+        properties:
+          correlation_id:
+            type: string
+            format: uuid
+    OrderEventSummary:
+      type: object
+      required:
+      - event_id
+      - event_type
+      - aggregate_version
+      - occurred_at
+      - correlation_id
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+        aggregate_version:
+          type: integer
+          minimum: 1
+        occurred_at:
+          type: string
+          format: date-time
+        correlation_id:
+          type: string
+          format: uuid
     OrderLine:
       properties:
         sku:
@@ -1027,6 +1135,89 @@ components:
       - next_cursor
       - has_more
       title: OrderPage
+    CommerceMonitoring:
+      type: object
+      required:
+      - as_of
+      - horizon_days
+      - total_orders
+      - placed_orders
+      - order_status_counts
+      - placed_input_kind_counts
+      - risk_status_counts
+      - risk_input_kind_counts
+      - experimental_by_input_kind_counts
+      - risk_evidence_counts
+      - pending_risk_events
+      - retrying_risk_events
+      - stuck_risk_events
+      - oldest_pending_age_seconds
+      - pending_order_work_count
+      - retrying_order_work_count
+      - due_order_work_count
+      - oldest_pending_order_age_seconds
+      - matured_commerce_orders
+      - review_labels_eligible_in_horizon
+      - matured_commerce_orders_without_eligible_review
+      properties:
+        as_of:
+          type: string
+          format: date-time
+        horizon_days:
+          type: integer
+        total_orders:
+          type: integer
+        placed_orders:
+          type: integer
+        order_status_counts:
+          type: object
+          additionalProperties:
+            type: integer
+        placed_input_kind_counts:
+          type: object
+          additionalProperties:
+            type: integer
+        risk_status_counts:
+          type: object
+          additionalProperties:
+            type: integer
+        risk_input_kind_counts:
+          type: object
+          additionalProperties:
+            type: integer
+        experimental_by_input_kind_counts:
+          type: object
+          additionalProperties:
+            type: integer
+        risk_evidence_counts:
+          type: object
+          additionalProperties:
+            type: integer
+        pending_risk_events:
+          type: integer
+        retrying_risk_events:
+          type: integer
+        stuck_risk_events:
+          type: integer
+        oldest_pending_age_seconds:
+          type: [integer, 'null']
+        pending_order_work_count:
+          type: integer
+        retrying_order_work_count:
+          type: integer
+        due_order_work_count:
+          type: integer
+        oldest_pending_order_age_seconds:
+          type: [integer, 'null']
+        matured_commerce_orders:
+          type: integer
+        review_labels_eligible_in_horizon:
+          type: integer
+        matured_commerce_orders_without_eligible_review:
+          type: integer
+        online_quality_status:
+          type: string
+          const: NOT_EVALUABLE_YET
     OrderSummary:
       properties:
         order_id:

@@ -418,8 +418,8 @@ export function CommerceRiskPage() {
   </section>
 }
 
-function formatAge(seconds: number | null) {
-  if (seconds === null) return 'Không có event đang chờ'
+function formatAge(seconds: number | null, emptyLabel = 'Không có event đang chờ') {
+  if (seconds === null) return emptyLabel
   if (seconds < 60) return `${seconds} giây`
   const minutes = Math.floor(seconds / 60)
   return minutes < 60 ? `${minutes} phút` : `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`
@@ -439,6 +439,9 @@ export function CommerceMonitoringPage() {
   const metrics = [
     ['Tổng số đơn', data.total_orders],
     ['Đã phát sinh OrderPlaced', data.placed_orders],
+    ['Order đang chờ worker', data.pending_order_work_count],
+    ['Order đang retry', data.retrying_order_work_count],
+    ['Order đến hạn xử lý', data.due_order_work_count],
     ['Risk event đang chờ', data.pending_risk_events],
     ['Event đã vào retry', data.retrying_risk_events],
   ] as const
@@ -459,6 +462,7 @@ export function CommerceMonitoringPage() {
       <section className="surface-card space-y-3 p-4">
         <h2 className="m-0 text-lg font-bold">Tình trạng xử lý risk</h2>
         <p className="m-0 text-sm text-[var(--text-muted)]">Event cũ nhất đang chờ: {formatAge(data.oldest_pending_age_seconds)}</p>
+        <p className="m-0 text-sm text-[var(--text-muted)]">Order chờ lâu nhất ở trạng thái hiện tại: {formatAge(data.oldest_pending_order_age_seconds, 'Không có order đang chờ')}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <div><span className="block text-xs text-[var(--text-muted)]">Trạng thái assessment</span>
             {Object.entries(data.risk_status_counts).map(([key, value]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{riskLabels[key as CommerceRisk['status']] ?? key}</span><strong>{value}</strong></p>)}
