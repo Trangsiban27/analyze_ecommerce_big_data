@@ -400,6 +400,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "risk_coverage": None,
         "label_maturity": None,
         "monthly_kpis": [],
+        "feature_coverage_by_month": [],
         "score_operations_by_month": [],
         "review_delay_by_month": [],
         "r_report_available": False,
@@ -437,6 +438,25 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
             "numerator": _optional_number(row["numerator"], integer=True),
             "denominator": _optional_number(row["denominator"], integer=True),
             "rate": _optional_number(row["rate"]),
+        })
+
+    feature_coverage = []
+    for row in _read_batch_csv(
+        run_dir / "commerce_feature_coverage_by_month.csv",
+        ("placed_month", "input_kind", "placed_orders", "complete_core_snapshots",
+         "missing_or_invalid_zip_prefix", "unsupported_customer_state", "unsupported_currency",
+         "invalid_delivery_estimate", "complete_snapshot_rate", "coverage_interpretation", "drift_status"),
+    ):
+        feature_coverage.append({
+            **row,
+            **{
+                field: _optional_number(row[field], integer=True)
+                for field in (
+                    "placed_orders", "complete_core_snapshots", "missing_or_invalid_zip_prefix",
+                    "unsupported_customer_state", "unsupported_currency", "invalid_delivery_estimate",
+                )
+            },
+            "complete_snapshot_rate": _optional_number(row["complete_snapshot_rate"]),
         })
 
     score_operations = []
@@ -503,12 +523,14 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "risk_coverage": risk_summary,
         "label_maturity": maturity_summary,
         "monthly_kpis": monthly_kpis,
+        "feature_coverage_by_month": feature_coverage,
         "score_operations_by_month": score_operations,
         "review_delay_by_month": review_delays,
         "r_report_available": all(
             (run_dir / filename).is_file()
             for filename in (
                 "commerce_kpi_by_month.csv",
+                "commerce_feature_coverage_by_month.csv",
                 "commerce_score_operations_by_month.csv",
                 "commerce_review_delay_by_month.csv",
             )

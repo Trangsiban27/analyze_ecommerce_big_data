@@ -130,6 +130,19 @@ export interface CommerceBatchReport {
     rate: number | null
     interpretation: string
   }>
+  feature_coverage_by_month: Array<{
+    placed_month: string
+    input_kind: string
+    placed_orders: number | null
+    complete_core_snapshots: number | null
+    missing_or_invalid_zip_prefix: number | null
+    unsupported_customer_state: number | null
+    unsupported_currency: number | null
+    invalid_delivery_estimate: number | null
+    complete_snapshot_rate: number | null
+    coverage_interpretation: string
+    drift_status: string
+  }>
   score_operations_by_month: Array<{
     placed_month: string
     input_kind: string

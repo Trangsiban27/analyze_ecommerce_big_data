@@ -10,7 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from pyspark.sql import DataFrame, SparkSession, functions as F
-from pyspark.sql.types import DoubleType, IntegerType, StringType, StructField, StructType
+from pyspark.sql.types import BooleanType, DoubleType, IntegerType, LongType, StringType, StructField, StructType
 
 MONGO_CONNECTOR = "org.mongodb.spark:mongo-spark-connector_2.12:10.4.0"
 ORDER_EVENT_TYPES = (
@@ -36,6 +36,14 @@ EVENT_SCHEMA = StructType([
     StructField("placed_at", StringType(), True),
     StructField("review_score", IntegerType(), True),
     StructField("review_answer_ts", StringType(), True),
+    StructField("currency", StringType(), True),
+    StructField("items_total_minor", LongType(), True),
+    StructField("shipping_minor", LongType(), True),
+    StructField("item_count", IntegerType(), True),
+    StructField("seller_count", IntegerType(), True),
+    StructField("customer_state", StringType(), True),
+    StructField("has_valid_zip_prefix", BooleanType(), True),
+    StructField("estimated_delivery_at", StringType(), True),
 ])
 RISK_SCHEMA = StructType([
     StructField("order_id", StringType(), True),
@@ -62,6 +70,19 @@ def read_outbox(spark: SparkSession, uri: str, database: str, event_types: tuple
             "placed_at": {"$ifNull": ["$payload.placed_at", None]},
             "review_score": {"$ifNull": ["$payload.review_score", None]},
             "review_answer_ts": {"$ifNull": ["$payload.review_answer_ts", None]},
+            "currency": {"$ifNull": ["$payload.currency", None]},
+            "items_total_minor": {"$ifNull": ["$payload.items_total_minor", None]},
+            "shipping_minor": {"$ifNull": ["$payload.shipping_minor", None]},
+            "item_count": {"$ifNull": ["$payload.item_count", None]},
+            "seller_count": {"$ifNull": ["$payload.seller_count", None]},
+            "customer_state": {"$ifNull": ["$payload.customer_state", None]},
+            "has_valid_zip_prefix": {
+                "$regexMatch": {
+                    "input": {"$ifNull": ["$payload.customer_zip_prefix", ""]},
+                    "regex": "^[0-9]{5}$",
+                }
+            },
+            "estimated_delivery_at": {"$ifNull": ["$payload.estimated_delivery_at", None]},
         }},
     ]
     return (
@@ -128,10 +149,20 @@ def order_snapshot(events: DataFrame, horizon_days: int) -> DataFrame:
         F.max(F.when(F.col("event_type") == "ReviewSubmitted", F.col("review_score"))).alias("review_score"),
         F.min(F.when(F.col("event_type") == "ReviewSubmitted",
                       F.to_timestamp("review_answer_ts"))).alias("review_answer_ts"),
+        F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("currency"))).alias("currency"),
+        F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("items_total_minor"))).alias("items_total_minor"),
+        F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("shipping_minor"))).alias("shipping_minor"),
+        F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("item_count"))).alias("item_count"),
+        F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("seller_count"))).alias("seller_count"),
+        F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("customer_state"))).alias("customer_state"),
+        F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("has_valid_zip_prefix").cast("int"))).alias("has_valid_zip_prefix"),
+        F.max(F.when(F.col("event_type") == "OrderPlaced",
+                      F.to_timestamp("estimated_delivery_at"))).alias("estimated_delivery_at"),
     )
     snapshot = summary.filter(
         (F.col("source_system") == COMMERCE_SOURCE) & F.col("placed_at").isNotNull()
     ).withColumn("placed_month", F.date_format("placed_at", "yyyy-MM"))
+    snapshot = snapshot.withColumn("has_valid_zip_prefix", F.col("has_valid_zip_prefix") == 1)
     valid_review_delay = (
         F.col("delivered_at").isNotNull() & F.col("review_answer_ts").isNotNull()
         & (F.col("delivered_at") >= F.col("placed_at"))
@@ -249,6 +280,39 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         write_csv(event_counts, run_dir / "event_counts_by_day")
 
         orders = order_snapshot(commerce_events, horizon_days)
+        brazil_states = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split()
+        feature_complete = (
+            F.col("currency").isNotNull() & (F.col("currency") == "BRL")
+            & F.col("items_total_minor").isNotNull() & (F.col("items_total_minor") >= 0)
+            & F.col("shipping_minor").isNotNull() & (F.col("shipping_minor") >= 0)
+            & F.col("item_count").isNotNull() & (F.col("item_count") >= 1)
+            & F.col("seller_count").isNotNull() & (F.col("seller_count") >= 1)
+            & F.col("customer_state").isin(*brazil_states)
+            & F.col("has_valid_zip_prefix")
+            & F.col("estimated_delivery_at").isNotNull()
+            & (F.col("estimated_delivery_at") > F.col("placed_at"))
+        )
+        feature_coverage_by_month = (
+            orders.withColumn("feature_snapshot_complete", feature_complete)
+            .groupBy("placed_month", "input_kind")
+            .agg(
+                F.countDistinct("order_id").alias("placed_orders"),
+                F.countDistinct(F.when(F.col("feature_snapshot_complete"), F.col("order_id"))).alias("complete_core_snapshots"),
+                F.countDistinct(F.when(~F.col("has_valid_zip_prefix"), F.col("order_id"))).alias("missing_or_invalid_zip_prefix"),
+                F.countDistinct(F.when(
+                    F.col("customer_state").isNull() | ~F.col("customer_state").isin(*brazil_states),
+                    F.col("order_id"),
+                )).alias("unsupported_customer_state"),
+                F.countDistinct(F.when(F.col("currency").isNull() | (F.col("currency") != "BRL"), F.col("order_id"))).alias("unsupported_currency"),
+                F.countDistinct(F.when(
+                    F.col("estimated_delivery_at").isNull() | (F.col("estimated_delivery_at") <= F.col("placed_at")),
+                    F.col("order_id"),
+                )).alias("invalid_delivery_estimate"),
+            )
+            .orderBy("placed_month", "input_kind")
+        )
+        write_csv(feature_coverage_by_month, run_dir / "feature_coverage_by_month")
+
         funnel = (
             orders.groupBy("placed_month", "input_kind")
             .agg(
@@ -378,6 +442,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             "outputs": [
                 "event_counts_by_day", "monthly_order_funnel", "risk_assessments_by_status",
                 "risk_coverage.json", "score_operations_by_month", "review_delay_by_month", "label_maturity.json",
+                "feature_coverage_by_month",
             ],
             "privacy": "No customer identifiers, address, ZIP, payment credentials, event payloads, or order IDs are written to outputs.",
             "online_quality_status": "NOT_EVALUABLE_YET",

@@ -602,6 +602,23 @@ export function CommerceMonitoringPage() {
                   </strong>
                 </article>
               </div>
+              {batchResult.data.feature_coverage_by_month.length > 0 && <>
+                <AdminTable title="Độ phủ snapshot feature theo tháng"
+                  fields={['Tháng / nguồn', 'Snapshot đủ trường', 'Mã ZIP hợp lệ', 'State ngoài miền', 'Tiền tệ ngoài miền', 'ETA không hợp lệ']}>
+                  {batchResult.data.feature_coverage_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}`}>
+                    <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      {row.complete_core_snapshots ?? '—'}/{row.placed_orders ?? '—'}
+                      {row.complete_snapshot_rate == null ? '' : ` (${(row.complete_snapshot_rate * 100).toFixed(1)}%)`}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">{row.missing_or_invalid_zip_prefix ?? '—'}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.unsupported_customer_state ?? '—'}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.unsupported_currency ?? '—'}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.invalid_delivery_estimate ?? '—'}</td>
+                  </tr>)}
+                </AdminTable>
+                <Alert tone="info">Đây là độ phủ snapshot tổng hợp. PSI/SMD chưa tính vì batch chưa được nối với một phân phối tham chiếu có version; mẫu fixture nhỏ không được dùng để kết luận drift.</Alert>
+              </>}
               {batchResult.data.score_operations_by_month.length > 0 && <AdminTable title="Độ phủ assessment và độ trễ từ lúc đặt hàng"
                 fields={['Tháng / nguồn', 'Đã đặt', 'Đã assessment', 'Có điểm', 'Unavailable', 'Mẫu latency', 'Trung bình (giây)', 'P50', 'P90']}>
                 {batchResult.data.score_operations_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}`}>

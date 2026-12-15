@@ -56,6 +56,37 @@ expand_rates <- function(data, period_name) {
 monthly <- expand_rates(funnel, function(row) row$placed_month[[1]])
 write.csv(monthly, file.path(run_dir, "commerce_kpi_by_month.csv"), row.names = FALSE, na = "")
 
+feature_dir <- file.path(run_dir, "feature_coverage_by_month")
+feature_parts <- list.files(feature_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
+if (length(feature_parts) != 1) {
+  stop("Expected exactly one Spark CSV part in feature_coverage_by_month")
+}
+feature_coverage <- read.csv(feature_parts[[1]], stringsAsFactors = FALSE, check.names = FALSE)
+required_features <- c(
+  "placed_month", "input_kind", "placed_orders", "complete_core_snapshots",
+  "missing_or_invalid_zip_prefix", "unsupported_customer_state", "unsupported_currency",
+  "invalid_delivery_estimate"
+)
+missing_features <- setdiff(required_features, names(feature_coverage))
+if (length(missing_features) > 0) {
+  stop(paste("Missing expected feature-coverage columns:", paste(missing_features, collapse = ", ")))
+}
+placed_features <- as.numeric(feature_coverage$placed_orders)
+complete_features <- as.numeric(feature_coverage$complete_core_snapshots)
+feature_coverage$complete_snapshot_rate <- ifelse(
+  placed_features > 0,
+  complete_features / placed_features,
+  NA_real_
+)
+feature_coverage$coverage_interpretation <- ifelse(
+  placed_features > 0,
+  "DESCRIPTIVE_ONLY",
+  "NO_DENOMINATOR"
+)
+feature_coverage$drift_status <- "NOT_COMPUTED_NO_VERSIONED_REFERENCE_DISTRIBUTION"
+write.csv(feature_coverage, file.path(run_dir, "commerce_feature_coverage_by_month.csv"),
+          row.names = FALSE, na = "")
+
 score_dir <- file.path(run_dir, "score_operations_by_month")
 score_parts <- list.files(score_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
 if (length(score_parts) != 1) {
