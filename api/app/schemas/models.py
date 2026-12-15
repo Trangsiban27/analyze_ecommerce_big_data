@@ -336,6 +336,7 @@ class PredictResponse(BaseModel):
     model_loaded: bool
     model_id: str | None = None
     bundle_hash: str | None = None
+    feature_version: str | None = None
     data_version: str | None = None
     model_family: str | None = None
     risk_score: float | None = None

@@ -322,6 +322,8 @@ async def order_detail(
             "source": source,
             "model_id": active_bundle.model_id if active_bundle is not None else "none",
             "bundle_hash": active_bundle.bundle_hash if active_bundle is not None else "none",
+            "feature_version": active_bundle.feature_version if active_bundle is not None else "none",
+            "model_data_version": active_bundle.data_version if active_bundle is not None else "none",
         },
         ttl_seconds=3_600,
         loader=lambda: get_order_detail(

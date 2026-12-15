@@ -326,6 +326,18 @@ export function OrderDetailPage() {
                     <dd className="m-0 break-all font-mono">{order.prediction.bundle_hash}</dd>
                   </div>
                 )}
+                {typeof order.prediction.feature_version === 'string' && (
+                  <div>
+                    <dt className="text-[var(--text-muted)]">Phiên bản đặc trưng</dt>
+                    <dd className="m-0 break-all font-mono">{order.prediction.feature_version}</dd>
+                  </div>
+                )}
+                {typeof order.prediction.data_version === 'string' && (
+                  <div>
+                    <dt className="text-[var(--text-muted)]">Phiên bản dữ liệu mô hình</dt>
+                    <dd className="m-0 break-all font-mono">{order.prediction.data_version}</dd>
+                  </div>
+                )}
               </dl>
             )}
           </>

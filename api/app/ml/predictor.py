@@ -30,6 +30,7 @@ class ServingBundle:
 
     model_id: str
     bundle_hash: str
+    feature_version: str
     model_family: str
     bundle_dir: Path
     transformer: FeatureTransformer
@@ -71,6 +72,22 @@ def _bundle_hash(
     hashes = {name: hashlib.sha256(blob).hexdigest() for name, blob in blobs.items()}
     canonical = json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(canonical).hexdigest()
+
+
+def _feature_version(
+    preprocess: dict[str, Any], metadata: dict[str, Any], scenario: str
+) -> str:
+    """Use the declared feature version or fingerprint fitted transformer artifacts."""
+    declared = metadata.get("feature_version") or preprocess.get("feature_version")
+    if isinstance(declared, str) and declared.strip():
+        return declared.strip()
+
+    contract = json.dumps(
+        {"scenario": scenario, "preprocess": preprocess},
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return f"transformer-sha256:{hashlib.sha256(contract).hexdigest()}"
 
 
 def resolve_active_bundle_dir(models_dir: Path) -> Path | None:
@@ -151,6 +168,7 @@ def _build_bundle_from_dicts(
             threshold_cfg=threshold_cfg,
             metadata=metadata,
         ),
+        feature_version=_feature_version(preprocess, metadata, transformer.scenario),
         model_family=model_family,
         bundle_dir=source_path,
         transformer=transformer,
@@ -301,6 +319,7 @@ def predict_record_with_shap(
         "model_loaded": True,
         "model_id": bundle.model_id,
         "bundle_hash": bundle.bundle_hash,
+        "feature_version": bundle.feature_version,
         "data_version": bundle.data_version,
         "model_family": bundle.model_family,
         "risk_score": round(risk_score, 6),

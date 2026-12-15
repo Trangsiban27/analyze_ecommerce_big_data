@@ -99,21 +99,38 @@ def _explanation_lineage_status(
     prediction: dict[str, Any] | None,
     explanation: dict[str, Any] | None,
 ) -> str | None:
-    """Return a fail-closed status unless score and SHAP share a known bundle."""
+    """Return a fail-closed status unless score and SHAP share complete lineage."""
     if not prediction or not explanation:
         return "MODEL_LINEAGE_UNVERIFIED"
 
-    prediction_model = prediction.get("model_id") or prediction.get("run_id")
-    explanation_model = explanation.get("model_id") or explanation.get("run_id")
-    prediction_hash = prediction.get("bundle_hash")
-    explanation_hash = explanation.get("bundle_hash")
+    lineage_fields = (
+        ("model_id", "run_id"),
+        ("bundle_hash", "risk_bundle_hash"),
+        ("feature_version", "risk_feature_version"),
+        ("data_version", "risk_data_version"),
+    )
+    for aliases in lineage_fields:
+        prediction_value = next(
+            (
+                prediction.get(field).strip()
+                for field in aliases
+                if isinstance(prediction.get(field), str) and prediction[field].strip()
+            ),
+            None,
+        )
+        explanation_value = next(
+            (
+                explanation.get(field).strip()
+                for field in aliases
+                if isinstance(explanation.get(field), str) and explanation[field].strip()
+            ),
+            None,
+        )
+        if prediction_value is None or explanation_value is None:
+            return "MODEL_LINEAGE_UNVERIFIED"
+        if prediction_value != explanation_value:
+            return "MODEL_VERSION_MISMATCH"
 
-    if prediction_model and explanation_model and prediction_model != explanation_model:
-        return "MODEL_VERSION_MISMATCH"
-    if prediction_hash and explanation_hash and prediction_hash != explanation_hash:
-        return "MODEL_VERSION_MISMATCH"
-    if not prediction_model or not explanation_model or not prediction_hash or not explanation_hash:
-        return "MODEL_LINEAGE_UNVERIFIED"
     return None
 
 
@@ -973,6 +990,7 @@ async def get_order_detail(
         shared_lineage = {
             "model_id": live["model_id"],
             "bundle_hash": live["bundle_hash"],
+            "feature_version": live["feature_version"],
             "data_version": live["data_version"],
         }
         prediction = {
