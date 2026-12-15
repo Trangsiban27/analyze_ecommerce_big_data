@@ -1435,7 +1435,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 |---|---|---|
 | MongoDB raw & indexing | T01/T02, schema validator, số bản ghi, khóa danh mục, truy vấn mẫu & explain | `PASS_V6` local deployment; 9 CSV đã đối soát, 5 raw collections strict JSON Schema (1.154.665/1.154.665 khớp); `product_id`/`seller_id` không thiếu/trùng và đã có unique index; insert lỗi bị chặn code 121/11000 ([T01](../artifacts/v6/research/g0-t01-mongo-raw-v1/report.md), [T02](../artifacts/v6/research/g0-t02-catalog-keys-v1/report.md)) |
 | API Mongo read-only | T14: detail/scoring dùng principal không có quyền ghi | `PASS_V6` trên local deployment; cả Olist API và Commerce Analytics API dùng principal Mongo role `read`; HTTP health xác nhận quyền, insert sentinel bị từ chối code 13 ([T14 report](../artifacts/v6/research/g2-t14-readonly-mongo-v1/report.md)) |
-| PySpark ETL & JOIN | T03/T25, Q1–Q7 có đầu ra đối soát | `PARTIAL_V6`; E9 source CSV và JOIN đã đối soát, ETL MongoDB/Spark chưa đo |
+| PySpark ETL & JOIN | T03/T25, Q1–Q7 có đầu ra đối soát | `PARTIAL_V6`; T03 PASS cho CSV source join: 99.441 đơn bảo toàn cardinality, tổng price/freight/payment trước và sau JOIN khớp ([T03 report](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md)); T25 và ETL MongoDB/Spark chưa đo |
 | R statistics | E8, sessionInfo, effect size và CI theo cohort V6 | `MEASURED_RETROSPECTIVE`; E8, test `partially_exposed`, formal protocol `draft` |
 | XGBoost & baseline | E1/E2/E5/E7/E14, metric thật, prediction per-order | `PARTIAL_V6`; E1/E2/E5/E7/E14 đã đo hồi cứu; E5 có đủ 5 model nhưng test `partially_exposed` và formal protocol `draft` |
 | Horizon & nhãn | E15 audit lựa chọn H trên development, first/last và test-exposure sensitivity | `MEASURED_RETROSPECTIVE`; H=60 khớp rule G1, phần sensitivity hồi cứu; test `partially_exposed`, formal protocol `draft` |
@@ -2253,7 +2253,8 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 | H và cutoff đã chọn/đặt theo development chưa? | H=60; cutoff proxy `2018-09-02T23:59:59`; formal protocol chưa khóa | G1, E1, E15 artifacts; I1/I2 vẫn cần hoàn tất để đổi `draft` |
 | Test đã được đánh giá đúng mức độc lập chưa? | `partially_exposed`; không phải hold-out độc lập | Audit F/G0 và E1/E15 manifest |
 | Có kết quả `MEASURED_V6` dưới protocol khóa chưa? | Chưa; có kết quả hồi cứu `MEASURED_RETROSPECTIVE` và E10-lite development | Metrics, scores, CI, run_id; formal lock còn `draft` |
-| T03/T04/T05/T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
+| T03 PASS? | PASS cho source CSV JOIN; chưa bao gồm ETL MongoDB/Spark (T25) | [T03 report](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md) và E9 source audit |
+| T04/T05/T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
 | MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
 | T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |
 | W1–W4 có dữ liệu V6 và ghi denominator? | PARTIAL: W1 runtime KPI có provenance/mẫu số; W4 HTTP harness trả 200 cho cặp E1/E8 cùng run/protocol/hash và UI ghi run/cohort/sample/metrics/CI. Artifact V1 không lưu timestamp; runner mới ghi UTC cho lần chạy hợp lệ tiếp theo, không replay test chỉ để lấp metadata. Browser/full Compose acceptance pending; protocol `draft`, test `partially_exposed`, bundle `DEVELOPMENT_ONLY`. | [W1 report](../artifacts/v6/research/g2-w1-kpi-provenance-v1/report.md), [W4 report](../artifacts/v6/research/g2-w4-research-panel-v1/report.md), [timestamp follow-up](../artifacts/v6/research/g2-w4-run-timestamp-v1/report.md); demo/log lineage và browser riêng cho W2/W3 |
