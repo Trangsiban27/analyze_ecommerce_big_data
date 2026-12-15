@@ -174,6 +174,29 @@ def score_custom_branch(frames, parameters, version):
     return scores, audits, fitted
 
 
+def assert_paired_branch_memberships(branch_frames):
+    """Fail before fitting unless Raw and R1 use the same IDs and labels per split."""
+    if set(branch_frames) != {"raw", "r1"}:
+        raise ValueError("Paired comparison requires exactly the raw and r1 branches.")
+    for split in SPLITS:
+        if split not in branch_frames["raw"] or split not in branch_frames["r1"]:
+            raise ValueError(f"Missing paired branch frame for {split}.")
+        paired = {}
+        for branch in ("raw", "r1"):
+            frame = branch_frames[branch][split]
+            if (frame.empty or frame["order_id"].isna().any() or frame["order_id"].duplicated().any()
+                    or frame["label_main"].isna().any() or not frame["split"].eq(split).all()):
+                raise ValueError(f"{branch} has invalid order/label membership in {split}.")
+            paired[branch] = frame[["order_id", "label_main"]].copy()
+        joined = paired["raw"].merge(
+            paired["r1"], on="order_id", how="outer", validate="one_to_one",
+            indicator=True, suffixes=("_raw", "_r1"),
+        )
+        if (not joined["_merge"].eq("both").all()
+                or not joined["label_main_raw"].astype(int).equals(joined["label_main_r1"].astype(int))):
+            raise ValueError(f"Raw and R1 order IDs or labels differ in {split}.")
+
+
 def score_repaired_branch(frames, bundle, predictors, recorded_predictions):
     transformer = FeatureTransformer.from_json(bundle / "preprocess.json")
     booster = xgb.Booster(model_file=bundle / "model.json")
@@ -324,6 +347,9 @@ def run(source, g0, g1, retrospective, output, protocol_sha, replicates):
             if len(frame) != len(base) or frame["label_main"].isna().any():
                 raise ValueError(f"{branch} branch changed {split} rows or labels.")
             branch_frames[branch][split] = frame
+
+    # Assert paired IDs and labels across train/validation/test before either branch fits.
+    assert_paired_branch_memberships(branch_frames)
 
     parameters = load_json(g1 / "development_trials.json")["selected"]["xgboost"]["parameters"]
     scores = {}

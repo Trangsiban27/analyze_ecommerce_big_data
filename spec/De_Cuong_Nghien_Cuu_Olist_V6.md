@@ -89,6 +89,7 @@ Khóa giao thức và ghi nhận mức độ độc lập là hai quyết địn
 | Test independence | Audit toàn bộ legacy run; không tự nhận untouched | **UNKNOWN/EXPOSURE RISK** | Bảng overlap và lịch sử quyết định; classification có lý do |
 | Feature-as-of | A_core, A_extended, B; forbidden feature allowlist | T06/T07 PASS cho contract và cặp B; cohort R_B hồi cứu, chưa phát hành B model; G1 bundle vẫn development-only | [T06](../artifacts/v6/research/g0-t06-feature-contract-v1/report.md), [T07](../artifacts/v6/research/g0-t07-scenario-b-timing-v1/report.md); feature-contract guard, timestamp regression và E8 matched set |
 | Preprocessing | Fit median/category/capping trên train; transform các split sau | T09 PASS cho A_core: fitted artifact tái khớp cohort train; capping không bật | [T09](../artifacts/v6/research/g0-t09-preprocessing-v1/report.md); full G1 runner hash hiện không khớp bản đã ghim |
+| Raw vs Repaired | So sánh trên cùng membership và label theo từng `order_id` | T10 PASS: E2 train/validation hashes khớp G1, test IDs/labels khớp E1; runner mới fail-fast trước fit nếu lệch | [T10](../artifacts/v6/research/g0-t10-paired-membership-v1/report.md); E2 cũ đã audit, không chạy lại test |
 | Chống nhân dòng | Aggregate từng nhánh trước JOIN | Đã định nghĩa; **chưa PASS V6** | Kiểm tra giá/ship/payment và mảng null/rỗng |
 | XGBoost/baselines | Cùng cohort/split và metric AP | **Chưa huấn luyện V6** | `run_id`, prediction per-order, CI, `MEASURED_V6` |
 | Phục vụ/SHAP | Cùng bundle, feature order, calibration | **Lỗi legacy đang mở** | T11/T12/T21/T22 + đối chiếu batch–API |
@@ -2261,6 +2262,7 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 | T07 PASS? | PASS cho `t_A < t_B < label_available_at` và A/B matched order IDs trên E8; timestamp source timezone chưa xác minh | [T07 report](../artifacts/v6/research/g0-t07-scenario-b-timing-v1/report.md) |
 | T08 PASS? | PASS cho temporal split/maturity mechanics và E1 retrospective cohort; protocol còn `draft`, cutoff là proxy, test `partially_exposed` | [T08 report](../artifacts/v6/research/g0-t08-temporal-split-v1/report.md) |
 | T09 PASS? | PASS cho A_core train-only fit và test transform bằng bundle; không có capping trong G1. Full G1 run chưa tái lập theo hash lịch sử | [T09 report](../artifacts/v6/research/g0-t09-preprocessing-v1/report.md) |
+| T10 PASS? | PASS cho fail-fast pairing Raw/R1 và audit artifacts E2/E1/G1; E2 retrospective không chạy lại | [T10 report](../artifacts/v6/research/g0-t10-paired-membership-v1/report.md) |
 | T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
 | MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
 | T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |
