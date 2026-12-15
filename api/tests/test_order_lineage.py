@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +13,8 @@ if str(API_ROOT) not in sys.path:
     sys.path.insert(0, str(API_ROOT))
 
 from app.ml.predictor import _data_version, _feature_version
+from app.cache import CacheService
+from app.routers.orders import _order_detail_cache_params
 from app.services.orders_service import _explanation_lineage_status
 
 
@@ -70,3 +73,21 @@ def test_bundle_data_version_falls_back_to_metadata_when_threshold_is_null_or_bl
 def test_bundle_data_version_prefers_threshold_and_defaults_only_when_both_missing() -> None:
     assert _data_version({"data_version": "v6-rebuilt"}, {"data_version": "v6-old"}) == "v6-rebuilt"
     assert _data_version({}, {}) == "1"
+
+
+def test_order_detail_cache_key_changes_for_every_model_lineage_field() -> None:
+    bundle = SimpleNamespace(**LINEAGE)
+    cache = CacheService("", data_version="source-data-v1", mode="memory")
+    base_params = _order_detail_cache_params("order-1", "orders", bundle)
+    base_key = cache.build_key("order_detail", base_params)
+
+    for lineage_field in LINEAGE:
+        changed_bundle = SimpleNamespace(**{**LINEAGE, lineage_field: f"changed-{lineage_field}"})
+        changed_params = _order_detail_cache_params("order-1", "orders", changed_bundle)
+        assert cache.build_key("order_detail", changed_params) != base_key
+
+    empty_bundle = _order_detail_cache_params("order-1", "orders", None)
+    assert empty_bundle["model_id"] == "none"
+    assert empty_bundle["bundle_hash"] == "none"
+    assert empty_bundle["feature_version"] == "none"
+    assert empty_bundle["model_data_version"] == "none"

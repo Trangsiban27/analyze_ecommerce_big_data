@@ -1,0 +1,18 @@
+{
+  "audit_id": "v6-t21-lineage-audit-v1",
+  "audit_code_sha256": "a29c3262c27a10508a96caa33aabd94d483ba1acc9504c2a24c321afaad7c042",
+  "artifact_sha256": {
+    "report.md": "7150f0940314cf333b2d1da301c161cda408c81ba740b87158e611686cbeec61",
+    "t21_audit.json": "9e87ea609da356374adc9c12ec66167e713698028819c0a0a3da21fd706b6f8f"
+  },
+  "evidence_hashes": {
+    "t11_manifest": "f3e3ba0aa39802f95d193e7c41761e7095fd4561f48e39c9064b086a2dbefaac",
+    "t11_summary": "c091bf7b72f42a0354b632c5f8724cad2ae573bac6590070924324414fd44bcb",
+    "t12_manifest": "167ce876b437efa06ccb555aadfe8233286bc0d9dea95118c8da3ed253e8d744",
+    "t12_summary": "5218ce16114faec3d98d8d72fe8646d940d0d360533d4637d5eb5713abca26a3",
+    "g2_parity_manifest": "96fd38de128045de20ba8cf0765f07f44504dba486c507a2310b31d7da9452ac",
+    "g1_bundle_threshold_current": "68cb942c2be090b506bf438904120bacf576e495976d3116bac813b4a8b95061",
+    "cache_identity_helper": "f92df491222eedf033e20a964b1b5c53751ef23115009137e8d61cf3d3db56a8",
+    "lineage_regression": "7dacdd65f879b110ebafc8ac4fe95ce9a7e3e4500ff0936b30e220e16c55d3bf"
+  }
+}

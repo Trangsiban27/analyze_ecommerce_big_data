@@ -30,6 +30,18 @@ from app.services.orders_service import (
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
+def _order_detail_cache_params(order_id: str, source: str | None, bundle: ServingBundle | None) -> dict[str, str | None]:
+    """Bind cached order detail to the exact serving-model lineage."""
+    return {
+        "order_id": order_id,
+        "source": source,
+        "model_id": bundle.model_id if bundle is not None else "none",
+        "bundle_hash": bundle.bundle_hash if bundle is not None else "none",
+        "feature_version": bundle.feature_version if bundle is not None else "none",
+        "model_data_version": bundle.data_version if bundle is not None else "none",
+    }
+
+
 def _parse_scores(scores: str | None) -> list[int] | None:
     if not scores:
         return None
@@ -317,14 +329,7 @@ async def order_detail(
 
     data, hit = await cache.get_or_set(
         "order_detail",
-        {
-            "order_id": order_id,
-            "source": source,
-            "model_id": active_bundle.model_id if active_bundle is not None else "none",
-            "bundle_hash": active_bundle.bundle_hash if active_bundle is not None else "none",
-            "feature_version": active_bundle.feature_version if active_bundle is not None else "none",
-            "model_data_version": active_bundle.data_version if active_bundle is not None else "none",
-        },
+        _order_detail_cache_params(order_id, source, active_bundle),
         ttl_seconds=3_600,
         loader=lambda: get_order_detail(
             db,

@@ -1,0 +1,99 @@
+{
+  "audit_id": "v6-t21-lineage-audit-v1",
+  "status": "PASS_TECHNICAL_FIXTURE",
+  "created_at_local_date": "2026-12-15",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "lineage_fields": [
+    "model_id",
+    "bundle_hash",
+    "feature_version",
+    "data_version"
+  ],
+  "t11_serving_parity": {
+    "status": "PASS_TECHNICAL_FIXTURE",
+    "rows": 12541,
+    "features": 35,
+    "vector_and_score_max_abs_diff": {
+      "python_vs_spark_raw": 0.0,
+      "python_vs_api_raw": 0.0,
+      "spark_vs_api_raw": 0.0,
+      "python_vs_spark_margin": 0.0,
+      "python_vs_api_margin": 0.0,
+      "spark_vs_api_margin": 0.0,
+      "python_vs_spark_calibrated": 0.0,
+      "python_vs_api_calibrated": 0.0,
+      "spark_vs_api_calibrated": 0.0,
+      "threshold_abs_diff": 0.0
+    },
+    "threshold_decision_mismatches": {
+      "spark_api": 0,
+      "python_api": 0
+    },
+    "historical_input_hash_drift": [
+      "g1_threshold"
+    ]
+  },
+  "t12_shap_lineage": {
+    "status": "PASS_TECHNICAL_FIXTURE",
+    "rows": 12541,
+    "model_id_mismatches": 0,
+    "bundle_hash_mismatches": 0,
+    "space_mismatches": 0,
+    "max_additivity_abs_error": 2.8075965344820375e-06,
+    "additivity_tolerance": 1e-05,
+    "bundle_hash": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7"
+  },
+  "current_api_ui_cache_contracts": {
+    "cache_key_has_model_id_bundle_feature_and_model_data_version": true,
+    "cache_key_also_uses_source_data_version_namespace": true,
+    "prediction_shap_compare_all_four_lineage_fields": true,
+    "mismatch_fails_closed_or_recomputes_score_and_shap_pair": true,
+    "order_detail_ui_displays_model_bundle_feature_data_versions": true,
+    "order_detail_ui_displays_shap_space": true
+  },
+  "w3_http_mongo_fixture": {
+    "persisted_matching_pair_reused": true,
+    "feature_version_mismatch_recomputes_score_and_shap_together": true,
+    "bundle_evidence": "DEVELOPMENT_ONLY",
+    "cache_mode": "off"
+  },
+  "focused_regression": {
+    "command": "/Users/trangsiban/Documents/learning/Big Data/project/.venv/bin/python -m pytest -q api/tests/test_order_lineage.py api/tests/test_api.py::test_cache_key_changes_with_data_version",
+    "result": "15 passed, 1 warning in 1.38s",
+    "passed": 15
+  },
+  "wider_integration_observation": {
+    "command_included": "api/tests/test_api.py::test_predict_explain_and_experiments_with_synthetic_bundle",
+    "result": "14 passed, 1 failed before lineage assertions",
+    "failure": "Legacy fixture asserts calibration_note contains 'Platt Scaling'; current tree-model response correctly states that the score is uncalibrated.",
+    "scope": "Unrelated calibration-note expectation; excluded from focused T21 regression command."
+  },
+  "release_boundary": {
+    "bundle_status": "DEVELOPMENT_ONLY",
+    "protocol_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "browser_acceptance": "pending",
+    "evaluated_release_bundle_parity": "not_verified"
+  },
+  "checks": {
+    "t11_artifact_and_code_hashes_valid": true,
+    "t12_artifact_and_code_hashes_valid": true,
+    "four_field_cache_identity_test_passed": true,
+    "prediction_shap_ui_and_cache_contracts_present": true,
+    "w3_persisted_pair_and_mismatch_fixture_evidence_present": true,
+    "focused_regression_passed": true
+  },
+  "evidence_hashes": {
+    "t11_manifest": "f3e3ba0aa39802f95d193e7c41761e7095fd4561f48e39c9064b086a2dbefaac",
+    "t11_summary": "c091bf7b72f42a0354b632c5f8724cad2ae573bac6590070924324414fd44bcb",
+    "t12_manifest": "167ce876b437efa06ccb555aadfe8233286bc0d9dea95118c8da3ed253e8d744",
+    "t12_summary": "5218ce16114faec3d98d8d72fe8646d940d0d360533d4637d5eb5713abca26a3",
+    "g2_parity_manifest": "96fd38de128045de20ba8cf0765f07f44504dba486c507a2310b31d7da9452ac",
+    "g1_bundle_threshold_current": "68cb942c2be090b506bf438904120bacf576e495976d3116bac813b4a8b95061",
+    "cache_identity_helper": "f92df491222eedf033e20a964b1b5c53751ef23115009137e8d61cf3d3db56a8",
+    "lineage_regression": "7dacdd65f879b110ebafc8ac4fe95ce9a7e3e4500ff0936b30e220e16c55d3bf"
+  },
+  "environment": {
+    "python": "3.14.5"
+  }
+}
