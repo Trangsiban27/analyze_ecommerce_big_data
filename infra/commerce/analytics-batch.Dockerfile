@@ -1,14 +1,16 @@
-FROM python:3.11-slim
+FROM eclipse-temurin:17-jre-jammy
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openjdk-17-jre-headless \
+    && apt-get install -y --no-install-recommends python3 python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
-ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 \
-    PATH="/usr/lib/jvm/java-17-openjdk-amd64/bin:${PATH}" \
+ENV JAVA_HOME=/opt/java/openjdk \
     PYTHONUNBUFFERED=1
 
-RUN pip install --no-cache-dir pyspark==3.5.7
+RUN python3 -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir pyspark==3.5.7
+
+ENV PATH="/opt/venv/bin:${PATH}"
 
 WORKDIR /app
 COPY 02_spark/commerce_batch.py /app/commerce_batch.py

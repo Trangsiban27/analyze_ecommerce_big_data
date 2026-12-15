@@ -28,5 +28,6 @@ spark-events/*
 
 .env.commerce
 .commerce/
+artifacts/v6/commerce-batch/20*/
 web-user/dist/
 web-user/node_modules/
