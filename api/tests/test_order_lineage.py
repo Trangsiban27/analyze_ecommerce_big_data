@@ -11,7 +11,7 @@ API_ROOT = Path(__file__).resolve().parents[1]
 if str(API_ROOT) not in sys.path:
     sys.path.insert(0, str(API_ROOT))
 
-from app.ml.predictor import _feature_version
+from app.ml.predictor import _data_version, _feature_version
 from app.services.orders_service import _explanation_lineage_status
 
 
@@ -58,3 +58,15 @@ def test_legacy_feature_version_fingerprint_is_stable_and_scenario_scoped() -> N
     assert version_a == _feature_version(preprocess, {}, "A")
     assert version_a != _feature_version(preprocess, {}, "B")
     assert _feature_version(preprocess, {"feature_version": "A_CORE_V2"}, "A") == "A_CORE_V2"
+
+
+def test_bundle_data_version_falls_back_to_metadata_when_threshold_is_null_or_blank() -> None:
+    metadata = {"data_version": "v6_g0_development"}
+
+    assert _data_version({"data_version": None}, metadata) == "v6_g0_development"
+    assert _data_version({"data_version": "  "}, metadata) == "v6_g0_development"
+
+
+def test_bundle_data_version_prefers_threshold_and_defaults_only_when_both_missing() -> None:
+    assert _data_version({"data_version": "v6-rebuilt"}, {"data_version": "v6-old"}) == "v6-rebuilt"
+    assert _data_version({}, {}) == "1"

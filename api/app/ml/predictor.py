@@ -90,6 +90,17 @@ def _feature_version(
     return f"transformer-sha256:{hashlib.sha256(contract).hexdigest()}"
 
 
+def _data_version(threshold_cfg: Mapping[str, Any], metadata: Mapping[str, Any]) -> str:
+    """Prefer threshold lineage, falling back to bundle metadata when it is null/blank."""
+    for value in (threshold_cfg.get("data_version"), metadata.get("data_version")):
+        if isinstance(value, str):
+            if value.strip():
+                return value.strip()
+        elif value is not None:
+            return str(value)
+    return "1"
+
+
 def resolve_active_bundle_dir(models_dir: Path) -> Path | None:
     """Resolve the active exported model directory under `models_dir`, or None if unready."""
     if not models_dir.is_dir():
@@ -186,7 +197,7 @@ def _build_bundle_from_dicts(
                 "Điểm rủi ro phản ánh xếp hạng nguy cơ [0, 1], chưa hiệu chỉnh xác suất tuyệt đối.",
             )
         ),
-        data_version=str(threshold_cfg.get("data_version", metadata.get("data_version", "1"))),
+        data_version=_data_version(threshold_cfg, metadata),
         categorical_features=tuple(preprocess.get("categorical_features", [])),
         metadata=metadata,
         calibration=(
