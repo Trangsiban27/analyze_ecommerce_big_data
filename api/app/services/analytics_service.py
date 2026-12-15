@@ -445,7 +445,8 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         run_dir / "commerce_feature_coverage_by_month.csv",
         ("placed_month", "input_kind", "placed_orders", "complete_core_snapshots",
          "missing_or_invalid_zip_prefix", "unsupported_customer_state", "unsupported_currency",
-         "invalid_delivery_estimate", "complete_snapshot_rate", "coverage_interpretation", "drift_status"),
+         "invalid_delivery_estimate", "outside_reference_range_orders", "reference_baseline",
+         "complete_snapshot_rate", "coverage_interpretation", "drift_status"),
     ):
         feature_coverage.append({
             **row,
@@ -454,6 +455,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
                 for field in (
                     "placed_orders", "complete_core_snapshots", "missing_or_invalid_zip_prefix",
                     "unsupported_customer_state", "unsupported_currency", "invalid_delivery_estimate",
+                    "outside_reference_range_orders",
                 )
             },
             "complete_snapshot_rate": _optional_number(row["complete_snapshot_rate"]),

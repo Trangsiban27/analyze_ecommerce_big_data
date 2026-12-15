@@ -139,6 +139,8 @@ export interface CommerceBatchReport {
     unsupported_customer_state: number | null
     unsupported_currency: number | null
     invalid_delivery_estimate: number | null
+    outside_reference_range_orders: number | null
+    reference_baseline: string
     complete_snapshot_rate: number | null
     coverage_interpretation: string
     drift_status: string

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from functools import reduce
 from pathlib import Path
 from uuid import uuid4
 
@@ -25,6 +27,10 @@ ORDER_EVENT_TYPES = (
 )
 PAYMENT_EVENT_TYPES = ("PaymentSucceeded", "PaymentFailed", "PaymentRefunded")
 COMMERCE_SOURCE = "commerce_demo"
+REFERENCE_FEATURES = {
+    "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
+}
+DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-range-v1.json"
 
 EVENT_SCHEMA = StructType([
     StructField("event_id", StringType(), True),
@@ -186,6 +192,27 @@ def write_csv(dataframe: DataFrame, path: Path) -> None:
     dataframe.coalesce(1).write.mode("overwrite").option("header", True).csv(str(path))
 
 
+def load_reference_baseline() -> tuple[dict, Path]:
+    path = Path(os.environ.get("COMMERCE_REFERENCE_BASELINE_PATH", DEFAULT_REFERENCE_BASELINE))
+    baseline = json.loads(path.read_text(encoding="utf-8"))
+    ranges = baseline.get("numeric_min_max")
+    if (
+        baseline.get("reference_id") != "G0_H60_TRAIN_S_A_RANGE_V1"
+        or baseline.get("status") != "DRAFT_REFERENCE"
+        or not isinstance(ranges, dict)
+        or set(ranges) != REFERENCE_FEATURES
+    ):
+        raise ValueError("Commerce range reference is missing, invalid, or has an unexpected feature contract")
+    for feature, bounds in ranges.items():
+        if not isinstance(bounds, dict) or set(bounds) != {"min", "max"}:
+            raise ValueError(f"Invalid min/max reference bounds for {feature}")
+        if not all(isinstance(bounds[key], (int, float)) for key in ("min", "max")):
+            raise ValueError(f"Non-numeric min/max reference bounds for {feature}")
+        if bounds["min"] > bounds["max"]:
+            raise ValueError(f"Invalid min/max reference order for {feature}")
+    return baseline, path
+
+
 def run(output_dir: Path, horizon_days: int) -> Path:
     orders_uri = os.environ.get("COMMERCE_ORDERS_MONGO_URI", "").strip()
     payments_uri = os.environ.get("COMMERCE_PAYMENTS_MONGO_URI", "").strip()
@@ -193,6 +220,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         raise RuntimeError("COMMERCE_ORDERS_MONGO_URI and COMMERCE_PAYMENTS_MONGO_URI are required")
     if horizon_days < 1:
         raise ValueError("horizon_days must be positive")
+    reference_baseline, reference_path = load_reference_baseline()
 
     spark = (
         SparkSession.builder.master("local[*]")
@@ -281,6 +309,14 @@ def run(output_dir: Path, horizon_days: int) -> Path:
 
         orders = order_snapshot(commerce_events, horizon_days)
         brazil_states = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split()
+        feature_orders = (
+            orders
+            .withColumn("local_placed_at", F.from_utc_timestamp("placed_at", "America/Sao_Paulo"))
+            .withColumn("purchase_month", F.month("local_placed_at"))
+            .withColumn("purchase_weekday", F.pmod(F.dayofweek("local_placed_at") + F.lit(5), F.lit(7)))
+            .withColumn("total_price", F.col("items_total_minor").cast("double") / F.lit(100.0))
+            .withColumn("total_freight", F.col("shipping_minor").cast("double") / F.lit(100.0))
+        )
         feature_complete = (
             F.col("currency").isNotNull() & (F.col("currency") == "BRL")
             & F.col("items_total_minor").isNotNull() & (F.col("items_total_minor") >= 0)
@@ -292,8 +328,13 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             & F.col("estimated_delivery_at").isNotNull()
             & (F.col("estimated_delivery_at") > F.col("placed_at"))
         )
+        outside_reference_conditions = [
+            (F.col(feature) < F.lit(bounds["min"])) | (F.col(feature) > F.lit(bounds["max"]))
+            for feature, bounds in reference_baseline["numeric_min_max"].items()
+        ]
+        outside_any_reference_range = reduce(lambda left, right: left | right, outside_reference_conditions)
         feature_coverage_by_month = (
-            orders.withColumn("feature_snapshot_complete", feature_complete)
+            feature_orders.withColumn("feature_snapshot_complete", feature_complete)
             .groupBy("placed_month", "input_kind")
             .agg(
                 F.countDistinct("order_id").alias("placed_orders"),
@@ -308,7 +349,20 @@ def run(output_dir: Path, horizon_days: int) -> Path:
                     F.col("estimated_delivery_at").isNull() | (F.col("estimated_delivery_at") <= F.col("placed_at")),
                     F.col("order_id"),
                 )).alias("invalid_delivery_estimate"),
+                *[
+                    F.countDistinct(F.when(
+                        (F.col(feature) < F.lit(bounds["min"])) | (F.col(feature) > F.lit(bounds["max"])),
+                        F.col("order_id"),
+                    )).alias(f"outside_reference_{feature}")
+                    for feature, bounds in reference_baseline["numeric_min_max"].items()
+                ],
+                F.countDistinct(F.when(
+                    outside_any_reference_range,
+                    F.col("order_id"),
+                )).alias("outside_reference_range_orders"),
             )
+            .withColumn("reference_baseline", F.lit(reference_baseline["reference_id"]))
+            .withColumn("drift_status", F.lit("RANGE_CHECK_ONLY_NOT_PSI_SMD"))
             .orderBy("placed_month", "input_kind")
         )
         write_csv(feature_coverage_by_month, run_dir / "feature_coverage_by_month")
@@ -439,6 +493,14 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             "input_event_count_after_deduplication": input_event_count,
             "commerce_placed_order_count": order_count,
             "horizon_days": horizon_days,
+            "reference_baseline": {
+                "reference_id": reference_baseline["reference_id"],
+                "status": reference_baseline["status"],
+                "n_reference": reference_baseline["n_reference"],
+                "feature_contract_status": reference_baseline["feature_contract_status"],
+                "file": reference_path.name,
+                "sha256": hashlib.sha256(reference_path.read_bytes()).hexdigest(),
+            },
             "outputs": [
                 "event_counts_by_day", "monthly_order_funnel", "risk_assessments_by_status",
                 "risk_coverage.json", "score_operations_by_month", "review_delay_by_month", "label_maturity.json",

@@ -65,7 +65,7 @@ feature_coverage <- read.csv(feature_parts[[1]], stringsAsFactors = FALSE, check
 required_features <- c(
   "placed_month", "input_kind", "placed_orders", "complete_core_snapshots",
   "missing_or_invalid_zip_prefix", "unsupported_customer_state", "unsupported_currency",
-  "invalid_delivery_estimate"
+  "invalid_delivery_estimate", "outside_reference_range_orders", "reference_baseline"
 )
 missing_features <- setdiff(required_features, names(feature_coverage))
 if (length(missing_features) > 0) {
@@ -83,7 +83,7 @@ feature_coverage$coverage_interpretation <- ifelse(
   "DESCRIPTIVE_ONLY",
   "NO_DENOMINATOR"
 )
-feature_coverage$drift_status <- "NOT_COMPUTED_NO_VERSIONED_REFERENCE_DISTRIBUTION"
+feature_coverage$drift_status <- "RANGE_CHECK_ONLY_NOT_PSI_SMD"
 write.csv(feature_coverage, file.path(run_dir, "commerce_feature_coverage_by_month.csv"),
           row.names = FALSE, na = "")
 

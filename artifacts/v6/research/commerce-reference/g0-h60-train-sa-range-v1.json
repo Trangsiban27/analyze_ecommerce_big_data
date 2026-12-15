@@ -1,0 +1,26 @@
+{
+  "reference_id": "G0_H60_TRAIN_S_A_RANGE_V1",
+  "status": "DRAFT_REFERENCE",
+  "source": "G0 development A_core H60 train S_A",
+  "n_reference": 14096,
+  "feature_contract_status": "draft",
+  "source_artifact_sha256": {
+    "protocol_manifest": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "feature_contract": "657d9a6b81bd5bffa3edef0912fecd53183c44d3ae63d82e9cc3b900cf428e02",
+    "development_a_core": "25f250f83e06413e2c72665bc858b6852f02688abd9b6120aa15c5978ecf0182",
+    "development_membership": "3f87e8c1c7711e1bd58f53fd987bc5685a2c4d570aec2135bbaaf839faaeaa57"
+  },
+  "numeric_min_max": {
+    "purchase_month": {"min": 1, "max": 12},
+    "purchase_weekday": {"min": 0, "max": 6},
+    "item_count": {"min": 1, "max": 15},
+    "seller_count": {"min": 1, "max": 3},
+    "total_price": {"min": 2.9, "max": 6735.0},
+    "total_freight": {"min": 7.78, "max": 1002.29}
+  },
+  "limitations": [
+    "Range checks only; no reference histograms are included, so PSI and SMD cannot be calculated.",
+    "The G0 feature contract is draft; this reference is descriptive and is not a release gate.",
+    "Commerce range counts are descriptive OOD indicators, not evidence of predictive failure."
+  ]
+}
