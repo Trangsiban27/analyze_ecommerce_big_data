@@ -40,6 +40,13 @@ const commerceBatchKpiLabels: Record<string, string> = {
   reviewed_per_placed: 'Có review / đặt',
 }
 
+const commerceDriftStatusLabels: Record<string, string> = {
+  DESCRIPTIVE_ONLY: 'Mô tả · không phải ngưỡng phát hành',
+  EXCLUDED_SIMULATED: 'Loại dữ liệu mô phỏng',
+  INSUFFICIENT_N: 'Chưa đủ mẫu',
+  PROVENANCE_NOT_APPROVED: 'Chưa duyệt nguồn dữ liệu',
+}
+
 export function CommerceProductsPage() {
   const pagination = usePagination()
   const { page, limit } = pagination
@@ -618,7 +625,25 @@ export function CommerceMonitoringPage() {
                     <td className="px-4 py-3 tabular-nums">{row.invalid_delivery_estimate ?? '—'}</td>
                   </tr>)}
                 </AdminTable>
-                <Alert tone="info">Protocol drift yêu cầu tối thiểu 500 snapshot A_core hoàn chỉnh mỗi tháng/nguồn và loại nhóm mô phỏng. PSI/SMD chưa được tích hợp vào batch. Baseline {batchResult.data.feature_coverage_by_month[0]?.reference_baseline} vẫn là bản nháp.</Alert>
+                <Alert tone="info">Protocol drift yêu cầu tối thiểu 500 snapshot A_core hoàn chỉnh mỗi tháng/nguồn và loại nhóm mô phỏng. PSI/SMD là thống kê mô tả, không có ngưỡng phát hành; baseline {batchResult.data.feature_coverage_by_month[0]?.reference_baseline} vẫn là bản nháp.</Alert>
+              </>}
+              {batchResult.data.feature_drift_by_month.length > 0 && <>
+                <AdminTable title="Feature drift theo tháng (PSI / SMD)"
+                  fields={['Tháng / nguồn', 'Feature', 'n cohort / G0', 'PSI', 'SMD có dấu', 'Trạng thái']}>
+                  {batchResult.data.feature_drift_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}-${row.feature}`}>
+                    <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{row.feature}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.n_cohort ?? '—'} / {row.n_reference?.toLocaleString('vi-VN') ?? '—'}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.psi == null ? '—' : row.psi.toFixed(4)}</td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {row.smd != null ? row.smd.toFixed(3) : row.smd_status === 'NOT_APPLICABLE' ? 'N/A' : '—'}
+                    </td>
+                    <td className="px-4 py-3" title={row.eligibility_reason}>
+                      {commerceDriftStatusLabels[row.metric_status] ?? row.metric_status}
+                    </td>
+                  </tr>)}
+                </AdminTable>
+                <Alert tone="info">PSI dùng bin G0 cố định và hiệu chỉnh 0,5; SMD là chênh lệch trung bình đã chuẩn hóa. Các giá trị chỉ mô tả khác biệt phân phối, không chứng minh chất lượng dự báo.</Alert>
               </>}
               {batchResult.data.score_operations_by_month.length > 0 && <AdminTable title="Độ phủ assessment và độ trễ từ lúc đặt hàng"
                 fields={['Tháng / nguồn', 'Đã đặt', 'Đã assessment', 'Có điểm', 'Unavailable', 'Mẫu latency', 'Trung bình (giây)', 'P50', 'P90']}>

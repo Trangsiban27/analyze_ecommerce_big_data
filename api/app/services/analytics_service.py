@@ -401,6 +401,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "label_maturity": None,
         "monthly_kpis": [],
         "feature_coverage_by_month": [],
+        "feature_drift_by_month": [],
         "score_operations_by_month": [],
         "review_delay_by_month": [],
         "r_report_available": False,
@@ -459,6 +460,25 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
                 )
             },
             "complete_snapshot_rate": _optional_number(row["complete_snapshot_rate"]),
+        })
+
+    feature_drift = []
+    for row in _read_batch_csv(
+        run_dir / "commerce_feature_drift_by_month.csv",
+        ("placed_month", "input_kind", "reference_baseline", "reference_status", "protocol_version",
+         "feature", "feature_type", "metric_status", "eligibility_reason", "n_cohort", "n_reference",
+         "psi", "smd", "smd_status", "bin_count", "smoothing_alpha", "interpretation"),
+    ):
+        feature_drift.append({
+            **row,
+            **{
+                field: _optional_number(row[field], integer=True)
+                for field in ("n_cohort", "n_reference", "bin_count")
+            },
+            **{
+                field: _optional_number(row[field])
+                for field in ("psi", "smd", "smoothing_alpha")
+            },
         })
 
     score_operations = []
@@ -526,6 +546,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "label_maturity": maturity_summary,
         "monthly_kpis": monthly_kpis,
         "feature_coverage_by_month": feature_coverage,
+        "feature_drift_by_month": feature_drift,
         "score_operations_by_month": score_operations,
         "review_delay_by_month": review_delays,
         "r_report_available": all(
@@ -533,6 +554,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
             for filename in (
                 "commerce_kpi_by_month.csv",
                 "commerce_feature_coverage_by_month.csv",
+                "commerce_feature_drift_by_month.csv",
                 "commerce_score_operations_by_month.csv",
                 "commerce_review_delay_by_month.csv",
             )

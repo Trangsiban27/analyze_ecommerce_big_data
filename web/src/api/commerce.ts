@@ -145,6 +145,25 @@ export interface CommerceBatchReport {
     coverage_interpretation: string
     drift_status: string
   }>
+  feature_drift_by_month: Array<{
+    placed_month: string
+    input_kind: string
+    reference_baseline: string
+    reference_status: string
+    protocol_version: string
+    feature: string
+    feature_type: 'NUMERIC' | 'CATEGORICAL'
+    metric_status: string
+    eligibility_reason: string
+    n_cohort: number | null
+    n_reference: number | null
+    psi: number | null
+    smd: number | null
+    smd_status: string
+    bin_count: number | null
+    smoothing_alpha: number | null
+    interpretation: string
+  }>
   score_operations_by_month: Array<{
     placed_month: string
     input_kind: string

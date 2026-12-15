@@ -31,6 +31,10 @@ REFERENCE_FEATURES = {
     "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
 }
 DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v2.json"
+DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V1"
+DRIFT_PROTOCOL_STATUS = "PRE_REGISTERED_DESCRIPTIVE_ONLY"
+DRIFT_MINIMUM_COHORT_N = 500
+DRIFT_PSI_ALPHA = 0.5
 
 EVENT_SCHEMA = StructType([
     StructField("event_id", StringType(), True),
@@ -227,6 +231,222 @@ def load_reference_baseline() -> tuple[dict, Path]:
     return baseline, path
 
 
+def numeric_bin_index(feature: str, cut_points: list[float]):
+    value = F.col(feature)
+    expression = F.lit(len(cut_points))
+    for index in range(len(cut_points) - 1, -1, -1):
+        expression = F.when(value <= F.lit(float(cut_points[index])), F.lit(index)).otherwise(expression)
+    return expression
+
+
+def approved_drift_input_kinds() -> set[str]:
+    approved = {
+        item.strip()
+        for item in os.environ.get("COMMERCE_DRIFT_APPROVED_INPUT_KINDS", "").split(",")
+        if item.strip()
+    }
+    if "SIMULATED_INPUT" in approved:
+        raise ValueError("SIMULATED_INPUT cannot be approved for Commerce drift reporting")
+    unsupported = approved - {"COMMERCE_DEMO"}
+    if unsupported:
+        raise ValueError(f"Unsupported Commerce drift input kinds: {sorted(unsupported)}")
+    approval_reference = os.environ.get("COMMERCE_DRIFT_APPROVAL_REFERENCE", "").strip()
+    if approved and not approval_reference:
+        raise ValueError("COMMERCE_DRIFT_APPROVAL_REFERENCE is required for an approved drift cohort")
+    return approved
+
+
+def feature_drift_records(
+    spark: SparkSession,
+    feature_orders: DataFrame,
+    feature_complete,
+    baseline: dict,
+    risk_assessments: DataFrame,
+) -> list[dict]:
+    approved_input_kinds = approved_drift_input_kinds()
+
+    categorical = baseline["categorical_distributions"]["customer_state"]
+    state_grouping = categorical["psi_grouping"]
+    state_to_group = state_grouping["category_to_group"]
+    state_groups = [item["value"] for item in state_grouping["groups"]] + ["UNSEEN"]
+    map_args = []
+    for value, group in sorted(state_to_group.items()):
+        map_args.extend((F.lit(value), F.lit(group)))
+    state_map = F.create_map(*map_args)
+
+    numeric_specs = baseline["numeric_distributions"]
+    technical_fixture_orders = (
+        risk_assessments
+        .filter(F.col("evidence") == "TECHNICAL_FIXTURE")
+        .select("order_id", "input_kind")
+        .distinct()
+        .withColumn("_is_technical_fixture", F.lit(True))
+    )
+    enriched = (
+        feature_orders
+        .join(technical_fixture_orders, ["order_id", "input_kind"], "left")
+        .withColumn("_is_technical_fixture", F.coalesce(F.col("_is_technical_fixture"), F.lit(False)))
+        .withColumn("_feature_complete", feature_complete)
+        .withColumn("_drift_complete", F.col("_feature_complete") & ~F.col("_is_technical_fixture"))
+        .withColumn("_state_psi_group", F.coalesce(
+            F.element_at(state_map, F.col("customer_state")), F.lit("UNSEEN")
+        ))
+    )
+    aggregations = [
+        F.countDistinct("order_id").alias("placed_orders"),
+        F.countDistinct(F.when(F.col("_drift_complete"), F.col("order_id")))
+        .alias("complete_core_snapshots"),
+        F.countDistinct(F.when(F.col("_is_technical_fixture"), F.col("order_id")))
+        .alias("excluded_technical_fixture_orders"),
+    ]
+    for feature, distribution in numeric_specs.items():
+        value = F.col(feature).cast("double")
+        aggregations.extend((
+            F.sum(F.when(F.col("_drift_complete"), value).otherwise(F.lit(0.0))).alias(f"sum_{feature}"),
+            F.sum(F.when(F.col("_drift_complete"), value * value).otherwise(F.lit(0.0)))
+            .alias(f"sum_sq_{feature}"),
+        ))
+        bucket = numeric_bin_index(feature, distribution["cut_points"])
+        for index in range(len(distribution["bins"])):
+            aggregations.append(
+                F.sum(F.when(
+                    F.col("_drift_complete") & (bucket == F.lit(index)), F.lit(1)
+                ).otherwise(F.lit(0))).cast("long").alias(f"bin_{feature}_{index}")
+            )
+    for index, group in enumerate(state_groups):
+        aggregations.append(
+            F.sum(F.when(
+                F.col("_drift_complete") & (F.col("_state_psi_group") == F.lit(group)), F.lit(1)
+            ).otherwise(F.lit(0))).cast("long").alias(f"bin_customer_state_{index}")
+        )
+
+    aggregated_rows = (
+        enriched.groupBy("placed_month", "input_kind")
+        .agg(*aggregations)
+        .collect()
+    )
+    records = []
+    reference_status = baseline["status"]
+    for row in aggregated_rows:
+        placed_month = str(row["placed_month"] or "")
+        input_kind = str(row["input_kind"] or "UNKNOWN")
+        cohort_n = int(row["complete_core_snapshots"] or 0)
+        placed_n = int(row["placed_orders"] or 0)
+        excluded_fixture_n = int(row["excluded_technical_fixture_orders"] or 0)
+        reasons = []
+        if input_kind == "SIMULATED_INPUT":
+            status = "EXCLUDED_SIMULATED"
+            reasons.append("SIMULATED_INPUT_EXCLUDED")
+        else:
+            if cohort_n < DRIFT_MINIMUM_COHORT_N:
+                reasons.append("INSUFFICIENT_N")
+            if input_kind not in approved_input_kinds:
+                reasons.append("PROVENANCE_NOT_APPROVED")
+            if "INSUFFICIENT_N" in reasons:
+                status = "INSUFFICIENT_N"
+            elif reasons:
+                status = "PROVENANCE_NOT_APPROVED"
+            else:
+                status = "DESCRIPTIVE_ONLY"
+
+        base_reason = ";".join(reasons) if reasons else "ELIGIBLE_APPROVED_NONFIXTURE_COHORT"
+        if excluded_fixture_n:
+            base_reason += f";TECHNICAL_FIXTURE_EXCLUDED:{excluded_fixture_n}"
+        if reference_status != "APPROVED_REFERENCE":
+            base_reason += ";REFERENCE_IS_DRAFT"
+
+        feature_specs = [
+            (feature, "NUMERIC", distribution, None)
+            for feature, distribution in numeric_specs.items()
+        ]
+        state_reference_counts = [int(item["count"]) for item in state_grouping["groups"]] + [0]
+        feature_specs.append(("customer_state", "CATEGORICAL", categorical, state_reference_counts))
+        for feature, feature_type, distribution, supplied_reference_counts in feature_specs:
+            if feature == "customer_state":
+                reference_counts = supplied_reference_counts
+                cohort_counts = [
+                    int(row[f"bin_customer_state_{index}"] or 0)
+                    for index in range(len(state_groups))
+                ]
+            else:
+                reference_counts = [int(item["count"]) for item in distribution["bins"]]
+                cohort_counts = [
+                    int(row[f"bin_{feature}_{index}"] or 0)
+                    for index in range(len(distribution["bins"]))
+                ]
+
+            bin_count = 0
+            alpha = None
+            reference_counts_encoded = None
+            cohort_counts_encoded = None
+            reference_mean = None
+            reference_sample_stddev = None
+            cohort_sum = None
+            cohort_sum_sq = None
+            if status == "DESCRIPTIVE_ONLY":
+                bin_count = len(reference_counts)
+                alpha = DRIFT_PSI_ALPHA
+                reference_counts_encoded = "|".join(str(count) for count in reference_counts)
+                cohort_counts_encoded = "|".join(str(count) for count in cohort_counts)
+                if feature_type == "NUMERIC":
+                    reference_mean = float(distribution["mean"])
+                    reference_sample_stddev = float(distribution["sample_stddev"])
+                    cohort_sum = float(row[f"sum_{feature}"] or 0.0)
+                    cohort_sum_sq = float(row[f"sum_sq_{feature}"] or 0.0)
+
+            records.append({
+                "placed_month": placed_month,
+                "input_kind": input_kind,
+                "reference_baseline": baseline["reference_id"],
+                "reference_status": reference_status,
+                "protocol_version": DRIFT_PROTOCOL_VERSION,
+                "feature": feature,
+                "feature_type": feature_type,
+                "metric_status": "ELIGIBLE_FOR_CALCULATION" if status == "DESCRIPTIVE_ONLY" else status,
+                "eligibility_reason": base_reason,
+                "n_cohort": cohort_n,
+                "n_reference": int(distribution["n"] if feature != "customer_state" else categorical["n"]),
+                "excluded_technical_fixture_orders": excluded_fixture_n,
+                "bin_count": bin_count,
+                "smoothing_alpha": alpha,
+                "reference_bin_counts": reference_counts_encoded,
+                "cohort_bin_counts": cohort_counts_encoded,
+                "reference_mean": reference_mean,
+                "reference_sample_stddev": reference_sample_stddev,
+                "cohort_sum": cohort_sum,
+                "cohort_sum_sq": cohort_sum_sq,
+                "placed_orders": placed_n,
+            })
+    return records
+
+
+def write_feature_drift(spark: SparkSession, records: list[dict], output_path: Path) -> None:
+    schema = StructType([
+        StructField("placed_month", StringType(), True),
+        StructField("input_kind", StringType(), True),
+        StructField("reference_baseline", StringType(), True),
+        StructField("reference_status", StringType(), True),
+        StructField("protocol_version", StringType(), True),
+        StructField("feature", StringType(), True),
+        StructField("feature_type", StringType(), True),
+        StructField("metric_status", StringType(), True),
+        StructField("eligibility_reason", StringType(), True),
+        StructField("n_cohort", LongType(), True),
+        StructField("n_reference", LongType(), True),
+        StructField("excluded_technical_fixture_orders", LongType(), True),
+        StructField("bin_count", IntegerType(), True),
+        StructField("smoothing_alpha", DoubleType(), True),
+        StructField("reference_bin_counts", StringType(), True),
+        StructField("cohort_bin_counts", StringType(), True),
+        StructField("reference_mean", DoubleType(), True),
+        StructField("reference_sample_stddev", DoubleType(), True),
+        StructField("cohort_sum", DoubleType(), True),
+        StructField("cohort_sum_sq", DoubleType(), True),
+        StructField("placed_orders", LongType(), True),
+    ])
+    write_csv(spark.createDataFrame(records, schema=schema), output_path)
+
+
 def run(output_dir: Path, horizon_days: int) -> Path:
     orders_uri = os.environ.get("COMMERCE_ORDERS_MONGO_URI", "").strip()
     payments_uri = os.environ.get("COMMERCE_PAYMENTS_MONGO_URI", "").strip()
@@ -380,6 +600,10 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             .orderBy("placed_month", "input_kind")
         )
         write_csv(feature_coverage_by_month, run_dir / "feature_coverage_by_month")
+        drift_records = feature_drift_records(
+            spark, feature_orders, feature_complete, reference_baseline, risk_assessments
+        )
+        write_feature_drift(spark, drift_records, run_dir / "feature_drift_by_month")
 
         funnel = (
             orders.groupBy("placed_month", "input_kind")
@@ -515,10 +739,21 @@ def run(output_dir: Path, horizon_days: int) -> Path:
                 "file": reference_path.name,
                 "sha256": hashlib.sha256(reference_path.read_bytes()).hexdigest(),
             },
+            "drift_protocol": {
+                "version": DRIFT_PROTOCOL_VERSION,
+                "status": DRIFT_PROTOCOL_STATUS,
+                "minimum_complete_cohort_n": DRIFT_MINIMUM_COHORT_N,
+                "psi_alpha": DRIFT_PSI_ALPHA,
+                "state_min_reference_share": reference_baseline[
+                    "categorical_distributions"]["customer_state"]["psi_grouping"]["minimum_reference_share"],
+                "approved_input_kinds": sorted(approved_drift_input_kinds()),
+                "approval_reference": os.environ.get("COMMERCE_DRIFT_APPROVAL_REFERENCE", "").strip() or None,
+                "technical_fixture_evidence_excluded": True,
+            },
             "outputs": [
                 "event_counts_by_day", "monthly_order_funnel", "risk_assessments_by_status",
                 "risk_coverage.json", "score_operations_by_month", "review_delay_by_month", "label_maturity.json",
-                "feature_coverage_by_month",
+                "feature_coverage_by_month", "feature_drift_by_month",
             ],
             "privacy": "No customer identifiers, address, ZIP, payment credentials, event payloads, or order IDs are written to outputs.",
             "online_quality_status": "NOT_EVALUABLE_YET",

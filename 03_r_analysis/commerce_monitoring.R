@@ -87,6 +87,88 @@ feature_coverage$drift_status <- "REFERENCE_READY_PSI_GATED_BY_PROTOCOL"
 write.csv(feature_coverage, file.path(run_dir, "commerce_feature_coverage_by_month.csv"),
           row.names = FALSE, na = "")
 
+drift_dir <- file.path(run_dir, "feature_drift_by_month")
+drift_parts <- list.files(drift_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
+if (length(drift_parts) != 1) {
+  stop("Expected exactly one Spark CSV part in feature_drift_by_month")
+}
+feature_drift <- read.csv(drift_parts[[1]], stringsAsFactors = FALSE, check.names = FALSE)
+required_drift <- c(
+  "placed_month", "input_kind", "reference_baseline", "reference_status", "protocol_version",
+  "feature", "feature_type", "metric_status", "eligibility_reason", "n_cohort", "n_reference",
+  "excluded_technical_fixture_orders", "bin_count", "smoothing_alpha", "reference_bin_counts",
+  "cohort_bin_counts", "reference_mean", "reference_sample_stddev", "cohort_sum", "cohort_sum_sq",
+  "placed_orders"
+)
+missing_drift <- setdiff(required_drift, names(feature_drift))
+if (length(missing_drift) > 0) {
+  stop(paste("Missing expected feature-drift columns:", paste(missing_drift, collapse = ", ")))
+}
+
+parse_bin_counts <- function(value) {
+  if (is.na(value) || !nzchar(value)) return(numeric())
+  counts <- suppressWarnings(as.numeric(strsplit(value, "|", fixed = TRUE)[[1]]))
+  if (any(!is.finite(counts)) || any(counts < 0) || any(counts != floor(counts))) {
+    stop("Feature drift contains invalid aggregate bin counts")
+  }
+  counts
+}
+
+feature_drift$psi <- NA_real_
+feature_drift$smd <- NA_real_
+feature_drift$smd_status <- ifelse(feature_drift$feature_type == "CATEGORICAL", "NOT_APPLICABLE", "NOT_COMPUTED")
+for (index in seq_len(nrow(feature_drift))) {
+  status <- feature_drift$metric_status[[index]]
+  if (status != "ELIGIBLE_FOR_CALCULATION") next
+
+  reference_counts <- parse_bin_counts(feature_drift$reference_bin_counts[[index]])
+  cohort_counts <- parse_bin_counts(feature_drift$cohort_bin_counts[[index]])
+  alpha <- as.numeric(feature_drift$smoothing_alpha[[index]])
+  bin_count <- as.integer(feature_drift$bin_count[[index]])
+  if (length(reference_counts) != bin_count || length(cohort_counts) != bin_count ||
+      bin_count < 1 || !is.finite(alpha) || alpha <= 0 ||
+      sum(reference_counts) != as.numeric(feature_drift$n_reference[[index]]) ||
+      sum(cohort_counts) != as.numeric(feature_drift$n_cohort[[index]])) {
+    stop("Feature drift bin counts do not reconcile with the protocol denominators")
+  }
+  reference_probs <- (reference_counts + alpha) / (sum(reference_counts) + alpha * bin_count)
+  cohort_probs <- (cohort_counts + alpha) / (sum(cohort_counts) + alpha * bin_count)
+  feature_drift$psi[[index]] <- sum((cohort_probs - reference_probs) * log(cohort_probs / reference_probs))
+
+  if (feature_drift$feature_type[[index]] == "NUMERIC") {
+    n <- as.numeric(feature_drift$n_cohort[[index]])
+    total <- as.numeric(feature_drift$cohort_sum[[index]])
+    total_sq <- as.numeric(feature_drift$cohort_sum_sq[[index]])
+    ref_sd <- as.numeric(feature_drift$reference_sample_stddev[[index]])
+    ref_mean <- as.numeric(feature_drift$reference_mean[[index]])
+    if (n > 1 && all(is.finite(c(total, total_sq, ref_sd, ref_mean)))) {
+      variance <- max(0, (total_sq - total * total / n) / (n - 1))
+      pooled_sd <- sqrt((ref_sd * ref_sd + variance) / 2)
+      if (pooled_sd > 0) {
+        feature_drift$smd[[index]] <- (total / n - ref_mean) / pooled_sd
+        feature_drift$smd_status[[index]] <- "COMPUTED"
+      } else {
+        feature_drift$smd_status[[index]] <- "ZERO_POOLED_VARIANCE"
+      }
+    } else {
+      feature_drift$smd_status[[index]] <- "INSUFFICIENT_VARIANCE"
+    }
+  }
+  feature_drift$metric_status[[index]] <- "DESCRIPTIVE_ONLY"
+}
+
+non_eligible <- feature_drift$metric_status != "DESCRIPTIVE_ONLY"
+if (any(non_eligible & (!is.na(feature_drift$psi) | !is.na(feature_drift$smd)))) {
+  stop("Ineligible drift rows must not contain PSI or SMD")
+}
+feature_drift$interpretation <- ifelse(
+  feature_drift$metric_status == "DESCRIPTIVE_ONLY",
+  "DESCRIPTIVE_ONLY_NO_RELEASE_THRESHOLD",
+  feature_drift$metric_status
+)
+write.csv(feature_drift, file.path(run_dir, "commerce_feature_drift_by_month.csv"),
+          row.names = FALSE, na = "")
+
 score_dir <- file.path(run_dir, "score_operations_by_month")
 score_parts <- list.files(score_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
 if (length(score_parts) != 1) {

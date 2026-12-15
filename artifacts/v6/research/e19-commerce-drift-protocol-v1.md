@@ -9,7 +9,8 @@
 
 - Compare one calendar-month cohort at a time with the hash-pinned G0 H60 train `S_A` reference. Keep `input_kind` separate; never combine simulated and non-simulated rows.
 - A cohort is eligible only when at least **500 complete A_core order snapshots** exist for the same month and `input_kind`. The current completeness contract also requires valid supported Brazil state, BRL, ZIP-prefix validity, and delivery-estimate fields. Raw ZIP prefixes are never emitted or used as distribution categories.
-- Exclude `SIMULATED_INPUT` and `TECHNICAL_FIXTURE` rows. `COMMERCE_DEMO` alone does not prove live provenance: a non-fixture Commerce cohort must be approved and its provenance recorded before it is eligible.
+- Exclude `SIMULATED_INPUT` rows and any order with `TECHNICAL_FIXTURE` risk-assessment evidence. `COMMERCE_DEMO` alone does not prove live provenance: a non-fixture Commerce cohort must be approved and its provenance recorded before it is eligible.
+- Runtime provenance approval requires both the `COMMERCE_DRIFT_APPROVED_INPUT_KINDS` allowlist and a non-empty `COMMERCE_DRIFT_APPROVAL_REFERENCE` pointing to the reviewed provenance record. Both default to empty; the allowlist rejects `SIMULATED_INPUT`.
 - Keep missing, invalid, unsupported-currency, and unsupported-geography counts in the existing coverage report. Do not impute them into the drift cohort.
 - The 500-row floor is an operational reporting gate: it gives at least 50 observations per bin on average for the ten-bin numeric references. It is **not** a formal power calculation, a confidence guarantee, or a universally valid minimum. Report `INSUFFICIENT_N` below it and publish counts only.
 
@@ -41,7 +42,7 @@ For each numeric feature, report signed SMD as `cohort_mean - reference_mean`, d
 
 ## Current readiness
 
-The current local fixture has 10 `SIMULATED_INPUT` orders. It is excluded by provenance and is below the 500-row floor; no PSI/SMD result is eligible. Implementation of the estimators in Spark/R and dashboard display is a subsequent phase. Until that phase is complete, the dashboard must say that the protocol is defined and the current fixture is ineligible; it must not imply that drift was measured.
+The current local fixture has 10 `SIMULATED_INPUT` orders. It is excluded by provenance and is below the 500-row floor; no PSI/SMD result is eligible. Spark emits only aggregate bin counts and moments for approved cohorts; R applies the registered estimators, and the Admin dashboard reads the aggregate R output. With the default empty provenance allowlist and approval reference, no non-fixture cohort is authorized for metrics.
 
 ## References
 
