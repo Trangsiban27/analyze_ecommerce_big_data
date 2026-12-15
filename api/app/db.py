@@ -49,6 +49,60 @@ class DatabaseManager:
         except PyMongoError:
             return False
 
+    async def security_status(self) -> dict[str, bool]:
+        """Report whether this connection is authenticated with read-only rights.
+
+        ``read_only`` in the API health response also describes the API surface,
+        which has no Mongo write handlers. This check separately reports the
+        effective Mongo principal so an unauthenticated connection is not
+        mistaken for a least-privilege deployment.
+        """
+        if self.client is None:
+            return {"authenticated": False, "read_only_principal": False}
+
+        try:
+            auth_info = (await self.client.admin.command(
+                "connectionStatus", showPrivileges=True
+            )).get("authInfo", {})
+        except PyMongoError:
+            return {"authenticated": False, "read_only_principal": False}
+
+        authenticated = bool(auth_info.get("authenticatedUsers"))
+        privileges = auth_info.get("authenticatedUserPrivileges", [])
+        allowed_read_actions = {
+            "changeStream",
+            "collStats",
+            "dbHash",
+            "dbStats",
+            "find",
+            "killCursors",
+            "listCollections",
+            "listIndexes",
+            "listSearchIndexes",
+            "planCacheRead",
+            "querySettings",
+        }
+        database_read = any(
+            "find" in privilege.get("actions", [])
+            and privilege.get("resource", {}).get("db") == self.database_name
+            for privilege in privileges
+        )
+        actions = {
+            action
+            for privilege in privileges
+            for action in privilege.get("actions", [])
+        }
+        read_only_principal = (
+            authenticated
+            and database_read
+            and bool(actions)
+            and actions <= allowed_read_actions
+        )
+        return {
+            "authenticated": authenticated,
+            "read_only_principal": read_only_principal,
+        }
+
 
 def serialize_bson(value: Any) -> Any:
     """Convert BSON types recursively into JSON-serializable Python values."""

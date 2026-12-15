@@ -1,7 +1,7 @@
 # G2 / T14 — kiểm chứng API bằng Mongo principal chỉ đọc
 
 **Ngày:** 2026-12-15 (Asia/Ho_Chi_Minh)  
-**Loại bằng chứng:** `TECHNICAL_FIXTURE`
+**Loại bằng chứng:** `TECHNICAL_FIXTURE` và kiểm tra cấu hình deployment
 
 ## Thiết lập
 
@@ -21,4 +21,10 @@
 
 ## Giới hạn
 
-Đây là bằng chứng T14 trên cấu hình fixture có Mongo auth và user read-only. `docker-compose.yml` hiện vẫn khởi chạy Mongo local không bật authentication và API mặc định kết nối không credential; cấu hình đang dùng của dự án chưa được chuyển sang principal read-only. Vì vậy T14 deployment còn `PARTIAL_V6`; không ghi nhận PASS cho hệ thống đang chạy. W2 keyset pagination được kiểm tra riêng trong [fixture T22](../g2-w2-fixture-http-v1/report.md).
+Đây là bằng chứng T14 trên cấu hình fixture có Mongo auth và user read-only. Kiểm tra deployment hiện tại ngày 2026-12-15 cho thấy:
+
+- Analytics API đang dùng `host.docker.internal` và URI không có username/password. `connectionStatus` trả về không có authenticated user hoặc role; vì thế Mongo legacy chứa dữ liệu Olist hiện chưa áp dụng principal read-only.
+- MongoDB riêng của Commerce đã bật authentication và có `olist.analytics_service` với role `read` trên database `olist`, nhưng database đó hiện không có collection Olist. Chưa thể chuyển API sang instance này mà vẫn phục vụ dữ liệu lịch sử.
+- Health API trước đây chỉ báo trạng thái kết nối, không cho biết Mongo principal đã xác thực hay chỉ có quyền đọc. Bản cập nhật T14 bổ sung `mongo_authenticated` và `mongo_read_only_principal`; hai trường này mô tả quyền hiệu lực của kết nối API, độc lập với `read_only` vốn mô tả bề mặt API không có handler ghi Mongo.
+
+Do đó T14 deployment vẫn là `PARTIAL_V6`; không ghi nhận PASS cho hệ thống đang chạy. Cần provision user chỉ đọc trên Mongo legacy có dữ liệu, chuyển URI Analytics sang user đó, rồi kiểm tra health và write-denial trên môi trường deployment. W2 keyset pagination được kiểm tra riêng trong [fixture T22](../g2-w2-fixture-http-v1/report.md).

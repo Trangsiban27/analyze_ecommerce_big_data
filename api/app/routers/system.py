@@ -24,11 +24,15 @@ async def health(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
-    mongo_ok = await request.app.state.db_manager.ping()
+    db_manager = request.app.state.db_manager
+    mongo_ok = await db_manager.ping()
+    mongo_security = await db_manager.security_status()
     redis_ok = await cache.ping()
     return {
         "status": "ok" if mongo_ok else "degraded",
         "mongodb": "connected" if mongo_ok else "unreachable",
+        "mongo_authenticated": mongo_security["authenticated"],
+        "mongo_read_only_principal": mongo_security["read_only_principal"],
         "redis": "connected" if redis_ok else "unavailable",
         "cache_mode": cache.mode,
         "data_version": settings.data_version,

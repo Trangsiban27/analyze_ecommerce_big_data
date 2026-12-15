@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 class HealthResponse(BaseModel):
     status: str
     mongodb: str
+    mongo_authenticated: bool = False
+    mongo_read_only_principal: bool = False
     redis: str
     cache_mode: str = "redis"
     data_version: str
