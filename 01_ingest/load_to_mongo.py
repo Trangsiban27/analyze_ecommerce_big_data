@@ -5,15 +5,20 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
+from urllib.parse import urlsplit
 
 from pymongo import MongoClient
 from pymongo.collection import Collection
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mongo_schema import create_validated_collections
+
 DEFAULT_DATA_DIR = PROJECT_DIR / "dataset"
 DEFAULT_MONGO_URI = "mongodb://127.0.0.1:27017"
 DEFAULT_DATABASE = "olist"
@@ -24,6 +29,7 @@ ALL_COLLECTION_NAMES = (*COLLECTION_NAMES, RAW_GEO_COLLECTION)
 EXPECTED_ORDER_COUNT = 99_441
 EXPECTED_ITEM_COUNT = 112_650
 EXPECTED_GEOLOCATION_RAW_COUNT = 1_000_163
+DATA_VERSION = "1"
 
 
 def csv_rows(path: Path) -> Iterable[dict[str, str]]:
@@ -142,6 +148,7 @@ def order_documents(data_dir: Path) -> tuple[list[dict[str, Any]], int, dict[str
         item_count += len(order_items)
         documents.append({
             "_id": order_id,
+            "data_version": DATA_VERSION,
             "order_id": order_id,
             "customer_id": order_customer_id,
             "customer": customers.get(order_customer_id or ""),
@@ -180,6 +187,7 @@ def product_documents(data_dir: Path) -> Iterable[dict[str, Any]]:
         category = text(row.get("product_category_name"))
         yield {
             "_id": product_id,
+            "data_version": DATA_VERSION,
             "product_id": product_id,
             "category": {
                 "name_pt": category,
@@ -201,6 +209,7 @@ def seller_documents(data_dir: Path) -> Iterable[dict[str, Any]]:
         if seller_id:
             yield {
                 "_id": seller_id,
+                "data_version": DATA_VERSION,
                 "seller_id": seller_id,
                 "zip_code_prefix": text(row.get("seller_zip_code_prefix")),
                 "city": text(row.get("seller_city")),
@@ -244,6 +253,7 @@ def geo_zip_documents(data_dir: Path) -> Iterable[dict[str, Any]]:
         city, state = group["cities"].most_common(1), group["states"].most_common(1)
         yield {
             "_id": zip_code,
+            "data_version": DATA_VERSION,
             "zip_code_prefix": zip_code,
             "source_rows": group["source_rows"],
             "coordinate_count": count,
@@ -263,6 +273,7 @@ def geolocation_raw_documents(data_dir: Path) -> Iterable[dict[str, Any]]:
     for row in csv_rows(data_dir / "olist_geolocation_dataset.csv"):
         zip_code = text(row.get("geolocation_zip_code_prefix"))
         yield {
+            "data_version": DATA_VERSION,
             "zip_code_prefix": zip_code.zfill(5) if zip_code else None,
             "lat": as_float(row.get("geolocation_lat")),
             "lng": as_float(row.get("geolocation_lng")),
@@ -325,8 +336,11 @@ def main() -> None:
     for name in target_collections:
         if name in existing:
             database.drop_collection(name)
+    create_validated_collections(database, target_collections)
 
-    print(f"MongoDB {args.mongo_uri}, database {args.database}; batch {BATCH_SIZE:,}.")
+    mongo_uri = urlsplit(args.mongo_uri)
+    endpoint = f"{mongo_uri.hostname or 'configured-host'}:{mongo_uri.port or 27017}"
+    print(f"MongoDB endpoint {endpoint}, database {args.database}; batch {BATCH_SIZE:,}.")
     if args.geolocation_raw_only:
         insert_batches(database.geolocation_raw, geolocation_raw_documents(args.data_dir))
         create_geolocation_raw_indexes(database)
