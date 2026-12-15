@@ -1,0 +1,75 @@
+{
+  "run_id": "v6-t11-spark-api-parity-r1",
+  "status": "PASS_TECHNICAL_FIXTURE",
+  "input_sha256": {
+    "g1_development_run": "22d625c71c83b34cffac6981f3c057dbeced66df83555163d27b941e98f3d0cf",
+    "g1_preprocess": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14",
+    "g1_model": "f78a0da52db6b9c011a4586e3aabd5f6b81a2eb99c349bcf62faa97733d515e4",
+    "g1_threshold": "635698e41b5c83abab804672407a68fde945ce2cc00f0617d4a94667e8c6c687",
+    "e1_protocol": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+    "e1_run": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c",
+    "g2_manifest": "96fd38de128045de20ba8cf0765f07f44504dba486c507a2310b31d7da9452ac",
+    "g2_parity_scores": "68bc008c98a1f622f842de1d1b23c70ceed27f01616abcbb301a87f8a8bc1b84",
+    "g2_summary": "048ab35c43886b57203fb09a34524074fa1f55d0bcda6e2678cf93aea46fecc9",
+    "source_hashes": {
+      "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+      "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+      "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+      "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+      "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+      "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+      "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+      "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+      "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+    }
+  },
+  "code_sha256": {
+    "04_ml/run_v6_t11_spark_parity.py": "0842579f2b58f639cc0df6e418e56994e3a169f3e98a62d27da2cad5bf454fe2",
+    "features/spark_transform.py": "1b636cfe56b58559b1e1abb43dc12897acfae2d33fdea214f468e218fd7f3e1f",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+    "features/calibration.py": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d"
+  },
+  "summary_sha256": "c091bf7b72f42a0354b632c5f8724cad2ae573bac6590070924324414fd44bcb",
+  "report_sha256": "79ee8aae61f5917aa359cc1a29e53edc1391bbf54c975cbaa7c313d6170b0f06",
+  "scores_sha256": "5bcbaab549c42911111fe3d3c5defdd574f530bdfa3f19792aae020893dee19c",
+  "summary": {
+    "status": "PASS_TECHNICAL_FIXTURE",
+    "source": "G2 technical fixture derived from G1 DEVELOPMENT_ONLY booster and E1 retrospective test",
+    "n_rows": 12541,
+    "n_features": 35,
+    "feature_names_exact": true,
+    "feature_vectors_exact": true,
+    "api_feature_vectors_exact": true,
+    "n_vector_mismatch": 0,
+    "n_threshold_decision_mismatch_spark_api": 0,
+    "n_threshold_decision_mismatch_python_api": 0,
+    "threshold": 0.2998183149688145,
+    "score_tolerance": 1e-09,
+    "max_abs_diff": {
+      "python_vs_spark_raw": 0.0,
+      "python_vs_api_raw": 0.0,
+      "spark_vs_api_raw": 0.0,
+      "python_vs_spark_margin": 0.0,
+      "python_vs_api_margin": 0.0,
+      "spark_vs_api_margin": 0.0,
+      "python_vs_spark_calibrated": 0.0,
+      "python_vs_api_calibrated": 0.0,
+      "spark_vs_api_calibrated": 0.0,
+      "threshold_abs_diff": 0.0
+    },
+    "historical_g2_cross_runtime_max_abs_diff": {
+      "python_vs_g2_batch_raw": 6.277229308571108e-08,
+      "python_vs_g2_api_raw": 5.960464477539063e-08,
+      "python_vs_g2_calibrated": 1.17036340896437e-07
+    },
+    "test_independence_status": "partially_exposed",
+    "formal_protocol_lock_status": "draft",
+    "generated_at_utc": "2026-12-15T14:28:55.694517+00:00",
+    "runtime": {
+      "python": "3.12.16",
+      "spark": "3.5.7",
+      "xgboost": "3.4.1"
+    }
+  }
+}

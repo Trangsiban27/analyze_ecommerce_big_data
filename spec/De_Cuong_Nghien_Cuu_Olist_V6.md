@@ -92,7 +92,7 @@ Khóa giao thức và ghi nhận mức độ độc lập là hai quyết địn
 | Raw vs Repaired | So sánh trên cùng membership và label theo từng `order_id` | T10 PASS: E2 train/validation hashes khớp G1, test IDs/labels khớp E1; runner mới fail-fast trước fit nếu lệch | [T10](../artifacts/v6/research/g0-t10-paired-membership-v1/report.md); E2 cũ đã audit, không chạy lại test |
 | Chống nhân dòng | Aggregate từng nhánh trước JOIN | Đã định nghĩa; **chưa PASS V6** | Kiểm tra giá/ship/payment và mảng null/rỗng |
 | XGBoost/baselines | Cùng cohort/split và metric AP | **Chưa huấn luyện V6** | `run_id`, prediction per-order, CI, `MEASURED_V6` |
-| Phục vụ/SHAP | Cùng bundle, feature order, calibration | **Lỗi legacy đang mở** | T11/T12/T21/T22 + đối chiếu batch–API |
+| Phục vụ/SHAP | Cùng bundle, feature order, calibration | T11 PASS trên technical fixture G1 `DEVELOPMENT_ONLY`: Spark/Python/API khớp chính xác trên 12.541 vector hợp lệ; parity trên bundle `EVALUATED_V6` và SHAP vẫn chưa xác minh | [T11 report](../artifacts/v6/research/g0-t11-spark-api-parity-v1/report.md); T12/T21/T22 và parity bundle release |
 | MongoDB/PySpark/R | Đầy đủ trong kiến trúc | Legacy có minh chứng theo V4 | Log chạy V6, 3+ truy vấn Spark, output R, parity |
 
 **Ngưỡng dừng:** Không đánh dấu `protocol_lock_status=locked_for_test` khi chưa có đầy đủ điều kiện I1–I3. Khi audit test chỉ xác nhận `exposed` hoặc `unknown`, vẫn có thể đóng băng giao thức và trình bày kết quả **hồi cứu**, nhưng không được gọi là xác nhận độc lập. Không sử dụng trạng thái `PASS` cho T01–T42 nếu thiếu log V6.
@@ -2263,9 +2263,10 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 | T08 PASS? | PASS cho temporal split/maturity mechanics và E1 retrospective cohort; protocol còn `draft`, cutoff là proxy, test `partially_exposed` | [T08 report](../artifacts/v6/research/g0-t08-temporal-split-v1/report.md) |
 | T09 PASS? | PASS cho A_core train-only fit và test transform bằng bundle; không có capping trong G1. Full G1 run chưa tái lập theo hash lịch sử | [T09 report](../artifacts/v6/research/g0-t09-preprocessing-v1/report.md) |
 | T10 PASS? | PASS cho fail-fast pairing Raw/R1 và audit artifacts E2/E1/G1; E2 retrospective không chạy lại | [T10 report](../artifacts/v6/research/g0-t10-paired-membership-v1/report.md) |
+| T11 PASS? | PASS trên technical fixture: Spark/Python/API khớp vector, raw/calibrated score, threshold và quyết định trên 12.541 dòng hợp lệ; 1.017 dòng OOD bị loại khỏi parity. Chưa phải gate release vì bundle G1 là `DEVELOPMENT_ONLY` | [T11 report](../artifacts/v6/research/g0-t11-spark-api-parity-v1/report.md) |
 | T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
 | MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
-| T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |
+| T12/T21/T22/T28 PASS? | NOT VERIFIED | SHAP additivity, sorted pagination, và model release gate trên bundle đã đánh giá |
 | W1–W4 có dữ liệu V6 và ghi denominator? | PARTIAL: W1 runtime KPI có provenance/mẫu số; W4 HTTP harness trả 200 cho cặp E1/E8 cùng run/protocol/hash và UI ghi run/cohort/sample/metrics/CI. Artifact V1 không lưu timestamp; runner mới ghi UTC cho lần chạy hợp lệ tiếp theo, không replay test chỉ để lấp metadata. Browser/full Compose acceptance pending; protocol `draft`, test `partially_exposed`, bundle `DEVELOPMENT_ONLY`. | [W1 report](../artifacts/v6/research/g2-w1-kpi-provenance-v1/report.md), [W4 report](../artifacts/v6/research/g2-w4-research-panel-v1/report.md), [timestamp follow-up](../artifacts/v6/research/g2-w4-run-timestamp-v1/report.md); demo/log lineage và browser riêng cho W2/W3 |
 | E10-lite output parity & số đo? | VERIFIED; parity 0 sai lệch, 3 lần đo mỗi engine, local `local[2]` | [E10-lite report](../artifacts/v6/research/e10-lite-v1/report.md) và manifest |
 

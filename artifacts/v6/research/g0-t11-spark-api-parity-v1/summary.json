@@ -1,0 +1,39 @@
+{
+  "status": "PASS_TECHNICAL_FIXTURE",
+  "source": "G2 technical fixture derived from G1 DEVELOPMENT_ONLY booster and E1 retrospective test",
+  "n_rows": 12541,
+  "n_features": 35,
+  "feature_names_exact": true,
+  "feature_vectors_exact": true,
+  "api_feature_vectors_exact": true,
+  "n_vector_mismatch": 0,
+  "n_threshold_decision_mismatch_spark_api": 0,
+  "n_threshold_decision_mismatch_python_api": 0,
+  "threshold": 0.2998183149688145,
+  "score_tolerance": 1e-09,
+  "max_abs_diff": {
+    "python_vs_spark_raw": 0.0,
+    "python_vs_api_raw": 0.0,
+    "spark_vs_api_raw": 0.0,
+    "python_vs_spark_margin": 0.0,
+    "python_vs_api_margin": 0.0,
+    "spark_vs_api_margin": 0.0,
+    "python_vs_spark_calibrated": 0.0,
+    "python_vs_api_calibrated": 0.0,
+    "spark_vs_api_calibrated": 0.0,
+    "threshold_abs_diff": 0.0
+  },
+  "historical_g2_cross_runtime_max_abs_diff": {
+    "python_vs_g2_batch_raw": 6.277229308571108e-08,
+    "python_vs_g2_api_raw": 5.960464477539063e-08,
+    "python_vs_g2_calibrated": 1.17036340896437e-07
+  },
+  "test_independence_status": "partially_exposed",
+  "formal_protocol_lock_status": "draft",
+  "generated_at_utc": "2026-12-15T14:28:55.694517+00:00",
+  "runtime": {
+    "python": "3.12.16",
+    "spark": "3.5.7",
+    "xgboost": "3.4.1"
+  }
+}
