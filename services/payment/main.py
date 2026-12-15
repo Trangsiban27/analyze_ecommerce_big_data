@@ -1,8 +1,10 @@
 from contextlib import asynccontextmanager
 from datetime import datetime
+from datetime import timedelta
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import time
@@ -11,12 +13,14 @@ from uuid import UUID, uuid4
 
 from fastapi import Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pymongo.errors import PyMongoError
 from starlette.concurrency import run_in_threadpool
 
 from commerce import ApiError, application, database, mongo, now, require_internal_auth, write_order_event
 
 app = application("payment")
 INTERNAL = [Depends(require_internal_auth)]
+logger = logging.getLogger("uvicorn.error")
 
 
 class SandboxPayment(BaseModel):
@@ -65,6 +69,11 @@ class PaymentEventSummary(BaseModel):
     correlation_id: UUID
 
 
+class WebhookSecurityMonitoring(BaseModel):
+    rejected_attempts_24h: int
+    latest_rejection_at: datetime | None
+
+
 WEBHOOK_TOLERANCE_SECONDS = 300
 WEBHOOK_SIGNATURE_PATTERN = re.compile(r"^t=(\d{1,12}),v1=([a-f0-9]{64})$")
 
@@ -73,6 +82,7 @@ WEBHOOK_SIGNATURE_PATTERN = re.compile(r"^t=(\d{1,12}),v1=([a-f0-9]{64})$")
 async def lifespan(_app):
     database().payments.create_index([("order_id", 1)], name="order_payment")
     database().payment_webhook_events.create_index("provider_event_id", unique=True, name="provider_event_unique")
+    database().webhook_security_events.create_index([("occurred_at", -1)], name="webhook_security_time")
     yield
 
 
@@ -94,6 +104,19 @@ def payment_events(order_id: UUID):
         "occurred_at": 1, "correlation_id": 1,
     }).sort([("occurred_at", 1), ("event_id", 1)]).limit(100)
     return list(rows)
+
+
+@app.get("/internal/payments/webhooks/security-monitoring", response_model=WebhookSecurityMonitoring,
+         dependencies=INTERNAL)
+def webhook_security_monitoring():
+    since = now() - timedelta(hours=24)
+    collection = database().webhook_security_events
+    latest = collection.find_one({"occurred_at": {"$gte": since}}, {"occurred_at": 1},
+                                 sort=[("occurred_at", -1)])
+    return {
+        "rejected_attempts_24h": collection.count_documents({"occurred_at": {"$gte": since}}),
+        "latest_rejection_at": latest.get("occurred_at") if latest else None,
+    }
 
 
 @app.put("/internal/payments/{order_id}", response_model=PaymentResult, dependencies=INTERNAL)
@@ -232,9 +255,25 @@ def apply_webhook(raw: bytes, signature_header: str, correlation_id: str) -> Web
 @app.post("/payments/webhooks/provider", response_model=WebhookReceipt)
 async def provider_webhook(request: Request, signature: str = Header(default="", alias="X-Sandbox-Signature")):
     raw = await request.body()
-    if len(raw) > 16_384:
-        raise ApiError(413, "WEBHOOK_TOO_LARGE", "Webhook vượt quá kích thước cho phép.")
-    return await run_in_threadpool(apply_webhook, raw, signature, request.state.correlation_id)
+    try:
+        if len(raw) > 16_384:
+            raise ApiError(413, "WEBHOOK_TOO_LARGE", "Webhook vượt quá kích thước cho phép.")
+        return await run_in_threadpool(apply_webhook, raw, signature, request.state.correlation_id)
+    except ApiError as exc:
+        if 400 <= exc.status < 500:
+            audit = {
+                "_id": str(uuid4()), "occurred_at": now(), "correlation_id": request.state.correlation_id,
+                "actor_role": "UNVERIFIED_PROVIDER", "action": "payment.webhook.rejected",
+                "reason_code": exc.code, "body_size_bytes": len(raw),
+            }
+            try:
+                await run_in_threadpool(database().webhook_security_events.insert_one, audit)
+            except PyMongoError:
+                logger.warning("Webhook rejection audit unavailable correlation_id=%s reason=%s",
+                               request.state.correlation_id, exc.code)
+            logger.warning("Payment webhook rejected correlation_id=%s reason=%s body_size_bytes=%s",
+                           request.state.correlation_id, exc.code, len(raw))
+        raise
 
 
 @app.post("/internal/payments/{order_id}/refund", response_model=PaymentResult, dependencies=INTERNAL)

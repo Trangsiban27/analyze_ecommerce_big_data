@@ -465,6 +465,7 @@ export function CommerceMonitoringPage() {
     ['Order đến hạn xử lý', data.due_order_work_count],
     ['Risk event đang chờ', data.pending_risk_events],
     ['Event đã vào retry', data.retrying_risk_events],
+    ['Webhook bị từ chối (24 giờ)', data.rejected_payment_webhooks_24h],
   ] as const
 
   return <section className="space-y-4">
@@ -475,9 +476,11 @@ export function CommerceMonitoringPage() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {metrics.map(([label, value]) => <article key={label} className="surface-card p-4">
         <p className="m-0 text-sm text-[var(--text-muted)]">{label}</p>
-        <strong className="mt-2 block text-2xl tabular-nums">{value.toLocaleString('vi-VN')}</strong>
+        <strong className="mt-2 block text-2xl tabular-nums">{value === null ? '—' : value.toLocaleString('vi-VN')}</strong>
       </article>)}
     </div>
+    {data.payment_webhook_monitoring_status === 'UNAVAILABLE' &&
+      <Alert tone="warning">Chưa đọc được số liệu từ chối webhook; dấu “—” không có nghĩa là 0.</Alert>}
     {data.stuck_risk_events > 0 && <Alert tone="warning">Có {data.stuck_risk_events} event đã chạm giới hạn retry nhưng vẫn còn trong queue. Cần đối soát worker/outbox.</Alert>}
     <div className="grid gap-4 xl:grid-cols-2">
       <section className="surface-card space-y-3 p-4">

@@ -226,6 +226,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /internal/payments/webhooks/security-monitoring:
+    get:
+      summary: Payment webhook rejection summary
+      operationId: webhook_security_monitoring_internal_payments_webhooks_security_monitoring_get
+      security: []
+      parameters:
+      - name: x-service-token
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Rejection count and most recent occurrence over the last 24 hours
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookSecurityMonitoring'
+        '403':
+          description: Internal service authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   schemas:
     HTTPValidationError:
@@ -385,6 +409,18 @@ components:
         status:
           type: string
           enum: [PENDING, SUCCEEDED, FAILED, REFUNDED]
+    WebhookSecurityMonitoring:
+      type: object
+      required: [rejected_attempts_24h, latest_rejection_at]
+      properties:
+        rejected_attempts_24h:
+          type: integer
+          minimum: 0
+        latest_rejection_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
     ValidationError:
       properties:
         loc:

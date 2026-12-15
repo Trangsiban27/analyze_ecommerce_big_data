@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from pymongo import ReturnDocument
 
@@ -102,6 +102,8 @@ class CommerceMonitoring(BaseModel):
     retrying_order_work_count: int
     due_order_work_count: int
     oldest_pending_order_age_seconds: int | None
+    rejected_payment_webhooks_24h: int | None
+    payment_webhook_monitoring_status: Literal["AVAILABLE", "UNAVAILABLE"]
     matured_commerce_orders: int
     review_labels_eligible_in_horizon: int
     matured_commerce_orders_without_eligible_review: int
@@ -210,7 +212,7 @@ def work_one():
 
 
 @router.get("/monitoring", response_model=CommerceMonitoring)
-def commerce_monitoring():
+def commerce_monitoring(request: Request):
     db = database()
     timestamp = now()
     orders = db.orders
@@ -266,6 +268,18 @@ def commerce_monitoring():
             updated_at = updated_at.replace(tzinfo=timezone.utc)
         oldest_pending_order_age = max(0, int((timestamp - updated_at).total_seconds()))
 
+    rejected_payment_webhooks_24h = None
+    payment_webhook_monitoring_status = "AVAILABLE"
+    try:
+        webhook_monitoring = service_request(
+            "payment", "GET", "/internal/payments/webhooks/security-monitoring", request.state.correlation_id,
+        )
+        rejected_payment_webhooks_24h = webhook_monitoring["rejected_attempts_24h"]
+    except ApiError as exc:
+        payment_webhook_monitoring_status = "UNAVAILABLE"
+        logger.warning("Payment webhook monitoring unavailable correlation_id=%s status=%s",
+                       request.state.correlation_id, exc.status)
+
     cutoff = timestamp - timedelta(days=HORIZON_DAYS)
     matured_filter = {"risk_input_kind": "COMMERCE_DEMO", "placed_at": {"$lte": cutoff}}
     matured_count = orders.count_documents(matured_filter)
@@ -298,6 +312,8 @@ def commerce_monitoring():
         "retrying_order_work_count": retrying_order_work_count,
         "due_order_work_count": due_order_work_count,
         "oldest_pending_order_age_seconds": oldest_pending_order_age,
+        "rejected_payment_webhooks_24h": rejected_payment_webhooks_24h,
+        "payment_webhook_monitoring_status": payment_webhook_monitoring_status,
         "matured_commerce_orders": matured_count,
         "review_labels_eligible_in_horizon": eligible_count,
         "matured_commerce_orders_without_eligible_review": matured_count - eligible_count,

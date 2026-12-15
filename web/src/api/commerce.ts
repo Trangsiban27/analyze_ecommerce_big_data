@@ -83,6 +83,8 @@ export interface CommerceMonitoring {
   retrying_order_work_count: number
   due_order_work_count: number
   oldest_pending_order_age_seconds: number | null
+  rejected_payment_webhooks_24h: number | null
+  payment_webhook_monitoring_status: 'AVAILABLE' | 'UNAVAILABLE'
   matured_commerce_orders: number
   review_labels_eligible_in_horizon: number
   matured_commerce_orders_without_eligible_review: number
