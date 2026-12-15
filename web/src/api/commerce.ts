@@ -173,6 +173,18 @@ export interface CommerceOrderDetail extends CommerceOrder {
   review: { review_id: string; score: number; comment: string; review_answer_ts: string } | null
 }
 
+export interface CommerceAdminOrderDetail extends CommerceOrderDetail {
+  correlation_id: string
+}
+
+export interface CommerceOrderEvent {
+  event_id: string
+  event_type: string
+  aggregate_version: number
+  occurred_at: string
+  correlation_id: string
+}
+
 export async function commerceFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   headers.set('Accept', 'application/json')
@@ -243,12 +255,13 @@ export const commerceApi = {
   ),
   adminOrders: (page: number, limit: number) =>
     commerceFetch<Page<CommerceOrder>>('/admin/orders' + buildQueryString({ page, limit })),
-  adminOrder: (id: string) => commerceFetch<CommerceOrderDetail>('/admin/orders/' + encodeURIComponent(id)),
+  adminOrder: (id: string) => commerceFetch<CommerceAdminOrderDetail>('/admin/orders/' + encodeURIComponent(id)),
+  adminOrderEvents: (id: string) => commerceFetch<CommerceOrderEvent[]>('/admin/orders/' + encodeURIComponent(id) + '/events'),
   adminOrderRisk: (id: string) => commerceFetch<CommerceRisk>('/admin/orders/' + encodeURIComponent(id) + '/risk'),
   adminRisk: (page: number, limit: number, status: string) =>
     commerceFetch<{ items: CommerceRisk[]; total_matching: number }>('/admin/risk-assessments' + buildQueryString({ page, limit, status })),
   adminMonitoring: () => commerceFetch<CommerceMonitoring>('/admin/monitoring'),
-  fulfillment: (id: string, action: 'ship' | 'deliver' | 'cancel') => commerceFetch<CommerceOrderDetail>(
+  fulfillment: (id: string, action: 'ship' | 'deliver' | 'cancel') => commerceFetch<CommerceAdminOrderDetail>(
     '/admin/orders/' + encodeURIComponent(id) + '/' + action, { method: 'POST' },
   ),
 }

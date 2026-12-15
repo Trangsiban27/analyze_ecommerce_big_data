@@ -133,6 +133,18 @@ class OrderDetail(OrderSummary):
     review: Review | None = None
 
 
+class AdminOrderDetail(OrderDetail):
+    correlation_id: UUID
+
+
+class OrderEventSummary(BaseModel):
+    event_id: str
+    event_type: str
+    aggregate_version: int
+    occurred_at: datetime
+    correlation_id: UUID
+
+
 class OrderPage(BaseModel):
     items: list[OrderSummary]
     next_cursor: str | None
@@ -414,12 +426,23 @@ def order_details(order_id: UUID, claims: dict = Depends(customer)):
     return find_order(order_id, claims["sub"])
 
 
-@app.get("/api/admin/orders/{order_id}", response_model=OrderDetail, dependencies=[Depends(admin)])
+@app.get("/api/admin/orders/{order_id}", response_model=AdminOrderDetail, dependencies=[Depends(admin)])
 def admin_details(order_id: UUID):
     return find_order(order_id)
 
 
-@app.post("/api/admin/orders/{order_id}/{action}", response_model=OrderDetail, dependencies=MUTATION)
+@app.get("/api/admin/orders/{order_id}/events", response_model=list[OrderEventSummary], dependencies=[Depends(admin)])
+def admin_order_events(order_id: UUID):
+    key = str(order_id)
+    find_order(order_id)
+    rows = database().outbox_events.find({"order_id": key}, {
+        "_id": 0, "event_id": 1, "event_type": 1, "aggregate_version": 1,
+        "occurred_at": 1, "correlation_id": 1,
+    }).sort([("occurred_at", 1), ("event_id", 1)]).limit(100)
+    return list(rows)
+
+
+@app.post("/api/admin/orders/{order_id}/{action}", response_model=AdminOrderDetail, dependencies=MUTATION)
 def fulfillment(order_id: UUID, action: Literal["ship", "deliver", "cancel"], claims: dict = Depends(admin)):
     order = find_order(order_id)
     expected, target, event_type = {
