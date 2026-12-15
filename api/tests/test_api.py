@@ -169,6 +169,9 @@ class FakeDBManager:
     async def ping(self) -> bool:
         return True
 
+    async def security_status(self) -> dict[str, bool]:
+        return {"authenticated": False, "read_only_principal": False}
+
 
 def test_cursor_encode_decode_roundtrip() -> None:
     dt = datetime(2018, 5, 1, 12, 30, tzinfo=timezone.utc)
@@ -278,6 +281,8 @@ def test_read_only_routes_and_cursor_pagination(tmp_path: Path) -> None:
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json()["read_only"] is True
+    assert health.json()["mongo_authenticated"] is False
+    assert health.json()["mongo_read_only_principal"] is False
 
     page1 = client.get("/orders?limit=2&sort_by=order_id&sort_dir=asc")
     assert page1.status_code == 200
