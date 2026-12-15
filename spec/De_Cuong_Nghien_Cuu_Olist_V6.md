@@ -2254,7 +2254,8 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 | Test đã được đánh giá đúng mức độc lập chưa? | `partially_exposed`; không phải hold-out độc lập | Audit F/G0 và E1/E15 manifest |
 | Có kết quả `MEASURED_V6` dưới protocol khóa chưa? | Chưa; có kết quả hồi cứu `MEASURED_RETROSPECTIVE` và E10-lite development | Metrics, scores, CI, run_id; formal lock còn `draft` |
 | T03 PASS? | PASS cho source CSV JOIN; chưa bao gồm ETL MongoDB/Spark (T25) | [T03 report](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md) và E9 source audit |
-| T04/T05/T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
+| T04 PASS? | PASS cho canonical review selection; regression cover tie, duplicate/shared ID và invalid response | [T04 report](../artifacts/v6/research/g0-t04-review-policy-v1/report.md) |
+| T05/T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
 | MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
 | T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |
 | W1–W4 có dữ liệu V6 và ghi denominator? | PARTIAL: W1 runtime KPI có provenance/mẫu số; W4 HTTP harness trả 200 cho cặp E1/E8 cùng run/protocol/hash và UI ghi run/cohort/sample/metrics/CI. Artifact V1 không lưu timestamp; runner mới ghi UTC cho lần chạy hợp lệ tiếp theo, không replay test chỉ để lấp metadata. Browser/full Compose acceptance pending; protocol `draft`, test `partially_exposed`, bundle `DEVELOPMENT_ONLY`. | [W1 report](../artifacts/v6/research/g2-w1-kpi-provenance-v1/report.md), [W4 report](../artifacts/v6/research/g2-w4-research-panel-v1/report.md), [timestamp follow-up](../artifacts/v6/research/g2-w4-run-timestamp-v1/report.md); demo/log lineage và browser riêng cho W2/W3 |
