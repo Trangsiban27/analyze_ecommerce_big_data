@@ -145,6 +145,17 @@ class OrderEventSummary(BaseModel):
     correlation_id: UUID
 
 
+class OrderAuditSummary(BaseModel):
+    audit_id: str
+    occurred_at: datetime
+    correlation_id: UUID
+    actor_id: str
+    actor_role: Literal["ADMIN"]
+    action: Literal["order.status_transition"]
+    from_status: OrderState
+    to_status: OrderState
+
+
 class OrderPage(BaseModel):
     items: list[OrderSummary]
     next_cursor: str | None
@@ -447,6 +458,17 @@ def admin_order_events(order_id: UUID, request: Request):
         datetime.fromisoformat(event["occurred_at"].replace("Z", "+00:00")), event["event_id"],
     ))
     return events[:100]
+
+
+@app.get("/api/admin/orders/{order_id}/audit", response_model=list[OrderAuditSummary], dependencies=[Depends(admin)])
+def admin_order_audit(order_id: UUID):
+    key = str(order_id)
+    find_order(order_id)
+    rows = database().audit_events.find({"resource_type": "order", "resource_id": key}, {
+        "_id": 1, "occurred_at": 1, "correlation_id": 1, "actor_id": 1,
+        "actor_role": 1, "action": 1, "from_status": 1, "to_status": 1,
+    }).sort([("occurred_at", 1), ("_id", 1)]).limit(100)
+    return [{"audit_id": row.pop("_id"), **row} for row in rows]
 
 
 @app.post("/api/admin/orders/{order_id}/{action}", response_model=AdminOrderDetail, dependencies=MUTATION)

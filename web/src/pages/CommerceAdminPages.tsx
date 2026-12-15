@@ -157,12 +157,17 @@ export function CommerceOrderPage() {
         ? 1500 : false
     },
   })
+  const auditResult = useQuery({
+    queryKey: ['commerce-admin-order-audit', orderId],
+    queryFn: () => commerceApi.adminOrderAudit(orderId),
+  })
   const transition = useMutation({
     mutationFn: (action: 'ship' | 'deliver' | 'cancel') => commerceApi.fulfillment(orderId, action),
     onSuccess: (order) => {
       client.setQueryData(['commerce-admin-order', orderId], order)
       void client.invalidateQueries({ queryKey: ['commerce-admin-orders'] })
       void client.invalidateQueries({ queryKey: ['commerce-admin-order-events', orderId] })
+      void client.invalidateQueries({ queryKey: ['commerce-admin-order-audit', orderId] })
     },
   })
 
@@ -292,6 +297,22 @@ export function CommerceOrderPage() {
                   <p className="m-0 mt-0.5 break-all font-mono text-[10px] text-[var(--text-muted)]">Trace {event.correlation_id}</p>
                 </li>)}
               </ol> : <p className="m-0 text-sm text-[var(--text-muted)]">Chưa có event cho đơn này.</p>}
+          </section>
+          <section aria-labelledby="audit-heading" className="surface-card space-y-3 p-4 sm:p-5">
+            <h2 id="audit-heading" className="m-0 text-lg font-bold">Audit thao tác quản trị</h2>
+            {auditResult.isPending ? <LoadingList /> : auditResult.isError
+              ? <CommerceError error={auditResult.error} retry={() => auditResult.refetch()} />
+              : auditResult.data.length ? <ol className="m-0 space-y-3 border-l border-[var(--border-color)] pl-4">
+                {auditResult.data.map((entry) => <li key={entry.audit_id} className="relative">
+                  <span aria-hidden="true" className="absolute -left-[1.33rem] top-1.5 size-2 rounded-full bg-[var(--accent)]" />
+                  <p className="m-0 text-sm font-semibold">
+                    {commerceOrderStatusLabels[entry.from_status]} → {commerceOrderStatusLabels[entry.to_status]}
+                  </p>
+                  <p className="m-0 mt-0.5 text-xs text-[var(--text-muted)]">{formatDateTime(entry.occurred_at)} · {entry.actor_role}</p>
+                  <p className="m-0 mt-0.5 break-all font-mono text-[10px] text-[var(--text-muted)]">Admin {entry.actor_id}</p>
+                  <p className="m-0 mt-0.5 break-all font-mono text-[10px] text-[var(--text-muted)]">Trace {entry.correlation_id}</p>
+                </li>)}
+              </ol> : <p className="m-0 text-sm text-[var(--text-muted)]">Chưa có thao tác quản trị trên đơn này.</p>}
           </section>
         </div>
       </div>

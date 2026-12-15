@@ -695,6 +695,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/orders/{order_id}/audit:
+    get:
+      summary: Admin Order Audit History
+      operationId: admin_order_audit_api_admin_orders__order_id__audit_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Minimal admin transition audit metadata for the order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderAuditSummary'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /api/admin/orders/{order_id}/{action}:
     post:
       summary: Fulfillment
@@ -1080,6 +1115,41 @@ components:
         correlation_id:
           type: string
           format: uuid
+    OrderAuditSummary:
+      type: object
+      required:
+      - audit_id
+      - occurred_at
+      - correlation_id
+      - actor_id
+      - actor_role
+      - action
+      - from_status
+      - to_status
+      properties:
+        audit_id:
+          type: string
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+        correlation_id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+        actor_role:
+          type: string
+          const: ADMIN
+        action:
+          type: string
+          const: order.status_transition
+        from_status:
+          type: string
+          enum: [PENDING_RESERVATION, PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, SHIPPED, DELIVERED, CANCELLATION_PENDING, CANCELLED]
+        to_status:
+          type: string
+          enum: [PENDING_RESERVATION, PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, SHIPPED, DELIVERED, CANCELLATION_PENDING, CANCELLED]
     OrderLine:
       properties:
         sku:

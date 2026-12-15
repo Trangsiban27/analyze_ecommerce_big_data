@@ -189,6 +189,17 @@ export interface CommerceOrderEvent {
   correlation_id: string
 }
 
+export interface CommerceOrderAudit {
+  audit_id: string
+  occurred_at: string
+  correlation_id: string
+  actor_id: string
+  actor_role: 'ADMIN'
+  action: 'order.status_transition'
+  from_status: OrderState
+  to_status: OrderState
+}
+
 export async function commerceFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   headers.set('Accept', 'application/json')
@@ -261,6 +272,7 @@ export const commerceApi = {
     commerceFetch<Page<CommerceOrder>>('/admin/orders' + buildQueryString({ page, limit })),
   adminOrder: (id: string) => commerceFetch<CommerceAdminOrderDetail>('/admin/orders/' + encodeURIComponent(id)),
   adminOrderEvents: (id: string) => commerceFetch<CommerceOrderEvent[]>('/admin/orders/' + encodeURIComponent(id) + '/events'),
+  adminOrderAudit: (id: string) => commerceFetch<CommerceOrderAudit[]>('/admin/orders/' + encodeURIComponent(id) + '/audit'),
   adminOrderRisk: (id: string) => commerceFetch<CommerceRisk>('/admin/orders/' + encodeURIComponent(id) + '/risk'),
   adminRisk: (page: number, limit: number, status: string) =>
     commerceFetch<{ items: CommerceRisk[]; total_matching: number }>('/admin/risk-assessments' + buildQueryString({ page, limit, status })),
