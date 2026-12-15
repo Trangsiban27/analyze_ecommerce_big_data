@@ -84,8 +84,8 @@ Khóa giao thức và ghi nhận mức độ độc lập là hai quyết địn
 | Khâu | Quyết định về phương pháp | Trạng thái V6 | Bằng chứng cần để chuyển sang PASS/LOCKED |
 |---|---|---|---|
 | Định nghĩa nhãn | Phản hồi hợp lệ đầu tiên, `Y_main: 1–2 vs 3–5` | Cohort H60 hồi cứu đã có; T04/T05 mapping PASS; formal protocol còn `draft` | E1/E9 artifacts, regression T04/T05; freeze packet để chuyển sang `locked_for_test` |
-| H và thời gian | H cố định, đủ tuổi H trước mỗi lần fit/tune/calibrate/eval | **TBD** | `horizon_selection_report.md`, ngày cắt, mẫu số, positive count |
-| Split | Train → tune → calibration → test theo ngày mua | **TBD** | `split_manifest.json`, danh sách order hash, embargo, timezone |
+| H và thời gian | H cố định, đủ tuổi H trước mỗi lần fit/tune/calibrate/eval | H=60 đã chọn từ tập phát triển; cutoff quan sát là proxy, protocol chính thức còn `draft` | G1/E1, maturity theo từng mốc trong [T08](../artifacts/v6/research/g0-t08-temporal-split-v1/report.md); cần xác minh timezone và hoàn tất snapshot để khóa |
+| Split | Train → tune → calibration → test theo ngày mua | T08 PASS cho biên nửa mở, cohort disjoint, maturity gate và test follow-up trong E1; không phải xác nhận độc lập | [T08](../artifacts/v6/research/g0-t08-temporal-split-v1/report.md), `split_manifest.json`; test `partially_exposed`, timezone chưa xác minh |
 | Test independence | Audit toàn bộ legacy run; không tự nhận untouched | **UNKNOWN/EXPOSURE RISK** | Bảng overlap và lịch sử quyết định; classification có lý do |
 | Feature-as-of | A_core, A_extended, B; forbidden feature allowlist | T06/T07 PASS cho contract và cặp B; cohort R_B hồi cứu, chưa phát hành B model; G1 bundle vẫn development-only | [T06](../artifacts/v6/research/g0-t06-feature-contract-v1/report.md), [T07](../artifacts/v6/research/g0-t07-scenario-b-timing-v1/report.md); feature-contract guard, timestamp regression và E8 matched set |
 | Chống nhân dòng | Aggregate từng nhánh trước JOIN | Đã định nghĩa; **chưa PASS V6** | Kiểm tra giá/ship/payment và mảng null/rỗng |
@@ -2258,7 +2258,8 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 | T05 PASS? | PASS: 3 sao là lớp 0 của `Y_main` và null trong `Y_sens` | [T05 report](../artifacts/v6/research/g0-t05-review-labels-v1/report.md) |
 | T06 PASS? | PASS cho allowlist feature A/B và eligibility B; không đồng nghĩa đã huấn luyện/phát hành model B | [T06 report](../artifacts/v6/research/g0-t06-feature-contract-v1/report.md) |
 | T07 PASS? | PASS cho `t_A < t_B < label_available_at` và A/B matched order IDs trên E8; timestamp source timezone chưa xác minh | [T07 report](../artifacts/v6/research/g0-t07-scenario-b-timing-v1/report.md) |
-| T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
+| T08 PASS? | PASS cho temporal split/maturity mechanics và E1 retrospective cohort; protocol còn `draft`, cutoff là proxy, test `partially_exposed` | [T08 report](../artifacts/v6/research/g0-t08-temporal-split-v1/report.md) |
+| T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
 | MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
 | T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |
 | W1–W4 có dữ liệu V6 và ghi denominator? | PARTIAL: W1 runtime KPI có provenance/mẫu số; W4 HTTP harness trả 200 cho cặp E1/E8 cùng run/protocol/hash và UI ghi run/cohort/sample/metrics/CI. Artifact V1 không lưu timestamp; runner mới ghi UTC cho lần chạy hợp lệ tiếp theo, không replay test chỉ để lấp metadata. Browser/full Compose acceptance pending; protocol `draft`, test `partially_exposed`, bundle `DEVELOPMENT_ONLY`. | [W1 report](../artifacts/v6/research/g2-w1-kpi-provenance-v1/report.md), [W4 report](../artifacts/v6/research/g2-w4-research-panel-v1/report.md), [timestamp follow-up](../artifacts/v6/research/g2-w4-run-timestamp-v1/report.md); demo/log lineage và browser riêng cho W2/W3 |
