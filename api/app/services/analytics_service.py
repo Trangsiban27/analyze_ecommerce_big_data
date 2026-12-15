@@ -400,6 +400,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "risk_coverage": None,
         "label_maturity": None,
         "monthly_kpis": [],
+        "score_operations_by_month": [],
         "review_delay_by_month": [],
         "r_report_available": False,
     }
@@ -436,6 +437,32 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
             "numerator": _optional_number(row["numerator"], integer=True),
             "denominator": _optional_number(row["denominator"], integer=True),
             "rate": _optional_number(row["rate"]),
+        })
+
+    score_operations = []
+    for row in _read_batch_csv(
+        run_dir / "commerce_score_operations_by_month.csv",
+        ("placed_month", "input_kind", "placed_orders", "assessed_orders", "scored_orders",
+         "unavailable_orders", "latency_observed_orders", "mean_order_to_assessment_seconds",
+         "median_order_to_assessment_seconds", "p90_order_to_assessment_seconds", "score_coverage",
+         "availability_interpretation", "latency_interpretation"),
+    ):
+        score_operations.append({
+            **row,
+            **{
+                field: _optional_number(row[field], integer=True)
+                for field in (
+                    "placed_orders", "assessed_orders", "scored_orders", "unavailable_orders",
+                    "latency_observed_orders",
+                )
+            },
+            **{
+                field: _optional_number(row[field])
+                for field in (
+                    "mean_order_to_assessment_seconds", "median_order_to_assessment_seconds",
+                    "p90_order_to_assessment_seconds", "score_coverage",
+                )
+            },
         })
 
     review_delays = []
@@ -476,8 +503,16 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "risk_coverage": risk_summary,
         "label_maturity": maturity_summary,
         "monthly_kpis": monthly_kpis,
+        "score_operations_by_month": score_operations,
         "review_delay_by_month": review_delays,
-        "r_report_available": (run_dir / "commerce_kpi_by_month.csv").is_file(),
+        "r_report_available": all(
+            (run_dir / filename).is_file()
+            for filename in (
+                "commerce_kpi_by_month.csv",
+                "commerce_score_operations_by_month.csv",
+                "commerce_review_delay_by_month.csv",
+            )
+        ),
     }
 
 

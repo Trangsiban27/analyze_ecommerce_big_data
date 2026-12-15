@@ -43,6 +43,7 @@ RISK_SCHEMA = StructType([
     StructField("input_kind", StringType(), True),
     StructField("evidence", StringType(), True),
     StructField("calibrated_score", DoubleType(), True),
+    StructField("assessed_at", StringType(), True),
 ])
 
 
@@ -89,6 +90,7 @@ def read_risk_assessments(spark: SparkSession, uri: str) -> DataFrame:
             "input_kind": 1,
             "evidence": {"$ifNull": ["$evidence", "NONE"]},
             "calibrated_score": 1,
+            "assessed_at": 1,
         }},
     ]
     return (
@@ -264,6 +266,45 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         )
         write_csv(funnel, run_dir / "monthly_order_funnel")
 
+        score_months = orders.groupBy("placed_month", "input_kind").agg(
+            F.countDistinct("order_id").alias("placed_orders")
+        )
+        risk_by_month = (
+            risk_assessments.join(
+                orders.select("order_id", "placed_month", "input_kind", "placed_at"),
+                ["order_id", "input_kind"],
+                "inner",
+            )
+            .withColumn("assessed_at_ts", F.to_timestamp("assessed_at"))
+            .withColumn(
+                "order_to_assessment_seconds",
+                F.when(
+                    F.col("assessed_at_ts").isNotNull()
+                    & (F.col("assessed_at_ts") >= F.col("placed_at")),
+                    F.col("assessed_at_ts").cast("double") - F.col("placed_at").cast("double"),
+                ),
+            )
+            .groupBy("placed_month", "input_kind")
+            .agg(
+                F.countDistinct("order_id").alias("assessed_orders"),
+                F.countDistinct(F.when(
+                    (F.col("status") == "EXPERIMENTAL") & F.col("calibrated_score").isNotNull(),
+                    F.col("order_id"),
+                )).alias("scored_orders"),
+                F.countDistinct(F.when(F.col("status") == "UNAVAILABLE", F.col("order_id"))).alias("unavailable_orders"),
+                F.countDistinct(F.when(F.col("order_to_assessment_seconds").isNotNull(), F.col("order_id"))).alias("latency_observed_orders"),
+                F.avg("order_to_assessment_seconds").alias("mean_order_to_assessment_seconds"),
+                F.percentile_approx("order_to_assessment_seconds", 0.5, 10000).alias("median_order_to_assessment_seconds"),
+                F.percentile_approx("order_to_assessment_seconds", 0.9, 10000).alias("p90_order_to_assessment_seconds"),
+            )
+        )
+        score_operations_by_month = (
+            score_months.join(risk_by_month, ["placed_month", "input_kind"], "left")
+            .fillna({"assessed_orders": 0, "scored_orders": 0, "unavailable_orders": 0, "latency_observed_orders": 0})
+            .orderBy("placed_month", "input_kind")
+        )
+        write_csv(score_operations_by_month, run_dir / "score_operations_by_month")
+
         review_months = orders.select("placed_month", "input_kind").distinct()
         review_delays = (
             orders.filter(F.col("review_delay_days").isNotNull())
@@ -336,7 +377,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             "horizon_days": horizon_days,
             "outputs": [
                 "event_counts_by_day", "monthly_order_funnel", "risk_assessments_by_status",
-                "risk_coverage.json", "review_delay_by_month", "label_maturity.json",
+                "risk_coverage.json", "score_operations_by_month", "review_delay_by_month", "label_maturity.json",
             ],
             "privacy": "No customer identifiers, address, ZIP, payment credentials, event payloads, or order IDs are written to outputs.",
             "online_quality_status": "NOT_EVALUABLE_YET",

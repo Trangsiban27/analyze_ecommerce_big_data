@@ -56,6 +56,34 @@ expand_rates <- function(data, period_name) {
 monthly <- expand_rates(funnel, function(row) row$placed_month[[1]])
 write.csv(monthly, file.path(run_dir, "commerce_kpi_by_month.csv"), row.names = FALSE, na = "")
 
+score_dir <- file.path(run_dir, "score_operations_by_month")
+score_parts <- list.files(score_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
+if (length(score_parts) != 1) {
+  stop("Expected exactly one Spark CSV part in score_operations_by_month")
+}
+score_operations <- read.csv(score_parts[[1]], stringsAsFactors = FALSE, check.names = FALSE)
+required_score <- c(
+  "placed_month", "input_kind", "placed_orders", "assessed_orders", "scored_orders",
+  "unavailable_orders", "latency_observed_orders", "mean_order_to_assessment_seconds",
+  "median_order_to_assessment_seconds", "p90_order_to_assessment_seconds"
+)
+missing_score <- setdiff(required_score, names(score_operations))
+if (length(missing_score) > 0) {
+  stop(paste("Missing expected score-operation columns:", paste(missing_score, collapse = ", ")))
+}
+placed <- as.numeric(score_operations$placed_orders)
+scored <- as.numeric(score_operations$scored_orders)
+latency_n <- as.numeric(score_operations$latency_observed_orders)
+score_operations$score_coverage <- ifelse(placed > 0, scored / placed, NA_real_)
+score_operations$availability_interpretation <- ifelse(placed > 0, "DESCRIPTIVE_ONLY", "NO_DENOMINATOR")
+score_operations$latency_interpretation <- ifelse(
+  latency_n > 0,
+  "END_TO_END_WORKER_LATENCY_DESCRIPTIVE_ONLY",
+  "NO_VALID_LATENCY"
+)
+write.csv(score_operations, file.path(run_dir, "commerce_score_operations_by_month.csv"),
+          row.names = FALSE, na = "")
+
 delay_dir <- file.path(run_dir, "review_delay_by_month")
 delay_parts <- list.files(delay_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
 if (length(delay_parts) != 1) {

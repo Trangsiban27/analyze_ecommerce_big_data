@@ -602,6 +602,20 @@ export function CommerceMonitoringPage() {
                   </strong>
                 </article>
               </div>
+              {batchResult.data.score_operations_by_month.length > 0 && <AdminTable title="Độ phủ assessment và độ trễ từ lúc đặt hàng"
+                fields={['Tháng / nguồn', 'Đã đặt', 'Đã assessment', 'Có điểm', 'Unavailable', 'Mẫu latency', 'Trung bình (giây)', 'P50', 'P90']}>
+                {batchResult.data.score_operations_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}`}>
+                  <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.placed_orders ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.assessed_orders ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.scored_orders ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.unavailable_orders ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.latency_observed_orders ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.mean_order_to_assessment_seconds == null ? '—' : row.mean_order_to_assessment_seconds.toFixed(2)}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.median_order_to_assessment_seconds == null ? '—' : row.median_order_to_assessment_seconds.toFixed(2)}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.p90_order_to_assessment_seconds == null ? '—' : row.p90_order_to_assessment_seconds.toFixed(2)}</td>
+                </tr>)}
+              </AdminTable>}
               {batchResult.data.monthly_kpis.length > 0 && <AdminTable title="Chỉ số Commerce theo tháng từ R"
                 fields={['Tháng', 'Nguồn', 'Chỉ số', 'Tử số / mẫu số', 'Tỷ lệ']}>
                 {batchResult.data.monthly_kpis.map((row) => <tr key={`${row.period}-${row.input_kind}-${row.metric}`}>

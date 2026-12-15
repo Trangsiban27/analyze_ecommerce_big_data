@@ -47,7 +47,7 @@ Order lấy giá và phiên bản giá từ Catalog, lập báo giá có hạn 1
 
 ### PySpark batch analytics cho Commerce
 
-Job batch đọc metadata từ outbox Order/Payment và trạng thái risk assessment bằng tài khoản chỉ có quyền `find` trên ba collection được allowlist. Job xuất event theo ngày, funnel đơn hàng theo tháng, độ phủ scoring theo evidence, thời gian giao→review và độ trưởng thành nhãn H=60; không xuất mã đơn, định danh khách, địa chỉ, ZIP, điểm từng đơn hay payload. Trang quản trị **Giám sát Commerce** đọc batch gần nhất ở dạng aggregate-only, kèm `run_id` và thời gian chạy. Nguồn hiện đọc một partition cho mỗi collection; chưa đo scale-out. Kết quả mỗi lần chạy được ghi vào thư mục con riêng trong `artifacts/v6/commerce-batch/`. Việc chạy batch không tự tạo bằng chứng E19 và không tính AP/Brier online.
+Job batch đọc metadata từ outbox Order/Payment và trạng thái risk assessment bằng tài khoản chỉ có quyền `find` trên ba collection được allowlist. Job xuất event theo ngày, funnel tháng, độ phủ scoring theo evidence, độ phủ/latency đặt→assessment, thời gian giao→review và độ trưởng thành nhãn H=60; không xuất mã đơn, định danh khách, địa chỉ, ZIP, điểm từng đơn hay payload. Trang quản trị **Giám sát Commerce** đọc batch gần nhất ở dạng aggregate-only, kèm `run_id` và thời gian chạy. Nguồn hiện đọc một partition cho mỗi collection; chưa đo scale-out. Kết quả mỗi lần chạy được ghi vào thư mục con riêng trong `artifacts/v6/commerce-batch/`. Việc chạy batch không tự tạo bằng chứng E19 và không tính AP/Brier online.
 
 ```bash
 python3 scripts/configure_commerce.py

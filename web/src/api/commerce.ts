@@ -130,6 +130,21 @@ export interface CommerceBatchReport {
     rate: number | null
     interpretation: string
   }>
+  score_operations_by_month: Array<{
+    placed_month: string
+    input_kind: string
+    placed_orders: number | null
+    assessed_orders: number | null
+    scored_orders: number | null
+    unavailable_orders: number | null
+    latency_observed_orders: number | null
+    mean_order_to_assessment_seconds: number | null
+    median_order_to_assessment_seconds: number | null
+    p90_order_to_assessment_seconds: number | null
+    score_coverage: number | null
+    availability_interpretation: string
+    latency_interpretation: string
+  }>
   review_delay_by_month: Array<{
     placed_month: string
     input_kind: string
