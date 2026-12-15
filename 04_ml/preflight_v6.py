@@ -1,0 +1,219 @@
+"""Prepare the V6 G0 draft and audit a fixed, label-blind candidate test window."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import pandas as pd
+
+from audit_v6 import DELIVERY, ORDERS, PURCHASE, REVIEWS, ROOT, development_data, parse_columns
+from v6_core_data import CORE_FEATURES, CUSTOMERS, ITEMS, PAYMENTS, PRODUCTS, SELLERS, audit_core_data, feature_availability, require_unique
+from v6_exposure import audit_exposure, hash_ids, sha_file
+
+SOURCE_FILES = (ORDERS, REVIEWS, CUSTOMERS, ITEMS, PAYMENTS, PRODUCTS, SELLERS,
+                "olist_geolocation_dataset.csv", "product_category_name_translation.csv")
+DEVELOPMENT_SPLITS = ("train", "val_tune", "val_calibrate")
+
+
+def development_membership(orders: pd.DataFrame, split: str, t_eval: pd.Timestamp, days: int) -> pd.DataFrame:
+    followup = orders[PURCHASE] + pd.Timedelta(days=days)
+    mature = followup.le(t_eval)
+    delivered = orders[DELIVERY].le(followup)
+    delivery_observed = orders[DELIVERY].le(t_eval)
+    answered = orders["label_available_at"].le(followup)
+    eligible = mature & delivered & answered
+    group = np.select(
+        [~mature, ~delivery_observed, ~delivered, ~answered],
+        ["RIGHT_CENSORED", "DELIVERY_UNOBSERVED_AT_EVAL", "DELIVERED_AFTER_H", "MISSING_REVIEW_IN_H"],
+        default="S_A",
+    )
+    return pd.DataFrame({
+        "order_id": orders["order_id"], "split": split, "horizon_days": days, "t_eval": t_eval,
+        "followup_end": followup, "disposition": group, "matured": mature,
+        "late_review_observed": mature & delivered & orders["label_available_at"].gt(followup) & orders["label_available_at"].le(t_eval),
+        "eligible_b": eligible & orders["label_available_at"].gt(orders[DELIVERY]),
+        "label_main": orders["label_main"].where(eligible).astype("Int8"),
+        "label_sens": orders["label_sens"].where(eligible).astype("Int8"),
+    })
+
+
+def temporal_preflight(dev, proposed_test, boundaries, observation_end, horizons):
+    frames, rows = [], []
+    for days in horizons:
+        for name, start, end in zip(DEVELOPMENT_SPLITS, boundaries[:3], boundaries[1:4]):
+            cohort = dev.loc[dev[PURCHASE].ge(start) & dev[PURCHASE].lt(end)]
+            member = development_membership(cohort, name, end, days)
+            frames.append(member)
+            groups = member["disposition"].value_counts()
+            rows.append({
+                "horizon_days": days, "split": name, "purchase_start": start, "purchase_end_exclusive": end,
+                "t_eval": end, "n_orders": len(cohort), "n_matured": int(member["matured"].sum()),
+                "n_right_censored": int(groups.get("RIGHT_CENSORED", 0)),
+                "n_delivery_unobserved_at_eval": int(groups.get("DELIVERY_UNOBSERVED_AT_EVAL", 0)),
+                "n_delivered_after_h_observed": int(groups.get("DELIVERED_AFTER_H", 0)),
+                "n_missing_review_in_h": int(groups.get("MISSING_REVIEW_IN_H", 0)),
+                "n_late_review_observed": int(member["late_review_observed"].sum()),
+                "n_labeled": int(groups.get("S_A", 0)), "n_positive": int(member["label_main"].eq(1).sum()),
+                "n_negative": int(member["label_main"].eq(0).sum()), "n_eligible_b": int(member["eligible_b"].sum()),
+                "label_basis": "development_only",
+            })
+        mature_test = (proposed_test[PURCHASE] + pd.Timedelta(days=days)).le(observation_end)
+        rows.append({
+            "horizon_days": days, "split": "test_candidate", "purchase_start": boundaries[3],
+            "purchase_end_exclusive": boundaries[4], "t_eval": observation_end, "n_orders": len(proposed_test),
+            "n_matured": int(mature_test.sum()), "n_right_censored": int((~mature_test).sum()),
+            "label_basis": "purchase_time_only",
+        })
+    feasibility = pd.DataFrame(rows)
+    for column in feasibility.filter(regex="^n_").columns:
+        feasibility[column] = feasibility[column].astype("Int64")
+    return feasibility, pd.concat(frames, ignore_index=True)
+
+
+def write_json(path: Path, body: dict) -> None:
+    path.write_text(json.dumps(body, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def git_revision() -> str | None:
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def report_text(table: pd.DataFrame, exposure: dict) -> str:
+    def number(value):
+        return "—" if pd.isna(value) else f"{int(value):,}".replace(",", ".")
+
+    lines = [
+        "# Khảo sát H và mốc thời gian V6",
+        "",
+        "Bản nháp G0. Các mốc dùng để khảo sát độ khả thi, H chính và ngưỡng cỡ mẫu vẫn chờ xác nhận. "
+        "Thời điểm được giữ theo giờ cục bộ trong nguồn CSV. Mốc kết thúc quan sát là giả định của lần chạy này.",
+        "",
+        "| H ngày | Tập | Số đơn | Đủ H | Có nhãn | Dương | Âm | Đủ điều kiện B |",
+        "|---:|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in table.itertuples():
+        values = (row.horizon_days, row.split, *(number(value) for value in (
+            row.n_orders, row.n_matured, row.n_labeled, row.n_positive, row.n_negative, row.n_eligible_b,
+        )))
+        lines.append("| " + " | ".join(map(str, values)) + " |")
+    lines += [
+        "", "Các cột nhãn ở `test_candidate` để trống. `n_matured` của tập này chỉ dựa trên ngày mua và mốc quan sát giả định.",
+        "", f"Test đề xuất có {number(exposure['n_candidate_test_orders'])} mã đơn. "
+        f"Có {number(exposure['recorded_overlap'])} mã từng xuất hiện trong artifact test lưu được, "
+        f"và {number(exposure['recorded_or_reconstructed_overlap'])} mã khi tính cả membership tái dựng. "
+        "Dùng kết quả hồi cứu nếu giữ cửa sổ này. Lịch sử xem metric và quyết định từ các lần chạy cũ còn thiếu.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def run_r_eda(features: pd.DataFrame, membership: pd.DataFrame, output: Path) -> Path:
+    script = ROOT / "03_r_analysis" / "v6_development_eda.R"
+    fields = ["order_id", "split", "horizon_days", "matured", "disposition", "label_main", "eligible_b", "late_review_observed"]
+    sample = membership[fields].merge(features[["order_id", "total_price"]], on="order_id", validate="many_to_one")
+    sample = sample.drop(columns="order_id")
+    for flag in ("matured", "eligible_b", "late_review_observed"):
+        sample[flag] = sample[flag].astype("int8")
+    with TemporaryDirectory(prefix="olist-v6-r-eda-") as temporary:
+        input_path = Path(temporary) / "development.csv.gz"
+        sample.to_csv(input_path, index=False, compression="gzip")
+        subprocess.run(["Rscript", str(script), str(input_path), str(output)], check=True)
+    return script
+
+
+def run(source: Path, output: Path, boundaries, observation_end, horizons, legacy: Path, clean_features: Path,
+        *, run_r=False):
+    if output.exists():
+        raise FileExistsError(f"Use a fresh output directory: {output}")
+    files = {name: {"sha256": sha_file(source / name), "records": len(pd.read_csv(source / name, usecols=[0]))}
+             for name in SOURCE_FILES}
+    orders = pd.read_csv(source / ORDERS, usecols=["order_id", PURCHASE], dtype={"order_id": "string"})
+    require_unique(orders, ["order_id"], ORDERS)
+    parse_columns(orders, [PURCHASE])
+    dev, coverage = development_data(source, boundaries[3], boundaries[0])
+    candidate = orders.loc[orders[PURCHASE].ge(boundaries[3]) & orders[PURCHASE].lt(boundaries[4])]
+    features, join = audit_core_data(source, dev["order_id"], orders["order_id"])
+    feasibility, membership = temporal_preflight(dev, candidate, boundaries, observation_end, horizons)
+    exposure, exposure_summary = audit_exposure(set(candidate["order_id"]), legacy, clean_features)
+
+    output.mkdir(parents=True, exist_ok=False)
+    dev.sort_values("order_id").to_parquet(output / "development_labels.parquet", index=False)
+    features.to_parquet(output / "development_a_core.parquet", index=False)
+    membership.sort_values(["horizon_days", "split", "order_id"]).to_parquet(output / "development_membership.parquet", index=False)
+    feature_availability().to_csv(output / "feature_availability_matrix.csv", index=False)
+    feasibility.to_csv(output / "temporal_feasibility.csv", index=False)
+    exposure.to_csv(output / "test_exposure_audit.csv", index=False)
+    write_json(output / "feature_contract.json", {
+        "status": "draft", "feature_tier": "A_core", "commerce_snapshot_version": "A_CORE_CHECKOUT_V1",
+        "predictors": CORE_FEATURES, "sensitivity_only": ["est_days"], "key": "order_id",
+        "time_assumption": "local calendar in source; timezone not verified",
+        "label_or_post_purchase_columns_in_features": False,
+    })
+    write_json(output / "source_coverage_report.json", {"source_files": files, "canonical_review": coverage, "join": join})
+    write_json(output / "test_exposure_summary.json", exposure_summary)
+    write_json(output / "split_manifest.json", {
+        "status": "draft", "boundaries_b0_to_b4_for_probe": [date.isoformat() for date in boundaries],
+        "observation_end_for_probe": observation_end.isoformat(), "horizon_candidates_days": horizons,
+        "order_ids_sha256_by_split_before_H": {
+            **{name: hash_ids(set(dev.loc[dev[PURCHASE].ge(start) & dev[PURCHASE].lt(end), "order_id"]))
+               for name, start, end in zip(DEVELOPMENT_SPLITS, boundaries[:3], boundaries[1:4])},
+            "test_candidate": exposure_summary["candidate_test_order_hash"],
+        },
+        "test_label_computed": False,
+    })
+    (output / "horizon_selection_report.md").write_text(report_text(feasibility, exposure_summary), encoding="utf-8")
+    audit_code = tuple(Path(__file__).parent / name for name in (
+        "audit_v6.py", "preflight_v6.py", "v6_core_data.py", "v6_exposure.py",
+    ))
+    if run_r:
+        audit_code += (run_r_eda(features, membership, output / "r_development_eda.csv"),)
+    write_json(output / "protocol_manifest.json", {
+        "protocol_version": "V6.0", "protocol_lock_status": "draft", "research_release_status": "DESIGN_ONLY",
+        "data_sha256": {name: fingerprint["sha256"] for name, fingerprint in files.items()},
+        "label_policy_version": "FIRST_VALID_REVIEW_ANSWER", "label_definition": "1=1–2 stars; 0=3–5 stars; null outside S_A",
+        "population": "matured orders delivered and reviewed within H",
+        "feature_tier_primary": "A_core", "H_primary_days": None, "timezone_policy": None,
+        "boundaries_b0_to_b4": None, "t_observation_end": None, "min_positive_by_development_split": None,
+        "test_independence_status": exposure_summary["test_independence_status"], "test_metrics_computed": False,
+        "feature_contract_hash": sha_file(output / "feature_contract.json"),
+        "split_manifest_hash": sha_file(output / "split_manifest.json"),
+        "test_exposure_audit_hash": sha_file(output / "test_exposure_audit.csv"),
+        "selection_metric": "AP_low", "topK_primary": 0.05, "calibration_policy": "Platt on val_calibrate",
+        "decision_threshold_rule": None, "hyperparameter_budget": None, "seed": None,
+        "approved_at": None, "approved_by": None, "code_commit": git_revision(),
+        "audit_code_sha256": {path.relative_to(ROOT).as_posix(): sha_file(path) for path in audit_code},
+        "r_development_eda": "executed" if run_r else "not_requested",
+        "artifacts_sha256": {path.name: sha_file(path) for path in sorted(output.iterdir())},
+    })
+    print(f"V6 G0 draft: {len(dev):,} development orders, {len(candidate):,} candidate test orders → {output}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=ROOT / "dataset")
+    parser.add_argument("--legacy-dir", type=Path, default=ROOT / "04_ml" / "output")
+    parser.add_argument("--legacy-clean-features", type=Path, default=ROOT / "02_spark" / "output" / "order_features_clean_orders.parquet")
+    parser.add_argument("--boundaries", type=pd.Timestamp, required=True, nargs=5, metavar=("B0", "B1", "B2", "B3", "B4"))
+    parser.add_argument("--observation-end", type=pd.Timestamp, required=True)
+    parser.add_argument("--horizons", type=int, nargs="+", default=[30, 60, 90])
+    parser.add_argument("--run-r", action="store_true", help="Run base R summaries on the development membership only.")
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    points = [*args.boundaries, args.observation_end]
+    if any(pd.isna(date) or date.tzinfo is not None for date in points) or min(args.horizons) < 1:
+        parser.error("Use local timestamps without a timezone and positive horizons.")
+    if any(start >= end for start, end in zip(args.boundaries, args.boundaries[1:])) or args.boundaries[-1] > args.observation_end:
+        parser.error("Require B0 < B1 < B2 < B3 < B4 <= observation-end.")
+    run(args.data_dir, args.output_dir, args.boundaries, args.observation_end, sorted(set(args.horizons)),
+        args.legacy_dir, args.legacy_clean_features, run_r=args.run_r)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,293 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import logging
+import os
+import time
+from datetime import datetime, timezone
+from functools import lru_cache
+from typing import Annotated, Any
+from urllib.parse import urlsplit
+from uuid import UUID, uuid4
+
+import httpx
+from fastapi import Depends, FastAPI, Header, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+from starlette.exceptions import HTTPException
+
+SESSION_COOKIE = "olist_commerce_session"
+session_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
+bearer_token = HTTPBearer(auto_error=False)
+PageNumber = Annotated[int | None, Query(ge=1, le=2_147_483_647)]
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def b64url(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).decode().rstrip("=")
+
+
+def unb64url(value: str) -> bytes:
+    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+
+def json_bytes(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def encode_cursor(value: dict) -> str:
+    body = b64url(json_bytes(value))
+    signature = hmac.digest(os.environ["CURSOR_SECRET"].encode(), body.encode(), "sha256")
+    return f"{body}.{b64url(signature)}"
+
+
+def decode_cursor(token: str) -> dict:
+    try:
+        body, signature = token.split(".", 1)
+        expected = hmac.digest(os.environ["CURSOR_SECRET"].encode(), body.encode(), "sha256")
+        if not hmac.compare_digest(expected, unb64url(signature)):
+            raise ValueError
+        value = json.loads(unb64url(body))
+        if not isinstance(value, dict):
+            raise ValueError
+        return value
+    except (ValueError, TypeError) as exc:
+        raise ApiError(400, "INVALID_CURSOR", "Con trỏ phân trang không hợp lệ.") from exc
+
+
+def page_offset(page: int | None, limit: int, cursor: str) -> int:
+    if page is None:
+        return 0
+    if cursor:
+        raise ApiError(400, "INVALID_PAGINATION", "Hãy chọn số trang hoặc con trỏ phân trang.")
+    return (page - 1) * limit
+
+
+@lru_cache
+def mongo() -> MongoClient:
+    return MongoClient(os.environ["MONGO_URI"], tz_aware=True, serverSelectionTimeoutMS=2500)
+
+
+def database():
+    return mongo().get_default_database()
+
+
+def read_session_token(cookie: str | None = Depends(session_cookie),
+                       bearer: HTTPAuthorizationCredentials | None = Depends(bearer_token)) -> str | None:
+    token = bearer.credentials if bearer else cookie
+    # 32 bytes from token_urlsafe produce exactly 43 ASCII characters.
+    return token if token and len(token) == 43 and token.isascii() else None
+
+
+def unauthenticated() -> ApiError:
+    return ApiError(401, "UNAUTHORIZED", "Vui lòng đăng nhập để tiếp tục.")
+
+
+@lru_cache
+def session_client() -> httpx.Client:
+    return httpx.Client(timeout=2.0, trust_env=False)
+
+
+def principal(request: Request, token: str | None = Depends(read_session_token)) -> dict:
+    if not token:
+        raise unauthenticated()
+    try:
+        result = session_client().get(
+            f'{os.environ["COMMERCE_AUTH_INTERNAL_URL"]}/internal/auth/session',
+            headers={"Authorization": f"Bearer {token}",
+                     "X-Service-Token": os.environ["COMMERCE_AUTH_INTERNAL_KEY"],
+                     "X-Correlation-Id": request.state.correlation_id},
+        )
+        if result.status_code == 401:
+            raise unauthenticated()
+        result.raise_for_status()
+        return result.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise ApiError(503, "IDENTITY_UNAVAILABLE", "Dịch vụ đăng nhập đang gián đoạn.") from exc
+
+
+def admin(claims: dict = Depends(principal)) -> dict:
+    if claims.get("role") != "ADMIN":
+        raise ApiError(403, "FORBIDDEN", "Trang này dành cho quản trị viên.")
+    return claims
+
+
+def customer(claims: dict = Depends(principal)) -> dict:
+    if claims.get("role") != "USER":
+        raise ApiError(403, "FORBIDDEN", "Vui lòng đăng nhập bằng tài khoản mua hàng.")
+    return claims
+
+
+def expected_origin(request: Request, *, loopback_only: bool = False) -> str | None:
+    configured = os.environ["COMMERCE_ORIGIN"]
+    origin = urlsplit(configured)
+    loopback_hosts = {"localhost", "127.0.0.1", "::1"}
+    default_port = {"http": 80, "https": 443}.get(origin.scheme)
+    if default_port is None or origin.hostname not in loopback_hosts:
+        return None if loopback_only else configured
+
+    port = "" if origin.port in {None, default_port} else f":{origin.port}"
+    host = request.headers.get("host", "").lower()
+    valid_hosts = {f"[{alias}]{port}" if ":" in alias else alias + port for alias in loopback_hosts}
+    return f"{origin.scheme}://{host}" if host in valid_hosts else None
+
+
+def mutation_origin(request: Request):
+    if (origin := request.headers.get("origin")) and origin != expected_origin(request):
+        raise ApiError(403, "FORBIDDEN", "Nguồn yêu cầu không hợp lệ.")
+
+
+def require_internal_auth(x_service_token: str = Header(default="")):
+    expected = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
+    if not x_service_token.isascii() or not hmac.compare_digest(expected, x_service_token):
+        raise ApiError(403, "FORBIDDEN", "Yêu cầu dịch vụ nội bộ không hợp lệ.")
+
+
+def service_request(service: str, method: str, path: str, correlation_id: str, *, payload=None):
+    url = os.environ[f"COMMERCE_{service.upper()}_INTERNAL_URL"]
+    try:
+        response = session_client().request(method, url + path, json=payload, headers={
+            "X-Service-Token": os.environ["COMMERCE_AUTH_INTERNAL_KEY"],
+            "X-Correlation-Id": correlation_id,
+        })
+        data = response.json()
+        if response.is_success:
+            return data
+        if response.status_code in (404, 409, 422):
+            error = data.get("error", {})
+            raise ApiError(response.status_code, error.get("code", "REQUEST_FAILED"),
+                           error.get("message", "Yêu cầu nghiệp vụ chưa hoàn tất."))
+    except (httpx.HTTPError, ValueError) as exc:
+        raise ApiError(503, "SERVICE_UNAVAILABLE", "Dịch vụ xử lý đơn đang gián đoạn.") from exc
+    raise ApiError(503, "SERVICE_UNAVAILABLE", "Dịch vụ xử lý đơn đang gián đoạn.")
+
+
+def write_order_event(db, session, event_type: str, order_id: str, version: int, correlation_id: str, payload: dict):
+    event_id = str(uuid4())
+    db.outbox_events.insert_one({
+        "_id": event_id, "event_id": event_id, "event_type": event_type, "schema_version": 1,
+        "aggregate_version": version, "occurred_at": now().isoformat(), "correlation_id": correlation_id,
+        "order_id": order_id, "payload": payload, "published_at": None,
+    }, session=session)
+
+
+def application(name: str) -> FastAPI:
+    version = os.getenv("APP_VERSION", "week1")
+    app = FastAPI(title=f"Olist {name}", version=version)
+    logger = logging.getLogger("uvicorn.error")
+
+    @app.middleware("http")
+    async def correlation(request: Request, call_next):
+        try:
+            request.state.correlation_id = str(UUID(request.headers["X-Correlation-Id"]))
+        except (KeyError, ValueError):
+            request.state.correlation_id = str(uuid4())
+        started = time.monotonic()
+        response = await call_next(request)
+        response.headers["X-Correlation-Id"] = request.state.correlation_id
+        if request.url.path.startswith(("/api/auth/", "/api/admin/", "/internal/")) or (
+            request.url.path.startswith("/api/user/") and not request.url.path.startswith("/api/user/catalog/")
+        ):
+            response.headers["Cache-Control"] = "no-store"
+        if not request.url.path.startswith("/health/"):
+            logger.info(json.dumps({
+                "timestamp": now().isoformat(), "service": name, "version": version,
+                "level": "INFO", "event": request.method, "route": request.url.path,
+                "correlation_id": request.state.correlation_id, "status": response.status_code,
+                "duration_ms": round((time.monotonic() - started) * 1000),
+            }))
+        return response
+
+    def error(request: Request, status: int, code: str, message: str, details: dict | None = None):
+        return JSONResponse(status_code=status, content={
+            "error": {"code": code, "message": message, "details": details or {}},
+            "correlation_id": request.state.correlation_id,
+        })
+
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, exc: ApiError):
+        return error(request, exc.status, exc.code, exc.message)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError):
+        fields = [".".join(map(str, item["loc"])) for item in exc.errors()]
+        return error(request, 400, "VALIDATION_ERROR", "Vui lòng kiểm tra dữ liệu nhập.", {"fields": fields})
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        code = "NOT_FOUND" if exc.status_code == 404 else f"HTTP_{exc.status_code}"
+        return error(request, exc.status_code, code, str(exc.detail))
+
+    @app.exception_handler(PyMongoError)
+    async def mongo_error(request: Request, exc: PyMongoError):
+        logger.warning("%s database error: %s", name, type(exc).__name__)
+        return error(request, 503, "DATABASE_UNAVAILABLE", "Dữ liệu đang gián đoạn. Vui lòng thử lại.")
+
+    @app.get("/health/live", tags=["health"])
+    def live():
+        return {"status": "ok", "service": name, "version": version}
+
+    @app.get("/health/ready", tags=["health"])
+    def ready():
+        db = database()
+        db.command("ping")
+        collections = {"catalog": "catalog_meta", "customer": "customers", "order": "orders", "payment": "payments"}
+        if name in collections:
+            db[collections[name]].find_one({}, {"_id": 1})
+        return {"status": "ready", "service": name, "version": version}
+
+    generate_openapi = app.openapi
+
+    def openapi():
+        contract = generate_openapi()
+        schemas = contract.setdefault("components", {}).setdefault("schemas", {})
+        schemas["ErrorEnvelope"] = {
+            "type": "object", "required": ["error", "correlation_id"],
+            "properties": {
+                "error": {
+                    "type": "object", "required": ["code", "message", "details"],
+                    "properties": {"code": {"type": "string"}, "message": {"type": "string"},
+                                   "details": {"type": "object"}},
+                },
+                "correlation_id": {"type": "string", "format": "uuid"},
+            },
+        }
+        for route in contract["paths"].values():
+            for operation in route.values():
+                if not isinstance(operation, dict) or "responses" not in operation:
+                    continue
+                responses = operation["responses"]
+                codes = {"503": "Dependency unavailable"}
+                if responses.pop("422", None) is not None or "400" in responses:
+                    codes["400"] = "Invalid request"
+                if operation.get("security"):
+                    codes.update({"401": "Authentication required", "403": "Access denied"})
+                for code, description in codes.items():
+                    responses[code] = {"description": description, "content": {
+                        "application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}},
+                    }}
+        return contract
+
+    app.openapi = openapi
+    return app
+
+
+def public(doc: dict) -> dict:
+    return jsonable_encoder({key: value for key, value in doc.items() if key != "_id"})

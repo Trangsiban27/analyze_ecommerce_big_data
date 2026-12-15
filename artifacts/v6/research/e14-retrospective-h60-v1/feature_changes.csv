@@ -1,0 +1,4 @@
+comparison,added_raw_features,removed_raw_features,test_order_id_set_equal,n_added_vector_dimensions
+a_core_to_a_extended,product_weight_g|product_volume_cm3|product_photos_qty|max_distance_km|same_state_flag|most_expensive_item_category|seller_state|seller_zip_prefix,,True,208
+a_core_to_a_core_plus_eta,est_days|est_days__missing,,True,2
+a_extended_to_a_extended_plus_eta,est_days|est_days__missing,,True,2

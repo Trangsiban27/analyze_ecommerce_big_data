@@ -1,0 +1,1038 @@
+openapi: 3.1.0
+info:
+  title: Olist customer
+  version: week1
+paths:
+  /health/live:
+    get:
+      tags:
+      - health
+      summary: Live
+      operationId: live_health_live_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /health/ready:
+    get:
+      tags:
+      - health
+      summary: Ready
+      operationId: ready_health_ready_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/auth/login:
+    post:
+      summary: Login
+      operationId: login_api_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /api/auth/register:
+    post:
+      summary: Register
+      operationId: register_api_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/auth/demo:
+    get:
+      summary: Demo Login Availability
+      operationId: demo_login_availability_api_auth_demo_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoLoginAvailability'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      summary: Demo Login
+      operationId: demo_login_api_auth_demo_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionOptions'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Demo unavailable
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /api/auth/logout:
+    post:
+      summary: Logout
+      operationId: logout_api_auth_logout_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /api/auth/me:
+    get:
+      summary: Auth Me
+      operationId: auth_me_api_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /internal/auth/session:
+    get:
+      summary: Internal Session
+      operationId: internal_session_internal_auth_session_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: x-service-token
+        in: header
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: X-Service-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /internal/auth/admin:
+    get:
+      summary: Admin Session
+      operationId: admin_session_internal_auth_admin_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /internal/customers/{customer_id}/addresses/{address_id}:
+    get:
+      summary: Checkout Address
+      operationId: checkout_address_internal_customers__customer_id__addresses__address_id__get
+      parameters:
+      - name: customer_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Customer Id
+      - name: address_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Address Id
+      - name: x-service-token
+        in: header
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: X-Service-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/user/me:
+    get:
+      summary: Profile
+      operationId: profile_api_user_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+    patch:
+      summary: Update Profile
+      operationId: update_profile_api_user_me_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilePatch'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /api/user/me/addresses:
+    get:
+      summary: Addresses
+      operationId: addresses_api_user_me_addresses_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Address'
+                type: array
+                title: Response Addresses Api User Me Addresses Get
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+    post:
+      summary: Create Address
+      operationId: create_address_api_user_me_addresses_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressInput'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /api/user/me/addresses/{ident}:
+    patch:
+      summary: Update Address
+      operationId: update_address_api_user_me_addresses__ident__patch
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: ident
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Ident
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      summary: Delete Address
+      operationId: delete_address_api_user_me_addresses__ident__delete
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: ident
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Ident
+      responses:
+        '204':
+          description: Successful Response
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/customers:
+    get:
+      summary: Customers
+      operationId: customers_api_admin_customers_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 24
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 2048
+          default: ''
+          title: Cursor
+      - name: status
+        in: query
+        required: false
+        schema:
+          enum:
+          - ''
+          - ACTIVE
+          - BLOCKED
+          type: string
+          default: ''
+          title: Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 2147483647
+            minimum: 1
+          - type: 'null'
+          title: Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomersPage'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+components:
+  schemas:
+    Address:
+      properties:
+        label:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Label
+        street:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Street
+        number:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Number
+        city:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: City
+        state:
+          type: string
+          pattern: ^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$
+          title: State
+        zip_code:
+          type: string
+          pattern: ^[0-9]{5}-?[0-9]{3}$
+          title: Zip Code
+        address_id:
+          type: string
+          title: Address Id
+      type: object
+      required:
+      - label
+      - street
+      - number
+      - city
+      - state
+      - zip_code
+      - address_id
+      title: Address
+    AddressInput:
+      properties:
+        label:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Label
+        street:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Street
+        number:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Number
+        city:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: City
+        state:
+          type: string
+          pattern: ^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$
+          title: State
+        zip_code:
+          type: string
+          pattern: ^[0-9]{5}-?[0-9]{3}$
+          title: Zip Code
+      type: object
+      required:
+      - label
+      - street
+      - number
+      - city
+      - state
+      - zip_code
+      title: AddressInput
+    CustomersPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/Profile'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        has_more:
+          type: boolean
+          title: Has More
+        total_matching:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total Matching
+      type: object
+      required:
+      - items
+      - next_cursor
+      - has_more
+      title: CustomersPage
+    DemoLoginAvailability:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+      type: object
+      required:
+      - enabled
+      title: DemoLoginAvailability
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LoginRequest:
+      properties:
+        portal:
+          type: string
+          enum:
+          - shop
+          - admin
+          title: Portal
+          default: shop
+        remember:
+          type: boolean
+          title: Remember
+          default: false
+        email:
+          type: string
+          maxLength: 254
+          minLength: 1
+          title: Email
+        password:
+          type: string
+          format: password
+          title: Password
+          writeOnly: true
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    LoginResponse:
+      properties:
+        user:
+          $ref: '#/components/schemas/SessionUser'
+        portal:
+          type: string
+          enum:
+          - shop
+          - admin
+          title: Portal
+        expires_in:
+          type: integer
+          title: Expires In
+      type: object
+      required:
+      - user
+      - portal
+      - expires_in
+      title: LoginResponse
+    Profile:
+      properties:
+        customer_id:
+          type: string
+          title: Customer Id
+        name:
+          type: string
+          title: Name
+        email:
+          type: string
+          title: Email
+        account_status:
+          type: string
+          enum:
+          - ACTIVE
+          - BLOCKED
+          title: Account Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - customer_id
+      - name
+      - email
+      - account_status
+      - created_at
+      title: Profile
+    ProfilePatch:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Name
+      type: object
+      required:
+      - name
+      title: ProfilePatch
+    Registration:
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          pattern: ^[^\s@]+@[^\s@]+\.[^\s@]+$
+          title: Email
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Name
+        password:
+          type: string
+          maxLength: 256
+          minLength: 12
+          format: password
+          title: Password
+          writeOnly: true
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - name
+      - password
+      title: Registration
+    SessionOptions:
+      properties:
+        portal:
+          type: string
+          enum:
+          - shop
+          - admin
+          title: Portal
+          default: shop
+        remember:
+          type: boolean
+          title: Remember
+          default: false
+      type: object
+      title: SessionOptions
+    SessionResponse:
+      properties:
+        user:
+          $ref: '#/components/schemas/SessionUser'
+        expires_at:
+          type: integer
+          title: Expires At
+        correlation_id:
+          type: string
+          title: Correlation Id
+      type: object
+      required:
+      - user
+      - expires_at
+      - correlation_id
+      title: SessionResponse
+    SessionUser:
+      properties:
+        sub:
+          type: string
+          title: Sub
+        email:
+          type: string
+          title: Email
+        name:
+          type: string
+          title: Name
+        role:
+          type: string
+          enum:
+          - USER
+          - ADMIN
+          title: Role
+        account_status:
+          type: string
+          enum:
+          - ACTIVE
+          - BLOCKED
+          title: Account Status
+      type: object
+      required:
+      - sub
+      - email
+      - name
+      - role
+      - account_status
+      title: SessionUser
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    ErrorEnvelope:
+      type: object
+      required:
+      - error
+      - correlation_id
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - details
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+        correlation_id:
+          type: string
+          format: uuid
+  securitySchemes:
+    APIKeyCookie:
+      type: apiKey
+      in: cookie
+      name: olist_commerce_session
+    HTTPBearer:
+      type: http
+      scheme: bearer

@@ -199,6 +199,7 @@ async def list_orders(
     sort_dir: str = "desc",
     cursor_token: str | None = None,
     max_time_ms: int = 10_000,
+    page_number: int | None = None,
     **filters: Any,
 ) -> dict[str, Any]:
     if sort_by not in SORT_FIELDS:
@@ -206,6 +207,7 @@ async def list_orders(
     direction = DESCENDING if sort_dir == "desc" else ASCENDING
     sort_dir_norm = "desc" if sort_dir == "desc" else "asc"
     clamped_limit = max(1, min(int(limit), 200))
+    offset = ((page_number or 1) - 1) * clamped_limit
 
     coll_name, resolved_source = await resolve_feature_collection(db, source)
     coll = db[coll_name]
@@ -223,11 +225,20 @@ async def list_orders(
     if sort_by != "order_id":
         sort_spec.append(("_id", direction))
 
-    docs = await (
-        coll.find(query, ORDER_LIST_PROJECTION, max_time_ms=max_time_ms)
-        .sort(sort_spec)
-        .limit(clamped_limit + 1)
-    ).to_list(length=clamped_limit + 1)
+    total_is_estimate = not base_filter and page_number is None
+    if total_is_estimate:
+        total_matching = int(await coll.estimated_document_count())
+    else:
+        total_matching = int(await coll.count_documents(base_filter, maxTimeMS=max_time_ms))
+
+    docs = []
+    if page_number is None or offset < total_matching:
+        docs = await (
+            coll.find(query, ORDER_LIST_PROJECTION, max_time_ms=max_time_ms)
+            .sort(sort_spec)
+            .skip(offset)
+            .limit(clamped_limit + 1)
+        ).to_list(length=clamped_limit + 1)
 
     has_more = len(docs) > clamped_limit
     page_docs = docs[:clamped_limit]
@@ -237,13 +248,6 @@ async def list_orders(
         last_doc = page_docs[-1]
         sort_key = "order_id" if sort_by == "order_id" else sort_by
         next_cursor = encode_cursor(last_doc.get(sort_key), str(last_doc["_id"]))
-
-    if not base_filter:
-        total_matching = int(await coll.estimated_document_count())
-        total_is_estimate = True
-    else:
-        total_matching = int(await coll.count_documents(base_filter, maxTimeMS=max_time_ms))
-        total_is_estimate = False
 
     items = []
     for doc in page_docs:

@@ -1,0 +1,71 @@
+{
+  "run_id": "v6-g2-serving-parity-fixture-h60-r1",
+  "status": "MEASURED_TECHNICAL_FIXTURE",
+  "g5_release_gate": "PENDING_EVALUATED_BUNDLE_AND_OTHER_G5_CHECKS",
+  "protocol_sha256": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+  "v6_spec_sha256": "212e71c0764c3fffaf886802f95e745a933d8bf4d1676929ad52e56ba454e630",
+  "g1_development_only": true,
+  "technical_fixture_bundle_sha256": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7",
+  "input_sha256": {
+    "g1_development_run": "22d625c71c83b34cffac6981f3c057dbeced66df83555163d27b941e98f3d0cf",
+    "e1_evaluation_protocol": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+    "e1_retrospective_run": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c",
+    "e1_test_predictions": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8",
+    "e1_test_membership": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "source_manifest_sha256": "47beace15bcb8552b5a6e90ddac0e5d1a122a17eb4a29f95e7d224c1d0a6bb22"
+  },
+  "code_sha256": {
+    "04_ml/run_v6_g2_serving_parity.py": "330794e1e81376d281f66189132e6ce589baf15b8bf207b5924abcbb22350ae0",
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+    "04_ml/v6_exposure.py": "ef47a7890ae2fd172a2926797afd32091438532a83a86af8faa11cd813dee7de",
+    "api/app/ml/commerce_risk.py": "0a6bcc29c9d093e7aec716ddfb9ef8b5a3b1b772a31843026720599424369919",
+    "api/app/ml/explainers.py": "01bff1e64e14dc6ce5a31872263e5114226e63f981422c68916a98943739f898",
+    "api/app/ml/predictor.py": "c53b3b2f3e254001454a3c23cbd619f32b73207dab25398be0afc8a3cf4670cf",
+    "api/app/routers/commerce_risk.py": "4e9b676ab78c9281cca5be530f948ba2460b4c3b9998b05fd9a3192fb9fb6b1a",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+    "features/calibration.py": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+    "services/order/risk.py": "dcc8e8ff1bb2ff7d8e4c8d8642f851c9cdf9dd4d86d57f611245edfcb7a5cf5a"
+  },
+  "parity_summary_sha256": "048ab35c43886b57203fb09a34524074fa1f55d0bcda6e2678cf93aea46fecc9",
+  "report_sha256": "c103a47c8f479e8ef56941761a02adfc6c46896f0a11cc6f76a17c6ffa24bc79",
+  "parity_scores_sha256": "68bc008c98a1f622f842de1d1b23c70ceed27f01616abcbb301a87f8a8bc1b84",
+  "exposure_status": "partially_exposed",
+  "core_source_audit": {
+    "development_orders": 13558,
+    "development_item_rows": 15605,
+    "development_payment_rows": 14076,
+    "distinct_development_orders_with_items": 13558,
+    "distinct_development_orders_with_payments": 13558,
+    "development_orders_without_items": 0,
+    "development_orders_without_payments": 0,
+    "development_orders_without_customer_match": 0,
+    "development_item_rows_without_product_match": 0,
+    "development_item_rows_without_seller_match": 0,
+    "source_item_rows_without_order": 0,
+    "source_payment_rows_without_order": 0,
+    "development_source_totals_minor": {
+      "total_price_minor": 192597383,
+      "total_freight_minor": 32593843,
+      "payment_total_minor": 225208682
+    },
+    "development_joined_totals_minor": {
+      "total_price_minor": 192597383,
+      "total_freight_minor": 32593843,
+      "payment_total_minor": 225208682
+    },
+    "feature_missing_counts": {
+      "purchase_month": 0,
+      "purchase_weekday": 0,
+      "customer_state": 0,
+      "customer_zip_prefix": 0,
+      "item_count": 0,
+      "seller_count": 0,
+      "total_price": 0,
+      "total_freight": 0,
+      "est_days": 0
+    },
+    "orders_with_complete_draft_core": 13558
+  },
+  "score_tolerance": 1e-09,
+  "research_only": true
+}

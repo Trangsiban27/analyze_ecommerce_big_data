@@ -1,11 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { COMMERCE } from './api/commerce'
 import { AppShell } from './components/AppShell'
+import { RequireAdmin } from './components/RoleGuards'
+import { AuthProvider } from './context/AuthContext'
 import { AnalyticsRoadmapPage } from './pages/AnalyticsRoadmapPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { CommerceCustomersPage, CommerceOrderPage, CommerceOrdersPage, CommerceProductsPage, CommerceRiskPage } from './pages/CommerceAdminPages'
+import { LoginPage } from './pages/LoginPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { QualityPage } from './pages/QualityPage'
+import { ShopPortalPage } from './pages/ShopPortalPage'
 import { SparkHistoryPage } from './pages/SparkHistoryPage'
 import { SparkSqlPage } from './pages/SparkSqlPage'
 
@@ -18,25 +24,46 @@ const queryClient = new QueryClient({
   },
 })
 
+function AdminRoutes() {
+  return (
+    <RequireAdmin>
+      <AppShell>
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/admin" element={<Navigate to="/" replace />} />
+          {COMMERCE && <Route path="/catalog" element={<CommerceProductsPage />} />}
+          {COMMERCE && <Route path="/customers" element={<CommerceCustomersPage />} />}
+          {COMMERCE && <Route path="/commerce-orders" element={<CommerceOrdersPage />} />}
+          {COMMERCE && <Route path="/commerce-orders/:orderId" element={<CommerceOrderPage />} />}
+          {COMMERCE && <Route path="/commerce-risk" element={<CommerceRiskPage />} />}
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/:orderId" element={<OrderDetailPage />} />
+          <Route path="/spark-sql" element={<SparkSqlPage />} />
+          <Route path="/spark-ui" element={<SparkHistoryPage />} />
+          <Route path="/spark-ui/:appId" element={<SparkHistoryPage />} />
+          <Route path="/quality" element={<QualityPage />} />
+          <Route path="/analytics" element={<Navigate to="/analytics/ml-r" replace />} />
+          <Route path="/analytics/:section" element={<AnalyticsRoadmapPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AppShell>
+    </RequireAdmin>
+  )
+}
+
 export default function App() {
+  const onCanonicalLogin = COMMERCE && window.location.pathname === '/login'
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AppShell>
+      <AuthProvider>
+        <BrowserRouter basename={COMMERCE && !onCanonicalLogin ? '/admin' : undefined}>
           <Routes>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/orders" element={<OrdersPage />} />
-            <Route path="/orders/:orderId" element={<OrderDetailPage />} />
-            <Route path="/spark-sql" element={<SparkSqlPage />} />
-            <Route path="/spark-ui" element={<SparkHistoryPage />} />
-            <Route path="/spark-ui/:appId" element={<SparkHistoryPage />} />
-            <Route path="/quality" element={<QualityPage />} />
-            <Route path="/analytics" element={<Navigate to="/analytics/ml-r" replace />} />
-            <Route path="/analytics/:section" element={<AnalyticsRoadmapPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="/login" element={<LoginPage />} />
+            {!COMMERCE && <Route path="/shop/*" element={<ShopPortalPage />} />}
+            <Route path="/*" element={<AdminRoutes />} />
           </Routes>
-        </AppShell>
-      </BrowserRouter>
+        </BrowserRouter>
+      </AuthProvider>
     </QueryClientProvider>
   )
 }

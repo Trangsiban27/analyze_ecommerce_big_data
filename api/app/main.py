@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+import secrets
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
@@ -14,6 +16,8 @@ from app.db import DatabaseManager
 from app.ml.predictor import load_serving_bundle
 from app.routers import (
     analytics,
+    auth,
+    commerce_risk,
     geo,
     orders,
     quality,
@@ -64,8 +68,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
+        expose_headers=["X-Correlation-Id"],
     )
 
+    @app.middleware("http")
+    async def attach_correlation_id(request: Request, call_next):
+        cid = (request.headers.get("X-Correlation-Id") or "").strip() or f"req-{secrets.token_hex(4)}"
+        request.state.correlation_id = cid
+        response = await call_next(request)
+        response.headers.setdefault("X-Correlation-Id", cid)
+        return response
+
+    app.include_router(auth.router)
+    app.include_router(commerce_risk.router)
     app.include_router(system.router)
     app.include_router(stats.router)
     app.include_router(orders.router)

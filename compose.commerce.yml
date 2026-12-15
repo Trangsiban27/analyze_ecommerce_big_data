@@ -1,0 +1,242 @@
+name: olist-commerce
+
+x-service: &service
+  environment: &auth-settings
+    COMMERCE_AUTH_INTERNAL_URL: http://customer:8000
+    COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
+    APP_VERSION: ${APP_VERSION:-week1}
+  depends_on:
+    mongo-init:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health/ready', timeout=4)"]
+    interval: 5s
+    timeout: 5s
+    retries: 16
+
+services:
+  mongo:
+    image: mongo:7.0
+    entrypoint: ["bash", "/bootstrap/mongo-start.sh"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: commerce_root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Run scripts/configure_commerce.py}
+    volumes:
+      - mongo-data:/data/db
+      - mongo-key:/data/commerce-key
+      - ./infra/commerce:/bootstrap:ro
+
+  mongo-init:
+    image: mongo:7.0
+    depends_on:
+      mongo:
+        condition: service_started
+    entrypoint: ["bash", "/bootstrap/mongo-init.sh"]
+    environment:
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?}
+      CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?}
+    volumes:
+      - ./infra/commerce:/bootstrap:ro
+
+  redis-catalog:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lfu", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-lock:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "32mb", "--maxmemory-policy", "noeviction", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+
+  kafka-init:
+    image: apache/kafka:4.1.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        for topic in commerce.orders.v1 commerce.payments.v1 commerce.catalog.v1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --partitions 3 --replication-factor 1 --topic "$$topic"
+        done
+
+  catalog:
+    <<: *service
+    image: olist-commerce-catalog:${APP_VERSION:-week1}
+    build:
+      context: .
+      dockerfile: services/catalog/Dockerfile
+    environment:
+      <<: *auth-settings
+      MONGO_URI: mongodb://catalog_service:${CATALOG_DB_PASSWORD:?}@mongo:27017/commerce_catalog?replicaSet=commerce
+      REDIS_URL: redis://redis-catalog:6379/0
+      CURSOR_SECRET: ${CURSOR_SECRET:?}
+
+  customer:
+    <<: *service
+    image: olist-commerce-customer:${APP_VERSION:-week1}
+    build:
+      context: .
+      dockerfile: services/customer/Dockerfile
+    environment:
+      <<: *auth-settings
+      MONGO_URI: mongodb://customer_service:${CUSTOMER_DB_PASSWORD:?}@mongo:27017/commerce_customers?replicaSet=commerce
+      CURSOR_SECRET: ${CURSOR_SECRET:?}
+      COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
+      COMMERCE_DEMO_QUICK_LOGIN: ${COMMERCE_DEMO_QUICK_LOGIN:-false}
+      COMMERCE_USER_PASSWORD: ${COMMERCE_USER_PASSWORD:?}
+      COMMERCE_ADMIN_PASSWORD: ${COMMERCE_ADMIN_PASSWORD:?}
+      COMMERCE_DEMO_USER_ID: ${COMMERCE_DEMO_USER_ID:?}
+
+  order:
+    <<: *service
+    image: olist-commerce-order:${APP_VERSION:-week1}
+    build:
+      context: .
+      dockerfile: services/order/Dockerfile
+    environment:
+      <<: *auth-settings
+      MONGO_URI: mongodb://order_service:${ORDER_DB_PASSWORD:?}@mongo:27017/commerce_orders?replicaSet=commerce
+      COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
+      COMMERCE_CUSTOMER_INTERNAL_URL: http://customer:8000
+      COMMERCE_CATALOG_INTERNAL_URL: http://catalog:8000
+      COMMERCE_PAYMENT_INTERNAL_URL: http://payment:8000
+      COMMERCE_RISK_INTERNAL_URL: http://analytics-api:8000
+      COMMERCE_RISK_SIMULATED_INPUT: ${COMMERCE_RISK_SIMULATED_INPUT:-false}
+      CURSOR_SECRET: ${CURSOR_SECRET:?}
+      REDIS_LOCK_URL: redis://redis-lock:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+  payment:
+    <<: *service
+    image: olist-commerce-payment:${APP_VERSION:-week1}
+    build:
+      context: .
+      dockerfile: services/payment/Dockerfile
+    environment:
+      <<: *auth-settings
+      MONGO_URI: mongodb://payment_service:${PAYMENT_DB_PASSWORD:?}@mongo:27017/commerce_payments?replicaSet=commerce
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+  seed:
+    profiles: [tools]
+    image: olist-commerce-catalog:${APP_VERSION:-week1}
+    pull_policy: never
+    command: ["python", "seed.py"]
+    environment:
+      MONGO_URI: mongodb://catalog_service:${CATALOG_DB_PASSWORD:?}@mongo:27017/commerce_catalog?replicaSet=commerce
+      REDIS_URL: redis://redis-catalog:6379/0
+    volumes:
+      - ./dataset:/dataset:ro
+    depends_on:
+      catalog:
+        condition: service_healthy
+
+  catalog-mapreduce:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: infra/commerce/catalog-mapreduce.Dockerfile
+    environment:
+      MONGO_URI: mongodb://catalog_service:${CATALOG_DB_PASSWORD:?}@mongo:27017/commerce_catalog?replicaSet=commerce
+    depends_on:
+      catalog:
+        condition: service_healthy
+
+  analytics-api:
+    image: olist-commerce-analytics-api:${APP_VERSION:-week1}
+    build: ./api
+    environment:
+      MONGO_URI: ${ANALYTICS_MONGO_URI:-mongodb://analytics_service:${ANALYTICS_DB_PASSWORD}@mongo:27017/olist?replicaSet=commerce}
+      MONGO_DATABASE: olist
+      CACHE_MODE: memory
+      PROFILE_REPORT_PATH: /app/profile_report.csv
+      MODELS_DIR: /app/04_ml/models
+      COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?}
+      COMMERCE_RISK_BUNDLE_DIR: ${COMMERCE_RISK_BUNDLE_DIR:-}
+      COMMERCE_RISK_BUNDLE_SHA256: ${COMMERCE_RISK_BUNDLE_SHA256:-}
+      ML_OUTPUT_DIR: /app/04_ml/output
+      R_TABLES_DIR: /app/03_r_analysis/tables
+      SPARK_EVENTLOG_DIR: /app/spark-events
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./profile_report.csv:/app/profile_report.csv:ro
+      - ./features:/app/features:ro
+      - ./04_ml:/app/04_ml:ro
+      - ./artifacts/v6/research/g2-serving-parity-fixture-v1/technical_fixture_bundle:/app/technical_fixture_bundle:ro
+      - ./03_r_analysis:/app/03_r_analysis:ro
+      - ./spark-events:/app/spark-events:ro
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+
+  web:
+    image: olist-commerce-admin:${APP_VERSION:-week1}
+    build:
+      context: .
+      dockerfile: infra/commerce/admin.Dockerfile
+
+  web-user:
+    image: olist-commerce-storefront:${APP_VERSION:-week1}
+    build:
+      context: .
+      dockerfile: web-user/Dockerfile
+
+  gateway:
+    image: olist-commerce-gateway:${APP_VERSION:-week1}
+    build:
+      context: .
+      dockerfile: infra/commerce/gateway.Dockerfile
+    ports:
+      - "127.0.0.1:${COMMERCE_PORT:-8088}:80"
+    depends_on:
+      - catalog
+      - customer
+      - order
+      - analytics-api
+      - web
+      - web-user
+
+volumes:
+  mongo-data:
+  mongo-key:
+  kafka-data:

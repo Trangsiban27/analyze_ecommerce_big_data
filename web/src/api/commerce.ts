@@ -1,0 +1,232 @@
+import { ApiRequestError, buildQueryString } from './client'
+import type { AuthUser, PortalTarget } from '../types/api'
+
+export const COMMERCE = import.meta.env.VITE_COMMERCE === 'true'
+
+export interface Listing {
+  sku: string
+  product_id: string
+  seller_id: string
+  seller_state: string
+  category_id: string
+  category_name: string
+  name: string
+  price_minor: number
+  available: number
+}
+
+export interface Category {
+  category_id: string
+  name: string
+}
+
+export interface Product {
+  product_id: string
+  name: string
+  category_name: string
+  offers: Listing[]
+}
+
+export interface Page<T> {
+  items: T[]
+  next_cursor: string | null
+  has_more: boolean
+  total_matching: number | null
+}
+
+export interface CommerceRisk {
+  order_id: string
+  source_system: 'commerce_demo'
+  status: 'PENDING' | 'NOT_APPLICABLE' | 'EXPERIMENTAL' | 'UNAVAILABLE'
+  input_kind: 'COMMERCE_DEMO' | 'SIMULATED_INPUT'
+  as_of: string | null
+  assessed_at: string | null
+  next_retry_at: string | null
+  feature_version: string | null
+  reason_code: string | null
+  model_id: string | null
+  bundle_hash: string | null
+  data_version: string | null
+  evidence: 'EVALUATED_V6' | 'TECHNICAL_FIXTURE' | null
+  raw_score: number | null
+  raw_margin: number | null
+  calibrated_score: number | null
+  threshold: number | null
+  shap_space: 'log_odds' | null
+  shap_base_value: number | null
+  shap_contributions: Array<{
+    feature: string
+    label: string
+    display_value: unknown
+    shap_value: number
+    abs_shap: number
+    direction: 'increase_risk' | 'decrease_risk'
+  }> | null
+}
+
+interface PriceFacet {
+  price_band: string
+  min_price_minor: number
+  max_price_minor: number | null
+  count: number
+}
+
+interface CatalogPage extends Page<Listing> {
+  price_facets: PriceFacet[]
+}
+
+export interface Profile {
+  customer_id: string
+  name: string
+  email: string
+  account_status: 'ACTIVE' | 'BLOCKED'
+  created_at: string
+}
+
+export interface AddressInput {
+  label: string
+  street: string
+  number: string
+  city: string
+  state: string
+  zip_code: string
+}
+
+export interface Address extends AddressInput {
+  address_id: string
+}
+
+export interface CartLine {
+  sku: string
+  qty: number
+  name: string | null
+  price_minor: number | null
+  available: number
+}
+
+interface OrderLine {
+  sku: string
+  product_id: string
+  seller_id: string
+  name: string
+  qty: number
+  price_minor: number
+}
+
+type PaymentMethod = 'SANDBOX_SUCCESS' | 'SANDBOX_FAILURE'
+export type OrderState = 'PENDING_RESERVATION' | 'PENDING_PAYMENT' | 'CONFIRMED' | 'PAYMENT_FAILED'
+  | 'SHIPPED' | 'DELIVERED' | 'CANCELLATION_PENDING' | 'CANCELLED'
+
+export interface CheckoutQuote {
+  quote_id: string
+  items: OrderLine[]
+  address: Address
+  items_total_minor: number
+  shipping_minor: number
+  total_minor: number
+  estimated_delivery_at: string
+  expires_at: string
+}
+
+export interface CommerceOrder {
+  order_id: string
+  customer_id: string
+  status: OrderState
+  payment_status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED'
+  total_minor: number
+  currency: 'BRL'
+  created_at: string
+  items: OrderLine[]
+}
+
+export interface CommerceOrderDetail extends CommerceOrder {
+  address: Address
+  items_total_minor: number
+  shipping_minor: number
+  estimated_delivery_at: string
+  placed_at: string | null
+  delivered_at: string | null
+  payment_id: string | null
+  failure_reason: string | null
+  history: { status: OrderState; at: string }[]
+  review: { review_id: string; score: number; comment: string; review_answer_ts: string } | null
+}
+
+export async function commerceFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers)
+  headers.set('Accept', 'application/json')
+  headers.set('X-Correlation-Id', globalThis.crypto.randomUUID())
+  if (init?.body) headers.set('Content-Type', 'application/json')
+  const response = await fetch(`/api${path}`, { ...init, headers, credentials: 'same-origin' })
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new ApiRequestError(response.status, body?.error?.code ?? 'REQUEST_FAILED',
+      body?.error?.message ?? 'Dịch vụ đang gián đoạn. Vui lòng thử lại.',
+      body?.correlation_id ?? response.headers.get('X-Correlation-Id'))
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+export function commerceLoginUrl(portal: PortalTarget, redirect?: string, error?: string) {
+  return '/login' + buildQueryString({ portal, redirect, error })
+}
+
+export async function logoutCommerce() {
+  await commerceFetch<{ ok: boolean }>('/auth/logout', { method: 'POST' })
+}
+
+export const commerceApi = {
+  demoAvailability: () => commerceFetch<{ enabled: boolean }>('/auth/demo'),
+  demoLogin: (portal: PortalTarget, remember: boolean) =>
+    commerceFetch<{ user: AuthUser; portal: PortalTarget; expires_in: number }>('/auth/demo', {
+      method: 'POST', body: JSON.stringify({ portal, remember }),
+    }),
+  login: (credentials: { email: string; password: string; portal: PortalTarget; remember: boolean }) =>
+    commerceFetch<{ user: AuthUser; portal: PortalTarget; expires_in: number }>('/auth/login', {
+      method: 'POST', body: JSON.stringify(credentials),
+    }),
+  register: (details: { email: string; name: string; password: string }) =>
+    commerceFetch<Profile>('/auth/register', { method: 'POST', body: JSON.stringify(details) }),
+  session: () => commerceFetch<{ user: AuthUser; expires_at: number }>('/auth/me'),
+  list: (filters: Record<string, unknown>) => commerceFetch<CatalogPage>('/user/catalog/products' + buildQueryString(filters)),
+  categories: () => commerceFetch<Category[]>('/user/catalog/categories'),
+  detail: (id: string) => commerceFetch<Product>('/user/catalog/products/' + encodeURIComponent(id)),
+  adminProducts: (page: number, limit: number) =>
+    commerceFetch<Page<Listing>>('/admin/products' + buildQueryString({ page, limit })),
+  customers: (page: number, limit: number, status = '') =>
+    commerceFetch<Page<Profile>>('/admin/customers' + buildQueryString({ page, limit, status })),
+  profile: () => commerceFetch<Profile>('/user/me'),
+  updateProfile: (name: string) => commerceFetch<Profile>('/user/me', { method: 'PATCH', body: JSON.stringify({ name }) }),
+  addresses: () => commerceFetch<Address[]>('/user/me/addresses'),
+  saveAddress: (address: AddressInput, id?: string) => commerceFetch<Address>(
+    '/user/me/addresses' + (id ? '/' + encodeURIComponent(id) : ''),
+    { method: id ? 'PATCH' : 'POST', body: JSON.stringify(address) },
+  ),
+  deleteAddress: (id: string) => commerceFetch<void>('/user/me/addresses/' + encodeURIComponent(id), { method: 'DELETE' }),
+  cart: () => commerceFetch<{ items: CartLine[]; currency: 'BRL' }>('/user/cart'),
+  saveCartItem: (sku: string, qty: number) => commerceFetch<{ items: CartLine[] }>('/user/cart/items/' + encodeURIComponent(sku), {
+    method: 'PUT', body: JSON.stringify({ qty }),
+  }),
+  removeCartItem: (sku: string) => commerceFetch<void>('/user/cart/items/' + encodeURIComponent(sku), { method: 'DELETE' }),
+  quote: (address_id: string) => commerceFetch<CheckoutQuote>('/user/checkout/quote', {
+    method: 'POST', body: JSON.stringify({ address_id }),
+  }),
+  placeOrder: (quote_id: string, payment_method: PaymentMethod) => commerceFetch<CommerceOrderDetail>('/user/orders', {
+    method: 'POST', headers: { 'Idempotency-Key': quote_id }, body: JSON.stringify({ quote_id, payment_method }),
+  }),
+  orders: (page: number, limit: number) =>
+    commerceFetch<Page<CommerceOrder>>('/user/orders' + buildQueryString({ page, limit })),
+  order: (id: string) => commerceFetch<CommerceOrderDetail>('/user/orders/' + encodeURIComponent(id)),
+  review: (id: string, score: number, comment: string) => commerceFetch<CommerceOrderDetail['review']>(
+    '/user/orders/' + encodeURIComponent(id) + '/reviews', { method: 'POST', body: JSON.stringify({ score, comment }) },
+  ),
+  adminOrders: (page: number, limit: number) =>
+    commerceFetch<Page<CommerceOrder>>('/admin/orders' + buildQueryString({ page, limit })),
+  adminOrder: (id: string) => commerceFetch<CommerceOrderDetail>('/admin/orders/' + encodeURIComponent(id)),
+  adminOrderRisk: (id: string) => commerceFetch<CommerceRisk>('/admin/orders/' + encodeURIComponent(id) + '/risk'),
+  adminRisk: (page: number, limit: number, status: string) =>
+    commerceFetch<{ items: CommerceRisk[]; total_matching: number }>('/admin/risk-assessments' + buildQueryString({ page, limit, status })),
+  fulfillment: (id: string, action: 'ship' | 'deliver' | 'cancel') => commerceFetch<CommerceOrderDetail>(
+    '/admin/orders/' + encodeURIComponent(id) + '/' + action, { method: 'POST' },
+  ),
+}

@@ -9,6 +9,7 @@
         var saved = localStorage.getItem("olist-theme");
         var mode = saved === "dark" ? "dark" : "light";
         document.documentElement.setAttribute("data-theme", mode);
+        document.documentElement.classList.toggle("dark", mode === "dark");
         var meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute("content", mode);
       } catch (e) {

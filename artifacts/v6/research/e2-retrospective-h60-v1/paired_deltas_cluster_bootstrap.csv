@@ -1,0 +1,10 @@
+contrast,metric,difference,ci95_lower,ci95_upper,bootstrap_replicates,clusters,bootstrap_unit
+r1_minus_raw,ap_low,0.0,0.0,0.0,1000,13418,connected customer/review components
+r1_minus_raw,f1_low,0.0,0.0,0.0,1000,13418,connected customer/review components
+r1_minus_raw,brier,0.0,0.0,0.0,1000,13418,connected customer/review components
+r1_r2_minus_r1,ap_low,-0.0013496670546263856,-0.004764840040163408,0.0021325599179235983,1000,13418,connected customer/review components
+r1_r2_minus_r1,f1_low,-0.011176034421287062,-0.023474461780380745,-0.00020024309758101002,1000,13418,connected customer/review components
+r1_r2_minus_r1,brier,-0.0012472720940693433,-0.0014882197111413618,-0.001013335873798394,1000,13418,connected customer/review components
+r1_r2_minus_raw,ap_low,-0.0013496670546263856,-0.004764840040163408,0.0021325599179235983,1000,13418,connected customer/review components
+r1_r2_minus_raw,f1_low,-0.011176034421287062,-0.023474461780380745,-0.00020024309758101002,1000,13418,connected customer/review components
+r1_r2_minus_raw,brier,-0.0012472720940693433,-0.0014882197111413618,-0.001013335873798394,1000,13418,connected customer/review components

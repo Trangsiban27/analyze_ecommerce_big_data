@@ -1,0 +1,41 @@
+{
+  "run_id": "v6-e17-commerce-risk-fixture-2026-12-14-r1",
+  "status": "PARTIAL_V6",
+  "environment": "olist-v6-demo local sandbox on 127.0.0.1:8090",
+  "orders": 10,
+  "confirmed_orders": 10,
+  "experimental_assessments": 10,
+  "simulated_input": 10,
+  "technical_fixture": 10,
+  "shap_present": 10,
+  "shap_contributions_per_order": [
+    8
+  ],
+  "max_shap_additivity_abs_error": 1.6000906526980607e-06,
+  "scoring_delay_ms_min_median_max": [
+    385.0,
+    433.0,
+    522.0
+  ],
+  "calibrated_score_min_max": [
+    0.08852612311490256,
+    0.2634490899692811
+  ],
+  "thresholds": [
+    0.2998183149688145
+  ],
+  "scores_above_threshold": 0,
+  "model_ids": [
+    "v6_a_core_dev_4a498bda7d57_g2_parity_fixture"
+  ],
+  "bundle_sha256": [
+    "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7"
+  ],
+  "order_placed_to_admin_persistence": "10/10 visible in risk assessment API with event ID and lineage",
+  "limitations": [
+    "Bundle evidence is TECHNICAL_FIXTURE copied from a DEVELOPMENT_ONLY run, not EVALUATED_V6.",
+    "No timeout/fail-open, retry, duplicate-event replay, or out-of-domain worker scenario was exercised in this run.",
+    "The ten orders are homogeneous simulated BRL/SP/ZIP inputs and do not validate predictive quality or a live domain.",
+    "No fulfillment/review path is included; E16/T42 remains NOT_VERIFIED."
+  ]
+}

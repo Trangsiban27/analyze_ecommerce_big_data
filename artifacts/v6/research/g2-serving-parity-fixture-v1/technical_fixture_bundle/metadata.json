@@ -1,0 +1,53 @@
+{
+  "model_id": "v6_a_core_dev_4a498bda7d57_g2_parity_fixture",
+  "model_family": "xgboost",
+  "scenario": "A",
+  "feature_tier": "A_core",
+  "feature_version": "A_CORE_CHECKOUT_V1",
+  "target": "Y_main",
+  "evidence": "TECHNICAL_FIXTURE",
+  "data_version": "v6_g1_development_technical_fixture",
+  "protocol_manifest_sha256": "4a498bda7d57ac5cde4fbae395c04ea2467c997cf2fd66d216c1b655e77adc4c",
+  "time_policy": "preserve_source_calendar_naive",
+  "hyperparameters": {
+    "eta": 0.05,
+    "subsample": 0.85,
+    "colsample_bytree": 0.85,
+    "lambda": 2,
+    "tree_method": "hist",
+    "objective": "binary:logistic",
+    "nthread": 2,
+    "disable_default_eval_metric": true,
+    "seed": 42,
+    "max_depth": 3,
+    "scale_pos_weight": 8.018554062699936,
+    "weight_mode": "negative_to_positive_train",
+    "tree_rounds": 52
+  },
+  "commerce_ranges": {
+    "purchase_month": [
+      1.0,
+      12.0
+    ],
+    "purchase_weekday": [
+      0.0,
+      6.0
+    ],
+    "item_count": [
+      1.0,
+      15.0
+    ],
+    "seller_count": [
+      1.0,
+      3.0
+    ],
+    "total_price": [
+      2.9,
+      6735.0
+    ],
+    "total_freight": [
+      7.78,
+      1002.29
+    ]
+  }
+}

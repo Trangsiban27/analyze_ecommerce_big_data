@@ -1,0 +1,51 @@
+{
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "test_independence_status": "partially_exposed",
+  "formal_protocol_lock_status": "draft",
+  "evaluation_run_id": "v6-e1-retrospective-h60-r1",
+  "evaluation_protocol_sha256": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+  "retrospective_run_sha256": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c",
+  "input_artifact_sha256": {
+    "test_membership.parquet": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "test_predictions.parquet": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8",
+    "cohort_coverage.csv": "c26d0b92bc6314a51f4747581d8c1cc2a87d15e97127bee1519c3c8173c56b39"
+  },
+  "source_sha256": {
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "bootstrap_seed": 42,
+  "H_primary_days": 60,
+  "scenarios": {
+    "primary": "2018-09-02T23:59:59",
+    "cutoff_minus_7_days": "2018-08-26T23:59:59"
+  },
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "XGBoost_bundle_sha256": "a0ea0ec1a7ec7d310c6332679389357efe673d892eb114d984e27ded52b04449",
+  "XGBoost_primary_S_A_score_parity": true,
+  "code_sha256": {
+    "04_ml/run_v6_e8.py": "fa4379e3a738d98a6679427623327dd3b148977276639c2df127c0b5c9c47235",
+    "03_r_analysis/v6_selection_audit.R": "be079a138cb920cd1aeddf1093a58d78c015bafc485b9b3f2ad265a352757426"
+  },
+  "artifact_sha256": {
+    "glm_associations.csv": "95e14a0c5ff783f7bf0fa10fe5316e6f788dcb01009b7cf98655688c2815617d",
+    "selection_cohort.parquet": "ce40feb1e0ace8958cfe97a9818cd51f37956a952612202411282212fe7c0c7b",
+    "selection_distributions.png": "613902d6a1ac6ea50041b23fc2960518ff5be70de7cbaff8a7e2dd1312492cdc",
+    "selection_features.csv": "5a6cdda90de74bb1f8a8dbbfd1ee9a7f8c800a49f99b890322b0e53cf9d8efdd",
+    "selection_groups.csv": "9414bd0f723ce5375352ffeb68382afa828ed1de64c5bccf3eed44eb241375d6",
+    "selection_prevalence.csv": "d944bc16c56ef58e0f99012af57b0609e26b93decabd98bb671e8db9ee6be10d",
+    "selection_profile.csv": "6af9a9c00fa0a01899476a50a2a9cee11670d3e900b6a1295f06967910fe233b",
+    "selection_reviews.csv": "85e4c91e5709b662d73a8c1dc46eee83f443e92c8c1f52d300423a60a910dfa1",
+    "selection_smd.csv": "dfc833325c3400d579b0b646648538ca3290b859e19083538db5c21862711e9d",
+    "sessionInfo.txt": "f196bc333012b3c9e2c98e871636d7c2fe2d7cc6067502bf648c9bc30da76967",
+    "source_join.json": "d2b1315a162094d0fee6da60da435be7222f9289b59cff175a62e8c2bd023287",
+    "spearman_associations.csv": "c326ce82f7c53aebbadd970dcebeda9931e8898217a53ea525bbf893ef68143c"
+  }
+}

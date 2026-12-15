@@ -198,16 +198,19 @@ async def list_sellers(
     cursor_token: str | None = None,
     limit: int = 30,
     max_time_ms: int = 10_000,
+    page_number: int | None = None,
 ) -> dict[str, Any]:
     if sort_by not in SELLER_SORT_FIELDS:
         sort_by = "order_count"
     clamped_limit = max(1, min(int(limit), 200))
+    offset = ((page_number or 1) - 1) * clamped_limit
     names = set(await db.list_collection_names())
 
     if "agg_sellers" in names and await db["agg_sellers"].estimated_document_count() > 0:
-        query: dict[str, Any] = {"order_count": {"$gte": min_orders}}
+        base_filter: dict[str, Any] = {"order_count": {"$gte": min_orders}}
         if state:
-            query["seller_state"] = state.strip().upper()
+            base_filter["seller_state"] = state.strip().upper()
+        query = base_filter.copy()
         direction = DESCENDING if sort_dir == "desc" else ASCENDING
         if cursor_token:
             val, last_id = _decode_seller_cursor(cursor_token)
@@ -221,12 +224,16 @@ async def list_sellers(
                     {sort_by: {"$gt": val}},
                     {sort_by: val, "seller_id": {"$gt": last_id}},
                 ]
-        docs = await (
-            db["agg_sellers"]
-            .find(query, {"_id": 0}, max_time_ms=max_time_ms)
-            .sort([(sort_by, direction), ("seller_id", direction)])
-            .limit(clamped_limit + 1)
-        ).to_list(length=clamped_limit + 1)
+        total_sellers = int(await db["agg_sellers"].count_documents(base_filter, maxTimeMS=max_time_ms))
+        docs = []
+        if page_number is None or offset < total_sellers:
+            docs = await (
+                db["agg_sellers"]
+                .find(query, {"_id": 0}, max_time_ms=max_time_ms)
+                .sort([(sort_by, direction), ("seller_id", direction)])
+                .skip(offset)
+                .limit(clamped_limit + 1)
+            ).to_list(length=clamped_limit + 1)
         has_more = len(docs) > clamped_limit
         page = [serialize_bson(d) for d in docs[:clamped_limit]]
         next_cursor = (
@@ -234,7 +241,6 @@ async def list_sellers(
             if has_more and page
             else None
         )
-        total_sellers = int(await db["agg_sellers"].count_documents({"order_count": {"$gte": min_orders}}))
         return {
             "source": "agg_sellers",
             "total_sellers": total_sellers,
@@ -270,7 +276,7 @@ async def list_sellers(
         idx = next((i for i, item in enumerate(filtered) if item["seller_id"] == last_id), -1)
         sliced = filtered[idx + 1 :] if idx >= 0 else filtered
     else:
-        sliced = filtered
+        sliced = filtered[offset:]
 
     has_more = len(sliced) > clamped_limit
     page = sliced[:clamped_limit]

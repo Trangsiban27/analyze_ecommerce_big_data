@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+RISK_BUNDLE_DIR = os.getenv("COMMERCE_RISK_BUNDLE_DIR")
 
 
 class Settings(BaseModel):
@@ -28,6 +29,9 @@ class Settings(BaseModel):
     models_dir: Path = Path(
         os.getenv("MODELS_DIR", str(PROJECT_ROOT / "04_ml" / "models"))
     )
+    commerce_risk_bundle_dir: Path | None = Path(RISK_BUNDLE_DIR) if RISK_BUNDLE_DIR else None
+    commerce_risk_bundle_sha256: str | None = os.getenv("COMMERCE_RISK_BUNDLE_SHA256") or None
+    commerce_service_token: str = os.getenv("COMMERCE_AUTH_INTERNAL_KEY", "")
     ml_output_dir: Path = Path(
         os.getenv("ML_OUTPUT_DIR", str(PROJECT_ROOT / "04_ml" / "output"))
     )
@@ -43,6 +47,10 @@ class Settings(BaseModel):
     spark_history_public_url: str = os.getenv(
         "SPARK_HISTORY_PUBLIC_URL", "http://127.0.0.1:18080"
     ).rstrip("/")
+    auth_token_secret: str = os.getenv(
+        "AUTH_TOKEN_SECRET", "olist-dev-signing-secret-change-in-prod"
+    )
+    auth_demo_password: str = os.getenv("AUTH_DEMO_PASSWORD", "OlistDemo#2026")
     cors_origins: list[str] = [
         origin.strip()
         for origin in os.getenv(

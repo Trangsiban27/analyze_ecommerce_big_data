@@ -46,6 +46,10 @@ class FakeCursor:
         self._docs = self._docs[:n]
         return self
 
+    def skip(self, n: int) -> "FakeCursor":
+        self._docs = self._docs[n:]
+        return self
+
     async def to_list(self, length: int | None = None) -> list[dict[str, Any]]:
         if length is None:
             return list(self._docs)
@@ -242,6 +246,11 @@ def test_read_only_routes_and_cursor_pagination(tmp_path: Path) -> None:
             "products": [{"_id": "p1", "category": {"name_en": "bed_bath_table", "name_pt": "cama_mesa_banho"}}],
             "sellers": [{"_id": "s1", "state": "SP", "city": "sao paulo"}],
             "order_features_orders": sample_features,
+            "agg_sellers": [
+                {"seller_id": f"seller_{i}", "seller_state": "SP" if i % 2 == 0 else "RJ",
+                 "order_count": 20, "item_count": 20, "gross_revenue": 1000.0}
+                for i in range(5)
+            ],
         }
     )
 
@@ -279,6 +288,20 @@ def test_read_only_routes_and_cursor_pagination(tmp_path: Path) -> None:
     page2 = client.get(f"/orders?limit=2&sort_by=order_id&sort_dir=asc&cursor={body1['next_cursor']}")
     assert page2.status_code == 200
     assert [row["order_id"] for row in page2.json()["items"]] == ["ord_02", "ord_03"]
+
+    numbered_orders = client.get("/orders?page=2&limit=2&sort_by=order_id&sort_dir=asc")
+    assert numbered_orders.status_code == 200
+    assert [row["order_id"] for row in numbered_orders.json()["items"]] == ["ord_02", "ord_03"]
+    assert numbered_orders.json()["total_matching"] == 5
+    assert numbered_orders.json()["total_is_estimate"] is False
+    assert client.get("/orders?page=4&limit=2").json()["items"] == []
+    assert client.get("/orders?page=1", params={"cursor": body1["next_cursor"]}).status_code == 400
+
+    numbered_sellers = client.get("/sellers?page=2&limit=2&state=SP&sort_dir=asc")
+    assert numbered_sellers.status_code == 200
+    assert [row["seller_id"] for row in numbered_sellers.json()["items"]] == ["seller_4"]
+    assert numbered_sellers.json()["total_sellers"] == 3
+    assert numbered_sellers.json()["has_more"] is False
 
     csv_resp = client.get("/orders/export?sort_by=order_id&sort_dir=asc")
     assert csv_resp.status_code == 200
@@ -919,3 +942,88 @@ def test_spark_history_endpoints_parse_event_logs(tmp_path: Path) -> None:
 
     missing_resp = client.get("/spark/history/does-not-exist")
     assert missing_resp.status_code == 404
+
+
+def test_dual_role_auth_endpoints_and_error_envelopes(tmp_path: Path) -> None:
+    app = create_app(
+        Settings(
+            models_dir=tmp_path / "m",
+            redis_url="",
+            cache_mode="memory",
+            auth_token_secret="unit-test-secret",
+            auth_demo_password="OlistDemo#2026",
+        )
+    )
+    client = TestClient(app)
+
+    # 1. Invalid password -> 401 UNAUTHORIZED with correlation_id
+    bad_pw = client.post(
+        "/auth/login",
+        json={"email": "ana.paula@olist.demo", "password": "WrongPassword1", "portal": "shop"},
+        headers={"X-Correlation-Id": "req-unit-401"},
+    )
+    assert bad_pw.status_code == 401
+    assert bad_pw.headers["X-Correlation-Id"] == "req-unit-401"
+    assert bad_pw.json()["error"]["code"] == "UNAUTHORIZED"
+    assert bad_pw.json()["correlation_id"] == "req-unit-401"
+
+    # 2. USER role attempting Admin portal -> 403 FORBIDDEN
+    escalate = client.post(
+        "/auth/login",
+        json={"email": "ana.paula@olist.demo", "password": "OlistDemo#2026", "portal": "admin"},
+        headers={"X-Correlation-Id": "req-unit-403"},
+    )
+    assert escalate.status_code == 403
+    assert escalate.json()["error"]["code"] == "FORBIDDEN"
+    assert escalate.json()["correlation_id"] == "req-unit-403"
+
+    # 3. USER role logging into /shop/ -> 200 Bearer token + /shop redirect
+    user_login = client.post(
+        "/auth/login",
+        json={"email": "ana.paula@olist.demo", "password": "OlistDemo#2026", "portal": "shop", "remember": True},
+    )
+    assert user_login.status_code == 200
+    user_data = user_login.json()
+    assert user_data["user"]["role"] == "USER"
+    assert user_data["redirect_to"] == "/shop"
+    assert user_data["expires_in"] == 7 * 24 * 3600
+
+    # Verify /auth/me & /auth/checkout-check pass for ACTIVE user
+    me_user = client.get("/auth/me", headers={"Authorization": f"Bearer {user_data['access_token']}"})
+    assert me_user.status_code == 200
+    assert me_user.json()["user"]["email"] == "ana.paula@olist.demo"
+    chk_ok = client.post("/auth/checkout-check", headers={"Authorization": f"Bearer {user_data['access_token']}"})
+    assert chk_ok.status_code == 200
+    assert chk_ok.json()["allowed"] is True
+
+    # 4. BLOCKED customer logs in cleanly to inspect old orders, checkout blocked with 423 CUSTOMER_BLOCKED
+    blocked_login = client.post(
+        "/auth/oidc",
+        json={"portal": "shop", "hint_email": "carlos.silva@olist.demo"},
+    )
+    assert blocked_login.status_code == 200
+    blocked_tok = blocked_login.json()["access_token"]
+    chk_blocked = client.post(
+        "/auth/checkout-check",
+        headers={"Authorization": f"Bearer {blocked_tok}", "X-Correlation-Id": "req-unit-423"},
+    )
+    assert chk_blocked.status_code == 423
+    assert chk_blocked.json()["error"]["code"] == "CUSTOMER_BLOCKED"
+    assert chk_blocked.json()["correlation_id"] == "req-unit-423"
+
+    # 5. ADMIN OIDC login succeeds & points to Admin console root /
+    admin_oidc = client.post("/auth/oidc", json={"portal": "admin", "remember": False})
+    assert admin_oidc.status_code == 200
+    admin_data = admin_oidc.json()
+    assert admin_data["user"]["role"] == "ADMIN"
+    assert admin_data["redirect_to"] == "/"
+
+    # Tampered token rejected with 401
+    tampered = client.get("/auth/me", headers={"Authorization": f"Bearer {admin_data['access_token']}tampered"})
+    assert tampered.status_code == 401
+    assert tampered.json()["error"]["code"] == "UNAUTHORIZED"
+
+    # Logout endpoint works cleanly
+    logout_resp = client.post("/auth/logout")
+    assert logout_resp.status_code == 200
+    assert logout_resp.json()["ok"] is True

@@ -1,0 +1,27 @@
+{
+  "analysis_scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "formal_protocol_lock_status": "draft",
+  "evaluation_status": "MEASURED_RETROSPECTIVE",
+  "test_independence_status": "partially_exposed",
+  "evaluation_protocol_sha256": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+  "model_ids": {
+    "constant": "v6-e1-retrospective-h60-r1_constant_3f9074699dca",
+    "logistic": "v6-e1-retrospective-h60-r1_logistic_3f9074699dca",
+    "random_forest": "v6-e1-retrospective-h60-r1_random_forest_3f9074699dca",
+    "spark_gbt": "v6-e1-retrospective-h60-r1_spark_gbt_3f9074699dca",
+    "xgboost": "v6_a_core_dev_4a498bda7d57"
+  },
+  "xgb_bundle_sha256": "a0ea0ec1a7ec7d310c6332679389357efe673d892eb114d984e27ded52b04449",
+  "development_scores_reproduced": true,
+  "artifact_sha256": {
+    "cohort_coverage.csv": "c26d0b92bc6314a51f4747581d8c1cc2a87d15e97127bee1519c3c8173c56b39",
+    "model_thresholds.json": "652330ed7bd485729fbddbfd4ef19ff0280cd4436682a7b6c327ff6e62ff8922",
+    "paired_cluster_bootstrap.csv": "02ae0682651d9e23df23aab4be63939b1b7c7e259db598b79f4899857e6785e7",
+    "reliability.csv": "6bafd3053d102aa7759c139316baad00097413b10354f93642136af6a423983c",
+    "test_membership.parquet": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "test_metrics.csv": "1a1eb47494fceaa9cd6d8de8404347f0a29c0824cf4a41ad7674c4979ae43ad2",
+    "test_predictions.parquet": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8",
+    "test_source_join.json": "1bac0b13ce3d227e42eae7523445c301dbd6391df31e7a4a67cdf31701de948d",
+    "top_k.csv": "794a6e337f2002126c985c0ee263b8611d38257ec2d426a80aae0379fadf6fd1"
+  }
+}

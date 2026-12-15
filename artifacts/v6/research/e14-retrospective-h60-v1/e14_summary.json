@@ -1,0 +1,260 @@
+{
+  "run_id": "v6-e14-a-core-vs-extended-h60-r1",
+  "status": "MEASURED_RETROSPECTIVE",
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "H_primary_days": 60,
+  "observation_end": "2018-09-02T23:59:59",
+  "label_policy": "FIRST_VALID_REVIEW_ANSWER",
+  "evaluation_protocol_sha256": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+  "g0_protocol_sha256": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+  "feature_dimensions": {
+    "a_core": 35,
+    "a_core_plus_eta": 37,
+    "a_extended": 243,
+    "a_extended_plus_eta": 245
+  },
+  "variant_test_metrics": {
+    "a_core": {
+      "split": "test",
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "n_negative": 12181,
+      "prevalence": 0.10156365245611447,
+      "ap_raw": 0.18037378535145326,
+      "ap_calibrated": 0.18037378535145326,
+      "roc_auc": 0.5877821615469929,
+      "recall_at_5pct": 0.13580246913580246,
+      "precision_at_5pct": 0.275811209439528,
+      "top_k": 678,
+      "brier_raw": 0.2407085712736021,
+      "brier_calibrated": 0.09335220557492577
+    },
+    "a_core_plus_eta": {
+      "split": "test",
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "n_negative": 12181,
+      "prevalence": 0.10156365245611447,
+      "ap_raw": 0.1811694848203098,
+      "ap_calibrated": 0.1811694848203098,
+      "roc_auc": 0.581373231654689,
+      "recall_at_5pct": 0.14960058097313,
+      "precision_at_5pct": 0.30383480825958703,
+      "top_k": 678,
+      "brier_raw": 0.2431766836412008,
+      "brier_calibrated": 0.09413782663764655
+    },
+    "a_extended": {
+      "split": "test",
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "n_negative": 12181,
+      "prevalence": 0.10156365245611447,
+      "ap_raw": 0.18642214554967929,
+      "ap_calibrated": 0.18642214554967929,
+      "roc_auc": 0.6070508036105374,
+      "recall_at_5pct": 0.14960058097313,
+      "precision_at_5pct": 0.30383480825958703,
+      "top_k": 678,
+      "brier_raw": 0.23959411071308845,
+      "brier_calibrated": 0.09263551288876197
+    },
+    "a_extended_plus_eta": {
+      "split": "test",
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "n_negative": 12181,
+      "prevalence": 0.10156365245611447,
+      "ap_raw": 0.17649704049075282,
+      "ap_calibrated": 0.17649704049075282,
+      "roc_auc": 0.5974720919998925,
+      "recall_at_5pct": 0.13435003631082063,
+      "precision_at_5pct": 0.2728613569321534,
+      "top_k": 678,
+      "brier_raw": 0.0894247560132431,
+      "brier_calibrated": 0.09308627878912125
+    }
+  },
+  "selected_candidates": {
+    "a_core": {
+      "candidate_id": 1,
+      "parameters": {
+        "eta": 0.05,
+        "subsample": 0.85,
+        "colsample_bytree": 0.85,
+        "lambda": 2,
+        "tree_method": "hist",
+        "objective": "binary:logistic",
+        "nthread": 2,
+        "disable_default_eval_metric": true,
+        "seed": 42,
+        "max_depth": 3,
+        "scale_pos_weight": 8.018554062699936,
+        "tree_rounds": 52,
+        "weight_mode": "negative_to_positive_train"
+      },
+      "val_tune_ap": 0.18438175011497498
+    },
+    "a_core_plus_eta": {
+      "candidate_id": 1,
+      "parameters": {
+        "eta": 0.05,
+        "subsample": 0.85,
+        "colsample_bytree": 0.85,
+        "lambda": 2,
+        "tree_method": "hist",
+        "objective": "binary:logistic",
+        "nthread": 2,
+        "disable_default_eval_metric": true,
+        "seed": 42,
+        "max_depth": 3,
+        "scale_pos_weight": 8.018554062699936,
+        "tree_rounds": 52,
+        "weight_mode": "negative_to_positive_train"
+      },
+      "val_tune_ap": 0.18052810236374334
+    },
+    "a_extended": {
+      "candidate_id": 1,
+      "parameters": {
+        "eta": 0.05,
+        "subsample": 0.85,
+        "colsample_bytree": 0.85,
+        "lambda": 2,
+        "tree_method": "hist",
+        "objective": "binary:logistic",
+        "nthread": 2,
+        "disable_default_eval_metric": true,
+        "seed": 42,
+        "max_depth": 3,
+        "scale_pos_weight": 8.018554062699936,
+        "tree_rounds": 52,
+        "weight_mode": "negative_to_positive_train"
+      },
+      "val_tune_ap": 0.19184049288712027
+    },
+    "a_extended_plus_eta": {
+      "candidate_id": 2,
+      "parameters": {
+        "eta": 0.05,
+        "subsample": 0.85,
+        "colsample_bytree": 0.85,
+        "lambda": 2,
+        "tree_method": "hist",
+        "objective": "binary:logistic",
+        "nthread": 2,
+        "disable_default_eval_metric": true,
+        "seed": 42,
+        "max_depth": 5,
+        "scale_pos_weight": 1.0,
+        "tree_rounds": 25,
+        "weight_mode": "unit"
+      },
+      "val_tune_ap": 0.19527152201649592
+    }
+  },
+  "tuning_budget": {
+    "candidate_count_per_variant": 4,
+    "candidate_source": "G1 XGBoost temporal development candidates",
+    "selection_metric": "AP on val_tune",
+    "calibration": "Platt fit on val_calibrate",
+    "test_used_for_selection": false
+  },
+  "eta_policy": {
+    "included_in_main_A_core": false,
+    "sensitivity_variants": [
+      "a_core_plus_eta",
+      "a_extended_plus_eta"
+    ],
+    "train_median_days": 25.11064236111111,
+    "missing_flag_included": true,
+    "official_dictionary_reference": "https://github.com/aduverger/olist/blob/master/data/README.md"
+  },
+  "extended_policy": "Static catalog/location snapshot assumption; no event-time history.",
+  "geolocation": {
+    "source_rows": 1000163,
+    "rows_with_missing_or_invalid_zip_or_coordinates": 31,
+    "valid_in_bounds_rows": 1000132,
+    "exact_duplicate_rows_removed_for_sensitivity": 261827,
+    "raw_median_zip_count": 19011,
+    "dedup_median_zip_count": 19011,
+    "zip_count_with_both_estimators": 19011,
+    "zip_count_with_shift_over_0_1km": 4239,
+    "median_centroid_shift_km": 0.033115557343390625,
+    "p95_centroid_shift_km": 0.34693156473679443,
+    "primary_feature_estimator": "coordinate-wise median of all in-bounds raw ZIP rows; repeated source rows retained"
+  },
+  "feature_audit": {
+    "n_orders": 49892,
+    "n_item_rows": 57016,
+    "n_items_without_product_match": 0,
+    "n_items_without_seller_match": 0,
+    "n_orders_without_items": 0,
+    "feature_missing_counts": {
+      "est_days": 0,
+      "product_weight_g": 13,
+      "product_volume_cm3": 13,
+      "product_photos_qty": 747,
+      "max_distance_km": 247,
+      "same_state_flag": 0,
+      "most_expensive_item_category": 747,
+      "seller_state": 0,
+      "seller_zip_prefix": 0
+    },
+    "catalog_location_policy": "static_snapshot_assumption; no catalog/seller/geolocation event-time history",
+    "geo_aggregation": {
+      "source_rows": 1000163,
+      "rows_with_missing_or_invalid_zip_or_coordinates": 31,
+      "valid_in_bounds_rows": 1000132,
+      "exact_duplicate_rows_removed_for_sensitivity": 261827,
+      "raw_median_zip_count": 19011,
+      "dedup_median_zip_count": 19011,
+      "zip_count_with_both_estimators": 19011,
+      "zip_count_with_shift_over_0_1km": 4239,
+      "median_centroid_shift_km": 0.033115557343390625,
+      "p95_centroid_shift_km": 0.34693156473679443,
+      "primary_feature_estimator": "coordinate-wise median of all in-bounds raw ZIP rows; repeated source rows retained"
+    }
+  },
+  "test_labels_join_audit": {
+    "orders_in_source": 99441,
+    "orders_unparseable_purchase": 0,
+    "development_orders": 25844,
+    "development_invalid_delivery_order": 0,
+    "development_review_rows_without_parseable_answer": 0,
+    "observed_review_rows_without_parseable_invite": 0,
+    "observed_review_rows_with_invalid_sequence": 38,
+    "observed_review_rows_with_invalid_score": 0,
+    "development_observed_valid_reviews": 25364,
+    "development_order_multiple_observed_reviews": 39,
+    "observed_review_ids_shared_by_orders": 61,
+    "development_orders_with_valid_response": 25325,
+    "development_first_vs_last_label_changes": 3
+  },
+  "bootstrap": {
+    "replicates": 1000,
+    "seed": 42,
+    "cluster_key": "connected customer_unique_id or review_id_selected components"
+  },
+  "integrity_checks": {
+    "same_unique_test_order_ids_across_variants": true,
+    "same_test_labels_as_e1_across_variants": true,
+    "a_core_raw_scores_match_e1_xgboost": true,
+    "a_core_calibrated_scores_match_e1_xgboost": true,
+    "only_registered_features_in_model_vectors": true,
+    "core_rebuilt_features_match_g0": true,
+    "one_feature_row_per_selected_order": true,
+    "joined_money_totals_conserved": true
+  },
+  "input_hashes": {
+    "e1_protocol": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+    "e1_run": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c",
+    "e1_predictions": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8",
+    "e1_membership": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "g0_protocol": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "g1_run": "22d625c71c83b34cffac6981f3c057dbeced66df83555163d27b941e98f3d0cf",
+    "g1_trials": "3c1c7bc6dd4f35aa1310c047855e940bec015b79f02251a1473e08307b531c5b"
+  }
+}

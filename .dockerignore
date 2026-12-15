@@ -1,0 +1,13 @@
+.git
+.venv
+.env*
+.commerce
+**/__pycache__
+**/node_modules
+**/dist
+dataset
+mongo_data
+spark-events
+02_spark/output
+04_ml/models
+04_ml/output

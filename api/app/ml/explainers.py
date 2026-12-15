@@ -17,6 +17,7 @@ FEATURE_LABELS_VI: dict[str, str] = {
     "same_state_flag": "Giao cùng bang",
     "max_installments": "Số kỳ trả góp tối đa",
     "customer_state": "Bang người mua",
+    "customer_zip_prefix": "Mã bưu chính người mua (đã gom nhóm)",
     "most_expensive_item_category": "Danh mục sản phẩm chính",
     "main_payment_method": "Phương thức thanh toán chính",
     "delivery_days": "Số ngày giao thực tế",

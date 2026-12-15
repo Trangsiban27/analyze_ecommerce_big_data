@@ -1,0 +1,192 @@
+[
+  {
+    "event_id": "7bc0e965-572a-428e-b1e1-b544b5d501c0",
+    "order_id": "65425e2d-4c4b-4957-8ee2-ddcac81a7117",
+    "occurred_at": "2026-12-14T09:34:51.927390+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:51.926644+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 690,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:51.841000+00:00"
+    }
+  },
+  {
+    "event_id": "ac4d53a5-093d-4562-9177-74b4bdb81b31",
+    "order_id": "39f4af77-8bfe-4638-a5a7-19dcc46c4e6b",
+    "occurred_at": "2026-12-14T09:34:53.003217+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:53.002325+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 1899,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:52.720000+00:00"
+    }
+  },
+  {
+    "event_id": "db139de6-63a5-4244-b997-e81d6e7be4fd",
+    "order_id": "f9fa8ffb-efc1-42f5-a504-11546832164c",
+    "occurred_at": "2026-12-14T09:34:54.048592+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:54.046747+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 2890,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:53.583000+00:00"
+    }
+  },
+  {
+    "event_id": "3a48b915-5949-41f5-83f7-b991333bafbc",
+    "order_id": "a213df29-10d0-46c1-b4c2-a843cc6e1cd0",
+    "occurred_at": "2026-12-14T09:34:55.087929+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:55.086963+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 3899,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:54.726000+00:00"
+    }
+  },
+  {
+    "event_id": "72c0c724-5779-47a8-b295-6408ff7517e0",
+    "order_id": "4865d542-ef23-4f88-b234-991eb276befd",
+    "occurred_at": "2026-12-14T09:34:55.617544+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:55.616608+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 4990,
+      "shipping_minor": 2200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-26T09:34:55.585000+00:00"
+    }
+  },
+  {
+    "event_id": "a44b4bcc-905f-4e18-a185-4289ec689a79",
+    "order_id": "a489cb21-dfb2-4b9a-8a9d-315c60f7bc79",
+    "occurred_at": "2026-12-14T09:34:56.642843+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:56.642112+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 5900,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:56.195000+00:00"
+    }
+  },
+  {
+    "event_id": "c9e0d75b-6540-4afb-b250-e21bf390afbd",
+    "order_id": "22846687-48bb-417b-9b8d-f23edb87b4b5",
+    "occurred_at": "2026-12-14T09:34:57.672285+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:57.671656+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 7900,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:57.294000+00:00"
+    }
+  },
+  {
+    "event_id": "aafa5af3-a63f-4f56-90b4-7a987e1cb70f",
+    "order_id": "9dcfd749-8379-4e9c-9bce-fa332269a8b4",
+    "occurred_at": "2026-12-14T09:34:58.205834+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:58.204903+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 9900,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:58.137000+00:00"
+    }
+  },
+  {
+    "event_id": "148ea7ae-a1eb-46df-951c-8fe305aa163f",
+    "order_id": "875b9c31-e22e-4b5d-938c-64a67e421c68",
+    "occurred_at": "2026-12-14T09:34:59.244074+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:34:59.241982+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 15090,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:58.729000+00:00"
+    }
+  },
+  {
+    "event_id": "a605d0c2-863a-4ad3-8169-c0a306dfb146",
+    "order_id": "39f80941-fab3-4720-8ddb-4819f2722ea8",
+    "occurred_at": "2026-12-14T09:35:00.289448+00:00",
+    "payload": {
+      "snapshot_version": "A_CORE_CHECKOUT_V1",
+      "placed_at": "2026-12-14T09:35:00.287774+00:00",
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "currency": "BRL",
+      "items_total_minor": 60000,
+      "shipping_minor": 1200,
+      "item_count": 1,
+      "seller_count": 1,
+      "customer_state": "SP",
+      "customer_zip_prefix": "01001",
+      "estimated_delivery_at": "2026-12-21T09:34:59.907000+00:00"
+    }
+  }
+]

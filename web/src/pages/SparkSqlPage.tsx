@@ -3,7 +3,9 @@ import type { EChartsOption } from 'echarts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
+import { PageControls } from '../components/CommerceList'
 import { EChartBox } from '../components/EChartBox'
+import { usePagination } from '../hooks/usePagination'
 import { formatBRL, formatNumber, formatPct } from '../lib/format'
 import { formatSourceLabel } from '../lib/labels'
 
@@ -55,7 +57,6 @@ export function SparkSqlPage() {
   const [sellerSort, setSellerSort] = useState('order_count')
   const [gridMetric, setGridMetric] = useState<'low_rating_rate_pct' | 'late_rate_pct' | 'avg_review_score'>('low_rating_rate_pct')
   const [gridState, setGridState] = useState('')
-  const [sellerCursorStack, setSellerCursorStack] = useState<Array<string | null>>([null])
   const [activeSellerId, setActiveSellerId] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDialogElement | null>(null)
 
@@ -84,17 +85,18 @@ export function SparkSqlPage() {
     enabled: activeTab === 'routes',
   })
 
-  const sellerCursor = sellerCursorStack[sellerCursorStack.length - 1] ?? undefined
+  const sellerPagination = usePagination(JSON.stringify([minOrders, sellerState, sellerSort]))
+  const { page, limit } = sellerPagination
   const sellersQuery = useQuery({
-    queryKey: ['sellers', { minOrders, sellerState, sellerSort, sellerCursor }],
+    queryKey: ['sellers', { minOrders, sellerState, sellerSort, page, limit }],
     queryFn: () =>
       apiClient.sellers({
         min_orders: minOrders,
         state: sellerState || undefined,
         sort_by: sellerSort,
         sort_dir: 'desc',
-        cursor: sellerCursor,
-        limit: 25,
+        page,
+        limit,
       }),
     enabled: activeTab === 'sellers',
   })
@@ -607,10 +609,7 @@ export function SparkSqlPage() {
                 min={1}
                 max={500}
                 value={minOrders}
-                onChange={(e) => {
-                  setSellerCursorStack([null])
-                  setMinOrders(Math.max(1, Number(e.target.value) || 1))
-                }}
+                onChange={(e) => setMinOrders(Math.max(1, Number(e.target.value) || 1))}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               />
             </div>
@@ -623,10 +622,7 @@ export function SparkSqlPage() {
                 type="text"
                 maxLength={2}
                 value={sellerState}
-                onChange={(e) => {
-                  setSellerCursorStack([null])
-                  setSellerState(e.target.value.toUpperCase())
-                }}
+                onChange={(e) => setSellerState(e.target.value.toUpperCase())}
                 placeholder="Tất cả (VD: SP, RJ)"
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               />
@@ -638,10 +634,7 @@ export function SparkSqlPage() {
               <select
                 id="seller-sort"
                 value={sellerSort}
-                onChange={(e) => {
-                  setSellerCursorStack([null])
-                  setSellerSort(e.target.value)
-                }}
+                onChange={(e) => setSellerSort(e.target.value)}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
                 <option value="order_count">Số đơn</option>
@@ -699,31 +692,10 @@ export function SparkSqlPage() {
             </table>
           </div>
 
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              disabled={sellerCursorStack.length <= 1}
-              onClick={() => setSellerCursorStack((p) => p.slice(0, -1))}
-              className="rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm cursor-pointer disabled:opacity-40"
-            >
-              ← Trang trước
-            </button>
-            <span className="text-xs text-[var(--text-muted)]">
-              {formatNumber(sellersQuery.data?.total_sellers)} người bán phù hợp
-            </span>
-            <button
-              type="button"
-              disabled={!sellersQuery.data?.has_more || !sellersQuery.data?.next_cursor}
-              onClick={() => {
-                if (sellersQuery.data?.next_cursor) {
-                  setSellerCursorStack((p) => [...p, sellersQuery.data.next_cursor])
-                }
-              }}
-              className="rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm cursor-pointer disabled:opacity-40"
-            >
-              Trang tiếp →
-            </button>
-          </div>
+          <p className="m-0 text-xs text-[var(--text-muted)]" role="status">
+            {sellersQuery.isPending ? 'Đang tải…' : `${formatNumber(sellersQuery.data?.total_sellers)} người bán phù hợp`}
+          </p>
+          <PageControls pagination={sellerPagination} total={sellersQuery.data?.total_sellers} />
         </div>
       )}
 

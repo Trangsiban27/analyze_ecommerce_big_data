@@ -1,0 +1,160 @@
+{
+  "run_id": "v6-e15-horizon-audit-h60-r1",
+  "status": "MEASURED_RETROSPECTIVE",
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "analysis_scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "H_primary_days": 60,
+  "selection_rule": {
+    "choose": "shortest passing candidate",
+    "min_labeled_share_of_matured": 0.9,
+    "min_positive_per_development_split": 500,
+    "requires_both_classes": true
+  },
+  "selected_horizon_recomputed_from_development": 60,
+  "horizon_evidence": {
+    "30": {
+      "min_labeled_share_of_matured": 0.8425122595247077,
+      "min_positive_per_development_split": 1552,
+      "eligible": false
+    },
+    "60": {
+      "min_labeled_share_of_matured": 0.9317821258593337,
+      "min_positive_per_development_split": 907,
+      "eligible": true
+    },
+    "90": {
+      "min_labeled_share_of_matured": 0.9310229365477984,
+      "min_positive_per_development_split": 448,
+      "eligible": false
+    }
+  },
+  "n_test_candidate": 25844,
+  "e1_primary_membership_reproduced": true,
+  "e1_xgb_score_parity": true,
+  "legacy_exposure": {
+    "test_independence_status": "partially_exposed",
+    "n_candidate_test_orders": 25844,
+    "candidate_test_order_hash": "f1c8bd985f776a4121521265f368aab76cd5123ed85dd373a426830891272e67",
+    "recorded_overlap": 8478,
+    "recorded_or_reconstructed_overlap": 8750,
+    "recorded_legacy_runs": 32,
+    "reconstructed_legacy_entries": 11,
+    "missing_or_unverified_entries": 0,
+    "legacy_artifact_hashes": {
+      "predictions.parquet": "17610d27cc05a8f514f478790dd308fce89484d8879dc3a4dd88def110714f00",
+      "splits.parquet": "493fcdd8cc6a9eea882b2fce50aa97d4dca802f0e04c431f6e56c0c8de64782f",
+      "week7_ml_experiments.json": "2cb32de7c49ad60b39f690c841d74e6418773cc32697abb2cb977497c749a222",
+      "legacy_clean_feature_id_projection": "d8050713cb3b67150ab09478df15c80ca38e0b06e41fe85fe80ba0d4de69d29c"
+    },
+    "candidate_labels_read_for_audit": false,
+    "legacy_human_viewing_history_known": false
+  },
+  "cutoff_sensitivity": [
+    {
+      "scenario": "primary",
+      "observation_end": "2018-09-02T23:59:59",
+      "n_candidate": 25844,
+      "n_matured": 13868,
+      "n_labeled": 13558,
+      "n_positive": 1377,
+      "n_negative": 12181
+    },
+    {
+      "scenario": "cutoff_minus_7_days",
+      "observation_end": "2018-08-26T23:59:59",
+      "n_candidate": 25844,
+      "n_matured": 12499,
+      "n_labeled": 12219,
+      "n_positive": 1267,
+      "n_negative": 10952
+    }
+  ],
+  "test_horizon_sensitivity": [
+    {
+      "horizon_days": 30,
+      "n_candidate": 25844,
+      "n_matured": 20259,
+      "n_right_censored": 5585,
+      "n_delivery_unobserved_at_eval": 376,
+      "n_delivered_after_h": 328,
+      "n_missing_review_in_h": 416,
+      "n_late_review_observed": 295,
+      "n_labeled": 19139,
+      "n_positive": 1831,
+      "n_negative": 17308,
+      "prevalence": 0.09566853022623961,
+      "xgb_ap": 0.16434650801223663,
+      "xgb_recall_at_5pct": 0.13435281267067176,
+      "score_model_horizon": 60,
+      "sensitivity_only": true
+    },
+    {
+      "horizon_days": 60,
+      "n_candidate": 25844,
+      "n_matured": 13868,
+      "n_right_censored": 11976,
+      "n_delivery_unobserved_at_eval": 214,
+      "n_delivered_after_h": 11,
+      "n_missing_review_in_h": 85,
+      "n_late_review_observed": 18,
+      "n_labeled": 13558,
+      "n_positive": 1377,
+      "n_negative": 12181,
+      "prevalence": 0.10156365245611447,
+      "xgb_ap": 0.18037378535145326,
+      "xgb_recall_at_5pct": 0.13580246913580246,
+      "score_model_horizon": 60,
+      "sensitivity_only": true
+    },
+    {
+      "horizon_days": 90,
+      "n_candidate": 25844,
+      "n_matured": 7616,
+      "n_right_censored": 18228,
+      "n_delivery_unobserved_at_eval": 133,
+      "n_delivered_after_h": 1,
+      "n_missing_review_in_h": 34,
+      "n_late_review_observed": 3,
+      "n_labeled": 7448,
+      "n_positive": 803,
+      "n_negative": 6645,
+      "prevalence": 0.1078141783029001,
+      "xgb_ap": 0.18769625220168368,
+      "xgb_recall_at_5pct": 0.13449564134495642,
+      "score_model_horizon": 60,
+      "sensitivity_only": true
+    }
+  ],
+  "bootstrap": {
+    "replicates": 1000,
+    "seed_horizon_base": 420,
+    "seed_first_last": 602,
+    "cluster_keys": [
+      "customer_unique_id",
+      "review_id_first",
+      "review_id_last"
+    ]
+  },
+  "metric_interpretation": "Fixed H=60 XGBoost scores on H-specific retrospective cohorts; sensitivity only; no H-specific retraining.",
+  "source_sha256": {
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "input_hashes": {
+    "g0_protocol": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "g1_protocol": "4a498bda7d57ac5cde4fbae395c04ea2467c997cf2fd66d216c1b655e77adc4c",
+    "g1_run": "22d625c71c83b34cffac6981f3c057dbeced66df83555163d27b941e98f3d0cf",
+    "e1_protocol": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+    "e1_run": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c",
+    "e1_membership": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "e1_predictions": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8"
+  }
+}

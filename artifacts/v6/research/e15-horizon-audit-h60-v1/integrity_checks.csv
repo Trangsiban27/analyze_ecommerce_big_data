@@ -1,0 +1,8 @@
+check,passed
+development_H_selection_matches_G1_shortest_pass,True
+test_candidate_ids_match_E1_protocol,True
+E1_H60_membership_reproduced,True
+E1_XGB_test_scores_reproduced,True
+first_review_labels_match_shared_canonical_rule,True
+test_H_sensitivity_not_used_for_selection,True
+core_join_row_count_and_money_conserved,True

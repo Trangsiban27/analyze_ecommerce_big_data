@@ -1,0 +1,13 @@
+split,horizon_days,n_same_cohort,n_changed,changed_rate,n_positive_first,n_positive_last,cohort_policy
+train,30,16961,21,0.0012381345439537762,1617,1620,first-response S_A; last response also restricted to same H
+val_tune,30,14812,12,0.0008101539292465569,1552,1552,first-response S_A; last response also restricted to same H
+val_calibrate,30,17868,19,0.0010633534810835013,2226,2233,first-response S_A; last response also restricted to same H
+test,30,19139,3,0.00015674800146298136,1831,1830,first-response S_A; last response also restricted to same H
+train,60,14096,17,0.001206015891032917,1563,1568,first-response S_A; last response also restricted to same H
+val_tune,60,8613,8,0.0009288285150354116,907,909,first-response S_A; last response also restricted to same H
+val_calibrate,60,13625,22,0.0016146788990825688,2208,2214,first-response S_A; last response also restricted to same H
+test,60,13558,2,0.0001475143826523086,1377,1375,first-response S_A; last response also restricted to same H
+train,90,11122,11,0.0009890307498651321,1261,1264,first-response S_A; last response also restricted to same H
+val_tune,90,4369,5,0.0011444266422522317,448,449,first-response S_A; last response also restricted to same H
+val_calibrate,90,6734,6,0.000891000891000891,924,922,first-response S_A; last response also restricted to same H
+test,90,7448,2,0.0002685284640171858,803,801,first-response S_A; last response also restricted to same H

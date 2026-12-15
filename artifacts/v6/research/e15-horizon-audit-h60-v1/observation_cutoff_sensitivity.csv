@@ -1,0 +1,3 @@
+scenario,observation_end,n_candidate,n_matured,n_labeled,n_positive,n_negative
+primary,2018-09-02T23:59:59,25844,13868,13558,1377,12181
+cutoff_minus_7_days,2018-08-26T23:59:59,25844,12499,12219,1267,10952

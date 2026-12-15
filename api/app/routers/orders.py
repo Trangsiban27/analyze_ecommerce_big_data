@@ -164,12 +164,15 @@ async def orders_list(
     sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
+    page: int | None = Query(default=None, ge=1, le=2_147_483_647),
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     if sort_by not in SORT_FIELDS:
         raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
+    if page is not None and cursor:
+        raise HTTPException(status_code=400, detail="Choose either page or cursor.")
     parsed_scores = _parse_scores(review_scores)
     params = {
         "source": source,
@@ -188,6 +191,7 @@ async def orders_list(
         "sort_dir": sort_dir,
         "cursor": cursor,
         "limit": limit,
+        "page": page,
     }
     try:
         data, hit = await cache.get_or_set(
@@ -201,6 +205,7 @@ async def orders_list(
                 sort_by=sort_by,
                 sort_dir=sort_dir,
                 cursor_token=cursor,
+                page_number=page,
                 max_time_ms=settings.mongo_max_time_ms,
                 q=q,
                 delivery_status=delivery_status,

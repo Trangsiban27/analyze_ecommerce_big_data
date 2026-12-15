@@ -23,10 +23,13 @@ async def sellers_list(
     state: str | None = Query(default=None),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=30, ge=1, le=200),
+    page: int | None = Query(default=None, ge=1, le=2_147_483_647),
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    if page is not None and cursor:
+        raise HTTPException(status_code=400, detail="Choose either page or cursor.")
     params = {
         "source": source,
         "min_orders": min_orders,
@@ -35,6 +38,7 @@ async def sellers_list(
         "state": state,
         "cursor": cursor,
         "limit": limit,
+        "page": page,
     }
     data, hit = await cache.get_or_set(
         "sellers_list",
@@ -49,6 +53,7 @@ async def sellers_list(
             state=state,
             cursor_token=cursor,
             limit=limit,
+            page_number=page,
             max_time_ms=settings.mongo_max_time_ms,
         ),
     )

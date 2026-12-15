@@ -1,0 +1,5 @@
+population,n_orders,n_legacy_overlap,overlap_rate,legacy_recorded_overlap,legacy_reconstructed_overlap,test_independence_status
+temporal_test_candidates,25844,8750,0.33856988082340195,8478,3750,partially_exposed
+temporal_test_S_A,13558,1971,0.14537542410385013,1820,1971,partially_exposed
+random_test_candidates,19885,3862,0.19421674629117425,3630,2861,partially_exposed
+random_test_S_A,16754,2506,0.14957622060403486,2296,2506,partially_exposed

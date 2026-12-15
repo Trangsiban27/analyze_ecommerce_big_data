@@ -1,0 +1,114 @@
+@import "../../web/src/index.css";
+@source "../../web/src/components/CommerceList.tsx";
+@source "../../web/src/components/ui";
+@source "../../web/src/components/CommerceLoginRedirect.tsx";
+
+@layer components {
+  .sh-store-header {
+    background-color: color-mix(in oklab, var(--bg-surface) 92%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-block-end: 1px solid var(--border-color);
+  }
+
+  .sh-input-ctl {
+    box-sizing: border-box;
+    background-color: var(--bg-subtle);
+    color: var(--text-primary);
+    border: 1.5px solid var(--border-strong);
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .sh-input-ctl::placeholder {
+    color: var(--text-muted);
+    opacity: 0.72;
+  }
+
+  .sh-input-ctl:hover:not(:disabled) {
+    border-color: var(--text-muted);
+  }
+
+  .sh-input-ctl:focus {
+    outline: none;
+    background-color: var(--bg-surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
+  }
+
+  .sh-product-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 1rem;
+    box-shadow: 0 2px 10px -2px rgb(15 23 42 / 0.05), 0 1px 3px rgb(15 23 42 / 0.03);
+    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  }
+
+  .sh-product-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+    box-shadow: 0 18px 36px -12px color-mix(in oklab, var(--accent) 16%, transparent), 0 4px 12px -4px rgb(15 23 42 / 0.06);
+  }
+
+  .sh-media-slot {
+    background-color: var(--bg-subtle);
+    background-image: radial-gradient(color-mix(in oklab, var(--text-muted) 16%, transparent) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  .sh-media-inner {
+    border: 1.5px dashed color-mix(in oklab, var(--text-muted) 38%, transparent);
+    transition: border-color 180ms ease, transform 180ms ease;
+  }
+
+  .sh-product-card:hover .sh-media-inner {
+    border-color: var(--accent);
+    transform: scale(1.02);
+  }
+
+  .sh-pill {
+    background-color: var(--bg-surface);
+    color: var(--text-muted);
+    border: 1px solid var(--border-strong);
+    transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .sh-pill:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+  }
+
+  .sh-pill[aria-pressed="true"] {
+    background-color: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+    box-shadow: 0 6px 14px -6px color-mix(in oklab, var(--accent) 50%, transparent);
+  }
+
+  .sh-cat-badge {
+    background-color: color-mix(in oklab, var(--bg-surface) 90%, transparent);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .sh-hero-banner {
+    background:
+      radial-gradient(circle at 85% 20%, rgb(45 212 191 / 0.32), transparent 45%),
+      radial-gradient(circle at 15% 90%, rgb(251 191 36 / 0.16), transparent 42%),
+      linear-gradient(120deg, #042f2e 0%, #0f766e 55%, #115e59 100%);
+  }
+}
+
+@media (forced-colors: active) {
+  .sh-product-card,
+  .sh-input-ctl,
+  .sh-media-inner,
+  .sh-cat-badge,
+  .sh-pill {
+    border: 1px solid CanvasText;
+  }
+  .sh-pill[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}

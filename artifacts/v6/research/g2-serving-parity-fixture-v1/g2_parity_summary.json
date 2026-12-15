@@ -1,0 +1,54 @@
+{
+  "source_cohort": "E1 primary H60 S_A retrospective test",
+  "n_source_test_labeled": 13558,
+  "n_api_scored": 12541,
+  "n_unavailable_by_reason": {
+    "OOD_FEATURE_RANGE": 1017
+  },
+  "n_invalid_request_schema": 0,
+  "n_valid_but_unseen_zip": 13558,
+  "n_test_positive_low_review": 1287,
+  "n_test_nonpositive_review": 11254,
+  "n_near_numeric_train_boundary_1pct": 12416,
+  "feature_schema_exact": true,
+  "n_feature_vectors_exact": 12541,
+  "feature_vector_max_abs_diff": 0.0,
+  "n_raw_probability_api_batch_over_tolerance": 0,
+  "n_raw_margin_api_batch_over_tolerance": 0,
+  "n_calibrated_api_batch_over_tolerance": 0,
+  "n_raw_probability_batch_e1_over_tolerance": 0,
+  "n_calibrated_batch_e1_over_tolerance": 0,
+  "max_abs_diff_api_batch": {
+    "raw_probability": 0.0,
+    "raw_margin": 0.0,
+    "calibrated_score": 0.0
+  },
+  "max_abs_diff_batch_e1": {
+    "raw_probability": 0.0,
+    "calibrated_score": 0.0
+  },
+  "n_threshold_decision_mismatch_api_batch": 0,
+  "n_threshold_decision_mismatch_batch_e1": 0,
+  "n_shap_lineage_mismatch": 0,
+  "n_shap_batch_over_tolerance": 0,
+  "n_shap_additivity_over_tolerance": 0,
+  "shap_space": "log_odds",
+  "shap_tolerance": 1e-06,
+  "max_shap_additivity_abs_error": 2.8075965344820375e-06,
+  "max_shap_group_abs_diff_batch": 0.0,
+  "max_shap_base_abs_diff_batch": 0.0,
+  "threshold": 0.2998183149688145,
+  "api_http_smoke": {
+    "status_code": 200,
+    "status": "EXPERIMENTAL",
+    "model_id_matches": true,
+    "bundle_hash_matches": true,
+    "shap_present": true,
+    "order_worker_contract_pass": true,
+    "authenticated_route": true,
+    "missing_required_shipping_field_status": 422
+  },
+  "score_tolerance": 1e-09,
+  "evidence_scope": "TECHNICAL_FIXTURE derived from a DEVELOPMENT_ONLY G1 booster; not an evaluated/release bundle",
+  "release_gate_status": "PENDING_EVALUATED_BUNDLE_AND_OTHER_G5_CHECKS"
+}

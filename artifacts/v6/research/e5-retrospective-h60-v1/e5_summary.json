@@ -1,0 +1,159 @@
+{
+  "run_id": "v6-e5-temporal-vs-random-h60-r1",
+  "status": "PARTIAL_ENVIRONMENT",
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "H_primary_days": 60,
+  "observation_end": "2018-09-02T23:59:59",
+  "label_policy": "FIRST_VALID_REVIEW_ANSWER",
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "boundaries_b0_to_b4": [
+    "2016-09-01T00:00:00",
+    "2017-09-01T00:00:00",
+    "2018-01-01T00:00:00",
+    "2018-05-01T00:00:00",
+    "2018-09-01T00:00:00"
+  ],
+  "random_split": {
+    "seed": 42,
+    "fractions": {
+      "train": 0.7,
+      "val_calibrate": 0.1,
+      "test": 0.2
+    },
+    "unit": "order_id",
+    "assignment_before_label_filter": true,
+    "order_level_group_leakage_check": "not constrained",
+    "fit_model_parameters_from": "G1 temporal development winners; no random-test tuning"
+  },
+  "temporal": {
+    "n_candidate": 25844,
+    "n_matured": 13868,
+    "n_labeled": 13558,
+    "n_positive": 1377,
+    "n_negative": 12181,
+    "train_labeled_n": 14096
+  },
+  "random_test": {
+    "n_candidate": 19885,
+    "n_matured": 17494,
+    "n_labeled": 16754,
+    "n_positive": 2237,
+    "n_negative": 14517,
+    "train_labeled_n": 58382
+  },
+  "random_model_status": {
+    "constant": "MEASURED_RANDOM_SPLIT",
+    "logistic": "MEASURED_RANDOM_SPLIT",
+    "random_forest": "MEASURED_RANDOM_SPLIT",
+    "xgboost": "MEASURED_RANDOM_SPLIT",
+    "spark_gbt": "NOT_RUN_ENVIRONMENT: Java Runtime unavailable"
+  },
+  "integrity_checks": {
+    "e1_model_predictions_match_S_A_membership": true,
+    "random_assignment_partitions_all_candidates": true,
+    "random_model_partitions_are_disjoint": true,
+    "random_test_predictions_match_canonical_H_labels": true,
+    "temporal_months_partition_test_candidates": true,
+    "joined_money_totals_conserved": true
+  },
+  "temporal_test_orders_by_random_split": [
+    {
+      "random_split": "test",
+      "n_temporal_test_candidates_in_split": 5109,
+      "n_temporal_test_S_A_in_split": 2658,
+      "share_of_temporal_test_candidates": 0.1976861167002012,
+      "share_of_temporal_test_S_A": 0.19604661454491812,
+      "interpretation": "Membership overlap only."
+    },
+    {
+      "random_split": "train",
+      "n_temporal_test_candidates_in_split": 18172,
+      "n_temporal_test_S_A_in_split": 9543,
+      "share_of_temporal_test_candidates": 0.7031419284940412,
+      "share_of_temporal_test_S_A": 0.7038648768254905,
+      "interpretation": "Random train labels may include outcomes from temporal test orders."
+    },
+    {
+      "random_split": "val_calibrate",
+      "n_temporal_test_candidates_in_split": 2563,
+      "n_temporal_test_S_A_in_split": 1357,
+      "share_of_temporal_test_candidates": 0.09917195480575762,
+      "share_of_temporal_test_S_A": 0.10008850862959139,
+      "interpretation": "Membership overlap only."
+    }
+  ],
+  "random_pool": {
+    "n_candidate": 99421,
+    "n_matured": 87445,
+    "n_labeled_S_A": 83503,
+    "canonical_label_audit": {
+      "orders_in_source": 99441,
+      "orders_unparseable_purchase": 0,
+      "development_orders": 99421,
+      "development_invalid_delivery_order": 0,
+      "development_review_rows_without_parseable_answer": 0,
+      "observed_review_rows_without_parseable_invite": 0,
+      "observed_review_rows_with_invalid_sequence": 44,
+      "observed_review_rows_with_invalid_score": 0,
+      "development_observed_valid_reviews": 98793,
+      "development_order_multiple_observed_reviews": 544,
+      "observed_review_ids_shared_by_orders": 758,
+      "development_orders_with_valid_response": 98245,
+      "development_first_vs_last_label_changes": 93
+    },
+    "feature_join_audit": {
+      "development_orders": 99421,
+      "development_item_rows": 112649,
+      "development_payment_rows": 103866,
+      "distinct_development_orders_with_items": 98665,
+      "distinct_development_orders_with_payments": 99420,
+      "development_orders_without_items": 756,
+      "development_orders_without_payments": 1,
+      "development_orders_without_customer_match": 0,
+      "development_item_rows_without_product_match": 0,
+      "development_item_rows_without_seller_match": 0,
+      "source_item_rows_without_order": 0,
+      "source_payment_rows_without_order": 0,
+      "development_source_totals_minor": {
+        "total_price_minor": 1359149870,
+        "total_freight_minor": 225188808,
+        "payment_total_minor": 1600384291
+      },
+      "development_joined_totals_minor": {
+        "total_price_minor": 1359149870,
+        "total_freight_minor": 225188808,
+        "payment_total_minor": 1600384291
+      },
+      "feature_missing_counts": {
+        "purchase_month": 0,
+        "purchase_weekday": 0,
+        "customer_state": 0,
+        "customer_zip_prefix": 0,
+        "item_count": 756,
+        "seller_count": 756,
+        "total_price": 756,
+        "total_freight": 756,
+        "est_days": 0
+      },
+      "orders_with_complete_draft_core": 98665
+    }
+  },
+  "legacy_test_id_counts": {
+    "recorded": 18187,
+    "reconstructed": 14374,
+    "union": 19374,
+    "recorded_prediction_test_ids": 18187,
+    "reconstructed_m1_test_ids": 14374
+  },
+  "comparison_interpretation": "Descriptive; temporal and random cohorts and train periods differ; random split can train on orders later than some holdout orders.",
+  "input_hashes": {
+    "e1_protocol": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+    "e1_run": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c",
+    "e1_predictions": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8",
+    "e1_membership": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "g0_protocol": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "g1_run": "22d625c71c83b34cffac6981f3c057dbeced66df83555163d27b941e98f3d0cf",
+    "g1_trials": "3c1c7bc6dd4f35aa1310c047855e940bec015b79f02251a1473e08307b531c5b"
+  }
+}

@@ -433,3 +433,40 @@ export interface SparkHistoryDetailResponse {
   application: SparkApplicationDetail;
   cached: boolean;
 }
+
+export type AuthRole = "USER" | "ADMIN";
+export type PortalTarget = "shop" | "admin";
+export type AccountStatus = "ACTIVE" | "BLOCKED";
+
+export interface AuthUser {
+  sub: string;
+  email: string;
+  name: string;
+  role: AuthRole;
+  account_status: AccountStatus;
+  customer_state?: string | null;
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  portal: PortalTarget;
+  redirect_to: string;
+  user: AuthUser;
+  correlation_id: string;
+}
+
+export interface AuthSessionResponse {
+  user: AuthUser;
+  correlation_id: string;
+}
+
+export interface ApiErrorEnvelope {
+  error: {
+    code: string;
+    message: string;
+    details?: Record<string, unknown>;
+  };
+  correlation_id?: string;
+}

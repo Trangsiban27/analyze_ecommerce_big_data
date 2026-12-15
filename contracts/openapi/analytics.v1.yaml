@@ -1,0 +1,3231 @@
+openapi: 3.1.0
+info:
+  title: Olist E-Commerce Analytics API
+  description: Read-only analytics API serving Olist MongoDB collections, Spark SQL
+    aggregates, and Redis cache.
+  version: 0.2.0
+paths:
+  /internal/commerce-risk/score:
+    post:
+      tags:
+      - commerce-risk
+      summary: Score
+      operationId: score_internal_commerce_risk_score_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutSnapshot'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ScoreAvailable'
+                - $ref: '#/components/schemas/ScoreUnavailable'
+                title: Response Score Internal Commerce Risk Score Post
+                discriminator:
+                  propertyName: status
+                  mapping:
+                    EXPERIMENTAL: '#/components/schemas/ScoreAvailable'
+                    UNAVAILABLE: '#/components/schemas/ScoreUnavailable'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - CommerceServiceToken: []
+    servers:
+    - url: http://analytics-api:8000
+  /health:
+    get:
+      tags:
+      - system
+      summary: Health
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /system/cache-stats:
+    get:
+      tags:
+      - system
+      summary: Cache Stats
+      operationId: cache_stats_system_cache_stats_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CacheStatsResponse'
+  /system/mongo-overview:
+    get:
+      tags:
+      - system
+      summary: Mongo Overview
+      operationId: mongo_overview_system_mongo_overview_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MongoOverviewResponse'
+  /stats/overview:
+    get:
+      tags:
+      - stats
+      summary: Stats Overview
+      operationId: stats_overview_stats_overview_get
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverviewKPIResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /stats/timeseries:
+    get:
+      tags:
+      - stats
+      summary: Stats Timeseries
+      operationId: stats_timeseries_stats_timeseries_get
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      - name: granularity
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^(day|week|month)$
+          default: month
+          title: Granularity
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeseriesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /stats/spark-sql:
+    get:
+      tags:
+      - stats
+      summary: Stats Spark Sql
+      operationId: stats_spark_sql_stats_spark_sql_get
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SparkSQLBundleResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /stats/r:
+    get:
+      tags:
+      - stats
+      summary: Stats R Overview
+      operationId: stats_r_overview_stats_r_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+  /orders/facets:
+    get:
+      tags:
+      - orders
+      summary: Orders Facets
+      operationId: orders_facets_orders_facets_get
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - name: delivery_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(all|late|on_time|missing)$
+          - type: 'null'
+          title: Delivery Status
+      - name: review_scores
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Review Scores
+      - name: customer_state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer State
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+      - name: payment_method
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Method
+      - name: multi_seller_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Multi Seller Only
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To
+      - name: min_distance
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+          title: Min Distance
+      - name: max_distance
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+          title: Max Distance
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdersFacetsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /orders/export:
+    get:
+      tags:
+      - orders
+      summary: Orders Export Csv
+      operationId: orders_export_csv_orders_export_get
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - name: delivery_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(all|late|on_time|missing)$
+          - type: 'null'
+          title: Delivery Status
+      - name: review_scores
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Review Scores
+      - name: customer_state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer State
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+      - name: payment_method
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Method
+      - name: multi_seller_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Multi Seller Only
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To
+      - name: min_distance
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+          title: Min Distance
+      - name: max_distance
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+          title: Max Distance
+      - name: sort_by
+        in: query
+        required: false
+        schema:
+          type: string
+          default: purchase_timestamp
+          title: Sort By
+      - name: sort_dir
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^(asc|desc)$
+          default: desc
+          title: Sort Dir
+      - name: max_rows
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 25000
+          title: Max Rows
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /orders:
+    get:
+      tags:
+      - orders
+      summary: Orders List
+      operationId: orders_list_orders_get
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - name: delivery_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(all|late|on_time|missing)$
+          - type: 'null'
+          title: Delivery Status
+      - name: review_scores
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Review Scores
+      - name: customer_state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer State
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+      - name: payment_method
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Method
+      - name: multi_seller_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Multi Seller Only
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To
+      - name: min_distance
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+          title: Min Distance
+      - name: max_distance
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+          title: Max Distance
+      - name: sort_by
+        in: query
+        required: false
+        schema:
+          type: string
+          default: purchase_timestamp
+          title: Sort By
+      - name: sort_dir
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^(asc|desc)$
+          default: desc
+          title: Sort Dir
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: page
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 2147483647
+            minimum: 1
+          - type: 'null'
+          title: Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdersListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /orders/{order_id}:
+    get:
+      tags:
+      - orders
+      summary: Order Detail
+      operationId: order_detail_orders__order_id__get
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Order Id
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetailResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /sellers:
+    get:
+      tags:
+      - sellers
+      summary: Sellers List
+      operationId: sellers_list_sellers_get
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      - name: min_orders
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 5000
+          minimum: 1
+          default: 10
+          title: Min Orders
+      - name: sort_by
+        in: query
+        required: false
+        schema:
+          type: string
+          default: order_count
+          title: Sort By
+      - name: sort_dir
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^(asc|desc)$
+          default: desc
+          title: Sort Dir
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 30
+          title: Limit
+      - name: page
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 2147483647
+            minimum: 1
+          - type: 'null'
+          title: Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellersListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /sellers/{seller_id}:
+    get:
+      tags:
+      - sellers
+      summary: Seller Detail
+      operationId: seller_detail_sellers__seller_id__get
+      parameters:
+      - name: seller_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Seller Id
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerDetailResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /geo/overview:
+    get:
+      tags:
+      - geo
+      summary: Geo Overview
+      operationId: geo_overview_geo_overview_get
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: auto
+          title: Source
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeoOverviewResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /geo/grid:
+    get:
+      tags:
+      - geo
+      summary: Geo Grid
+      operationId: geo_grid_geo_grid_get
+      parameters:
+      - name: min_orders
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Min Orders
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 2000
+          minimum: 1
+          default: 500
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeoGridResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /quality/profile:
+    get:
+      tags:
+      - quality
+      summary: Quality Profile
+      operationId: quality_profile_quality_profile_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityProfileResponse'
+  /quality/repair-log:
+    get:
+      tags:
+      - quality
+      summary: Quality Repair Log
+      operationId: quality_repair_log_quality_repair_log_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityRepairLogResponse'
+  /experiments:
+    get:
+      tags:
+      - analytics
+      summary: Experiments List
+      operationId: experiments_list_experiments_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+  /experiments/week7:
+    get:
+      tags:
+      - analytics
+      summary: Experiments Week7
+      operationId: experiments_week7_experiments_week7_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+  /benchmarks/pipeline:
+    get:
+      tags:
+      - analytics
+      summary: Benchmarks Pipeline
+      operationId: benchmarks_pipeline_benchmarks_pipeline_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+  /benchmarks/api-cache:
+    get:
+      tags:
+      - analytics
+      summary: Benchmarks Api Cache
+      operationId: benchmarks_api_cache_benchmarks_api_cache_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+  /xai/global:
+    get:
+      tags:
+      - analytics
+      summary: Xai Global
+      operationId: xai_global_xai_global_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+  /xai/validation:
+    get:
+      tags:
+      - analytics
+      summary: Xai Validation
+      operationId: xai_validation_xai_validation_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+  /explain/{order_id}:
+    get:
+      tags:
+      - analytics
+      summary: Explain Order Endpoint
+      operationId: explain_order_endpoint_explain__order_id__get
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /mapreduce/results:
+    get:
+      tags:
+      - analytics
+      summary: Mapreduce Results
+      operationId: mapreduce_results_mapreduce_results_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactStatusResponse'
+  /predict:
+    post:
+      tags:
+      - analytics
+      summary: Predict Endpoint
+      operationId: predict_endpoint_predict_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PredictRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredictResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /spark/history:
+    get:
+      tags:
+      - spark-history
+      summary: Spark History List
+      operationId: spark_history_list_spark_history_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SparkHistoryListResponse'
+  /spark/history/{app_id}:
+    get:
+      tags:
+      - spark-history
+      summary: Spark History Detail
+      operationId: spark_history_detail_spark_history__app_id__get
+      parameters:
+      - name: app_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: App Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SparkHistoryDetailResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    ArtifactStatusResponse:
+      properties:
+        module:
+          type: string
+          title: Module
+        available:
+          type: boolean
+          title: Available
+        message:
+          type: string
+          title: Message
+        items:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Items
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - module
+      - available
+      - message
+      title: ArtifactStatusResponse
+    AuthLoginRequest:
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          minLength: 3
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+        portal:
+          type: string
+          enum:
+          - shop
+          - admin
+          title: Portal
+          default: shop
+        remember:
+          type: boolean
+          title: Remember
+          default: false
+      type: object
+      required:
+      - email
+      - password
+      title: AuthLoginRequest
+    AuthLogoutResponse:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        correlation_id:
+          type: string
+          title: Correlation Id
+      type: object
+      required:
+      - correlation_id
+      title: AuthLogoutResponse
+    AuthOidcRequest:
+      properties:
+        portal:
+          type: string
+          enum:
+          - shop
+          - admin
+          title: Portal
+          default: shop
+        hint_email:
+          anyOf:
+          - type: string
+            maxLength: 254
+          - type: 'null'
+          title: Hint Email
+        remember:
+          type: boolean
+          title: Remember
+          default: false
+      type: object
+      title: AuthOidcRequest
+    AuthSessionResponse:
+      properties:
+        user:
+          $ref: '#/components/schemas/AuthUser'
+        correlation_id:
+          type: string
+          title: Correlation Id
+      type: object
+      required:
+      - user
+      - correlation_id
+      title: AuthSessionResponse
+    AuthTokenResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: Bearer
+        expires_in:
+          type: integer
+          title: Expires In
+        portal:
+          type: string
+          enum:
+          - shop
+          - admin
+          title: Portal
+        redirect_to:
+          type: string
+          title: Redirect To
+        user:
+          $ref: '#/components/schemas/AuthUser'
+        correlation_id:
+          type: string
+          title: Correlation Id
+      type: object
+      required:
+      - access_token
+      - expires_in
+      - portal
+      - redirect_to
+      - user
+      - correlation_id
+      title: AuthTokenResponse
+    AuthUser:
+      properties:
+        sub:
+          type: string
+          title: Sub
+        email:
+          type: string
+          title: Email
+        name:
+          type: string
+          title: Name
+        role:
+          type: string
+          enum:
+          - USER
+          - ADMIN
+          title: Role
+        account_status:
+          type: string
+          enum:
+          - ACTIVE
+          - BLOCKED
+          title: Account Status
+          default: ACTIVE
+        customer_state:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer State
+      type: object
+      required:
+      - sub
+      - email
+      - name
+      - role
+      title: AuthUser
+    CacheStatsResponse:
+      properties:
+        redis_connected:
+          type: boolean
+          title: Redis Connected
+        mode:
+          type: string
+          title: Mode
+          default: redis
+        data_version:
+          type: string
+          title: Data Version
+        totals:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Totals
+        hit_rate:
+          type: number
+          title: Hit Rate
+        by_namespace:
+          additionalProperties:
+            additionalProperties:
+              type: integer
+            type: object
+          type: object
+          title: By Namespace
+      type: object
+      required:
+      - redis_connected
+      - data_version
+      - totals
+      - hit_rate
+      - by_namespace
+      title: CacheStatsResponse
+    CheckoutSnapshot:
+      properties:
+        snapshot_version:
+          type: string
+          const: A_CORE_CHECKOUT_V1
+          title: Snapshot Version
+        source_system:
+          type: string
+          const: commerce_demo
+          title: Source System
+        input_kind:
+          type: string
+          enum:
+          - COMMERCE_DEMO
+          - SIMULATED_INPUT
+          title: Input Kind
+          default: COMMERCE_DEMO
+        placed_at:
+          type: string
+          format: date-time
+          title: Placed At
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Currency
+        items_total_minor:
+          type: integer
+          maximum: 1000000000000.0
+          minimum: 0.0
+          title: Items Total Minor
+        shipping_minor:
+          type: integer
+          maximum: 1000000000000.0
+          minimum: 0.0
+          title: Shipping Minor
+        item_count:
+          type: integer
+          maximum: 4950.0
+          minimum: 1.0
+          title: Item Count
+        seller_count:
+          type: integer
+          maximum: 50.0
+          minimum: 1.0
+          title: Seller Count
+        customer_state:
+          type: string
+          pattern: ^[A-Z]{2}$
+          title: Customer State
+        customer_zip_prefix:
+          type: string
+          pattern: ^[0-9]{5}$
+          title: Customer Zip Prefix
+        estimated_delivery_at:
+          type: string
+          format: date-time
+          title: Estimated Delivery At
+      additionalProperties: false
+      type: object
+      required:
+      - snapshot_version
+      - source_system
+      - placed_at
+      - occurred_at
+      - currency
+      - items_total_minor
+      - shipping_minor
+      - item_count
+      - seller_count
+      - customer_state
+      - customer_zip_prefix
+      - estimated_delivery_at
+      title: CheckoutSnapshot
+    FacetBucket:
+      properties:
+        value:
+          type: string
+          title: Value
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - value
+      - count
+      title: FacetBucket
+    GeoGridCell:
+      properties:
+        lat_bin:
+          type: number
+          title: Lat Bin
+        lng_bin:
+          type: number
+          title: Lng Bin
+        lat_center:
+          type: number
+          title: Lat Center
+        lng_center:
+          type: number
+          title: Lng Center
+        dominant_state:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Dominant State
+        order_count:
+          type: integer
+          title: Order Count
+        total_price:
+          type: number
+          title: Total Price
+          default: 0.0
+        total_revenue:
+          type: number
+          title: Total Revenue
+          default: 0.0
+        avg_review_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Review Score
+        low_rating_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Low Rating Rate Pct
+        late_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Late Rate Pct
+        avg_delivery_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Delivery Days
+      type: object
+      required:
+      - lat_bin
+      - lng_bin
+      - lat_center
+      - lng_center
+      - order_count
+      title: GeoGridCell
+    GeoGridResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        total_cells:
+          type: integer
+          title: Total Cells
+        cells:
+          items:
+            $ref: '#/components/schemas/GeoGridCell'
+          type: array
+          title: Cells
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - source
+      - total_cells
+      - cells
+      title: GeoGridResponse
+    GeoOverviewResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        states:
+          items:
+            $ref: '#/components/schemas/GeoStateSummary'
+          type: array
+          title: States
+        routes:
+          items:
+            $ref: '#/components/schemas/RouteMatrixItem'
+          type: array
+          title: Routes
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - source
+      - states
+      - routes
+      title: GeoOverviewResponse
+    GeoStateSummary:
+      properties:
+        state:
+          type: string
+          title: State
+        zip_count:
+          type: integer
+          title: Zip Count
+        lat:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Lat
+        lng:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Lng
+        order_count:
+          type: integer
+          title: Order Count
+          default: 0
+        late_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Late Rate Pct
+        low_rating_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Low Rating Rate Pct
+        avg_delivery_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Delivery Days
+        avg_freight:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Freight
+      type: object
+      required:
+      - state
+      - zip_count
+      title: GeoStateSummary
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+        mongodb:
+          type: string
+          title: Mongodb
+        redis:
+          type: string
+          title: Redis
+        cache_mode:
+          type: string
+          title: Cache Mode
+          default: redis
+        data_version:
+          type: string
+          title: Data Version
+        read_only:
+          type: boolean
+          title: Read Only
+          default: true
+      type: object
+      required:
+      - status
+      - mongodb
+      - redis
+      - data_version
+      title: HealthResponse
+    MongoCollectionStat:
+      properties:
+        collection:
+          type: string
+          title: Collection
+        document_count:
+          type: integer
+          title: Document Count
+      type: object
+      required:
+      - collection
+      - document_count
+      title: MongoCollectionStat
+    MongoIndexInfo:
+      properties:
+        collection:
+          type: string
+          title: Collection
+        index:
+          type: string
+          title: Index
+        keys:
+          type: string
+          title: Keys
+        unique:
+          type: boolean
+          title: Unique
+      type: object
+      required:
+      - collection
+      - index
+      - keys
+      - unique
+      title: MongoIndexInfo
+    MongoOverviewResponse:
+      properties:
+        database:
+          type: string
+          title: Database
+        sample_order:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Sample Order
+        inferred_schema:
+          items:
+            $ref: '#/components/schemas/MongoSchemaField'
+          type: array
+          title: Inferred Schema
+        collections:
+          items:
+            $ref: '#/components/schemas/MongoCollectionStat'
+          type: array
+          title: Collections
+        indexes:
+          items:
+            $ref: '#/components/schemas/MongoIndexInfo'
+          type: array
+          title: Indexes
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - database
+      - inferred_schema
+      - collections
+      - indexes
+      title: MongoOverviewResponse
+    MongoSchemaField:
+      properties:
+        field:
+          type: string
+          title: Field
+        bson_type:
+          type: string
+          title: Bson Type
+      type: object
+      required:
+      - field
+      - bson_type
+      title: MongoSchemaField
+    OrderDetailResponse:
+      properties:
+        order_id:
+          type: string
+          title: Order Id
+        source_collection:
+          type: string
+          title: Source Collection
+        order_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Order Status
+        customer:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Customer
+        items:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Items
+        payments:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Payments
+        reviews:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Reviews
+        timestamps:
+          additionalProperties: true
+          type: object
+          title: Timestamps
+        features:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Features
+        prediction:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Prediction
+        shap_explanation:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Shap Explanation
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - order_id
+      - source_collection
+      title: OrderDetailResponse
+    OrderListItem:
+      properties:
+        order_id:
+          type: string
+          title: Order Id
+        source_collection:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Collection
+        order_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Order Status
+        customer_state:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer State
+        purchase_timestamp:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Purchase Timestamp
+        item_count:
+          type: integer
+          title: Item Count
+          default: 0
+        seller_count:
+          type: integer
+          title: Seller Count
+          default: 0
+        total_price:
+          type: number
+          title: Total Price
+          default: 0.0
+        total_freight:
+          type: number
+          title: Total Freight
+          default: 0.0
+        max_distance_km:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Max Distance Km
+        most_expensive_item_category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Most Expensive Item Category
+        same_state_flag:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Same State Flag
+        est_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Est Days
+        delivery_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Delivery Days
+        delay_days:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Delay Days
+        is_late:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Is Late
+        review_score:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Review Score
+        low_score_m0:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Low Score M0
+        low_score_m1:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Low Score M1
+        main_payment_method:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Main Payment Method
+        max_installments:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Installments
+        risk_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Risk Score
+        alert:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Alert
+      type: object
+      required:
+      - order_id
+      title: OrderListItem
+    OrdersFacetsResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        customer_states:
+          items:
+            $ref: '#/components/schemas/FacetBucket'
+          type: array
+          title: Customer States
+        categories:
+          items:
+            $ref: '#/components/schemas/FacetBucket'
+          type: array
+          title: Categories
+        payment_methods:
+          items:
+            $ref: '#/components/schemas/FacetBucket'
+          type: array
+          title: Payment Methods
+        delivery_statuses:
+          items:
+            $ref: '#/components/schemas/FacetBucket'
+          type: array
+          title: Delivery Statuses
+        review_scores:
+          items:
+            $ref: '#/components/schemas/FacetBucket'
+          type: array
+          title: Review Scores
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - source
+      - customer_states
+      - categories
+      - payment_methods
+      - delivery_statuses
+      - review_scores
+      title: OrdersFacetsResponse
+    OrdersListResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        collection:
+          type: string
+          title: Collection
+        limit:
+          type: integer
+          title: Limit
+        sort_by:
+          type: string
+          title: Sort By
+        sort_dir:
+          type: string
+          title: Sort Dir
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        has_more:
+          type: boolean
+          title: Has More
+        total_matching:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total Matching
+        total_is_estimate:
+          type: boolean
+          title: Total Is Estimate
+          default: false
+        items:
+          items:
+            $ref: '#/components/schemas/OrderListItem'
+          type: array
+          title: Items
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - source
+      - collection
+      - limit
+      - sort_by
+      - sort_dir
+      - has_more
+      - items
+      title: OrdersListResponse
+    OverviewKPIResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        feature_collection:
+          type: string
+          title: Feature Collection
+        order_count:
+          type: integer
+          title: Order Count
+        delivered_count:
+          type: integer
+          title: Delivered Count
+        revenue:
+          type: number
+          title: Revenue
+        late_percentage:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Late Percentage
+        late_orders:
+          type: integer
+          title: Late Orders
+        eligible_orders:
+          type: integer
+          title: Eligible Orders
+        average_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Average Score
+        low_rating_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Low Rating Rate Pct
+        review_count:
+          type: integer
+          title: Review Count
+        average_distance_km:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Average Distance Km
+        multi_seller_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Multi Seller Pct
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - source
+      - feature_collection
+      - order_count
+      - delivered_count
+      - revenue
+      - late_orders
+      - eligible_orders
+      - review_count
+      title: OverviewKPIResponse
+    PredictRequest:
+      properties:
+        item_count:
+          type: integer
+          maximum: 50.0
+          minimum: 1.0
+          title: Item Count
+          default: 1
+        seller_count:
+          type: integer
+          maximum: 20.0
+          minimum: 1.0
+          title: Seller Count
+          default: 1
+        total_price:
+          type: number
+          minimum: 0.0
+          title: Total Price
+          default: 100.0
+        total_freight:
+          type: number
+          minimum: 0.0
+          title: Total Freight
+          default: 18.0
+        max_distance_km:
+          type: number
+          minimum: 0.0
+          title: Max Distance Km
+          default: 435.0
+        est_days:
+          type: number
+          maximum: 120.0
+          minimum: 1.0
+          title: Est Days
+          default: 12.0
+        same_state_flag:
+          anyOf:
+          - type: integer
+            maximum: 1.0
+            minimum: 0.0
+          - type: 'null'
+          title: Same State Flag
+        customer_state:
+          type: string
+          maxLength: 2
+          minLength: 2
+          title: Customer State
+          default: SP
+        seller_state:
+          type: string
+          maxLength: 2
+          minLength: 2
+          title: Seller State
+          default: SP
+        category:
+          type: string
+          title: Category
+          default: bed_bath_table
+        main_payment_method:
+          type: string
+          title: Main Payment Method
+          default: credit_card
+        max_installments:
+          type: integer
+          maximum: 24.0
+          minimum: 1.0
+          title: Max Installments
+          default: 1
+      type: object
+      title: PredictRequest
+    PredictResponse:
+      properties:
+        model_loaded:
+          type: boolean
+          title: Model Loaded
+        model_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Id
+        model_family:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Family
+        risk_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Risk Score
+        raw_risk_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Raw Risk Score
+        alert:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Alert
+        threshold:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Threshold
+        brier_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Brier Score
+        calibration_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Calibration Note
+        base_value:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Base Value
+        raw_output:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Raw Output
+        shap_space:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Shap Space
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+        message:
+          type: string
+          title: Message
+        shap_contributions:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Shap Contributions
+      type: object
+      required:
+      - model_loaded
+      - message
+      title: PredictResponse
+    ProfileCheckItem:
+      properties:
+        generated_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Generated At
+        table:
+          type: string
+          title: Table
+        check_type:
+          type: string
+          title: Check Type
+        metric:
+          type: string
+          title: Metric
+        description:
+          type: string
+          title: Description
+        column:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Column
+        value:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Value
+        denominator:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Denominator
+        percentage:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Percentage
+        status:
+          type: string
+          title: Status
+        details:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Details
+      type: object
+      required:
+      - table
+      - check_type
+      - metric
+      - description
+      - status
+      title: ProfileCheckItem
+    QualityProfileResponse:
+      properties:
+        report_path:
+          type: string
+          title: Report Path
+        available:
+          type: boolean
+          title: Available
+        summary_counts:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Summary Counts
+        checks:
+          items:
+            $ref: '#/components/schemas/ProfileCheckItem'
+          type: array
+          title: Checks
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - report_path
+      - available
+      - summary_counts
+      - checks
+      title: QualityProfileResponse
+    QualityRepairLogResponse:
+      properties:
+        available:
+          type: boolean
+          title: Available
+        rules:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Rules
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - available
+      - rules
+      title: QualityRepairLogResponse
+    RouteMatrixItem:
+      properties:
+        seller_state:
+          type: string
+          title: Seller State
+        customer_state:
+          type: string
+          title: Customer State
+        order_count:
+          type: integer
+          title: Order Count
+        avg_delivery_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Delivery Days
+        late_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Late Rate Pct
+        low_rating_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Low Rating Rate Pct
+      type: object
+      required:
+      - seller_state
+      - customer_state
+      - order_count
+      title: RouteMatrixItem
+    ScoreAvailable:
+      properties:
+        status:
+          type: string
+          const: EXPERIMENTAL
+          title: Status
+        model_id:
+          type: string
+          title: Model Id
+        bundle_hash:
+          type: string
+          title: Bundle Hash
+        data_version:
+          type: string
+          title: Data Version
+        evidence:
+          type: string
+          enum:
+          - EVALUATED_V6
+          - TECHNICAL_FIXTURE
+          title: Evidence
+        raw_score:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Raw Score
+        raw_margin:
+          type: number
+          title: Raw Margin
+        calibrated_score:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Calibrated Score
+        threshold:
+          type: number
+          maximum: 1.0
+          minimum: 0.0
+          title: Threshold
+        shap_space:
+          type: string
+          const: log_odds
+          title: Shap Space
+        shap_base_value:
+          type: number
+          title: Shap Base Value
+        shap_contributions:
+          items:
+            $ref: '#/components/schemas/ShapContribution'
+          type: array
+          title: Shap Contributions
+      type: object
+      required:
+      - status
+      - model_id
+      - bundle_hash
+      - data_version
+      - evidence
+      - raw_score
+      - raw_margin
+      - calibrated_score
+      - threshold
+      - shap_space
+      - shap_base_value
+      - shap_contributions
+      title: ScoreAvailable
+    ScoreUnavailable:
+      properties:
+        status:
+          type: string
+          const: UNAVAILABLE
+          title: Status
+        reason_code:
+          type: string
+          title: Reason Code
+      type: object
+      required:
+      - status
+      - reason_code
+      title: ScoreUnavailable
+    SellerDetailResponse:
+      properties:
+        summary:
+          $ref: '#/components/schemas/SellerSummaryItem'
+        recent_orders:
+          items:
+            $ref: '#/components/schemas/OrderListItem'
+          type: array
+          title: Recent Orders
+        top_categories:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Top Categories
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - summary
+      - recent_orders
+      - top_categories
+      title: SellerDetailResponse
+    SellerSummaryItem:
+      properties:
+        seller_id:
+          type: string
+          title: Seller Id
+        seller_state:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Seller State
+        seller_city:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Seller City
+        order_count:
+          type: integer
+          title: Order Count
+        item_count:
+          type: integer
+          title: Item Count
+        gross_revenue:
+          type: number
+          title: Gross Revenue
+        avg_review_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Review Score
+        low_rating_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Low Rating Rate Pct
+        late_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Late Rate Pct
+        avg_delivery_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Avg Delivery Days
+      type: object
+      required:
+      - seller_id
+      - order_count
+      - item_count
+      - gross_revenue
+      title: SellerSummaryItem
+    SellersListResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        total_sellers:
+          type: integer
+          title: Total Sellers
+        min_orders:
+          type: integer
+          title: Min Orders
+        sort_by:
+          type: string
+          title: Sort By
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        has_more:
+          type: boolean
+          title: Has More
+        items:
+          items:
+            $ref: '#/components/schemas/SellerSummaryItem'
+          type: array
+          title: Items
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - source
+      - total_sellers
+      - min_orders
+      - sort_by
+      - has_more
+      - items
+      title: SellersListResponse
+    ShapContribution:
+      properties:
+        feature:
+          type: string
+          title: Feature
+        label:
+          type: string
+          title: Label
+        display_value:
+          title: Display Value
+        shap_value:
+          type: number
+          title: Shap Value
+        abs_shap:
+          type: number
+          title: Abs Shap
+        direction:
+          type: string
+          enum:
+          - increase_risk
+          - decrease_risk
+          title: Direction
+      type: object
+      required:
+      - feature
+      - label
+      - shap_value
+      - abs_shap
+      - direction
+      title: ShapContribution
+    SparkApplicationDetail:
+      properties:
+        app_id:
+          type: string
+          title: App Id
+        app_name:
+          type: string
+          title: App Name
+        spark_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Spark Version
+        user:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User
+        status:
+          type: string
+          title: Status
+        start_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Time Ms
+        end_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Time Ms
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+        job_count:
+          type: integer
+          title: Job Count
+          default: 0
+        stage_count:
+          type: integer
+          title: Stage Count
+          default: 0
+        sql_count:
+          type: integer
+          title: Sql Count
+          default: 0
+        task_count:
+          type: integer
+          title: Task Count
+          default: 0
+        input_bytes:
+          type: integer
+          title: Input Bytes
+          default: 0
+        output_bytes:
+          type: integer
+          title: Output Bytes
+          default: 0
+        shuffle_read_bytes:
+          type: integer
+          title: Shuffle Read Bytes
+          default: 0
+        shuffle_write_bytes:
+          type: integer
+          title: Shuffle Write Bytes
+          default: 0
+        event_log_file:
+          type: string
+          title: Event Log File
+        event_log_size_bytes:
+          type: integer
+          title: Event Log Size Bytes
+          default: 0
+        history_ui_url:
+          type: string
+          title: History Ui Url
+        jobs:
+          items:
+            $ref: '#/components/schemas/SparkJobItem'
+          type: array
+          title: Jobs
+        stages:
+          items:
+            $ref: '#/components/schemas/SparkStageItem'
+          type: array
+          title: Stages
+        sql_executions:
+          items:
+            $ref: '#/components/schemas/SparkSQLExecutionItem'
+          type: array
+          title: Sql Executions
+        spark_properties:
+          additionalProperties:
+            type: string
+          type: object
+          title: Spark Properties
+      type: object
+      required:
+      - app_id
+      - app_name
+      - status
+      - event_log_file
+      - history_ui_url
+      title: SparkApplicationDetail
+    SparkApplicationSummary:
+      properties:
+        app_id:
+          type: string
+          title: App Id
+        app_name:
+          type: string
+          title: App Name
+        spark_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Spark Version
+        user:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User
+        status:
+          type: string
+          title: Status
+        start_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Time Ms
+        end_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Time Ms
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+        job_count:
+          type: integer
+          title: Job Count
+          default: 0
+        stage_count:
+          type: integer
+          title: Stage Count
+          default: 0
+        sql_count:
+          type: integer
+          title: Sql Count
+          default: 0
+        task_count:
+          type: integer
+          title: Task Count
+          default: 0
+        input_bytes:
+          type: integer
+          title: Input Bytes
+          default: 0
+        output_bytes:
+          type: integer
+          title: Output Bytes
+          default: 0
+        shuffle_read_bytes:
+          type: integer
+          title: Shuffle Read Bytes
+          default: 0
+        shuffle_write_bytes:
+          type: integer
+          title: Shuffle Write Bytes
+          default: 0
+        event_log_file:
+          type: string
+          title: Event Log File
+        event_log_size_bytes:
+          type: integer
+          title: Event Log Size Bytes
+          default: 0
+        history_ui_url:
+          type: string
+          title: History Ui Url
+      type: object
+      required:
+      - app_id
+      - app_name
+      - status
+      - event_log_file
+      - history_ui_url
+      title: SparkApplicationSummary
+    SparkHistoryDetailResponse:
+      properties:
+        history_server:
+          $ref: '#/components/schemas/SparkHistoryServerInfo'
+        application:
+          $ref: '#/components/schemas/SparkApplicationDetail'
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - history_server
+      - application
+      title: SparkHistoryDetailResponse
+    SparkHistoryListResponse:
+      properties:
+        available:
+          type: boolean
+          title: Available
+        event_log_dir:
+          type: string
+          title: Event Log Dir
+        history_server:
+          $ref: '#/components/schemas/SparkHistoryServerInfo'
+        summary:
+          $ref: '#/components/schemas/SparkHistoryOverviewSummary'
+        applications:
+          items:
+            $ref: '#/components/schemas/SparkApplicationSummary'
+          type: array
+          title: Applications
+        latest_detail:
+          anyOf:
+          - $ref: '#/components/schemas/SparkApplicationDetail'
+          - type: 'null'
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - available
+      - event_log_dir
+      - history_server
+      - summary
+      title: SparkHistoryListResponse
+    SparkHistoryOverviewSummary:
+      properties:
+        app_count:
+          type: integer
+          title: App Count
+          default: 0
+        completed_count:
+          type: integer
+          title: Completed Count
+          default: 0
+        in_progress_count:
+          type: integer
+          title: In Progress Count
+          default: 0
+        total_jobs:
+          type: integer
+          title: Total Jobs
+          default: 0
+        total_stages:
+          type: integer
+          title: Total Stages
+          default: 0
+        total_sql_executions:
+          type: integer
+          title: Total Sql Executions
+          default: 0
+        total_input_bytes:
+          type: integer
+          title: Total Input Bytes
+          default: 0
+        total_shuffle_bytes:
+          type: integer
+          title: Total Shuffle Bytes
+          default: 0
+      type: object
+      title: SparkHistoryOverviewSummary
+    SparkHistoryServerInfo:
+      properties:
+        reachable:
+          type: boolean
+          title: Reachable
+        url:
+          type: string
+          title: Url
+        api_url:
+          type: string
+          title: Api Url
+        app_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: App Count
+        source_mode:
+          type: string
+          title: Source Mode
+      type: object
+      required:
+      - reachable
+      - url
+      - api_url
+      - source_mode
+      title: SparkHistoryServerInfo
+    SparkJobItem:
+      properties:
+        job_id:
+          type: integer
+          title: Job Id
+        status:
+          type: string
+          title: Status
+        submission_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Submission Time Ms
+        completion_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Completion Time Ms
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+        num_stages:
+          type: integer
+          title: Num Stages
+          default: 0
+        stage_ids:
+          items:
+            type: integer
+          type: array
+          title: Stage Ids
+        num_tasks:
+          type: integer
+          title: Num Tasks
+          default: 0
+      type: object
+      required:
+      - job_id
+      - status
+      title: SparkJobItem
+    SparkSQLBundleResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        available_sources:
+          items:
+            type: string
+          type: array
+          title: Available Sources
+        queries:
+          items:
+            $ref: '#/components/schemas/SparkSQLQueryResult'
+          type: array
+          title: Queries
+        timings:
+          items:
+            $ref: '#/components/schemas/SparkSQLTimingItem'
+          type: array
+          title: Timings
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - source
+      - available_sources
+      - queries
+      - timings
+      title: SparkSQLBundleResponse
+    SparkSQLExecutionItem:
+      properties:
+        execution_id:
+          type: integer
+          title: Execution Id
+        description:
+          type: string
+          title: Description
+        details:
+          type: string
+          title: Details
+          default: ''
+        start_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Start Time Ms
+        end_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: End Time Ms
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+        physical_plan:
+          type: string
+          title: Physical Plan
+          default: ''
+        operators:
+          items:
+            type: string
+          type: array
+          title: Operators
+      type: object
+      required:
+      - execution_id
+      - description
+      title: SparkSQLExecutionItem
+    SparkSQLQueryResult:
+      properties:
+        name:
+          type: string
+          title: Name
+        collection:
+          type: string
+          title: Collection
+        purpose:
+          type: string
+          title: Purpose
+        rows:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Rows
+        timing:
+          anyOf:
+          - $ref: '#/components/schemas/SparkSQLTimingItem'
+          - type: 'null'
+      type: object
+      required:
+      - name
+      - collection
+      - purpose
+      - rows
+      title: SparkSQLQueryResult
+    SparkSQLTimingItem:
+      properties:
+        query_name:
+          type: string
+          title: Query Name
+        target_collection:
+          type: string
+          title: Target Collection
+        purpose:
+          type: string
+          title: Purpose
+        source_collection:
+          type: string
+          title: Source Collection
+        source_rows:
+          type: integer
+          title: Source Rows
+        source_read_ms:
+          type: number
+          title: Source Read Ms
+        result_rows:
+          type: integer
+          title: Result Rows
+        execution_ms:
+          type: number
+          title: Execution Ms
+        write_ms:
+          type: number
+          title: Write Ms
+        total_ms:
+          type: number
+          title: Total Ms
+        executed_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Executed At
+      type: object
+      required:
+      - query_name
+      - target_collection
+      - purpose
+      - source_collection
+      - source_rows
+      - source_read_ms
+      - result_rows
+      - execution_ms
+      - write_ms
+      - total_ms
+      title: SparkSQLTimingItem
+    SparkStageItem:
+      properties:
+        stage_id:
+          type: integer
+          title: Stage Id
+        attempt_id:
+          type: integer
+          title: Attempt Id
+          default: 0
+        name:
+          type: string
+          title: Name
+        status:
+          type: string
+          title: Status
+        num_tasks:
+          type: integer
+          title: Num Tasks
+          default: 0
+        tasks_completed:
+          type: integer
+          title: Tasks Completed
+          default: 0
+        tasks_succeeded:
+          type: integer
+          title: Tasks Succeeded
+          default: 0
+        tasks_failed:
+          type: integer
+          title: Tasks Failed
+          default: 0
+        submission_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Submission Time Ms
+        completion_time_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Completion Time Ms
+        duration_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Duration Ms
+        executor_run_time_ms:
+          type: integer
+          title: Executor Run Time Ms
+          default: 0
+        input_bytes:
+          type: integer
+          title: Input Bytes
+          default: 0
+        input_records:
+          type: integer
+          title: Input Records
+          default: 0
+        output_bytes:
+          type: integer
+          title: Output Bytes
+          default: 0
+        output_records:
+          type: integer
+          title: Output Records
+          default: 0
+        shuffle_read_bytes:
+          type: integer
+          title: Shuffle Read Bytes
+          default: 0
+        shuffle_read_records:
+          type: integer
+          title: Shuffle Read Records
+          default: 0
+        shuffle_write_bytes:
+          type: integer
+          title: Shuffle Write Bytes
+          default: 0
+        shuffle_write_records:
+          type: integer
+          title: Shuffle Write Records
+          default: 0
+        memory_spilled_bytes:
+          type: integer
+          title: Memory Spilled Bytes
+          default: 0
+        disk_spilled_bytes:
+          type: integer
+          title: Disk Spilled Bytes
+          default: 0
+        failure_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Failure Reason
+      type: object
+      required:
+      - stage_id
+      - name
+      - status
+      title: SparkStageItem
+    TimeseriesPoint:
+      properties:
+        period:
+          type: string
+          title: Period
+        order_count:
+          type: integer
+          title: Order Count
+        revenue:
+          type: number
+          title: Revenue
+        late_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Late Rate Pct
+        low_rating_rate_pct:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Low Rating Rate Pct
+        average_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Average Score
+      type: object
+      required:
+      - period
+      - order_count
+      - revenue
+      title: TimeseriesPoint
+    TimeseriesResponse:
+      properties:
+        source:
+          type: string
+          title: Source
+        granularity:
+          type: string
+          title: Granularity
+        points:
+          items:
+            $ref: '#/components/schemas/TimeseriesPoint'
+          type: array
+          title: Points
+        cached:
+          type: boolean
+          title: Cached
+          default: false
+      type: object
+      required:
+      - source
+      - granularity
+      - points
+      title: TimeseriesResponse
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    CommerceServiceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+    CommerceAdminSession:
+      type: apiKey
+      in: cookie
+      name: olist_commerce_session
+servers:
+- url: /api/admin/analytics
+security:
+- CommerceAdminSession: []

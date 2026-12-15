@@ -1,0 +1,375 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useId, useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, CalendarClock, CreditCard, MapPin, Package, ReceiptText } from 'lucide-react'
+import { commerceApi, type CommerceRisk } from '../api/commerce'
+import { CommerceError, LoadingList, PageControls } from '../components/CommerceList'
+import { usePagination } from '../hooks/usePagination'
+import { Alert } from '../components/ui/Alert'
+import { Button } from '../components/ui/Button'
+import { Badge } from '../components/ui/Badge'
+import { Table, TableBody, TableHeader } from '../components/ui/Table'
+import { commerceOrderStatusLabels } from '../lib/labels'
+import { formatBRLMinor, formatDateTime } from '../lib/format'
+
+function AdminTable({ title, fields, children, busy }: {
+  title: string
+  fields: string[]
+  children: ReactNode
+  busy?: boolean
+}) {
+  const caption = useId()
+  return (
+    <div tabIndex={0} role="region" aria-labelledby={caption} aria-busy={busy}
+         className="table-wrapper overflow-auto rounded-lg border border-[var(--border-color)]">
+      <Table>
+        <caption id={caption} className="visually-hidden">{title}</caption>
+        <TableHeader>
+          <tr>{fields.map((field) => <th scope="col" key={field} className="whitespace-nowrap px-4 py-3">{field}</th>)}</tr>
+        </TableHeader>
+        <TableBody>{children}</TableBody>
+      </Table>
+    </div>
+  )
+}
+
+export function CommerceProductsPage() {
+  const pagination = usePagination()
+  const { page, limit } = pagination
+  const result = useQuery({
+    queryKey: ['commerce-products', page, limit],
+    queryFn: () => commerceApi.adminProducts(page, limit),
+    placeholderData: keepPreviousData,
+  })
+  const items = result.data?.items ?? []
+  return (
+    <section className="space-y-4">
+      <h1 className="m-0 text-2xl font-bold">Sản phẩm và tồn kho</h1>
+      {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
+        : items.length === 0 ? <p>Chưa có sản phẩm trong danh mục.</p> :
+          <AdminTable title="Danh sách sản phẩm và tồn kho" busy={result.isFetching}
+                      fields={['Sản phẩm', 'SKU', 'Danh mục', 'Người bán', 'Giá', 'Khả dụng']}>
+            {items.map((item) => <tr key={item.sku}>
+              <th scope="row" className="sticky left-0 min-w-40 bg-[var(--bg-surface)] px-4 py-3">{item.name}</th>
+              <td className="px-4 py-3 font-mono text-xs">{item.sku}</td>
+              <td className="px-4 py-3">{item.category_name}</td>
+              <td className="px-4 py-3 font-mono text-xs">{item.seller_id}</td>
+              <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatBRLMinor(item.price_minor)}</td>
+              <td className="px-4 py-3 tabular-nums">{item.available}</td>
+            </tr>)}
+          </AdminTable>}
+      <PageControls pagination={pagination} total={result.data?.total_matching} />
+    </section>
+  )
+}
+
+export function CommerceCustomersPage() {
+  const [status, setStatus] = useState('')
+  const pagination = usePagination(status)
+  const { page, limit } = pagination
+  const result = useQuery({
+    queryKey: ['commerce-customers', status, page, limit],
+    queryFn: () => commerceApi.customers(page, limit, status),
+  })
+  const items = result.data?.items ?? []
+  return (
+    <section className="space-y-4">
+      <h1 className="m-0 text-2xl font-bold">Khách hàng</h1>
+      <label className="block max-w-xs text-sm font-semibold">
+        Trạng thái
+        <select className="sh-input mt-1" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">Tất cả</option><option value="ACTIVE">Đang hoạt động</option><option value="BLOCKED">Đã khóa</option>
+        </select>
+      </label>
+      {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
+        : items.length === 0 ? <p>Chưa có khách hàng phù hợp.</p> :
+          <AdminTable title="Danh sách khách hàng" fields={['Khách hàng', 'Email', 'Mã khách hàng', 'Trạng thái']}>
+            {items.map((item) => <tr key={item.customer_id}>
+              <th scope="row" className="sticky left-0 min-w-40 bg-[var(--bg-surface)] px-4 py-3">{item.name}</th>
+              <td className="px-4 py-3">{item.email}</td>
+              <td className="px-4 py-3 font-mono text-xs">{item.customer_id}</td>
+              <td className="whitespace-nowrap px-4 py-3"><Badge tone={item.account_status === 'ACTIVE' ? 'success' : 'warning'}>
+                {item.account_status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
+              </Badge></td>
+            </tr>)}
+          </AdminTable>}
+      <PageControls pagination={pagination} total={result.data?.total_matching} />
+    </section>
+  )
+}
+
+export function CommerceOrdersPage() {
+  const pagination = usePagination()
+  const { page, limit } = pagination
+  const result = useQuery({
+    queryKey: ['commerce-admin-orders', page, limit],
+    queryFn: () => commerceApi.adminOrders(page, limit),
+  })
+  return (
+    <section className="space-y-4">
+      <h1 className="m-0 text-2xl font-bold">Đơn Commerce</h1>
+      {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
+        : result.data.items.length ? (
+          <AdminTable title="Đơn hàng Commerce" fields={['Đơn hàng', 'Trạng thái', 'Tổng tiền']}>
+            {result.data.items.map((item) => <tr key={item.order_id}>
+              <th scope="row" className="px-4 py-3"><Link to={item.order_id}>{item.order_id}</Link></th>
+              <td className="px-4 py-3">{commerceOrderStatusLabels[item.status]}</td>
+              <td className="px-4 py-3">{formatBRLMinor(item.total_minor)}</td>
+            </tr>)}
+          </AdminTable>
+        ) : <Alert tone="info">Chưa có đơn Commerce.</Alert>}
+      <PageControls pagination={pagination} total={result.data?.total_matching} />
+    </section>
+  )
+}
+
+export function CommerceOrderPage() {
+  const { orderId = '' } = useParams()
+  const client = useQueryClient()
+  const result = useQuery({
+    queryKey: ['commerce-admin-order', orderId],
+    queryFn: () => commerceApi.adminOrder(orderId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status && ['PENDING_RESERVATION', 'PENDING_PAYMENT', 'CANCELLATION_PENDING'].includes(status) ? 1500 : false
+    },
+  })
+  const transition = useMutation({
+    mutationFn: (action: 'ship' | 'deliver' | 'cancel') => commerceApi.fulfillment(orderId, action),
+    onSuccess: (order) => {
+      client.setQueryData(['commerce-admin-order', orderId], order)
+      void client.invalidateQueries({ queryKey: ['commerce-admin-orders'] })
+    },
+  })
+
+  if (result.isPending) return <LoadingList />
+  if (result.isError) return <CommerceError error={result.error} retry={() => result.refetch()} />
+  const order = result.data
+  const paymentTone = order.payment_status === 'SUCCEEDED' ? 'success'
+    : order.payment_status === 'FAILED' || order.payment_status === 'REFUNDED' ? 'warning' : 'neutral'
+  const paymentLabel = {
+    PENDING: 'Đang chờ thanh toán', SUCCEEDED: 'Đã thanh toán', FAILED: 'Thanh toán thất bại', REFUNDED: 'Đã hoàn tiền',
+  }[order.payment_status]
+  return (
+    <section className="mx-auto w-full max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-2">
+          <Link to="/commerce-orders" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent)] no-underline hover:underline">
+            <ArrowLeft className="size-4" aria-hidden="true" /> Danh sách đơn Commerce
+          </Link>
+          <div>
+            <p className="m-0 text-sm font-medium text-[var(--text-muted)]">Vận hành đơn hàng</p>
+            <h1 className="m-0 mt-1 text-2xl font-bold sm:text-3xl">Chi tiết đơn Commerce</h1>
+            <p className="m-0 mt-2 break-all font-mono text-sm text-[var(--text-muted)]">{order.order_id}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge tone={order.status === 'DELIVERED' ? 'success' : order.status === 'CANCELLED' || order.status === 'PAYMENT_FAILED' ? 'warning' : 'accent'}>
+              {commerceOrderStatusLabels[order.status]}
+            </Badge>
+            <Badge tone={paymentTone}>{paymentLabel}</Badge>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {order.status === 'CONFIRMED' && <>
+            <Button isLoading={transition.isPending} onClick={() => transition.mutate('ship')}>Bàn giao vận chuyển</Button>
+            <Button variant="outline" isLoading={transition.isPending} onClick={() => transition.mutate('cancel')}>Hủy và hoàn tiền</Button>
+          </>}
+          {order.status === 'SHIPPED' && <Button isLoading={transition.isPending} onClick={() => transition.mutate('deliver')}>Xác nhận đã giao</Button>}
+        </div>
+      </div>
+
+      {transition.isError && <CommerceError error={transition.error} />}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="surface-card space-y-2 p-4">
+          <p className="m-0 flex items-center gap-2 text-sm text-[var(--text-muted)]"><ReceiptText className="size-4" aria-hidden="true" /> Tổng thanh toán</p>
+          <p className="m-0 text-2xl font-bold tabular-nums">{formatBRLMinor(order.total_minor)}</p>
+          <p className="m-0 text-xs text-[var(--text-muted)]">{order.items.length} mặt hàng · {order.currency}</p>
+        </article>
+        <article className="surface-card space-y-2 p-4">
+          <p className="m-0 flex items-center gap-2 text-sm text-[var(--text-muted)]"><CreditCard className="size-4" aria-hidden="true" /> Thanh toán</p>
+          <p className="m-0 text-lg font-semibold">{paymentLabel}</p>
+          {order.payment_id && <p className="m-0 break-all font-mono text-xs text-[var(--text-muted)]">{order.payment_id}</p>}
+          {order.failure_reason && <p className="m-0 text-sm text-[var(--text-muted)]">{order.failure_reason}</p>}
+        </article>
+        <article className="surface-card space-y-2 p-4">
+          <p className="m-0 flex items-center gap-2 text-sm text-[var(--text-muted)]"><CalendarClock className="size-4" aria-hidden="true" /> Đặt lúc</p>
+          <p className="m-0 text-lg font-semibold">{formatDateTime(order.created_at)}</p>
+          <p className="m-0 text-xs text-[var(--text-muted)]">Dự kiến giao {formatDateTime(order.estimated_delivery_at)}</p>
+        </article>
+        <article className="surface-card space-y-2 p-4">
+          <p className="m-0 flex items-center gap-2 text-sm text-[var(--text-muted)]"><Package className="size-4" aria-hidden="true" /> Theo dõi</p>
+          <p className="m-0 text-lg font-semibold">{commerceOrderStatusLabels[order.status]}</p>
+          <p className="m-0 text-xs text-[var(--text-muted)]">Cập nhật lần cuối {formatDateTime(order.delivered_at ?? order.placed_at ?? order.created_at)}</p>
+        </article>
+      </div>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)]">
+        <section aria-labelledby="items-heading" className="surface-card space-y-4 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="items-heading" className="m-0 flex items-center gap-2 text-lg font-bold"><Package className="size-5 text-[var(--accent)]" aria-hidden="true" /> Sản phẩm trong đơn</h2>
+            <span className="text-sm text-[var(--text-muted)]">{order.items.length} mặt hàng</span>
+          </div>
+          <div className="divide-y divide-[var(--border-color)]">
+            {order.items.map((item) => <article key={item.sku} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
+              <div className="min-w-0">
+                <h3 className="m-0 font-semibold">{item.name}</h3>
+                <p className="m-0 mt-1 text-xs text-[var(--text-muted)]">SKU <span className="font-mono">{item.sku}</span> · SL {item.qty}</p>
+              </div>
+              <div className="text-right">
+                <p className="m-0 font-semibold tabular-nums">{formatBRLMinor(item.price_minor * item.qty)}</p>
+                <p className="m-0 mt-1 text-xs text-[var(--text-muted)]">{formatBRLMinor(item.price_minor)} / sản phẩm</p>
+              </div>
+            </article>)}
+          </div>
+          <dl className="m-0 space-y-2 border-t border-[var(--border-color)] pt-4 text-sm">
+            <div className="flex justify-between gap-4"><dt className="text-[var(--text-muted)]">Tiền hàng</dt><dd className="m-0 tabular-nums">{formatBRLMinor(order.items_total_minor)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-[var(--text-muted)]">Phí giao hàng</dt><dd className="m-0 tabular-nums">{formatBRLMinor(order.shipping_minor)}</dd></div>
+            <div className="flex justify-between gap-4 border-t border-[var(--border-color)] pt-3 text-base font-bold"><dt>Tổng cộng</dt><dd className="m-0 tabular-nums">{formatBRLMinor(order.total_minor)}</dd></div>
+          </dl>
+        </section>
+
+        <div className="space-y-4">
+          <section aria-labelledby="shipping-heading" className="surface-card space-y-3 p-4 sm:p-5">
+            <h2 id="shipping-heading" className="m-0 flex items-center gap-2 text-lg font-bold"><MapPin className="size-5 text-[var(--accent)]" aria-hidden="true" /> Địa chỉ giao hàng</h2>
+            <p className="m-0 font-semibold">{order.address.label}</p>
+            <p className="m-0 text-sm leading-relaxed text-[var(--text-muted)]">
+              {order.address.street} {order.address.number}<br />{order.address.city} – {order.address.state}<br />CEP {order.address.zip_code}
+            </p>
+            <p className="m-0 border-t border-[var(--border-color)] pt-3 text-xs text-[var(--text-muted)]">Mã khách hàng <span className="break-all font-mono">{order.customer_id}</span></p>
+          </section>
+
+          <section aria-labelledby="history-heading" className="surface-card space-y-3 p-4 sm:p-5">
+            <h2 id="history-heading" className="m-0 text-lg font-bold">Lịch sử xử lý</h2>
+            {order.history.length ? <ol className="m-0 space-y-3 border-l border-[var(--border-color)] pl-4">
+              {order.history.map((entry, index) => <li key={`${entry.status}-${entry.at}-${index}`} className="relative">
+                <span aria-hidden="true" className="absolute -left-[1.33rem] top-1.5 size-2 rounded-full bg-[var(--accent)]" />
+                <p className="m-0 text-sm font-semibold">{commerceOrderStatusLabels[entry.status]}</p>
+                <p className="m-0 mt-0.5 text-xs text-[var(--text-muted)]">{formatDateTime(entry.at)}</p>
+              </li>)}
+            </ol> : <p className="m-0 text-sm text-[var(--text-muted)]">Chưa có lịch sử trạng thái.</p>}
+          </section>
+        </div>
+      </div>
+
+      {order.review && <section className="surface-card space-y-2 p-4 sm:p-5">
+        <h2 className="m-0 text-lg font-bold">Đánh giá của khách</h2>
+        <p className="m-0 font-semibold">{order.review.score}/5</p>
+        <p className="m-0 text-sm">{order.review.comment || 'Khách không để lại bình luận.'}</p>
+        <p className="m-0 text-xs text-[var(--text-muted)]">{formatDateTime(order.review.review_answer_ts)}</p>
+      </section>}
+      <OrderRisk orderId={order.order_id} />
+    </section>
+  )
+}
+
+const riskReasons: Record<string, string> = {
+  BUNDLE_NOT_CONFIGURED: 'Đơn này được chấm trước khi cấu hình bundle. Assessment cũ không tự chạy lại; hãy tạo đơn mô phỏng mới để kiểm tra fixture kỹ thuật.',
+  BUNDLE_MISMATCH: 'Bộ mô hình không khớp cấu hình phát hành V6.',
+  SCORER_UNAVAILABLE: 'Dịch vụ chấm điểm đang gián đoạn.',
+  INFERENCE_FAILED: 'Bộ mô hình chưa trả được điểm hợp lệ.',
+  INVALID_SNAPSHOT: 'Dữ liệu tại thời điểm đặt đơn chưa đủ điều kiện.',
+  OOD_CURRENCY: 'Tiền tệ ngoài phạm vi mô hình.',
+  OOD_GEO: 'Vùng hoặc mã bưu chính ngoài phạm vi mô hình.',
+  OOD_FEATURE_RANGE: 'Giá trị giao dịch ngoài phạm vi mô hình.',
+  SIMULATED_INPUT_REQUIRED: 'Bộ mô hình thử nghiệm chỉ dùng dữ liệu mô phỏng.',
+}
+
+const riskLabels: Record<CommerceRisk['status'], string> = {
+  PENDING: 'Đang chờ chấm điểm', NOT_APPLICABLE: 'Chưa có dữ liệu đặt đơn',
+  EXPERIMENTAL: 'Tín hiệu thử nghiệm', UNAVAILABLE: 'Chưa có điểm',
+}
+
+const riskScoreFormat = new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 2 })
+
+function RiskStatus({ assessment }: { assessment: CommerceRisk }) {
+  return <div className="flex flex-wrap gap-2">
+    <Badge tone={assessment.status === 'EXPERIMENTAL' ? 'accent' : 'neutral'}>{riskLabels[assessment.status]}</Badge>
+    {assessment.input_kind === 'SIMULATED_INPUT' && <Badge tone="warning">Dữ liệu mô phỏng</Badge>}
+    {assessment.evidence === 'TECHNICAL_FIXTURE' && <Badge tone="warning">Fixture kỹ thuật · chưa nghiệm thu</Badge>}
+  </div>
+}
+
+function riskScore(value: number | null) {
+  return value === null ? '—' : riskScoreFormat.format(value)
+}
+
+function OrderRisk({ orderId }: { orderId: string }) {
+  const result = useQuery({
+    queryKey: ['commerce-order-risk', orderId],
+    queryFn: () => commerceApi.adminOrderRisk(orderId),
+    refetchInterval: ({ state }) => state.data?.status === 'PENDING' || state.data?.next_retry_at ? 1500 : false,
+  })
+  const assessment = result.data
+  return <section aria-label="Rủi ro tại lúc đặt đơn" className="surface-card space-y-3 p-4">
+    <h2 className="m-0 text-lg font-bold">Rủi ro tại lúc đặt đơn</h2>
+    {result.isPending && <LoadingList />}
+    {result.isError && <CommerceError error={result.error} retry={() => result.refetch()} />}
+    {assessment && <>
+      <RiskStatus assessment={assessment} />
+      {assessment.evidence === 'TECHNICAL_FIXTURE' && <div role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        Đây là kết quả kiểm tra kỹ thuật từ bundle development, không phải dự báo đã được nghiệm thu. Chỉ dùng với dữ liệu mô phỏng.
+      </div>}
+      {assessment.reason_code && <p className="m-0 text-sm">{riskReasons[assessment.reason_code] ?? 'Chưa có kết quả chấm điểm.'}</p>}
+      {assessment.next_retry_at && <p className="m-0 text-sm">Đang chờ thử lại.</p>}
+      {assessment.calibrated_score !== null && <dl className="m-0 grid gap-3 sm:grid-cols-2">
+        <div><dt>Điểm thử nghiệm</dt><dd className="m-0 font-semibold">{riskScore(assessment.calibrated_score)}</dd></div>
+        <div><dt>Ngưỡng mô hình</dt><dd className="m-0">{riskScore(assessment.threshold)}</dd></div>
+        <div><dt>Mô hình</dt><dd className="m-0 break-all font-mono text-sm">{assessment.model_id}</dd></div>
+        <div><dt>Dữ liệu tại</dt><dd className="m-0">{formatDateTime(assessment.as_of)}</dd></div>
+        <div className="sm:col-span-2"><dt>SHA-256 của bundle</dt><dd className="m-0 break-all font-mono text-xs">{assessment.bundle_hash}</dd></div>
+      </dl>}
+      {assessment.shap_contributions?.length ? <div className="space-y-2">
+        <div>
+          <h3 className="m-0 text-sm font-semibold">Yếu tố đóng góp vào điểm mô hình (SHAP)</h3>
+          <p className="m-0 text-xs text-slate-600">Giải thích trong không gian log-odds; cùng model và bundle ở trên.</p>
+        </div>
+        <ol className="m-0 space-y-1 pl-5 text-sm">
+          {assessment.shap_contributions.slice(0, 5).map((item) => <li key={item.feature} className="flex flex-wrap justify-between gap-x-3">
+            <span>{item.label}{item.display_value == null ? '' : ` · ${String(item.display_value)}`}</span>
+            <strong className="tabular-nums">{item.shap_value > 0 ? '+' : ''}{item.shap_value.toFixed(4)}</strong>
+          </li>)}
+        </ol>
+      </div> : null}
+      {assessment.status === 'EXPERIMENTAL' && !assessment.shap_contributions?.length
+        ? <p className="m-0 text-sm text-slate-600">Kết quả này chưa có lời giải thích SHAP được lưu.</p>
+        : null}
+    </>}
+  </section>
+}
+
+export function CommerceRiskPage() {
+  const [status, setStatus] = useState('')
+  const pagination = usePagination(status)
+  const { page, limit } = pagination
+  const result = useQuery({
+    queryKey: ['commerce-risk', status, page, limit],
+    queryFn: () => commerceApi.adminRisk(page, limit, status),
+    refetchInterval: 5000,
+  })
+
+  return <section className="space-y-4">
+    <h1 className="m-0 text-2xl font-bold">Rủi ro đơn Commerce</h1>
+    <label className="block max-w-xs text-sm font-semibold">
+      Trạng thái chấm điểm
+      <select className="sh-input mt-1" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <option value="">Tất cả</option>
+        <option value="EXPERIMENTAL">Tín hiệu thử nghiệm</option>
+        <option value="UNAVAILABLE">Chưa có điểm</option>
+      </select>
+    </label>
+    {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
+      : result.data.items.length ? (
+        <AdminTable title="Kết quả chấm điểm đơn Commerce" fields={['Mã đơn', 'Trạng thái', 'Điểm thử nghiệm', 'Dữ liệu tại', 'Lý do']}>
+          {result.data.items.map((item) => <tr key={item.order_id}>
+            <th scope="row" className="px-4 py-3"><Link to={`/commerce-orders/${item.order_id}`}>{item.order_id}</Link></th>
+            <td className="px-4 py-3"><RiskStatus assessment={item} /></td>
+            <td className="px-4 py-3 tabular-nums">{riskScore(item.calibrated_score)}</td>
+            <td className="whitespace-nowrap px-4 py-3">{formatDateTime(item.as_of)}</td>
+            <td className="px-4 py-3">{item.reason_code ? riskReasons[item.reason_code] ?? 'Chưa có kết quả' : '—'}</td>
+          </tr>)}
+        </AdminTable>
+      ) : <Alert tone="info">Chưa có kết quả chấm điểm phù hợp.</Alert>}
+    <PageControls pagination={pagination} total={result.data?.total_matching} />
+  </section>
+}

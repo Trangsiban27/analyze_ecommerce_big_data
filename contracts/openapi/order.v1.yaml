@@ -1,0 +1,1408 @@
+openapi: 3.1.0
+info:
+  title: Olist order
+  version: week1
+paths:
+  /health/live:
+    get:
+      tags:
+      - health
+      summary: Live
+      operationId: live_health_live_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /health/ready:
+    get:
+      tags:
+      - health
+      summary: Ready
+      operationId: ready_health_ready_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/risk-assessments:
+    get:
+      tags:
+      - commerce-risk
+      summary: Risk Assessments
+      operationId: risk_assessments_api_admin_risk_assessments_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - EXPERIMENTAL
+            - UNAVAILABLE
+            type: string
+          - type: 'null'
+          title: Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          default: 1
+          title: Page
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskPage'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/orders/{order_id}/risk:
+    get:
+      tags:
+      - commerce-risk
+      summary: Order Risk
+      operationId: order_risk_api_admin_orders__order_id__risk_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskAssessment'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/user/cart:
+    get:
+      summary: Cart
+      operationId: cart_api_user_cart_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /api/user/cart/items/{sku}:
+    put:
+      summary: Set Cart Item
+      operationId: set_cart_item_api_user_cart_items__sku__put
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: sku
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,100}$
+          title: Sku
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      summary: Remove Cart Item
+      operationId: remove_cart_item_api_user_cart_items__sku__delete
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: sku
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,100}$
+          title: Sku
+      responses:
+        '204':
+          description: Successful Response
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/user/checkout/quote:
+    post:
+      summary: Quote
+      operationId: quote_api_user_checkout_quote_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+  /api/user/orders:
+    post:
+      summary: Place Order
+      operationId: place_order_api_user_orders_post
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9._-]+$
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    get:
+      summary: Orders
+      operationId: orders_api_user_orders_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 24
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 2048
+          default: ''
+          title: Cursor
+      - name: page
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 2147483647
+            minimum: 1
+          - type: 'null'
+          title: Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/orders:
+    get:
+      summary: Admin Orders
+      operationId: admin_orders_api_admin_orders_get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 24
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 2048
+          default: ''
+          title: Cursor
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - PENDING_RESERVATION
+            - PENDING_PAYMENT
+            - CONFIRMED
+            - PAYMENT_FAILED
+            - SHIPPED
+            - DELIVERED
+            - CANCELLATION_PENDING
+            - CANCELLED
+            type: string
+          - type: 'null'
+          title: Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            maximum: 2147483647
+            minimum: 1
+          - type: 'null'
+          title: Page
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/user/orders/{order_id}:
+    get:
+      summary: Order Details
+      operationId: order_details_api_user_orders__order_id__get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/orders/{order_id}:
+    get:
+      summary: Admin Details
+      operationId: admin_details_api_admin_orders__order_id__get
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/admin/orders/{order_id}/{action}:
+    post:
+      summary: Fulfillment
+      operationId: fulfillment_api_admin_orders__order_id___action__post
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      - name: action
+        in: path
+        required: true
+        schema:
+          enum:
+          - ship
+          - deliver
+          - cancel
+          type: string
+          title: Action
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/user/orders/{order_id}/reviews:
+    post:
+      summary: Review Order
+      operationId: review_order_api_user_orders__order_id__reviews_post
+      security:
+      - APIKeyCookie: []
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+components:
+  schemas:
+    AddressSnapshot:
+      properties:
+        address_id:
+          type: string
+          format: uuid
+          title: Address Id
+        label:
+          type: string
+          title: Label
+        street:
+          type: string
+          title: Street
+        number:
+          type: string
+          title: Number
+        city:
+          type: string
+          title: City
+        state:
+          type: string
+          title: State
+        zip_code:
+          type: string
+          title: Zip Code
+      type: object
+      required:
+      - address_id
+      - label
+      - street
+      - number
+      - city
+      - state
+      - zip_code
+      title: AddressSnapshot
+    Cart:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/CartLine'
+          type: array
+          title: Items
+        currency:
+          type: string
+          const: BRL
+          title: Currency
+          default: BRL
+      type: object
+      required:
+      - items
+      title: Cart
+    CartLine:
+      properties:
+        sku:
+          type: string
+          title: Sku
+        qty:
+          type: integer
+          title: Qty
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        price_minor:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Price Minor
+        available:
+          type: integer
+          title: Available
+          default: 0
+      type: object
+      required:
+      - sku
+      - qty
+      title: CartLine
+    CartUpdate:
+      properties:
+        qty:
+          type: integer
+          maximum: 99.0
+          minimum: 1.0
+          title: Qty
+      additionalProperties: false
+      type: object
+      required:
+      - qty
+      title: CartUpdate
+    CheckoutRequest:
+      properties:
+        quote_id:
+          type: string
+          format: uuid
+          title: Quote Id
+        payment_method:
+          type: string
+          enum:
+          - SANDBOX_SUCCESS
+          - SANDBOX_FAILURE
+          title: Payment Method
+      additionalProperties: false
+      type: object
+      required:
+      - quote_id
+      - payment_method
+      title: CheckoutRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HistoryEntry:
+      properties:
+        status:
+          type: string
+          enum:
+          - PENDING_RESERVATION
+          - PENDING_PAYMENT
+          - CONFIRMED
+          - PAYMENT_FAILED
+          - SHIPPED
+          - DELIVERED
+          - CANCELLATION_PENDING
+          - CANCELLED
+          title: Status
+        at:
+          type: string
+          format: date-time
+          title: At
+      type: object
+      required:
+      - status
+      - at
+      title: HistoryEntry
+    OrderDetail:
+      properties:
+        order_id:
+          type: string
+          title: Order Id
+        customer_id:
+          type: string
+          title: Customer Id
+        status:
+          type: string
+          enum:
+          - PENDING_RESERVATION
+          - PENDING_PAYMENT
+          - CONFIRMED
+          - PAYMENT_FAILED
+          - SHIPPED
+          - DELIVERED
+          - CANCELLATION_PENDING
+          - CANCELLED
+          title: Status
+        payment_status:
+          type: string
+          enum:
+          - PENDING
+          - SUCCEEDED
+          - FAILED
+          - REFUNDED
+          title: Payment Status
+        total_minor:
+          type: integer
+          title: Total Minor
+        currency:
+          type: string
+          const: BRL
+          title: Currency
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        items:
+          items:
+            $ref: '#/components/schemas/OrderLine'
+          type: array
+          title: Items
+        address:
+          $ref: '#/components/schemas/AddressSnapshot'
+        items_total_minor:
+          type: integer
+          title: Items Total Minor
+        shipping_minor:
+          type: integer
+          title: Shipping Minor
+        estimated_delivery_at:
+          type: string
+          format: date-time
+          title: Estimated Delivery At
+        placed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Placed At
+        delivered_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Delivered At
+        payment_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Id
+        failure_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Failure Reason
+        history:
+          items:
+            $ref: '#/components/schemas/HistoryEntry'
+          type: array
+          title: History
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/Review'
+          - type: 'null'
+      type: object
+      required:
+      - order_id
+      - customer_id
+      - status
+      - payment_status
+      - total_minor
+      - currency
+      - created_at
+      - items
+      - address
+      - items_total_minor
+      - shipping_minor
+      - estimated_delivery_at
+      - history
+      title: OrderDetail
+    OrderLine:
+      properties:
+        sku:
+          type: string
+          title: Sku
+        name:
+          type: string
+          title: Name
+        product_id:
+          type: string
+          title: Product Id
+        seller_id:
+          type: string
+          title: Seller Id
+        qty:
+          type: integer
+          title: Qty
+        price_minor:
+          type: integer
+          title: Price Minor
+      type: object
+      required:
+      - sku
+      - name
+      - product_id
+      - seller_id
+      - qty
+      - price_minor
+      title: OrderLine
+    OrderPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        has_more:
+          type: boolean
+          title: Has More
+        total_matching:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total Matching
+      type: object
+      required:
+      - items
+      - next_cursor
+      - has_more
+      title: OrderPage
+    OrderSummary:
+      properties:
+        order_id:
+          type: string
+          title: Order Id
+        customer_id:
+          type: string
+          title: Customer Id
+        status:
+          type: string
+          enum:
+          - PENDING_RESERVATION
+          - PENDING_PAYMENT
+          - CONFIRMED
+          - PAYMENT_FAILED
+          - SHIPPED
+          - DELIVERED
+          - CANCELLATION_PENDING
+          - CANCELLED
+          title: Status
+        payment_status:
+          type: string
+          enum:
+          - PENDING
+          - SUCCEEDED
+          - FAILED
+          - REFUNDED
+          title: Payment Status
+        total_minor:
+          type: integer
+          title: Total Minor
+        currency:
+          type: string
+          const: BRL
+          title: Currency
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        items:
+          items:
+            $ref: '#/components/schemas/OrderLine'
+          type: array
+          title: Items
+      type: object
+      required:
+      - order_id
+      - customer_id
+      - status
+      - payment_status
+      - total_minor
+      - currency
+      - created_at
+      - items
+      title: OrderSummary
+    Quote:
+      properties:
+        quote_id:
+          type: string
+          title: Quote Id
+        items:
+          items:
+            $ref: '#/components/schemas/OrderLine'
+          type: array
+          title: Items
+        address:
+          $ref: '#/components/schemas/AddressSnapshot'
+        currency:
+          type: string
+          const: BRL
+          title: Currency
+        items_total_minor:
+          type: integer
+          title: Items Total Minor
+        shipping_minor:
+          type: integer
+          title: Shipping Minor
+        total_minor:
+          type: integer
+          title: Total Minor
+        estimated_delivery_at:
+          type: string
+          format: date-time
+          title: Estimated Delivery At
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+      type: object
+      required:
+      - quote_id
+      - items
+      - address
+      - currency
+      - items_total_minor
+      - shipping_minor
+      - total_minor
+      - estimated_delivery_at
+      - expires_at
+      title: Quote
+    QuoteRequest:
+      properties:
+        address_id:
+          type: string
+          format: uuid
+          title: Address Id
+      additionalProperties: false
+      type: object
+      required:
+      - address_id
+      title: QuoteRequest
+    Review:
+      properties:
+        score:
+          type: integer
+          maximum: 5.0
+          minimum: 1.0
+          title: Score
+        comment:
+          type: string
+          maxLength: 1000
+          title: Comment
+          default: ''
+        review_id:
+          type: string
+          title: Review Id
+        review_answer_ts:
+          type: string
+          format: date-time
+          title: Review Answer Ts
+      additionalProperties: false
+      type: object
+      required:
+      - score
+      - review_id
+      - review_answer_ts
+      title: Review
+    ReviewInput:
+      properties:
+        score:
+          type: integer
+          maximum: 5.0
+          minimum: 1.0
+          title: Score
+        comment:
+          type: string
+          maxLength: 1000
+          title: Comment
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - score
+      title: ReviewInput
+    RiskAssessment:
+      properties:
+        order_id:
+          type: string
+          title: Order Id
+        source_system:
+          type: string
+          const: commerce_demo
+          title: Source System
+          default: commerce_demo
+        status:
+          type: string
+          enum:
+          - PENDING
+          - NOT_APPLICABLE
+          - EXPERIMENTAL
+          - UNAVAILABLE
+          title: Status
+        event_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Id
+        input_kind:
+          type: string
+          enum:
+          - COMMERCE_DEMO
+          - SIMULATED_INPUT
+          title: Input Kind
+          default: COMMERCE_DEMO
+        as_of:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: As Of
+        assessed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Assessed At
+        next_retry_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Next Retry At
+        feature_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Feature Version
+        reason_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason Code
+        model_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Id
+        bundle_hash:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bundle Hash
+        data_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Data Version
+        evidence:
+          anyOf:
+          - type: string
+            enum:
+            - EVALUATED_V6
+            - TECHNICAL_FIXTURE
+          - type: 'null'
+          title: Evidence
+        raw_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Raw Score
+        raw_margin:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Raw Margin
+        calibrated_score:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Calibrated Score
+        threshold:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Threshold
+        shap_space:
+          anyOf:
+          - type: string
+            const: log_odds
+          - type: 'null'
+          title: Shap Space
+        shap_base_value:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Shap Base Value
+        shap_contributions:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ShapContribution'
+            type: array
+          - type: 'null'
+          title: Shap Contributions
+      type: object
+      required:
+      - order_id
+      - status
+      title: RiskAssessment
+    RiskPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RiskAssessment'
+          type: array
+          title: Items
+        total_matching:
+          type: integer
+          title: Total Matching
+      type: object
+      required:
+      - items
+      - total_matching
+      title: RiskPage
+    ShapContribution:
+      properties:
+        feature:
+          type: string
+          title: Feature
+        label:
+          type: string
+          title: Label
+        display_value:
+          title: Display Value
+        shap_value:
+          type: number
+          title: Shap Value
+        abs_shap:
+          type: number
+          title: Abs Shap
+        direction:
+          type: string
+          enum:
+          - increase_risk
+          - decrease_risk
+          title: Direction
+      type: object
+      required:
+      - feature
+      - label
+      - shap_value
+      - abs_shap
+      - direction
+      title: ShapContribution
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    ErrorEnvelope:
+      type: object
+      required:
+      - error
+      - correlation_id
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - details
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+        correlation_id:
+          type: string
+          format: uuid
+  securitySchemes:
+    APIKeyCookie:
+      type: apiKey
+      in: cookie
+      name: olist_commerce_session
+    HTTPBearer:
+      type: http
+      scheme: bearer

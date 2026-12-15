@@ -1,5 +1,208 @@
 # Olist Big Data Project
 
+## Commerce
+
+Môi trường commerce có gateway và hai frontend độc lập. Mở [Olist Shop](http://127.0.0.1:8088/shop/) để duyệt catalog và [Đăng nhập](http://127.0.0.1:8088/login) để vào cửa hàng hoặc quản trị. Gateway chỉ lắng nghe trên loopback cho môi trường demo.
+
+Mở Docker Desktop và chạy các lệnh sau từ thư mục gốc.
+
+```bash
+python3 scripts/configure_commerce.py
+docker compose --env-file .env.commerce -f compose.commerce.yml up -d --build
+docker compose --env-file .env.commerce -f compose.commerce.yml --profile tools run --rm seed
+docker compose --env-file .env.commerce -f compose.commerce.yml run --rm --no-deps --build catalog-mapreduce
+python3 scripts/smoke_commerce.py
+```
+
+Seed yêu cầu các CSV nêu ở mục 2. Script dùng `product_id + seller_id` để định danh SKU, lấy trung vị giá lịch sử theo cent BRL và tạo tồn kho demo. Chạy lại giữ nguyên giá, tồn và SKU đã lưu. Kết quả JSON ghi số bản ghi nguồn, SKU hợp lệ, liên kết thiếu và SKU dùng để kiểm tra tồn bằng 1.
+
+Đăng nhập bằng email và mật khẩu tại `/login`, rồi chọn tab Khách mua hàng hoặc Quản trị. Mật khẩu demo được tạo theo môi trường và lưu trong `.env.commerce`. Customer Service xác thực tài khoản và lưu phiên trong MongoDB. Trình duyệt giữ mã phiên trong cookie HttpOnly.
+
+Trong bản demo local, đặt `COMMERCE_DEMO_QUICK_LOGIN=true` trong `.env.commerce` để hiện nút **Đăng nhập nhanh**. Tab Khách mua hàng dùng tài khoản User demo và tab Quản trị dùng tài khoản Admin demo. Tính năng yêu cầu gateway loopback và mặc định tắt trong Compose.
+
+Có thể mở trang đăng nhập bằng `localhost` hoặc `127.0.0.1` trên cùng cổng gateway. Dùng `python3 scripts/smoke_commerce.py --host localhost` để kiểm tra qua hostname `localhost`.
+
+| Site | Email | Biến mật khẩu |
+|---|---|---|
+| User | `ana.paula@olist.demo` | `COMMERCE_USER_PASSWORD` |
+| Admin | `admin.ops@olist.demo` | `COMMERCE_ADMIN_PASSWORD` |
+
+Admin Commerce có danh sách sản phẩm, khách hàng và đơn hàng. Các trang phân tích Olist sử dụng Analytics API cũ qua gateway có kiểm tra quyền Admin. Để kết nối dữ liệu lịch sử đã nạp từ môi trường analytics, đặt `ANALYTICS_MONGO_URI` trong `.env.commerce` tới địa chỉ MongoDB mà container truy cập được. Với Docker Desktop, ví dụ `mongodb://host.docker.internal:27017/olist` khi MongoDB cũ dùng cổng mặc định của mục 4.
+
+Các lệnh sau xem trạng thái và xuất lại OpenAPI từ các service đang chạy.
+
+```bash
+docker compose --env-file .env.commerce -f compose.commerce.yml ps -a
+.venv/bin/python scripts/export_commerce_contracts.py
+docker compose --env-file .env.commerce -f compose.commerce.yml up -d --no-deps --build catalog
+```
+
+Các hợp đồng sự kiện nằm trong [contracts/events](contracts/events). Tham khảo [đặc tả microservice](spec/olist-commerce-microservices.md) và [kế hoạch V6](spec/De_Cuong_Nghien_Cuu_Olist_V6.md).
+
+### Checkout sandbox V6
+
+Mở [Shop](http://127.0.0.1:8088/shop/), đăng ký hoặc đăng nhập, thêm SKU vào giỏ, chọn địa chỉ Brazil và lấy báo giá BRL. Shop có hai lựa chọn mô phỏng thanh toán thành công và thất bại. Khách theo dõi giao dịch trong [Đơn hàng](http://127.0.0.1:8088/shop/orders). Admin dùng [Đơn hàng Commerce](http://127.0.0.1:8088/admin/commerce-orders) để hủy và hoàn tiền trước giao, xuất hàng, hoặc xác nhận đã giao. Sau khi giao, chủ đơn có thể gửi một đánh giá.
+
+Order lấy giá và phiên bản giá từ Catalog, lập báo giá có hạn 10 phút và nhận `Idempotency-Key` khi đặt đơn. Catalog giữ hoặc trả tồn kho theo mã đơn. Order ghi `OrderPlaced` vào MongoDB trong cùng transaction chuyển đơn sang `PENDING_PAYMENT` sau khi Catalog xác nhận giữ tồn. Khi Payment gián đoạn, worker giữ đơn ở trạng thái chờ và đối soát trước khi tiếp tục. Phí giao và ETA là quy tắc demo. Thanh toán dùng bộ mô phỏng nội bộ. Tích hợp PSP/webhook và chuyển tiếp sự kiện sang Kafka thuộc các mốc tiếp theo.
+
+Chạy smoke test checkout trên một project Compose riêng. Script tạo khách và đơn thử, đồng thời dùng hết một SKU seed có đúng một đơn vị tồn kho khi kiểm thử giao hàng và review.
+
+```bash
+export COMMERCE_PORT=8090 COMMERCE_ORIGIN=http://127.0.0.1:8090
+docker compose --env-file .env.commerce -f compose.commerce.yml -p olist-v6-demo up -d --wait --build gateway payment redis-lock redis-catalog
+docker compose --env-file .env.commerce -f compose.commerce.yml -p olist-v6-demo --profile tools run --rm seed
+python3 scripts/smoke_commerce_checkout.py --port 8090
+```
+
+### Chấm điểm thử nghiệm đơn Commerce V6
+
+[Rủi ro đơn Commerce](http://127.0.0.1:8088/admin/commerce-risk) hiển thị kết quả từ snapshot `OrderPlaced`. Worker xử lý độc lập với thanh toán, ghi kết quả theo mã đơn và thử lại tối đa tổng cộng ba lần khi dịch vụ chấm điểm gián đoạn. Bảng quản trị sắp xếp theo điểm giảm dần, các đơn chưa có điểm nằm cuối. API và dữ liệu của màn hình này thuộc Commerce.
+
+Cấu hình mặc định hiển thị lý do `BUNDLE_NOT_CONFIGURED`. Để kích hoạt bộ `A_core` đã đánh giá, gắn thư mục bundle chứa `model.json`, `preprocess.json`, `threshold.json` và `metadata.json` ở chế độ đọc trong Analytics API. Đặt `COMMERCE_RISK_BUNDLE_DIR` theo đường dẫn bên trong container và `COMMERCE_RISK_BUNDLE_SHA256` theo giá trị do `artifact_digest` tính. Digest là SHA-256 của JSON UTF-8 gồm tên tệp và SHA-256 từng tệp, khóa sắp xếp tăng dần và không có khoảng trắng ngoài giá trị JSON. Metadata phải khai báo `feature_tier=A_core`, `feature_version=A_CORE_CHECKOUT_V1`, `target=Y_main`, `evidence=EVALUATED_V6`, hash protocol và miền hợp lệ cho đặc trưng số. Bundle Scenario A/M0 legacy tiếp tục phục vụ các trang phân tích trước đây.
+
+Fixture `TECHNICAL_FIXTURE` chỉ nhận đơn có dấu `SIMULATED_INPUT`. Với project local `olist-commerce`, `.env.commerce.example` cấu hình bundle fixture và `COMMERCE_RISK_SIMULATED_INPUT=true`; Compose mount bundle ở chế độ chỉ đọc. Giao diện đánh dấu kết quả `Fixture kỹ thuật · chưa nghiệm thu`. Kết quả này không phải mô hình đã đánh giá. Đổi bundle không tính lại assessment đã lưu; cần tạo đơn mô phỏng mới để xem điểm mới. Kiểm thử ánh xạ, score và calibration bằng fixture nằm trong `api/tests/test_commerce_risk.py`.
+
+Đã đo parity kỹ thuật batch/API trên 12.541 đơn H60 `S_A` nằm trong miền số của bundle development: vector, raw probability, raw margin, calibrated score, ngưỡng và SHAP khớp; additivity SHAP lớn nhất `2,81e-6`, mọi giải thích cùng `model_id`/bundle hash với điểm. Response cũng parse qua schema Order `ScoreResult`/`RiskAssessment`. ZIP hợp lệ ngoài vocab train được map vào `other` đúng với transformer. Đây chỉ là `TECHNICAL_FIXTURE` dẫn xuất từ G1 `DEVELOPMENT_ONLY`, không phải bundle release; outbox worker end-to-end, Mongo persistence, W2/W3 trên dữ liệu thật và parity trên `EVALUATED_V6` còn chờ. Xem [báo cáo parity G2](artifacts/v6/research/g2-serving-parity-fixture-v1/report.md) và [manifest](artifacts/v6/research/g2-serving-parity-fixture-v1/g2_parity_manifest.json).
+
+### Audit Research V6
+
+Preflight G0 kiểm tra chín CSV, nhãn từ phản hồi hợp lệ đầu tiên, tính bảo toàn JOIN, đặc trưng `A_core` và số mẫu đủ H tại từng mốc development. R tổng hợp cơ cấu mẫu và độ phủ nhãn theo từng tập development. Với test đề xuất, công cụ đối chiếu mã đơn với các lần chạy legacy và chỉ dùng ngày mua để tính số đơn đủ thời gian theo dõi.
+
+```bash
+.venv/bin/python 04_ml/preflight_v6.py \
+  --boundaries 2016-09-01 2017-09-01 2018-01-01 2018-05-01 2018-09-01 \
+  --observation-end 2018-10-01 --horizons 30 60 90 --run-r \
+  --output-dir /tmp/olist-v6-g0-dev-audit
+```
+
+Các mốc trên dùng để khảo sát. Mốc kết thúc quan sát vẫn cần căn cứ về độ phủ nguồn. Thư mục [G0 development probe](artifacts/v6/research/g0-development-probe/) có bảng nhãn và membership development, bảng đặc trưng, ma trận nguồn, kết quả R, audit overlap và manifest `draft`. Nếu chỉ cần kiểm tra nhanh nhãn, dùng `04_ml/audit_v6.py --development-end 2018-05-01 --output-dir /tmp/olist-v6-label-audit`.
+
+### Thực nghiệm A_core trên development
+
+Chạy constant, Logistic Regression, Random Forest, Spark GBT và XGBoost trên cùng cohort development. Công cụ chọn H ngắn nhất có ít nhất 500 mẫu dương và nhãn trên ít nhất 90% số đơn đủ H ở cả ba tập development. Lần chạy sử dụng H = 60 ngày. Tiền xử lý fit trên train, chọn mô hình theo AP trên `val_tune`, rồi fit Platt và ngưỡng top 5% trên `val_calibrate`.
+
+```bash
+JAVA_HOME="$(brew --prefix openjdk@17)" SPARK_LOCAL_IP=127.0.0.1 \
+  PYSPARK_PYTHON="$PWD/.venv/bin/python" OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 \
+  .venv/bin/python 04_ml/run_v6_development.py \
+  --preflight-dir artifacts/v6/research/g0-development-probe \
+  --output-dir /tmp/olist-v6-g1-development
+```
+
+Mốc theo dõi đề xuất là cuối ngày `2018-09-02` theo đồng hồ CSV. Từ tuần `2018-09-03`, số lượt giao và phản hồi giảm mạnh. Dữ liệu công khai mô tả ý nghĩa các trường ngày giờ nhưng chưa xác nhận múi giờ hoặc thời điểm snapshot ngừng ghi đầy đủ. Manifest vì vậy giữ `draft` và bundle đánh dấu `DEVELOPMENT_ONLY`. [Dữ liệu do Olist công bố](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) · [Từ điển trường ngày giờ](https://github.com/aduverger/olist/blob/master/data/README.md#olist_orders_dataset)
+
+Xem [metric development](artifacts/v6/research/g1-development-h60-v1/development_metrics.csv) và [manifest](artifacts/v6/research/g1-development-h60-v1/protocol_manifest.json). Các metric sau Platt trên `val_calibrate` mô tả chính tập đã fit calibration. Các file `xgb_bundle` đã được nạp lại và đối chiếu đúng vector, điểm thô và điểm hiệu chỉnh trên 1.000 đơn development.
+
+### Đánh giá hồi cứu A_core
+
+Lần chạy hồi cứu sử dụng H = 60 ngày và giữ nguyên cửa sổ mua cùng các quyết định mô hình đã ghi từ development. Mốc theo dõi chính là cuối ngày `2018-09-02` theo đồng hồ CSV. Phân tích độ nhạy lùi mốc đúng bảy ngày và dùng cùng điểm dự báo. Giao thức chính thức vẫn ở trạng thái `draft`.
+
+Chạy `freeze` để ghi hash cấu hình trước khi chạy `measure`. Lệnh đo kiểm tra hash nguồn, mã và bundle. Nó tái tạo score development của bốn baseline, nạp booster XGBoost đã lưu, rồi tính điểm trước khi dựng nhãn test. Spark chạy local với Java 17.
+
+```bash
+RUN_DIR=/tmp/olist-v6-e1-retrospective
+PROTOCOL_SHA="$(.venv/bin/python 04_ml/run_v6_retrospective.py freeze \
+  --g0-dir artifacts/v6/research/g0-development-probe \
+  --g1-dir artifacts/v6/research/g1-development-h60-v1 --output-dir "$RUN_DIR")"
+
+JAVA_HOME="$(brew --prefix openjdk@17)" SPARK_LOCAL_IP=127.0.0.1 \
+  PYSPARK_PYTHON="$PWD/.venv/bin/python" OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 \
+  .venv/bin/python 04_ml/run_v6_retrospective.py measure \
+  --g0-dir artifacts/v6/research/g0-development-probe \
+  --g1-dir artifacts/v6/research/g1-development-h60-v1 --output-dir "$RUN_DIR" \
+  --protocol-sha256 "$PROTOCOL_SHA"
+```
+
+[Artifact đánh giá hồi cứu](artifacts/v6/research/e1-retrospective-h60-v1/) gồm manifest đã niêm phong, phân rã cohort, AP/ROC-AUC, top-K, calibration, score từng đơn và CI paired bootstrap theo cụm khách hoặc review dùng chung. Kết quả thuộc quần thể đơn đủ H đã giao và có review. Lịch sử overlap được giữ từ G0.
+
+### Kiểm toán sai lệch chọn mẫu E8 bằng R
+
+[Báo cáo E8](artifacts/v6/research/e8-retrospective-h60-v1/report.md) mô tả toàn bộ cửa sổ mua của test hồi cứu. Các bảng độ phủ, SMD, điểm XGBoost và hồi quy giải thích dùng cùng cấu hình H = 60 ngày với E1. Bảng cohort giữ nhãn ML trống ngoài `S_A` và ghi riêng bằng chứng giờ giao trong dữ liệu lưu trữ.
+
+Lệnh chạy cần Python với môi trường dự án và R 4.x. Python kiểm tra hash, đối chiếu membership và điểm đã ghi ở E1, rồi xuất Parquet. R tính thống kê từ bản CSV nén tạm của cùng bảng cohort và lưu thông tin phiên chạy. Mỗi lần chạy ghi vào một thư mục mới.
+
+```bash
+OMP_NUM_THREADS=1 .venv/bin/python 04_ml/run_v6_e8.py \
+  --retrospective-dir artifacts/v6/research/e1-retrospective-h60-v1 \
+  --g1-dir artifacts/v6/research/g1-development-h60-v1 \
+  --output-dir /tmp/olist-v6-e8-rerun \
+  --protocol-sha256 3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d
+```
+
+### So sánh Raw, R1 và R1+R2 bằng E2
+
+[Báo cáo E2](artifacts/v6/research/e2-retrospective-h60-v1/report.md) dùng chung membership, nhãn canonical và các split V6. Raw và R1 huấn luyện cùng cấu hình XGBoost trên train, hiệu chỉnh trên `val_calibrate`. R1+R2 dùng điểm đã lưu trong E1. Khoảng tin cậy chênh AP, F1 và Brier dùng bootstrap theo cụm khách/review trên đúng các đơn test ghép cặp.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python 04_ml/run_v6_e2.py \
+  --output-dir /tmp/olist-v6-e2-rerun \
+  --protocol-sha256 3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d \
+  --bootstrap-replicates 1000
+```
+
+### Kiểm toán dữ liệu E9
+
+[Báo cáo E9](artifacts/v6/research/e9-retrospective-h60-v1/report.md) đối soát nguồn CSV, review canonical, cardinality, tổng tiền, ZIP/tọa độ và coverage H theo đúng hash E1. Các dòng `repair_log.csv` đếm trường hợp thỏa quy tắc R1 trên CSV nguồn; lần chạy này không ghi dữ liệu vào MongoDB.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python 04_ml/run_v6_e9.py \
+  --output-dir /tmp/olist-v6-e9-rerun \
+  --protocol-sha256 3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d
+```
+
+### Temporal so với random bằng E5
+
+[Báo cáo E5](artifacts/v6/research/e5-retrospective-h60-v1/report.md) so sánh H=60 và nhãn canonical trên test temporal với random split của cùng cửa sổ dữ liệu. Bảng theo tháng giữ riêng số mature, coverage nhãn và metric khi đủ ít nhất 200 mẫu mỗi lớp. Random test có thể được huấn luyện bằng các đơn muộn hơn trong cùng cửa sổ; đây là so sánh hồi cứu, không phải ước lượng độc lập về temporal decay. Logistic, Random Forest và XGBoost đã đo; random Spark GBT được ghi `NOT_RUN_ENVIRONMENT` nếu máy thiếu Java Runtime.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python 04_ml/run_v6_e5.py \
+  --output-dir /tmp/olist-v6-e5-rerun
+```
+
+### So sánh A_core và A_extended bằng E14
+
+[Báo cáo E14](artifacts/v6/research/e14-retrospective-h60-v1/report.md) so sánh bốn biến thể A_core, A_core+ETA, A_extended và A_extended+ETA trên cùng các cohort temporal H=60. A_extended tăng AP từ 0,1804 lên 0,1864 trên test; CI 95% ghép cụm của chênh lệch AP là [-0,0022; 0,0152], nên kết quả chưa khẳng định mức tăng. ETA làm AP của A_extended giảm còn 0,1765. A_extended dùng catalog/seller/geolocation từ snapshot tĩnh, vì vậy không chứng minh các giá trị này có sẵn tại checkout. Test `partially_exposed`, protocol `draft`.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python 04_ml/run_v6_e14.py \
+  --output-dir /tmp/olist-v6-e14-rerun \
+  --bootstrap-replicates 1000
+```
+
+### Audit H và chính sách review bằng E15
+
+[Báo cáo E15](artifacts/v6/research/e15-horizon-audit-h60-v1/report.md) tái tính rule chọn H chỉ trên development rồi kiểm tra membership H=60 khớp E1. Theo rule G1, H=30 không đạt coverage nhãn tối thiểu 90%, còn H=90 thiếu 500 positive ở `val_tune`; H=60 là H ngắn nhất đạt cả hai điều kiện. Trong test H=60, first-vs-last đổi 2/13.558 nhãn (0,01%), chênh AP -0,0008 (CI 95% [-0,0026; 0,0000]). Sensitivity H=30/60/90 không dùng để chọn model. E1 test overlap với 8.478 order_id trong 32 artifact legacy đã ghi nhận; test `partially_exposed`, protocol `draft`.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python 04_ml/run_v6_e15.py \
+  --output-dir /tmp/olist-v6-e15-rerun \
+  --bootstrap-replicates 1000
+```
+
+### E10-lite: tổng hợp tháng/bang bằng Spark và pandas
+
+[Báo cáo E10-lite](artifacts/v6/research/e10-lite-v1/report.md) đối chiếu cùng aggregation trên 73.577 đơn development H=60, gồm 451 nhóm tháng mua/bang khách hàng. 2.706 ô số khớp tuyệt đối. Median read/aggregate/write là 0,2663 giây với Spark và 0,0319 giây với pandas; thời gian tạo SparkSession 1,41 giây không nằm trong số đo. Doanh thu chỉ cộng đơn có đủ giá và cước; 650 đơn thiếu một trong hai vẫn được tính vào số đơn và đánh dấu riêng. Đây là phép đo local, không dùng MongoDB và không đại diện scale-out.
+
+```bash
+JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home" \
+SPARK_LOCAL_IP=127.0.0.1 PYSPARK_PYTHON="$PWD/.venv/bin/python" \
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+.venv/bin/python 04_ml/run_v6_e10_lite.py --repeats 3 \
+  --output-dir /tmp/olist-v6-e10-lite-rerun
+```
+
+### MapReduce cho bộ lọc khoảng giá
+
+Job `catalog-mapreduce` đọc SKU đang hiển thị từ MongoDB bằng MongoDB Spark Connector. Spark dùng `flatMap` để gán mỗi SKU vào một khoảng giá trong danh mục và phạm vi người bán, rồi dùng `reduceByKey` để cộng số SKU. Kết quả được lưu vào `commerce_catalog.catalog_price_facets` và công bố khi phiên bản catalog vẫn khớp phiên bản đầu vào.
+
+Catalog API đọc số đếm đã tính trước qua trường `price_facets`. Khi chọn một khoảng giá, Shop gửi thêm `price_band` và dùng truy vấn MongoDB có phân trang cursor để lấy các SKU phù hợp. Số đếm bao gồm SKU đang hiển thị, kể cả SKU hết hàng. Giá tính theo centavo BRL, gồm cận dưới và loại trừ cận trên.
+
+```bash
+curl 'http://localhost:8088/api/user/catalog/products?category_id=sports_leisure&sort=price_asc&price_band=50_to_100'
+```
+
+Chạy lại lệnh `catalog-mapreduce` sau khi cập nhật catalog. Trong lúc phiên bản mới chưa có số đếm, API vẫn trả danh sách và gửi `price_facets: []`. Mặc định Docker chạy Spark với bốn luồng trên một máy.
+
 Hướng dẫn thiết lập môi trường, chạy profiling, nạp dữ liệu vào MongoDB và mở database trong MongoDB Compass trên macOS.
 
 ## 1. Cài công cụ cần thiết

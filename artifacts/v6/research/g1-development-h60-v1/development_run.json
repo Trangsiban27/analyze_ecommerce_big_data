@@ -1,0 +1,28 @@
+{
+  "scope": "DEVELOPMENT_ONLY",
+  "test_metrics_computed": false,
+  "bundle": {
+    "bundle_sha256": "a0ea0ec1a7ec7d310c6332679389357efe673d892eb114d984e27ded52b04449",
+    "files_sha256": {
+      "metadata.json": "9da76d56205b3cfbe0cb3f5e62d8a1aeaddb9aa0adfc20ded7ffe3a4e0dfa945",
+      "model.json": "f78a0da52db6b9c011a4586e3aabd5f6b81a2eb99c349bcf62faa97733d515e4",
+      "preprocess.json": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14",
+      "threshold.json": "68cb942c2be090b506bf438904120bacf576e495976d3116bac813b4a8b95061"
+    },
+    "development_round_trip_rows": 1000,
+    "development_round_trip_exact": true,
+    "serving_parity_status": "NOT_EVALUATED"
+  },
+  "n_orders_by_split": {
+    "train": 14096,
+    "val_tune": 8613,
+    "val_calibrate": 13625
+  },
+  "artifact_sha256": {
+    "development_metrics.csv": "d9c26dbe3c1efc53233fa9f30dbfc2039a7cca1fb8fab221acb08da5a7038e9f",
+    "development_predictions.parquet": "201283a565320f84e2dee9e7ddc937d6e7e9635083658fcfdc221856b835beff",
+    "development_trials.json": "3c1c7bc6dd4f35aa1310c047855e940bec015b79f02251a1473e08307b531c5b",
+    "protocol_manifest.json": "4a498bda7d57ac5cde4fbae395c04ea2467c997cf2fd66d216c1b655e77adc4c",
+    "source_timestamp_coverage.csv": "55118749965cfdd08cd02c3e1366401e385dd6d73957a582724d2da2b368495c"
+  }
+}

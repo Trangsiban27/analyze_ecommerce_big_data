@@ -162,6 +162,7 @@ class FeatureTransformer:
 
         mapped_cats = {
             "customer_state": customer_state,
+            "customer_zip_prefix": _normalize_category(data.get("customer_zip_prefix")),
             "most_expensive_item_category": category,
             "main_payment_method": payment_method,
         }

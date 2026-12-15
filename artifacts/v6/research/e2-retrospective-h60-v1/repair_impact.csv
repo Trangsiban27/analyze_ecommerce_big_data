@@ -1,0 +1,37 @@
+split,rule_id,scope,n_rows,n_missing_before,n_missing_after,n_values_changed,n_invalid_source,n_categories_changed,policy
+val_tune,R1.7,ZIP prefix,8613,0,0,0,0,0,"Preserve a valid prefix, left-pad to five characters, leave invalid or missing null."
+val_tune,R1-normalization,customer state,8613,0,0,0,0,0,Trim whitespace and uppercase the state code.
+val_tune,R2,customer_zip_prefix grouping,8613,0,0,8613,0,5338,Map prefixes with fewer than 25 train orders to other.
+val_tune,R2,purchase_month,8613,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_tune,R2,purchase_weekday,8613,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_tune,R2,item_count,8613,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_tune,R2,seller_count,8613,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_tune,R2,total_price,8613,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_tune,R2,total_freight,8613,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+train,R1.7,ZIP prefix,14096,0,0,0,0,0,"Preserve a valid prefix, left-pad to five characters, leave invalid or missing null."
+train,R1-normalization,customer state,14096,0,0,0,0,0,Trim whitespace and uppercase the state code.
+train,R2,customer_zip_prefix grouping,14096,0,0,14096,0,7218,Map prefixes with fewer than 25 train orders to other.
+train,R2,purchase_month,14096,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+train,R2,purchase_weekday,14096,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+train,R2,item_count,14096,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+train,R2,seller_count,14096,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+train,R2,total_price,14096,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+train,R2,total_freight,14096,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_calibrate,R1.7,ZIP prefix,13625,0,0,0,0,0,"Preserve a valid prefix, left-pad to five characters, leave invalid or missing null."
+val_calibrate,R1-normalization,customer state,13625,0,0,0,0,0,Trim whitespace and uppercase the state code.
+val_calibrate,R2,customer_zip_prefix grouping,13625,0,0,13625,0,7078,Map prefixes with fewer than 25 train orders to other.
+val_calibrate,R2,purchase_month,13625,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_calibrate,R2,purchase_weekday,13625,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_calibrate,R2,item_count,13625,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_calibrate,R2,seller_count,13625,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_calibrate,R2,total_price,13625,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+val_calibrate,R2,total_freight,13625,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+test,R1.7,ZIP prefix,13558,0,0,0,0,0,"Preserve a valid prefix, left-pad to five characters, leave invalid or missing null."
+test,R1-normalization,customer state,13558,0,0,0,0,0,Trim whitespace and uppercase the state code.
+test,R2,customer_zip_prefix grouping,13558,0,0,13558,0,6987,Map prefixes with fewer than 25 train orders to other.
+test,R2,purchase_month,13558,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+test,R2,purchase_weekday,13558,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+test,R2,item_count,13558,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+test,R2,seller_count,13558,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+test,R2,total_price,13558,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.
+test,R2,total_freight,13558,0,0,0,0,0,Train median imputation with missing indicators for Raw and R1; G1 train median for R1+R2.

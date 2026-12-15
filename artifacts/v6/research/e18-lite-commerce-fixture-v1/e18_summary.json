@@ -1,0 +1,94 @@
+{
+  "run_id": "v6-e18-lite-commerce-fixture-2026-12-14-r1",
+  "status": "MEASURED_DESCRIPTIVE_FIXTURE",
+  "e18_acceptance": "PARTIAL_V6",
+  "environment": "olist-v6-demo local sandbox; orders created through customer checkout",
+  "sample": {
+    "n_events": 10,
+    "n_complete_snapshots": 10,
+    "required_field_missing_counts": {
+      "snapshot_version": 0,
+      "placed_at": 0,
+      "source_system": 0,
+      "input_kind": 0,
+      "currency": 0,
+      "items_total_minor": 0,
+      "shipping_minor": 0,
+      "item_count": 0,
+      "seller_count": 0,
+      "customer_state": 0,
+      "customer_zip_prefix": 0,
+      "estimated_delivery_at": 0
+    },
+    "post_order_fields_present": [],
+    "all_simulated_input": true,
+    "all_commerce_demo_source": true
+  },
+  "reference": {
+    "source": "G0 development A_core, H60 train S_A feature rows",
+    "n": 14096,
+    "labels_or_predictions_used": false,
+    "feature_contract_status": "draft"
+  },
+  "currency_counts": {
+    "BRL": 10
+  },
+  "state_counts": {
+    "SP": 10
+  },
+  "zip_prefix_counts": {
+    "01001": 10
+  },
+  "invalid_state_count": 0,
+  "invalid_zip_count": 0,
+  "numeric_outside_reference_min_max": {
+    "purchase_month": 0,
+    "purchase_weekday": 0,
+    "item_count": 0,
+    "seller_count": 0,
+    "total_price": 0,
+    "total_freight": 0
+  },
+  "numeric_outside_fixture_guard": {
+    "purchase_month": 0.0,
+    "purchase_weekday": 0.0,
+    "item_count": 0.0,
+    "seller_count": 0.0,
+    "total_price": 0.0,
+    "total_freight": 0.0
+  },
+  "categorical_unseen_in_reference_train": {
+    "customer_state": {
+      "count": 0,
+      "values": [],
+      "fixture_other_fallback": true,
+      "mapped_to_other_count": 0
+    },
+    "customer_zip_prefix": {
+      "count": 10,
+      "values": [
+        "01001"
+      ],
+      "fixture_other_fallback": true,
+      "mapped_to_other_count": 10
+    }
+  },
+  "sensitivity_outside_reference_min_max": {
+    "est_days": 9
+  },
+  "serving_transform": {
+    "all_vectors_finite": true,
+    "vector_width": 35,
+    "feature_count_in_bundle": 35,
+    "zip_prefix_rows_mapped_to_other": 10
+  },
+  "fixture": {
+    "model_id": "v6_a_core_dev_4a498bda7d57_g2_parity_fixture",
+    "evidence": "TECHNICAL_FIXTURE",
+    "bundle_sha256": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7",
+    "threshold": 0.2998183149688145
+  },
+  "item_count_semantics": "Count checkout item/SKU rows, matching Olist order_item_id rows; unit quantity does not inflate this feature.",
+  "psi_or_smd_computed": false,
+  "interpretation": "Descriptive compatibility check only. Ten homogeneous simulated orders do not establish real Commerce domain compatibility or online predictive quality."
+}

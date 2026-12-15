@@ -1,5 +1,8 @@
 import type {
+  ApiErrorEnvelope,
   ArtifactStatusResponse,
+  AuthSessionResponse,
+  AuthTokenResponse,
   CacheStatsResponse,
   GeoGridResponse,
   GeoOverviewResponse,
@@ -9,6 +12,7 @@ import type {
   OrdersFacetsResponse,
   OrdersListResponse,
   OverviewKPIResponse,
+  PortalTarget,
   PredictRequest,
   PredictResponse,
   QualityProfileResponse,
@@ -22,6 +26,28 @@ import type {
 } from '../types/api'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
+
+export class ApiRequestError extends Error {
+  status: number
+  code: string
+  correlationId: string | null
+  details?: Record<string, unknown>
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    correlationId: string | null = null,
+    details?: Record<string, unknown>,
+  ) {
+    super(message)
+    this.name = 'ApiRequestError'
+    this.status = status
+    this.code = code
+    this.correlationId = correlationId
+    this.details = details
+  }
+}
 
 export function buildQueryString(params: Record<string, unknown>): string {
   const sp = new URLSearchParams()
@@ -44,8 +70,23 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
     },
   })
   if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`API ${res.status}: ${text || res.statusText}`)
+    const headerCorr = res.headers.get('X-Correlation-Id')
+    const raw = await res.text()
+    try {
+      const parsed = JSON.parse(raw) as Partial<ApiErrorEnvelope>
+      if (parsed?.error?.code) {
+        throw new ApiRequestError(
+          res.status,
+          parsed.error.code,
+          parsed.error.message || res.statusText,
+          parsed.correlation_id ?? headerCorr,
+          parsed.error.details,
+        )
+      }
+    } catch (err) {
+      if (err instanceof ApiRequestError) throw err
+    }
+    throw new ApiRequestError(res.status, `HTTP_${res.status}`, raw || res.statusText, headerCorr)
   }
   return (await res.json()) as T
 }
@@ -115,5 +156,37 @@ export const apiClient = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+    }),
+
+  authLogin: (payload: {
+    email: string
+    password: string
+    portal: PortalTarget
+    remember: boolean
+  }) =>
+    fetchJson<AuthTokenResponse>('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  authMe: (accessToken: string) =>
+    fetchJson<AuthSessionResponse>('/auth/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+
+  authCheckoutCheck: (accessToken: string) =>
+    fetchJson<{ allowed: boolean; customer_id: string; correlation_id: string }>(
+      '/auth/checkout-check',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    ),
+
+  authLogout: (accessToken?: string | null) =>
+    fetchJson<{ ok: boolean; correlation_id: string }>('/auth/logout', {
+      method: 'POST',
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
     }),
 }

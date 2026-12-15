@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "commerce.orders.v1",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "aggregate_version",
+    "occurred_at",
+    "correlation_id",
+    "payload",
+    "order_id"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "enum": [
+        "OrderCreated",
+        "OrderPlaced",
+        "OrderConfirmed",
+        "OrderPaymentFailed",
+        "OrderShipped",
+        "OrderDelivered",
+        "OrderCancelled",
+        "ReviewSubmitted"
+      ]
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "aggregate_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "order_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

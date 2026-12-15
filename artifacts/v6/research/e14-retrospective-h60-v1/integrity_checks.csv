@@ -1,0 +1,9 @@
+check,passed
+same_unique_test_order_ids_across_variants,True
+same_test_labels_as_e1_across_variants,True
+a_core_raw_scores_match_e1_xgboost,True
+a_core_calibrated_scores_match_e1_xgboost,True
+only_registered_features_in_model_vectors,True
+core_rebuilt_features_match_g0,True
+one_feature_row_per_selected_order,True
+joined_money_totals_conserved,True

@@ -1,0 +1,79 @@
+{
+  "run_id": "v6-e10-lite-spark-pandas-g0-h60-r1",
+  "status": "MEASURED_V6_DEVELOPMENT",
+  "scope": "P0 E10-lite; same monthly-by-state aggregation; local single machine",
+  "task": "order count, gross revenue for rows with both price and freight observed, matured orders, labeled orders and low-review orders by purchase year-month and customer state",
+  "data_scope": "G0 development only; H=60 membership; no test records",
+  "n_input_orders": 73577,
+  "n_output_groups": 451,
+  "input_audit": {
+    "n_orders": 73577,
+    "n_groups_expected": 451,
+    "n_missing_state": 0,
+    "n_missing_label": 37243,
+    "n_incomplete_revenue_orders": 650,
+    "source_price_freight_minor": {
+      "price": 997966316,
+      "freight": 162922819
+    },
+    "H_primary_days": 60,
+    "split_scope": "G0 development only; train + val_tune + val_calibrate",
+    "input_sha256": "05edd9b192ece5f990a7ffac0360d25b4eee1b862d8dca8acc83a4c340c8e422",
+    "input_bytes": 2714935
+  },
+  "output_parity": {
+    "passed": true,
+    "n_groups": 451,
+    "n_numeric_cells_compared": 2706,
+    "max_abs_numeric_difference": 0,
+    "matching_null_cells": 0
+  },
+  "engine_summary": {
+    "pandas": {
+      "runs": 3,
+      "median_seconds": 0.031906666001304984,
+      "min_seconds": 0.03087358397897333,
+      "max_seconds": 0.032489417004399,
+      "median_output_bytes": 13025,
+      "median_python_tracemalloc_peak_mb": 8.672036170959473,
+      "median_jvm_peak_used_heap_mb": null
+    },
+    "spark": {
+      "runs": 3,
+      "median_seconds": 0.26633625000249594,
+      "min_seconds": 0.26439704204676673,
+      "max_seconds": 0.30835804098751396,
+      "median_output_bytes": 10174,
+      "median_python_tracemalloc_peak_mb": 0.3549919128417969,
+      "median_jvm_peak_used_heap_mb": 95.33145904541016
+    }
+  },
+  "spark_startup_seconds_excluded_from_timed_runs": 1.4125938329962082,
+  "repeats": 3,
+  "warmups_per_engine": 1,
+  "timing_scope": "read Parquet + aggregate + write Parquet; excludes SparkSession startup and source preparation",
+  "memory_scope": "Python tracemalloc excludes native PyArrow; JVM heap sampler excludes off-heap/direct memory; process RSS is cumulative run-level high-water, not engine-isolated",
+  "environment": {
+    "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.5",
+    "pandas": "3.1.1",
+    "spark": "3.5.9",
+    "java_home": "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home",
+    "spark_master": "local[2]",
+    "shuffle_partitions": 2,
+    "spark_session_timezone": "UTC"
+  },
+  "g0_protocol_sha256": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+  "g0_source_data_sha256": {
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "input_parquet_sha256": "05edd9b192ece5f990a7ffac0360d25b4eee1b862d8dca8acc83a4c340c8e422"
+}

@@ -72,3 +72,14 @@ export function formatModelLabel(
       return key ? key.toUpperCase() : '—'
   }
 }
+
+export const commerceOrderStatusLabels = {
+  PENDING_RESERVATION: 'Đang giữ hàng',
+  PENDING_PAYMENT: 'Đang xử lý thanh toán',
+  CONFIRMED: 'Đã xác nhận',
+  PAYMENT_FAILED: 'Thanh toán thất bại',
+  SHIPPED: 'Đang giao',
+  DELIVERED: 'Đã giao',
+  CANCELLATION_PENDING: 'Đang xử lý hủy',
+  CANCELLED: 'Đã hủy',
+}

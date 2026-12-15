@@ -25,3 +25,8 @@ web/node_modules/
 web/dist/
 spark-events/*
 !spark-events/.gitkeep
+
+.env.commerce
+.commerce/
+web-user/dist/
+web-user/node_modules/

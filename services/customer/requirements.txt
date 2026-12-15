@@ -1,0 +1,2 @@
+-r ../common/requirements.txt
+argon2-cffi>=23.1,<26

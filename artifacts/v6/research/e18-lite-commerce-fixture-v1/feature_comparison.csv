@@ -1,0 +1,10 @@
+feature,kind,n_commerce,missing,n_reference_train_S_A,reference_min,reference_p01,reference_p25,reference_p50,reference_p75,reference_p99,reference_max,commerce_min,commerce_p25,commerce_p50,commerce_p75,commerce_max,outside_reference_min_max,outside_fixture_guard,unseen_count,unseen_values,fixture_other_fallback,mapped_unseen_to_other_count,reference_cardinality,commerce_cardinality
+purchase_month,numeric,10,0,14096,1.0,1.0,3.0,4.0,5.0,10.0,12.0,12.0,12.0,12.0,12.0,12.0,0.0,0.0,,,,,,
+purchase_weekday,numeric,10,0,14096,0.0,0.0,1.0,3.0,4.0,6.0,6.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,,,,,,
+item_count,numeric,10,0,14096,1.0,1.0,1.0,1.0,1.0,3.0,15.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,,,,,,
+seller_count,numeric,10,0,14096,1.0,1.0,1.0,1.0,1.0,1.0,3.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0,,,,,,
+total_price,numeric,10,0,14096,2.9,10.9,43.9725,84.9,149.9,999.99,6735.0,6.9,31.4225,54.45,94.0,600.0,0.0,0.0,,,,,,
+total_freight,numeric,10,0,14096,7.78,7.78,14.15,16.63,23.445,92.47549999999993,1002.29,12.0,12.0,12.0,12.0,22.0,0.0,0.0,,,,,,
+est_days,sensitivity,10,0,14096,7.051840277777778,10.498378472222223,21.254476273148146,25.11064236111111,31.41293113425926,57.30445254629625,146.24913194444446,6.999994062708333,6.999995017042825,6.999995725584491,6.999998439649884,11.999999634166667,,,,,,,,
+customer_state,categorical,10,0,14096,,,,,,,,,,,,,,,0.0,[],True,0.0,27.0,1.0
+customer_zip_prefix,categorical,10,0,14096,,,,,,,,,,,,,,,10.0,"[""01001""]",True,10.0,7218.0,1.0

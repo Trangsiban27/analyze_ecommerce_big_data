@@ -1,0 +1,305 @@
+{
+  "H_primary_days": 60,
+  "artifact_sha256": {
+    "cohort_coverage.csv": "70135526e92c8b14f232290cd3b1e2274defdcade951cc72daefd5dc84e82a1c",
+    "e14_summary.json": "3d372252701fa6f4a086b30f775297028b349bff249445ad4744c97009296ff9",
+    "feature_availability.csv": "13aa6d31c3e839d6145228e3dd783e744651aa5133cbf18056fb5e0339fd39dd",
+    "feature_changes.csv": "9dfcad457e9b663e7c9eb102fa197669d890be8daeb4f372137978e09c23be28",
+    "feature_missingness.csv": "fed7f77d406b9a5d80ccd461193a307af3d83f5b909681f40f11be64cb9606a3",
+    "geolocation_sensitivity.csv": "1a7c60ac8d6a3d9457498125ebd9304276f0e66f5afaaec81754a16bcf12c53c",
+    "integrity_checks.csv": "091c9463308cc6f6f331636cc421e842fe3b931d455406f2be80ae040abe3245",
+    "paired_cluster_bootstrap.csv": "50db2af95d2bf479b904b38f26a8d3b26d2da298e264bd9a185637af191a1bd2",
+    "report.md": "f19bcbb1cd8d8aab1de596de77a815af64b49f10dcbd3cd8a3c3d15e97a9726f",
+    "split_metrics.csv": "47b9c24f61dd886f78fd5cb3205c1bdc6307c728b622647d28edabb49ae5342c",
+    "test_predictions.parquet": "51cd96302f8de23a45e6d4e11f84baa5ffe639e90d606011d7d9565cdf47adb9",
+    "variant_tuning.csv": "0d5dc96a4a2afb42b3253cb57b1feeee874414478c7413fabde5e9c52e62286e"
+  },
+  "bootstrap": {
+    "cluster_key": "connected customer_unique_id or review_id_selected components",
+    "replicates": 1000,
+    "seed": 42
+  },
+  "code_sha256": {
+    "04_ml/audit_v6.py": "a7ae6a385b6488b55db9904d21767bb7f012abe59741c1e494f1123d5ba45a92",
+    "04_ml/preflight_v6.py": "3f307edddd3027df4c04592ba7a28c2612e960eef8787c9beb3daec8742e1b8f",
+    "04_ml/run_v6_development.py": "a7f375d00346991b5dba5fc477353eb1def7b448b8099319c0bc4a6d8d32c4d0",
+    "04_ml/run_v6_e14.py": "9be997f002b317329430bb107cbe300d06fee6e1e275e7cd334bcd36df50ed99",
+    "04_ml/run_v6_retrospective.py": "5b9c5cc0fb3ef54922469a432eee3eee377121f878bebf291267490a87f42bc9",
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+    "04_ml/v6_development_protocol.py": "6bce80f5b26e6fd6be602ee27abf498fd9cd32a04525d7c6091c9bc596b0cffb",
+    "04_ml/v6_exposure.py": "ef47a7890ae2fd172a2926797afd32091438532a83a86af8faa11cd813dee7de",
+    "04_ml/v6_retrospective_metrics.py": "d6f642037e0d1a41cce869f441e0d80d858ce92da810497c52a2fc8acfb6972d",
+    "features/calibration.py": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119"
+  },
+  "environment": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.1",
+    "python": "3.14.5",
+    "xgboost": "3.4.1"
+  },
+  "eta_policy": {
+    "included_in_main_A_core": false,
+    "missing_flag_included": true,
+    "official_dictionary_reference": "https://github.com/aduverger/olist/blob/master/data/README.md",
+    "sensitivity_variants": [
+      "a_core_plus_eta",
+      "a_extended_plus_eta"
+    ],
+    "train_median_days": 25.11064236111111
+  },
+  "evaluation_protocol_sha256": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+  "extended_policy": "Static catalog/location snapshot assumption; no event-time history.",
+  "feature_audit": {
+    "catalog_location_policy": "static_snapshot_assumption; no catalog/seller/geolocation event-time history",
+    "feature_missing_counts": {
+      "est_days": 0,
+      "max_distance_km": 247,
+      "most_expensive_item_category": 747,
+      "product_photos_qty": 747,
+      "product_volume_cm3": 13,
+      "product_weight_g": 13,
+      "same_state_flag": 0,
+      "seller_state": 0,
+      "seller_zip_prefix": 0
+    },
+    "geo_aggregation": {
+      "dedup_median_zip_count": 19011,
+      "exact_duplicate_rows_removed_for_sensitivity": 261827,
+      "median_centroid_shift_km": 0.033115557343390625,
+      "p95_centroid_shift_km": 0.34693156473679443,
+      "primary_feature_estimator": "coordinate-wise median of all in-bounds raw ZIP rows; repeated source rows retained",
+      "raw_median_zip_count": 19011,
+      "rows_with_missing_or_invalid_zip_or_coordinates": 31,
+      "source_rows": 1000163,
+      "valid_in_bounds_rows": 1000132,
+      "zip_count_with_both_estimators": 19011,
+      "zip_count_with_shift_over_0_1km": 4239
+    },
+    "n_item_rows": 57016,
+    "n_items_without_product_match": 0,
+    "n_items_without_seller_match": 0,
+    "n_orders": 49892,
+    "n_orders_without_items": 0
+  },
+  "feature_dimensions": {
+    "a_core": 35,
+    "a_core_plus_eta": 37,
+    "a_extended": 243,
+    "a_extended_plus_eta": 245
+  },
+  "formal_protocol_lock_status": "draft",
+  "g0_protocol_sha256": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+  "geolocation": {
+    "dedup_median_zip_count": 19011,
+    "exact_duplicate_rows_removed_for_sensitivity": 261827,
+    "median_centroid_shift_km": 0.033115557343390625,
+    "p95_centroid_shift_km": 0.34693156473679443,
+    "primary_feature_estimator": "coordinate-wise median of all in-bounds raw ZIP rows; repeated source rows retained",
+    "raw_median_zip_count": 19011,
+    "rows_with_missing_or_invalid_zip_or_coordinates": 31,
+    "source_rows": 1000163,
+    "valid_in_bounds_rows": 1000132,
+    "zip_count_with_both_estimators": 19011,
+    "zip_count_with_shift_over_0_1km": 4239
+  },
+  "input_hashes": {
+    "e1_membership": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "e1_predictions": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8",
+    "e1_protocol": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+    "e1_run": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c",
+    "g0_protocol": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "g1_run": "22d625c71c83b34cffac6981f3c057dbeced66df83555163d27b941e98f3d0cf",
+    "g1_trials": "3c1c7bc6dd4f35aa1310c047855e940bec015b79f02251a1473e08307b531c5b"
+  },
+  "integrity_checks": {
+    "a_core_calibrated_scores_match_e1_xgboost": true,
+    "a_core_raw_scores_match_e1_xgboost": true,
+    "core_rebuilt_features_match_g0": true,
+    "joined_money_totals_conserved": true,
+    "one_feature_row_per_selected_order": true,
+    "only_registered_features_in_model_vectors": true,
+    "same_test_labels_as_e1_across_variants": true,
+    "same_unique_test_order_ids_across_variants": true
+  },
+  "label_policy": "FIRST_VALID_REVIEW_ANSWER",
+  "observation_end": "2018-09-02T23:59:59",
+  "run_id": "v6-e14-a-core-vs-extended-h60-r1",
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "selected_candidates": {
+    "a_core": {
+      "candidate_id": 1,
+      "parameters": {
+        "colsample_bytree": 0.85,
+        "disable_default_eval_metric": true,
+        "eta": 0.05,
+        "lambda": 2,
+        "max_depth": 3,
+        "nthread": 2,
+        "objective": "binary:logistic",
+        "scale_pos_weight": 8.018554062699936,
+        "seed": 42,
+        "subsample": 0.85,
+        "tree_method": "hist",
+        "tree_rounds": 52,
+        "weight_mode": "negative_to_positive_train"
+      },
+      "val_tune_ap": 0.18438175011497498
+    },
+    "a_core_plus_eta": {
+      "candidate_id": 1,
+      "parameters": {
+        "colsample_bytree": 0.85,
+        "disable_default_eval_metric": true,
+        "eta": 0.05,
+        "lambda": 2,
+        "max_depth": 3,
+        "nthread": 2,
+        "objective": "binary:logistic",
+        "scale_pos_weight": 8.018554062699936,
+        "seed": 42,
+        "subsample": 0.85,
+        "tree_method": "hist",
+        "tree_rounds": 52,
+        "weight_mode": "negative_to_positive_train"
+      },
+      "val_tune_ap": 0.18052810236374334
+    },
+    "a_extended": {
+      "candidate_id": 1,
+      "parameters": {
+        "colsample_bytree": 0.85,
+        "disable_default_eval_metric": true,
+        "eta": 0.05,
+        "lambda": 2,
+        "max_depth": 3,
+        "nthread": 2,
+        "objective": "binary:logistic",
+        "scale_pos_weight": 8.018554062699936,
+        "seed": 42,
+        "subsample": 0.85,
+        "tree_method": "hist",
+        "tree_rounds": 52,
+        "weight_mode": "negative_to_positive_train"
+      },
+      "val_tune_ap": 0.19184049288712027
+    },
+    "a_extended_plus_eta": {
+      "candidate_id": 2,
+      "parameters": {
+        "colsample_bytree": 0.85,
+        "disable_default_eval_metric": true,
+        "eta": 0.05,
+        "lambda": 2,
+        "max_depth": 5,
+        "nthread": 2,
+        "objective": "binary:logistic",
+        "scale_pos_weight": 1.0,
+        "seed": 42,
+        "subsample": 0.85,
+        "tree_method": "hist",
+        "tree_rounds": 25,
+        "weight_mode": "unit"
+      },
+      "val_tune_ap": 0.19527152201649592
+    }
+  },
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "status": "MEASURED_RETROSPECTIVE",
+  "test_independence_status": "partially_exposed",
+  "test_labels_join_audit": {
+    "development_first_vs_last_label_changes": 3,
+    "development_invalid_delivery_order": 0,
+    "development_observed_valid_reviews": 25364,
+    "development_order_multiple_observed_reviews": 39,
+    "development_orders": 25844,
+    "development_orders_with_valid_response": 25325,
+    "development_review_rows_without_parseable_answer": 0,
+    "observed_review_ids_shared_by_orders": 61,
+    "observed_review_rows_with_invalid_score": 0,
+    "observed_review_rows_with_invalid_sequence": 38,
+    "observed_review_rows_without_parseable_invite": 0,
+    "orders_in_source": 99441,
+    "orders_unparseable_purchase": 0
+  },
+  "tuning_budget": {
+    "calibration": "Platt fit on val_calibrate",
+    "candidate_count_per_variant": 4,
+    "candidate_source": "G1 XGBoost temporal development candidates",
+    "selection_metric": "AP on val_tune",
+    "test_used_for_selection": false
+  },
+  "v6_spec_sha256": "212e71c0764c3fffaf886802f95e745a933d8bf4d1676929ad52e56ba454e630",
+  "variant_test_metrics": {
+    "a_core": {
+      "ap_calibrated": 0.18037378535145326,
+      "ap_raw": 0.18037378535145326,
+      "brier_calibrated": 0.09335220557492577,
+      "brier_raw": 0.2407085712736021,
+      "n_negative": 12181,
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "precision_at_5pct": 0.275811209439528,
+      "prevalence": 0.10156365245611447,
+      "recall_at_5pct": 0.13580246913580246,
+      "roc_auc": 0.5877821615469929,
+      "split": "test",
+      "top_k": 678
+    },
+    "a_core_plus_eta": {
+      "ap_calibrated": 0.1811694848203098,
+      "ap_raw": 0.1811694848203098,
+      "brier_calibrated": 0.09413782663764655,
+      "brier_raw": 0.2431766836412008,
+      "n_negative": 12181,
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "precision_at_5pct": 0.30383480825958703,
+      "prevalence": 0.10156365245611447,
+      "recall_at_5pct": 0.14960058097313,
+      "roc_auc": 0.581373231654689,
+      "split": "test",
+      "top_k": 678
+    },
+    "a_extended": {
+      "ap_calibrated": 0.18642214554967929,
+      "ap_raw": 0.18642214554967929,
+      "brier_calibrated": 0.09263551288876197,
+      "brier_raw": 0.23959411071308845,
+      "n_negative": 12181,
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "precision_at_5pct": 0.30383480825958703,
+      "prevalence": 0.10156365245611447,
+      "recall_at_5pct": 0.14960058097313,
+      "roc_auc": 0.6070508036105374,
+      "split": "test",
+      "top_k": 678
+    },
+    "a_extended_plus_eta": {
+      "ap_calibrated": 0.17649704049075282,
+      "ap_raw": 0.17649704049075282,
+      "brier_calibrated": 0.09308627878912125,
+      "brier_raw": 0.0894247560132431,
+      "n_negative": 12181,
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "precision_at_5pct": 0.2728613569321534,
+      "prevalence": 0.10156365245611447,
+      "recall_at_5pct": 0.13435003631082063,
+      "roc_auc": 0.5974720919998925,
+      "split": "test",
+      "top_k": 678
+    }
+  }
+}

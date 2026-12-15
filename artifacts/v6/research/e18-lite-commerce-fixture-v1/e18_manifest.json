@@ -1,0 +1,115 @@
+{
+  "run_id": "v6-e18-lite-commerce-fixture-2026-12-14-r1",
+  "status": "MEASURED_DESCRIPTIVE_FIXTURE",
+  "e18_acceptance": "PARTIAL_V6",
+  "environment": "olist-v6-demo local sandbox; orders created through customer checkout",
+  "sample": {
+    "n_events": 10,
+    "n_complete_snapshots": 10,
+    "required_field_missing_counts": {
+      "snapshot_version": 0,
+      "placed_at": 0,
+      "source_system": 0,
+      "input_kind": 0,
+      "currency": 0,
+      "items_total_minor": 0,
+      "shipping_minor": 0,
+      "item_count": 0,
+      "seller_count": 0,
+      "customer_state": 0,
+      "customer_zip_prefix": 0,
+      "estimated_delivery_at": 0
+    },
+    "post_order_fields_present": [],
+    "all_simulated_input": true,
+    "all_commerce_demo_source": true
+  },
+  "reference": {
+    "source": "G0 development A_core, H60 train S_A feature rows",
+    "n": 14096,
+    "labels_or_predictions_used": false,
+    "feature_contract_status": "draft"
+  },
+  "currency_counts": {
+    "BRL": 10
+  },
+  "state_counts": {
+    "SP": 10
+  },
+  "zip_prefix_counts": {
+    "01001": 10
+  },
+  "invalid_state_count": 0,
+  "invalid_zip_count": 0,
+  "numeric_outside_reference_min_max": {
+    "purchase_month": 0,
+    "purchase_weekday": 0,
+    "item_count": 0,
+    "seller_count": 0,
+    "total_price": 0,
+    "total_freight": 0
+  },
+  "numeric_outside_fixture_guard": {
+    "purchase_month": 0.0,
+    "purchase_weekday": 0.0,
+    "item_count": 0.0,
+    "seller_count": 0.0,
+    "total_price": 0.0,
+    "total_freight": 0.0
+  },
+  "categorical_unseen_in_reference_train": {
+    "customer_state": {
+      "count": 0,
+      "values": [],
+      "fixture_other_fallback": true,
+      "mapped_to_other_count": 0
+    },
+    "customer_zip_prefix": {
+      "count": 10,
+      "values": [
+        "01001"
+      ],
+      "fixture_other_fallback": true,
+      "mapped_to_other_count": 10
+    }
+  },
+  "sensitivity_outside_reference_min_max": {
+    "est_days": 9
+  },
+  "serving_transform": {
+    "all_vectors_finite": true,
+    "vector_width": 35,
+    "feature_count_in_bundle": 35,
+    "zip_prefix_rows_mapped_to_other": 10
+  },
+  "fixture": {
+    "model_id": "v6_a_core_dev_4a498bda7d57_g2_parity_fixture",
+    "evidence": "TECHNICAL_FIXTURE",
+    "bundle_sha256": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7",
+    "threshold": 0.2998183149688145
+  },
+  "item_count_semantics": "Count checkout item/SKU rows, matching Olist order_item_id rows; unit quantity does not inflate this feature.",
+  "psi_or_smd_computed": false,
+  "interpretation": "Descriptive compatibility check only. Ten homogeneous simulated orders do not establish real Commerce domain compatibility or online predictive quality.",
+  "git_head": "c1a23381f006352c5e1f29b2358d2e2a60d5a2b8",
+  "working_tree_dirty": true,
+  "created_at_utc": "2026-12-14T09:45:12.587479+00:00",
+  "input_sha256": {
+    "commerce_orderplaced.json": "ce04800c92a13f9d8693bdefd3e1b068309cec7307218576d7bc6a2c2f1edcf2",
+    "g0_protocol_manifest.json": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "g0_feature_contract.json": "657d9a6b81bd5bffa3edef0912fecd53183c44d3ae63d82e9cc3b900cf428e02",
+    "g0_development_a_core.parquet": "25f250f83e06413e2c72665bc858b6852f02688abd9b6120aa15c5978ecf0182",
+    "g0_development_membership.parquet": "3f87e8c1c7711e1bd58f53fd987bc5685a2c4d570aec2135bbaaf839faaeaa57",
+    "g2_manifest.json": "96fd38de128045de20ba8cf0765f07f44504dba486c507a2310b31d7da9452ac",
+    "technical_fixture_metadata.json": "f7471cb45cb0e6eb17d7f70fd96170d925cade3f82ae43dcc683ff731536981d",
+    "technical_fixture_preprocess.json": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14",
+    "order_workflow.py": "37a7e282c67412fd2a277409267f4cd14d804dc385ab2179a0243b7017da1897",
+    "runner.py": "d6f1a6254f9a71b766c7638f10420b11907d17921183ca98db71e40963a72fa4"
+  },
+  "output_sha256": {
+    "commerce_features.csv": "007cf1e00426df69e9912b9f5f883bac98e04102aadeebe6eb02eaad580ac26e",
+    "feature_comparison.csv": "1a20cffbadfa6814e1f281a4df2338285bfc1e88c7fd13445349052334690d51",
+    "e18_summary.json": "ba2c29eded72aa6c89ea8c67d732a6f1cdf9bcf044f0eb29ea46979e1235d572",
+    "report.md": "0340246cd5f6a2e18b377a96c8a3ee7d0332b9ca60f5b8651a9bce956f58051d"
+  }
+}

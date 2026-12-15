@@ -1,0 +1,91 @@
+{
+  "source_files": {
+    "olist_orders_dataset.csv": {
+      "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+      "records": 99441
+    },
+    "olist_order_reviews_dataset.csv": {
+      "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+      "records": 99224
+    },
+    "olist_customers_dataset.csv": {
+      "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+      "records": 99441
+    },
+    "olist_order_items_dataset.csv": {
+      "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+      "records": 112650
+    },
+    "olist_order_payments_dataset.csv": {
+      "sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+      "records": 103886
+    },
+    "olist_products_dataset.csv": {
+      "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+      "records": 32951
+    },
+    "olist_sellers_dataset.csv": {
+      "sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+      "records": 3095
+    },
+    "olist_geolocation_dataset.csv": {
+      "sha256": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+      "records": 1000163
+    },
+    "product_category_name_translation.csv": {
+      "sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278",
+      "records": 71
+    }
+  },
+  "canonical_review": {
+    "orders_in_source": 99441,
+    "orders_unparseable_purchase": 0,
+    "development_orders": 73577,
+    "development_invalid_delivery_order": 0,
+    "development_review_rows_without_parseable_answer": 0,
+    "observed_review_rows_without_parseable_invite": 0,
+    "observed_review_rows_with_invalid_sequence": 6,
+    "observed_review_rows_with_invalid_score": 0,
+    "development_observed_valid_reviews": 70019,
+    "development_order_multiple_observed_reviews": 497,
+    "observed_review_ids_shared_by_orders": 688,
+    "development_orders_with_valid_response": 69518,
+    "development_first_vs_last_label_changes": 88
+  },
+  "join": {
+    "development_orders": 73577,
+    "development_item_rows": 83306,
+    "development_payment_rows": 77107,
+    "distinct_development_orders_with_items": 72927,
+    "distinct_development_orders_with_payments": 73576,
+    "development_orders_without_items": 650,
+    "development_orders_without_payments": 1,
+    "development_orders_without_customer_match": 0,
+    "development_item_rows_without_product_match": 0,
+    "development_item_rows_without_seller_match": 0,
+    "source_item_rows_without_order": 0,
+    "source_payment_rows_without_order": 0,
+    "development_source_totals_minor": {
+      "total_price_minor": 997966316,
+      "total_freight_minor": 162922819,
+      "payment_total_minor": 1173701419
+    },
+    "development_joined_totals_minor": {
+      "total_price_minor": 997966316,
+      "total_freight_minor": 162922819,
+      "payment_total_minor": 1173701419
+    },
+    "feature_missing_counts": {
+      "purchase_month": 0,
+      "purchase_weekday": 0,
+      "customer_state": 0,
+      "customer_zip_prefix": 0,
+      "item_count": 650,
+      "seller_count": 650,
+      "total_price": 650,
+      "total_freight": 650,
+      "est_days": 0
+    },
+    "orders_with_complete_draft_core": 72927
+  }
+}

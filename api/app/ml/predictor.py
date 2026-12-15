@@ -225,6 +225,11 @@ def _predict_risk_score(bundle: ServingBundle, X_row: np.ndarray) -> tuple[float
     return float(np.clip(prob, 0.0, 1.0)), float(np.clip(prob, 0.0, 1.0))
 
 
+def score_transformed_row(bundle: ServingBundle, row: np.ndarray) -> tuple[float, float, float]:
+    raw_probability, raw_output = _predict_risk_score(bundle, row)
+    return apply_platt_scalar(raw_probability, bundle.calibration), raw_probability, raw_output
+
+
 def predict_record_with_shap(
     bundle: ServingBundle,
     record: Mapping[str, Any] | Any,
@@ -240,8 +245,7 @@ def predict_record_with_shap(
     X_row = bundle.transformer.transform_one(raw_dict).reshape(1, -1)
     transformed_dict = bundle.transformer.transform_to_dict(raw_dict)
 
-    raw_prob, raw_output = _predict_risk_score(bundle, X_row)
-    risk_score = apply_platt_scalar(raw_prob, bundle.calibration)
+    risk_score, raw_prob, raw_output = score_transformed_row(bundle, X_row)
     alert = bool(risk_score >= bundle.threshold)
 
     base_value, shap_vec = extract_binary_shap_vector(bundle.explainer, X_row)

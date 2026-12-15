@@ -1,0 +1,2759 @@
+# ĐỀ CƯƠNG NGHIÊN CỨU CHI TIẾT — VERSION 6
+
+## XÂY DỰNG WEBSITE THƯƠNG MẠI ĐIỆN TỬ TÍCH HỢP BIG DATA VÀ XGBOOST ĐỂ DỰ BÁO SỚM RỦI RO KHÁCH HÀNG ĐÁNH GIÁ THẤP
+
+**Tên tiếng Anh:** *Development of an E-Commerce Platform Integrating Big Data Analytics and XGBoost for Early Prediction of Low Customer Ratings*
+
+| Thông tin | Nội dung |
+|---|---|
+| Phiên bản | **V6.0 — mở rộng nền tảng E-Commerce giao dịch thực + XGBoost, giữ nguyên protocol nghiên cứu Olist** |
+| Ngày biên soạn | 14/12/2026 |
+| Môn học | Big Data — đồ án cuối kỳ (50% điểm môn học theo slide đánh giá) |
+| Phạm vi sản phẩm V6 | **Hai luồng:** nghiên cứu offline trên Olist và Commerce MVP có giao dịch end-to-end, chấm điểm AI ở thời điểm đặt hàng |
+| Phân tách quần thể | Olist Brazil 2016–2018 để huấn luyện/kiểm định; đơn mới trên website để vận hành thử nghiệm, chưa mặc định có hiệu quả dự báo tương đương |
+| Bộ dữ liệu | Brazilian E-Commerce Public Dataset by Olist, Brazil, 09/2016–10/2018 |
+| Đơn vị dự báo | Một đơn hàng (`order_id`) |
+| Biến mục tiêu chính | `Y_main = 1` nếu `review_score ∈ {1,2}`, `0` nếu `review_score ∈ {3,4,5}` |
+| Mốc dự báo chính | **A_core — lúc đặt hàng (chính)**; **A_extended** dùng thêm các thuộc tính giả định ổn định từ snapshot, đánh giá độ nhạy |
+| Mốc phân tích bổ sung | **B — lúc giao thành công, trước phản hồi đầu tiên của khách**, khi thứ tự sự kiện xác định được |
+| Mô hình chính | XGBoost; baseline: Logistic Regression, Random Forest, Spark GBT |
+| Đánh giá chính | Temporal hold-out có kiểm soát tuổi nhãn và thời gian theo dõi H; AP_low, Recall@K/Precision@K, ROC-AUC, Brier, CI |
+| Công nghệ bắt buộc | MongoDB, PySpark, R; xây dựng prototype và có source code + thực nghiệm |
+| Công nghệ hỗ trợ | Python, XGBoost, SHAP, FastAPI, React/TypeScript; Commerce backend theo repo hiện có; sandbox payment; Kafka/Redis/MapReduce theo mức ưu tiên |
+| Hạ tầng dự kiến | Một máy; PySpark `local[*]`; **không** tuyên bố đã kiểm chứng trên cụm phân tán thực |
+| Nguồn kế thừa | [Đề cương V5](De_Cuong_Nghien_Cuu_Olist_V5.md), [V4](De_Cuong_Nghien_Cuu_Olist_V4.md), [V3](De_Cuong_Nghien_Cuu_Olist_V3.md), [V2](De_Cuong_Nghien_Cuu_Olist_V2.md), [V1](De_Cuong_Nghien_Cuu_Olist_V1.md), [README](../README.md) và [báo cáo hệ thống](../docs/PROJECT_REPORT.md) |
+| Tình trạng | **V6 vẫn là đặc tả nghiên cứu, chưa xác nhận hệ thống Commerce vận hành thật:** H=60, cutoff proxy, test exposure và các metric hồi cứu có artifact; formal protocol vẫn `draft`. Commerce end-to-end và trạng thái gateway/catalog/order/payment chưa được kiểm thử lại trong V6. |
+
+> **Trạng thái V6: `protocol_lock_status=draft`; `commerce_release_status=NOT_VERIFIED`; `online_model_validation_status=UNVALIDATED`.** §7.1 phân loại nguồn bằng chứng; §7.4 ghi kết quả hồi cứu và các hạng mục còn thiếu. Không nâng kết quả hồi cứu thành kiểm định độc lập, API PASS hay Commerce release. Phụ lục I giữ *freeze packet* cho lần protocol lock chính thức. Kết quả `LEGACY_RUN` chỉ được dùng làm kiểm toán/hồi cứu.
+
+---
+
+## MỤC LỤC
+
+- §0. Hiện trạng đã đối chiếu và phạm vi bàn giao
+- Tóm tắt và tuyên bố phạm vi
+- Chương 1. Bối cảnh, tổng quan nghiên cứu, câu hỏi và đóng góp
+- Chương 2. Bộ dữ liệu Olist, MongoDB, quản trị chất lượng và định nghĩa nhãn
+- Chương 3. PySpark, JOIN an toàn, đặc trưng theo thời điểm và MapReduce
+- Chương 4. Phân tích thống kê và kiểm định bằng R
+- Chương 5. Mô hình XGBoost, giao thức dự báo sớm, giải thích và prototype
+- Chương 6. Mã nguồn, thiết kế đánh giá và đối chiếu nghiên cứu trước
+- Chương 7. Danh mục thực nghiệm, bảng kết quả và tiêu chí nghiệm thu
+- Chương 8. Kết luận dự kiến, giới hạn và hướng phát triển
+- Kế hoạch thực hiện, rủi ro và sản phẩm bàn giao
+- Tài liệu tham khảo
+- Phụ lục A–J: hợp đồng dữ liệu, kiểm thử, freeze packet và lịch sử phát triển V3–V5
+- **Phụ lục K:** thiết kế chi tiết Commerce MVP và kiến trúc Research–Commerce–AI
+- **Phụ lục L:** hợp đồng API/sự kiện, state machine, an toàn thanh toán, bộ kiểm thử E2E và release gates
+- **Phụ lục M:** nhật ký thay đổi V5 → V6, bản đồ truy vết yêu cầu
+
+---
+
+# §0. HIỆN TRẠNG ĐÃ ĐỐI CHIẾU VÀ PHẠM VI BÀN GIAO
+
+Review V2 ghi nhận **51/51** kiểm thử hiện có đã qua. Theo mô tả trong V4, đợt review V3 đã đối chiếu mã nguồn, artifact legacy và API cục bộ; khi biên soạn V5 chưa chạy lại các thành phần đó. Các quan sát đó cung cấp bằng chứng cho **hiện trạng kế thừa** bên dưới, không phải chứng nhận kết quả V6. T01–T24 là tiêu chí từ V4; V5 đã bổ sung **T25–T28**; V6 đặc tả thêm **T29–T42** và tất cả cần log nghiệm thu V6 riêng.
+
+| Hạng mục | Hiện trạng được ghi nhận từ V4 | Việc cần nghiệm thu V6 |
+|---|---|---|
+| Dữ liệu và chất lượng | MongoDB/PySpark có pipeline Raw/Clean, báo cáo repair và bảng đặc trưng theo đơn. API repair trả 14 quy tắc. Đã đối soát số lượng, giá và phí ship trên 96.478 đơn Raw. | Dựng bảng nhãn từ review gốc trước repair. Đối soát tổng thanh toán theo nguồn và ghi số mẫu loại theo từng mốc. |
+| ML và thống kê | Artifact chính có 32 run `M0` gồm 20 phân tầng ngẫu nhiên và 12 temporal. E6 có các run `M1` phân tầng. R đã xuất bảng/hình và có script DeLong. | Chạy `M1` temporal theo §5.2, đánh giá B trên tập ghép cặp, tính metric top-K và tái xuất dữ liệu R theo nhãn và mẫu V6. |
+| Dự báo và giải thích | `POST /predict` nạp `xgb_scenario_a_m0_clean`, trả SHAP trong log-odds. Trong 4/5 đơn kiểm tra, ID lần chạy dùng cho điểm và ID bundle dùng cho SHAP khác nhau. Review V3 xác nhận `sort_by=risk_score` trả `400`, còn `sort=risk_score` trả `200` và giữ thứ tự mặc định theo ngày mua. | Gắn điểm, ngưỡng, hiệu chỉnh và SHAP với cùng bundle đã đánh giá. Bổ sung xếp hạng theo điểm cho W2. |
+| Demo Commerce (kế thừa báo cáo V5) | Storefront/catalog từng được báo cáo trả dữ liệu qua gateway; order/payment có chỉ mục và readiness theo tài liệu cũ, **chưa kiểm thử lại**. | V6 phải nghiệm thu checkout→sandbox payment→fulfillment→review (E16) và `OrderPlaced`→A_core scoring→Admin risk (E17). Ưu tiên outbox+worker; Kafka/Spark Streaming là P1. |
+
+Mã nguồn và bằng chứng hiện có nằm trong [pipeline Spark](../02_spark/features.py), [loader ML](../04_ml/common.py), [dịch vụ chi tiết đơn](../api/app/services/orders_service.py), [báo cáo tổng hợp](../docs/PROJECT_REPORT.md) và [đặc tả Olist Commerce](olist-commerce-microservices.md#tuần-4--pyspark-dashboard-admin-và-dự-báo-rủi-ro).
+
+---
+
+## §0.1. Bằng chứng và lỗi đang mở
+
+- Số liệu V2 được ghi theo nguồn gốc tại §7.1. Quan sát API trong review V3 gồm kết quả gọi cả hai tham số sắp xếp và việc `GET /experiments` trả 32 run. Hai lỗi W2 và W3 cần log hồi quy để đóng. Review V2 là nguồn của quan sát lệch ID prediction–SHAP ở 4/5 đơn mẫu.
+- Bảng `MEASURED_V6` chỉ điền sau khi chạy đúng giao thức V6 đã khóa. Kết quả V6 có thể là hồi cứu. Giá trị chưa đo dùng `TBD` hoặc `null`.
+
+## §0.2. Test đã từng được sử dụng
+
+Trong tháng 8/2018, bảng chia tập legacy có **6.330** đơn. Đối chiếu `04_ml/output/splits.parquet` với hợp các mã đơn test trong `04_ml/output/predictions.parquet` cho thấy **5.889** đơn đã xuất hiện trong test `M0`. **441** đơn còn lại đều mang nhãn **3 sao theo quy tắc legacy**. Phép đối chiếu này dựa trên hai artifact hiện có, trước khi áp dụng H và nhãn canonical của V6. Tập loại hết đơn trùng trong ví dụ sẽ có phân phối nhãn bị thay đổi. Kiểm toán trên test V6 thực tế vẫn cần đối chiếu các lần chạy `M1` và những nguồn bằng chứng khác có thể truy vết.
+
+Khóa giao thức và ghi nhận mức độ độc lập là hai quyết định. Sau khi ghi đủ bằng chứng hiện có và lý do các phần còn thiếu, có thể khóa một đánh giá temporal hồi cứu dù trạng thái test là `unknown`. Khi lịch sử đủ để xác nhận `untouched`, có thể báo cáo như hold-out độc lập trong phạm vi dữ liệu nghiên cứu. Quy tắc và mẫu manifest ở §5.2.3 và Phụ lục F.
+
+---
+
+## §0.3. Trạng thái chuẩn bị khóa V6: quyết định nào đã chốt, quyết định nào chưa có bằng chứng
+
+**Điểm phân biệt bắt buộc:** *đã định nghĩa quy tắc* không đồng nghĩa *đã khóa giá trị cụ thể*; *đã viết test* không đồng nghĩa *test PASS*. Tất cả trạng thái kế thừa từ V5, vốn trích báo cáo V4/V3; không phải kết quả chạy lại repository trong lần biên soạn V6.
+
+| Khâu | Quyết định về phương pháp | Trạng thái V6 | Bằng chứng cần để chuyển sang PASS/LOCKED |
+|---|---|---|---|
+| Định nghĩa nhãn | Phản hồi hợp lệ đầu tiên, `Y_main: 1–2 vs 3–5` | Method defined; chưa tái dựng cohort V6 | `canonical_labels.parquet`, test T04/T05, log số nhãn đổi |
+| H và thời gian | H cố định, đủ tuổi H trước mỗi lần fit/tune/calibrate/eval | **TBD** | `horizon_selection_report.md`, ngày cắt, mẫu số, positive count |
+| Split | Train → tune → calibration → test theo ngày mua | **TBD** | `split_manifest.json`, danh sách order hash, embargo, timezone |
+| Test independence | Audit toàn bộ legacy run; không tự nhận untouched | **UNKNOWN/EXPOSURE RISK** | Bảng overlap và lịch sử quyết định; classification có lý do |
+| Feature-as-of | A_core, A_extended, B; forbidden feature allowlist | Đã định nghĩa; **chưa PASS V6** | Feature-contract và regression tests ở Spark/API |
+| Chống nhân dòng | Aggregate từng nhánh trước JOIN | Đã định nghĩa; **chưa PASS V6** | Kiểm tra giá/ship/payment và mảng null/rỗng |
+| XGBoost/baselines | Cùng cohort/split và metric AP | **Chưa huấn luyện V6** | `run_id`, prediction per-order, CI, `MEASURED_V6` |
+| Phục vụ/SHAP | Cùng bundle, feature order, calibration | **Lỗi legacy đang mở** | T11/T12/T21/T22 + đối chiếu batch–API |
+| MongoDB/PySpark/R | Đầy đủ trong kiến trúc | Legacy có minh chứng theo V4 | Log chạy V6, 3+ truy vấn Spark, output R, parity |
+
+**Ngưỡng dừng:** Không đánh dấu `protocol_lock_status=locked_for_test` khi chưa có đầy đủ điều kiện I1–I3. Khi audit test chỉ xác nhận `exposed` hoặc `unknown`, vẫn có thể đóng băng giao thức và trình bày kết quả **hồi cứu**, nhưng không được gọi là xác nhận độc lập. Không sử dụng trạng thái `PASS` cho T01–T42 nếu thiếu log V6.
+
+## §0.4. Quy ước trạng thái cho nhánh Commerce V6
+
+- `COMMERCE_DESIGN_ONLY`: có bản đặc tả API/schema/luồng nhưng chưa có kết quả kiểm thử. **Đây là trạng thái mặc định khi tạo V6.**
+- `COMMERCE_COMPONENT_REPORTED`: chức năng xuất hiện trong tài liệu legacy; chỉ là báo cáo kế thừa, chưa phải bằng chứng chức năng hiện tại đang chạy.
+- `COMMERCE_E2E_PASS`: có log kiểm thử một luồng **đăng ký → giỏ hàng → đặt hàng → thanh toán sandbox → giao → review**, với ID, sự kiện, trạng thái nhất quán và kiểm thử lỗi.
+- `ONLINE_INFERENCE_TECHNICAL_PASS`: điểm chấm online khớp bundle offline trong dung sai, không làm rơi checkout và lưu metadata đúng nguồn.
+- `ONLINE_MODEL_VALIDATED`: chỉ được gán nếu có dữ liệu mới đã đủ H/nhãn, phân tích drift/coverage/calibration và báo cáo độc lập phù hợp; **không** suy ra từ `ONLINE_INFERENCE_TECHNICAL_PASS`.
+- `LIVE_READY`: trạng thái vận hành thật chỉ khi có bằng chứng về bảo mật, cấu hình thanh toán hợp lệ, vận hành, sao lưu, quyền dữ liệu và các yêu cầu pháp lý phù hợp. MVP sandbox không đồng nghĩa `LIVE_READY`.
+
+**Hai luồng nghiệm thu:** `RESEARCH_GATES` của V5 được giữ nguyên; `COMMERCE_GATES` của V6 mới được thêm. Không cho PASS nhánh này thay cho PASS nhánh kia.
+
+# TÓM TẮT
+
+Đánh giá 1–2 sao của khách hàng phản ánh trải nghiệm không tốt sau khi mua sắm và là tín hiệu rủi ro cho nhà bán hàng. Trong dữ liệu Olist, thông tin về đơn hàng, sản phẩm, người mua, người bán, thanh toán, giao hàng và review nằm ở nhiều bảng có quan hệ một–nhiều; việc nối sai có thể làm thay đổi đặc trưng, nhãn và kết quả dự báo. Đề tài xây dựng pipeline **MongoDB → PySpark → R/XGBoost → API/Web** để làm sạch, tổng hợp dữ liệu và ước lượng nguy cơ nhận đánh giá 1–2 sao ở thời điểm quyết định trước khi nhãn xuất hiện.
+
+Phân tích trọng tâm đặt tại **mốc A — khi đặt hàng**, tách **A_core** (đặc trưng giao dịch có căn cứ về thời điểm, vẫn phải khai báo giả định nguồn snapshot) và **A_extended** (thêm thông tin danh mục/địa lý có giả định thuộc tính ổn định). Cả hai loại thanh toán chưa có chứng cứ khả dụng, kết quả giao hàng, review và tổng hợp từ tương lai. Mốc B dùng thời điểm giao thành công trước phản hồi đầu tiên của khách. Hai mô hình trong phép so sánh A–B dùng cùng tập đơn đủ điều kiện B và chênh nhau ở nhóm tín hiệu giao vận. Vì Olist là dữ liệu lịch sử không có event log giao vận liên tục, nghiên cứu **không** giả định có cảnh báo thời gian thực ở mọi trạng thái.
+
+Nhãn chính `Y_main` là `1` đối với review 1–2 sao và `0` đối với 3–5 sao. Nhãn phụ `Y_sens` loại nhóm 3 sao để phân tích độ nhạy nhưng không được dùng để tuyên bố xác suất trên toàn bộ đơn hàng. Nghiên cứu so sánh XGBoost với các baseline trên **temporal split** với ngày cắt, thời điểm nhãn có sẵn và **horizon H** (chưa chốt trong đề cương; khóa từ dữ liệu phát triển). Nhãn không xuất hiện trong cửa sổ theo dõi là **thiếu nhãn**, không tự động là 0. Trước khi đọc metric test phải kiểm toán xem test đã được dùng trong các nghiên cứu trước hay chưa. Báo cáo AP, Recall@K, calibration và CI chỉ trong quần thể có nhãn quan sát được theo giao thức; **số liệu `MEASURED_V6` chỉ được công bố sau khi hoàn thành freeze packet và có log chạy thật**. SHAP được dùng để giải thích hành vi **của mô hình**, không dùng để suy ra quan hệ nhân quả.
+
+Về mục tiêu môn học, nghiên cứu có các sản phẩm bắt buộc: dữ liệu được lưu trong MongoDB, truy vấn/ETL bằng PySpark, thống kê với R, tài liệu sửa dữ liệu có log, mã nguồn tái lập, bảng thực nghiệm và prototype cảnh báo. MapReduce và benchmark được thiết kế để chỉ ra ưu/nhược điểm xử lý dữ liệu trên một máy, không xem việc nhân bản dữ liệu thành bằng chứng của hệ thống Big Data phân tán thật.
+
+**Mở rộng sản phẩm V6:** Bên cạnh pipeline nghiên cứu trên dữ liệu Olist lịch sử, nhóm phát triển **Commerce MVP** dành cho khách thực hiện thao tác xem sản phẩm, giỏ hàng, checkout, thanh toán sandbox, theo dõi đơn và gửi review sau giao. Luồng đặt hàng mới gọi cùng model bundle `A_core` qua API **sau khi order đã được lưu**, ghi sự kiện `OrderPlaced`, chấm điểm và trình bày **tín hiệu rủi ro thử nghiệm** trong trang quản trị. Khi lỗi AI, giao dịch mua hàng vẫn được thực hiện bình thường và hiển thị trạng thái `RISK_PENDING/UNAVAILABLE` thay vì giả lập điểm số.
+
+**Giới hạn suy rộng:** Website tạo các đơn mới có miền dữ liệu, đơn vị tiền, sản phẩm và đặc điểm khách có thể khác Olist Brazil. Vì mô hình offline học trên quần thể delivered+reviewed-within-H, không được gọi điểm online là xác suất đã kiểm chứng cho mọi đơn mới. Việc tích hợp API là chứng cứ kỹ thuật, còn đo năng lực dự báo online là nghiên cứu riêng khi các đơn đã đủ H và có nhãn quan sát được. PySpark xử lý ETL/batch/analytics; HTTP inference phục vụ giao dịch độ trễ thấp, Kafka/Spark Structured Streaming chỉ là lựa chọn P1 nếu có tải và nhu cầu phù hợp.
+
+**Từ khóa:** e-commerce platform, order lifecycle, online inference, Olist, early prediction, low customer rating, XGBoost, MongoDB, PySpark, R, data leakage, temporal evaluation, late labels, censoring, test exposure, model lineage, SHAP, Big Data.
+
+## A. Ranh giới tuyên bố khoa học
+
+1. **Có thể kiểm chứng:** hiệu quả nhận diện các đơn **đã giao và có review quan sát được**; hiệu quả trên hold-out theo thời gian; tác động sửa dữ liệu; hiệu năng pipeline trong môi trường cụ thể.
+2. **Không được tuyên bố:** mô hình chứng minh nguyên nhân gây đánh giá thấp; hệ thống đã can thiệp làm giảm review xấu; đã xử lý luồng thời gian thực hoặc chứng minh khả năng mở rộng trên cụm Spark nhiều máy.
+3. **Hạn chế chọn mẫu:** đơn đã giao và có review không đại diện hoàn toàn cho toàn bộ đơn đặt hàng. Mọi kết quả dự báo phải mô tả quần thể đánh giá cụ thể.
+4. **Tính mới được đặt đúng mức:** dự báo 1–2 sao trên Olist đã xuất hiện trong công bố năm 2026; đóng góp đồ án là quy trình tái lập, so sánh có kiểm soát, quản trị dữ liệu và prototype.
+5. **Phân biệt hai quần thể:** xác suất học được trên đơn cuối cùng đã giao và **có review trong H** không phải xác suất cho toàn bộ đơn mới. Recall@K chỉ phản ánh top-K trên **tập có nhãn** nếu chưa có nghiên cứu bổ sung về missing labels.
+6. **Mức độ bằng chứng:** khi test từng bị xem, gọi kết quả là *retrospective/exploratory*; khi chưa chạy V6, tuyệt đối không dùng số liệu legacy làm kết quả V6.
+
+## B. Hai lớp sản phẩm V6 — không nhập nhằng bằng chứng
+
+| Lớp | Dữ liệu | Mục đích | Bằng chứng thành công | Không được suy diễn |
+|---|---|---|---|---|
+| **Research / Offline ML** | Olist 9 CSV, nhãn theo H | kiểm định XGBoost, cleaning, temporal, R/PySpark | Protocol freeze, per-order predictions, metric/CI, test-exposure | Không gọi là độ chính xác trên website mới |
+| **Commerce / Online** | sản phẩm, người dùng, đơn mới, giao dịch và review website | giao dịch end-to-end + thu thập sự kiện + gọi AI | E2E receipt, state transitions, sandbox payment, audit, risk metadata | Không gọi điểm model chưa được kiểm chứng là xác suất thực tế |
+
+Không trộn các đơn Commerce mới vào train/test Olist, không dùng review tương lai trong điểm đặt hàng và không đưa KPI số đơn bán được thành bằng chứng AP/AUC của XGBoost. Các trường `source_system`, `environment`, `currency`, `feature_contract_version` và `model_id` phải được lưu riêng.
+
+---
+
+# CHƯƠNG 1. LỰA CHỌN ỨNG DỤNG BIG DATA VÀ TỔNG QUAN NGHIÊN CỨU
+
+## 1.1. Bối cảnh và bài toán quản trị
+
+- Sàn thương mại điện tử cần sớm nhận diện đơn hàng có nguy cơ nhận phản hồi tiêu cực để chủ động kiểm tra vận chuyển, truyền thông hoặc hỗ trợ khách hàng.
+- Tại thời điểm khách đặt hàng, phần lớn biến liên quan kết quả giao vận vẫn chưa biết. Dùng biến sau giao để dự báo tại thời điểm đặt hàng sẽ tạo **rò rỉ thời gian**.
+- Dữ liệu Olist có nguồn từ 9 tệp CSV nhiều bảng, hơn 5.000 bản ghi theo yêu cầu môn học, và có các quan hệ một–nhiều dễ gây sai khi JOIN.
+- Đầu ra thực tiễn không chỉ là `low / non-low`, mà là điểm xếp hạng để doanh nghiệp có thể ưu tiên xem xét một số lượng hữu hạn đơn hàng.
+
+## 1.2. Vì sao sử dụng Olist
+
+| Tiêu chí | Lợi thế | Giới hạn cần thừa nhận |
+|---|---|---|
+| Quy mô | Khoảng 99.441 đơn và hơn 1 triệu dòng tọa độ | 100 nghìn đơn vẫn có thể xử lý trên một máy; quy mô không tự chứng minh xử lý phân tán |
+| Đa nguồn | Orders, items, payments, reviews, customers, sellers, products, geolocation | Tăng nguy cơ nhân bản khi JOIN |
+| Biến mục tiêu | Điểm đánh giá 1–5 sao | Không phải mọi đơn đều có đánh giá |
+| Thời gian | Dữ liệu có các mốc mua, duyệt, vận chuyển, nhận, review | Không có event log đầy đủ theo từng bước giao vận |
+| Giá trị giải thích | Đơn hàng, giá, phí ship, khoảng cách, danh mục, số seller | Không đo đầy đủ chất lượng sản phẩm, kỳ vọng khách hay nguyên nhân chấm điểm |
+
+## 1.3. Tổng quan 5 bài báo liên quan dùng Olist (đã xác minh DOI/nguồn công bố)
+
+| ID | Bài báo | Vai trò với đề tài | Khác biệt cần giữ rõ |
+|---|---|---|---|
+| P1 | Madane & Azeroual (2026), *Digital*, DOI `10.3390/digital6030057` | Cạnh tranh trực tiếp: Olist, nguy cơ review ≤2, at-order/in-fulfillment, temporal cutoff 01/05/2018, Gradient Boosting, SHAP và calibration | Không khẳng định đề tài là nghiên cứu đầu tiên; cần đối chiếu metric và dữ liệu, không chép số AUC thành benchmark cùng test |
+| P2 | Orman (2026), *Array*, DOI `10.1016/j.array.2026.101153` | Trực tiếp về nhãn 1–2 vs 3–5 và baseline XGBoost; cảnh báo sự đánh lừa của Accuracy khi lớp ít | Bài tập trung phân loại hồi cứu, chia phân tầng 80:20 và có đặc trưng fulfillment, không đồng nhất với A at-order |
+| P3 | Xu (2026), *Discover Artificial Intelligence*, DOI `10.1007/s44163-026-02317-6` | Đối chiếu ensemble XGBoost/LightGBM/MLP; bài toán hài lòng trên Olist | Có review-text/post-delivery signals và định nghĩa hài lòng khác; chỉ so phương pháp |
+| P4 | Lan & Wang (2026), *Scientific Reports*, DOI `10.1038/s41598-026-80365-9` | Cơ sở cho temporal generalization, label availability, probability calibration, XGBoost trên Olist | Bài toán dự đoán giao trễ, **không** dự báo điểm sao |
+| P5 | Zeinali, Ramezani Asli & Khalili (2026), *The Scientific World Journal*, DOI `10.1155/tswj/1946904` | Tài liệu về pipeline phân tích–XGBoost–BI/CRM–dashboard trên Olist | Nhãn là churn ở mức khách hàng, không phải low rating mức đơn |
+
+**Nguồn trực tiếp:**
+- P1: https://doi.org/10.3390/digital6030057
+- P2: https://doi.org/10.1016/j.array.2026.101153
+- P3: https://doi.org/10.1007/s44163-026-02317-6
+- P4: https://doi.org/10.1038/s41598-026-80365-9
+- P5: https://doi.org/10.1155/tswj/1946904
+
+**Lưu ý về Q1/Q2:** Không đưa ký hiệu Q vào trích dẫn chính thức khi chưa đối chiếu trang xếp hạng gốc theo **cùng một hệ (SJR hoặc JCR), năm và nhóm ngành**. Ưu tiên nội dung phương pháp và sự trùng khớp bài toán hơn là chỉ dựa trên quartile.
+
+### 1.3.1. Bài báo cạnh tranh trực tiếp P1
+
+P1 báo cáo mô hình at-order sử dụng Random Forest/Gradient Boosting và mô hình có thêm tín hiệu giao hàng thực tế; nghiên cứu dùng hold-out theo thời gian và hiệu chỉnh xác suất. P1 công bố, trên giao thức riêng của họ, at-order Gradient Boosting AUC 0,607 và PR-AUC 0,176; khi thêm fulfillment Gradient Boosting đã hiệu chỉnh đạt ROC-AUC 0,724 và PR-AUC 0,348. Các số liệu này **chỉ mô tả nghiên cứu P1**, không phải mục tiêu hay kết quả dự kiến của đồ án. Việc so sánh trực tiếp chỉ hợp lệ nếu tái lập được nhãn, tập chia và thời điểm đặc trưng tương thích.
+
+### 1.3.2. Khoảng trống có thể kiểm chứng (không tuyên bố tính mới quá mức)
+
+1. Kiểm soát quan hệ nhiều bảng, chọn review và độ sẵn có của từng đặc trưng theo thời điểm trên một pipeline được kiểm thử tự động.
+2. So sánh XGBoost và baseline theo **nhãn chính bao gồm 3 sao ở lớp không thấp**, nhấn mạnh AP và hiệu quả ở ngân sách cảnh báo giới hạn.
+3. Định lượng tác động của sửa dữ liệu theo từng nhóm quy tắc, giữ cùng ground truth và tập test.
+4. Kiểm thử độ ổn định đánh giá theo thời gian, độ hiệu chỉnh xác suất và độ nhạy với quy tắc chọn review.
+5. Tái lập quy trình MongoDB–PySpark–R và đo chi phí tính toán trung thực trong Spark `local[*]`.
+
+Đây là **khoảng trống triển khai và đánh giá có kiểm soát** phù hợp một đồ án môn học; không mặc nhiên tương đương khoảng trống đủ để xuất bản một bài báo Q1/Q2.
+
+### 1.3.3. Ma trận đối chiếu phương pháp — chỉ ghi điều đã được chứng minh
+
+| Khía cạnh | P1 Madane & Azeroual | P2 Orman | P3 Xu | Đề tài V6 |
+|---|---|---|---|---|
+| Dữ liệu Olist | Có | Có | Có | Có |
+| Nhãn rủi ro 1–2 sao | Có | Có | Khác tiêu chí nhị phân | Có |
+| XGBoost | Không phải mô hình chính | Baseline | Thành phần ensemble | Mô hình trọng tâm |
+| Mốc ra dự báo | At-order có phương thức và số kỳ thanh toán. In-fulfillment dùng kết quả giao. | Phân loại hồi cứu với tín hiệu fulfillment. | Phân tích hồi cứu sau giao, có tín hiệu review. | A_core tại lúc mua, A_extended là phép so sánh phụ. |
+| Chia tập | Temporal, train trước 01/05/2018 và test từ mốc đó | Phân tầng 80:20 | Phân tầng 80:20 | Temporal, có điều kiện đủ H tại từng mốc |
+| H cố định và thời điểm nhãn khả dụng | **Cần kiểm tra toàn văn trước khi nhận định có/không** | Cần kiểm tra | Cần kiểm tra | Đặc tả và kiểm thử tường minh |
+| JOIN/repair có bảo toàn nhãn | Chưa đủ chứng cứ để kết luận | Chưa đủ chứng cứ | Chưa đủ chứng cứ | T03/T04/T10 |
+| MongoDB–PySpark–R | Không phải trọng tâm bài | Không phải trọng tâm bài | Không phải trọng tâm bài | Trục công nghệ của đồ án |
+| SHAP/diễn giải | Có | Cần kiểm tra phạm vi | Có phương pháp giải thích | Đúng bundle + kiểm thử raw margin |
+
+Nguồn cho cột mốc và chia tập gồm [P1 §2.4](https://www.mdpi.com/2673-6470/6/3/57), [P2 abstract](https://www.sciencedirect.com/science/article/pii/S2590005626004765) và [P3 §4.2](https://link.springer.com/article/10.1007/s44163-026-02317-6). Ô chưa kiểm chứng ghi rõ phạm vi bằng chứng.
+
+## 1.4. Mục tiêu nghiên cứu
+
+**Mục tiêu tổng quát:** Xây dựng hệ thống thương mại điện tử hoạt động theo luồng giao dịch thực tế, tích hợp pipeline Big Data MongoDB–PySpark–R và mô hình XGBoost được nghiên cứu trên Olist để **thử nghiệm** cảnh báo sớm rủi ro đánh giá 1–2 sao tại thời điểm đặt hàng; tách biệt bằng chứng kiểm định offline và vận hành online.
+
+**Mục tiêu cụ thể:**
+
+- O1. Thiết kế lưu trữ MongoDB có dữ liệu gốc bất biến, dữ liệu sạch theo phiên bản, log xử lý và kết quả mô hình.
+- O2. Xây dựng ETL bằng PySpark bảo đảm 1 dòng/1 đơn, không nhân bản tiền hàng và nhãn; tính đặc trưng theo điều kiện thời gian.
+- O3. Sử dụng R mô tả dữ liệu, kiểm định quan hệ và báo cáo effect size/khoảng tin cậy.
+- O4. Đánh giá XGBoost so với các baseline theo temporal split; có cơ chế chọn mô hình và ngưỡng không dùng test để tinh chỉnh.
+- O5. Đo tác động của sửa dữ liệu, mức ảnh hưởng của đặc trưng, và khác biệt giữa A và B trên tập mẫu tương thích.
+- O6. Xây dựng prototype hiển thị nguy cơ, bằng chứng giải thích và trạng thái dữ liệu; chuẩn bị mã nguồn tái lập và kết quả thí nghiệm.
+- O7. Minh họa MapReduce và benchmark Spark DataFrame/RDD/pandas với tải dữ liệu phù hợp.
+- **O8.** Hoàn thiện website bán lẻ một cửa hàng gồm danh mục, tồn kho, tài khoản, giỏ hàng, checkout, thanh toán sandbox, quản lý đơn, giao hàng và review; có kiểm thử end-to-end, bất biến tài chính và bảo mật cơ bản.
+- **O9.** Liên kết order mới với `A_core` scoring không chặn checkout, dashboard risk, SHAP đúng bundle và log event/feature theo `as-of`; đánh giá khả năng tương thích miền Olist→Commerce mà không tuyên bố hiệu quả AI online khi chưa có nhãn.
+- **O10.** Thiết kế nguồn dữ liệu Commerce cho giám sát sau triển khai (feature coverage, drift, label maturity, review missing), phân tách quyền và nguồn gốc dữ liệu, không tự động tái huấn luyện trên các đơn chưa có nhãn.
+
+## 1.5. Câu hỏi nghiên cứu
+
+| Mã | Câu hỏi nghiên cứu | Thí nghiệm trả lời |
+|---|---|---|
+| RQ1 | Tại mốc A_core, XGBoost phân biệt đơn 1–2 sao tốt hơn baseline đến đâu theo AP/Recall@K; thêm giả định snapshot ở A_extended thay đổi kết quả thế nào? | E1, E5, E7, **E14** |
+| RQ2 | Thêm thông tin giao hàng ở mốc B làm thay đổi khả năng xếp hạng rủi ro thế nào **trên cùng tập đơn đủ điều kiện B**? | E1, E3 |
+| RQ3 | Làm sạch dữ liệu, quy tắc phản hồi đầu tiên và lựa chọn horizon H ảnh hưởng đến số mẫu, nhãn và độ ổn định metric ra sao? | E2, E9, **E15** |
+| RQ4 | Các yếu tố giá, phí ship, địa lý, số người bán và độ trễ liên hệ với review thấp như thế nào sau khi kiểm soát biến khác? | E3, E8, E11 |
+| RQ5 | Hiệu năng và độ tin cậy của pipeline MongoDB/PySpark so với pandas hoặc MongoDB aggregation ra sao trên cùng tác vụ? | E10, E12 |
+| RQ6 | SHAP giải thích nhất quán với hành vi dự báo và thí nghiệm cắt bỏ đặc trưng đến đâu? | E3, E11 |
+| RQ7 | Kết quả có thể đối chiếu ở mức nào với các nghiên cứu Olist và tính độc lập của test đã từng được sử dụng? | E6, test exposure audit |
+| **RQ8** | Website có thực hiện được **một vòng giao dịch hợp lệ** và vẫn an toàn khi yêu cầu trùng, đồng thời, thanh toán lỗi và AI timeout? | **E16**, T29–T35, T42 |
+| **RQ9** | Mức độ bao phủ feature `A_core`, sai khác miền dữ liệu và khả năng chấm điểm/giám sát trên đơn mới có đáp ứng **tích hợp kỹ thuật** hay không? | **E17–E19**, T36–T41 |
+
+## 1.6. Giả thuyết và nguyên tắc kiểm định
+
+| Mã | Phát biểu kiểm định trước khi chạy | Thống kê/điều kiện quyết định |
+|---|---|---|
+| H1 | XGBoost có AP_low tại A cao hơn Logistic Regression trên hold-out theo thời gian | Ước lượng `ΔAP = AP_XGB − AP_LR`, CI bootstrap theo đơn/nhóm, báo cáo CI dù không dương |
+| H2 | Mô hình B cải thiện AP_low so với A trên cùng tập đơn `S_B` | Bootstrap hiệu số theo cặp, giữ nguyên tập `S_B` |
+| H3 | Đặc trưng địa lý, số seller và phí ship có liên hệ với review thấp sau hiệu chỉnh đồng biến | Hồi quy logistic R: OR, CI 95%; kiểm soát đa cộng tuyến và multiplicity |
+| H4 | Tầng repair cải thiện hoặc làm thay đổi AP_low so với pipeline Raw | Hiệu số AP/F1 theo cặp và CI; **không** gọi là thử nghiệm không-thua-kém nếu chưa định nghĩa biên |
+| H5 | Temporal hold-out có kết quả khác random hold-out | So sánh mô tả metric và độ chênh; không dùng random split để chọn mô hình cuối; ghi mức phơi nhiễm test |
+| H6 | Điểm XGBoost có thể được hiệu chỉnh để giảm Brier/log-loss mà không suy giảm đáng kể xếp hạng | So Brier/log-loss và AP trước/sau calibration. Báo hồi cứu nếu chưa chứng minh test độc lập. Nếu kết luận xếp hạng không suy giảm đáng kể, chốt biên ΔAP trước test. |
+
+**Không đặt giả thuyết tốc độ kiểu “Spark chắc chắn nhanh hơn” hoặc “Redis giảm ít nhất 5 lần” nếu không có căn cứ.** Phần benchmark được định nghĩa là nghiên cứu thực nghiệm khám phá, kết quả có thể thuận hoặc nghịch giả định.
+
+**Ranh giới giả thuyết:** H1–H6 giữ là giả thuyết nghiên cứu offline. Đối với RQ8–RQ9, báo cáo **yêu cầu kỹ thuật và số đo vận hành** thay vì đặt H7 kiểu “AI giúp giảm review xấu”, vì chưa có dữ liệu thử nghiệm can thiệp/ngẫu nhiên để chứng minh nhân quả. Các ngưỡng SLO sẽ phải được đăng ký dựa trên môi trường thực tế trước benchmark, không tự tạo kết quả.
+
+## 1.7. Đơn vị quan sát, quần thể và tuyên bố khả năng áp dụng
+
+- **Đơn vị:** `order_id` duy nhất, không phải số dòng bảng item/payment/geolocation.
+- **Quần thể có nhãn chính (estimand offline):** đơn mua thuộc cohort đủ theo dõi `H`, cuối cùng giao thành công trong cửa sổ và có phản hồi đầu tiên hợp lệ trong `H` ngày từ lúc mua; thuộc tính quần thể này được xác định *hậu nghiệm*, chỉ dùng để đánh giá offline.
+- **Đích diễn giải:** với mô hình A_core, kết quả ước lượng \(P(Y_{low}=1 \mid X_A, \text{delivered and reviewed within } H)\), **không** được mặc định là \(P(Y_{low}=1 \mid X_A, \text{all orders placed})\).
+- **Quần thể triển khai mong muốn:** mọi đơn mới đặt; những đơn không giao, chưa đánh giá và phản hồi chậm có cơ chế thiếu nhãn, dẫn tới selection bias.
+- **Kế hoạch kiểm tra thiên lệch:** E8 so sánh `delivered+reviewed-within-H`, `delivered+without-review-within-H`, và `not-delivered-within-H` trên cùng bộ đặc trưng khả dụng ở mốc A; báo số lượng, missingness, standardized mean differences và phân bố nguy cơ. Không gán nhóm không review nhãn 0.
+- **Metric top-K:** K lấy trên **tập test có nhãn** của giao thức chính. Chưa đủ căn cứ để gọi Recall@K là hiệu quả cảnh báo trên toàn bộ đơn vận hành.
+- **Khẳng định giới hạn:** không chứng minh nhân quả, hiệu quả can thiệp, xử lý thời gian thực, phân tán đa máy hay khả năng tổng quát sang sàn khác.
+
+## 1.8. Phạm vi ưu tiên V6 và yêu cầu tối thiểu để kết luận
+
+**P0-GATE — bắt buộc trước khi chấm:** Kiểm toán nhãn/canonical review, JOIN, cohort H, thời điểm quan sát, ngày cắt, test exposure, hợp đồng A_core và tính duy nhất nhãn. Mọi quyết định ghi trong Phụ lục I; **chưa khóa** nếu bất kỳ giá trị cốt lõi nào còn `TBD`.
+
+**P0-ML — chứng minh phương pháp:** E1 (constant/LR/RF/GBT/XGBoost), E2 (Raw vs Repaired), E5 (temporal vs random như phân tích phụ), E7 (AP/top-K/calibration), E9 (data audit), E14 (A_core/A_extended), E15 phần chọn/kiểm tra H. Tất cả dùng nhãn và manifest V6, không trộn artifact M0 cũ. E6 là tổng quan đối chiếu công bố.
+
+**P0-STAT/SYSTEM — chứng minh yêu cầu giáo viên:** E8 bằng R (thống kê, effect size, CI và selection audit), MongoDB collections và PySpark queries, prototype W1–W4 đã kiểm thử bundle và risk ranking. **E10-lite**: ít nhất một truy vấn/tác vụ tương đương trên PySpark và pandas (hoặc MongoDB aggregation), đối chiếu kết quả trước khi ghi thời gian/bộ nhớ. Đây là benchmark tối thiểu, không thay cho toàn bộ E10 mở rộng.
+
+**P1:** Cặp A_core/B_core **chỉ khi có `S_B` đủ mẫu**, E3 ablation mở rộng, E11 ổn định SHAP, E10/E12 benchmark đầy đủ, E15 các H phụ. Nếu P1 chưa chạy, phải ghi `RQ2/H2 = NOT_EVALUATED` và **không** viết kết luận về giá trị bổ sung của tín hiệu giao hàng.
+
+**P0-COMMERCE (luồng mới của V6):** Hoàn thành **một cửa hàng bán lẻ** trên website: đăng ký/đăng nhập, catalog/stock, cart, checkout, sandbox payment, order status, review sau giao, Admin quản lý và bảng risk; kiểm thử E16, E17, E18-lite, T29–T42 và release gate L. Luồng này **không được thế chỗ P0-RESEARCH** hoặc chờ kết quả ML để hoàn thành giao dịch.
+
+**P1-COMMERCE:** Chuyển tiếp sự kiện từ outbox sang Kafka, Spark batch/Structured Streaming khi có yêu cầu, notification, đầy đủ feature drift và label-monitoring E19 sau đủ H; load test theo tải đo được. Ghi transactional outbox và xử lý bất đồng bộ qua polling thuộc P0.
+
+**P2:** Multi-seller marketplace, real payment live, shipping carrier integration, Redis load test E13, bản đồ, MapReduce J3–J4 và automation can thiệp. Không xem việc hoàn thành MVP sandbox là quyền đưa dữ liệu/thanh toán thật vào vận hành công khai.
+
+**Ranh giới:** `COMMERCE_E2E_PASS` chứng minh nghiệp vụ giao dịch; `ONLINE_INFERENCE_TECHNICAL_PASS` chứng minh bundle hoạt động; `ONLINE_MODEL_VALIDATED` đòi hỏi tập dữ liệu live đã trưởng thành và bằng chứng thống kê riêng.
+
+**Mức kết luận theo bằng chứng:** `DESIGN_ONLY` → `FROZEN_PROTOCOL` → `MEASURED_RETROSPECTIVE` hoặc `MEASURED_INDEPENDENT` (chỉ khi kiểm toán chứng minh test untouched) → `SERVING_PARITY_PASS`. Không suy ra mức sau từ việc đạt mức trước.
+
+---
+
+# CHƯƠNG 2. MONGODB, DỮ LIỆU OLIST VÀ QUẢN TRỊ CHẤT LƯỢNG
+
+## 2.1. Danh mục 9 tệp gốc
+
+| Tệp/đối tượng | Số dòng tham chiếu | Vai trò | Khóa/nối |
+|---|---:|---|---|
+| Orders | 99.441 | trạng thái, mốc thời gian | `order_id`, `customer_id` |
+| Customers | 99.441 | địa lý, định danh khách lặp lại | `customer_id`, `customer_unique_id` |
+| Order items | 112.650 | sản phẩm, seller, giá/ship | `order_id`, `order_item_id` |
+| Order payments | 103.886 | giá trị, phương thức, kỳ trả | `order_id`, `payment_sequential` |
+| Order reviews | 99.224 | điểm 1–5, thời điểm phản hồi | `order_id`, `review_id` |
+| Products | 32.951 | loại và thuộc tính vật lý | `product_id` |
+| Sellers | 3.095 | địa chỉ người bán | `seller_id` |
+| Geolocation | 1.000.163 | tọa độ theo ZIP | `geolocation_zip_code_prefix` |
+| Category translation | khoảng 71 | dịch danh mục | `product_category_name` |
+
+*Tổng khoảng 1,55 triệu dòng trên các bảng, không phải 1,55 triệu đơn hàng hay 1,55 triệu mẫu độc lập.* Đây là quy mô đủ lớn theo ngưỡng **>5.000 records** của giáo viên.
+
+## 2.2. Thiết kế collection
+
+| Collection | Mục tiêu | Quy tắc |
+|---|---|---|
+| `orders_raw` / `orders` | document lồng nhau chứa đơn, customer, `items[]`, `payments[]`, `reviews[]` | Không ghi đè dữ liệu nguồn; lưu `source_version` |
+| `products`, `sellers` | dữ liệu danh mục | Đảm bảo khóa định danh duy nhất |
+| `geolocation_raw` | dòng tọa độ gốc | Giữ bản gốc để tái lập quyết định làm sạch |
+| `geo_zip_raw`, `geo_zip_clean` | thống kê vị trí đại diện theo ZIP | `lat/lng`, median, số bản ghi, độ phân tán, cờ ngoại lai |
+| `clean_orders`, `clean_products`, `clean_sellers` | bản sửa xác định | Bất biến theo `data_version` hoặc ghi collection phiên bản |
+| `order_features_a`, `order_features_b` | một dòng/một đơn tại mỗi mốc | Khóa `order_id`, `snapshot_type`, `feature_version` |
+| `labels`, `splits` | nhãn và tập chia khóa | Lưu `review_id_selected`, mốc nhãn, `H`, maturity/censoring, `split_version` và nhãn null hợp lệ |
+| `repair_log`, `data_quality_report` | bằng chứng sửa dữ liệu | Trước/sau, lý do, số dòng, ví dụ, seed/phiên bản |
+| `experiment_results`, `predictions` | kết quả mô hình | `run_id`, hash mã nguồn, `test_exposure_status`, số mẫu, prevalence, metrics |
+| `orders_view`, `agg_*` | bảng/collection đọc nhanh cho ứng dụng | Không dùng các trường nhãn/biến tương lai trong hàm dự báo A |
+| `shap_summary`, `shap_values` | giải thích | Gắn với `model_version`, `output_space` |
+
+Repo hiện dùng `orders`, `clean_orders`, `order_features_orders` và `order_features_clean_orders`. V6 có thể dùng các collection hiện có làm nguồn. Bảng nhãn chuẩn và đầu ra theo phiên bản cần được bổ sung để truy xuất đúng tập mẫu, quy tắc chọn nhãn và thời điểm đã chạy.
+
+## 2.3. Thiết kế document và index
+
+- `_id = order_id`; nhúng `items[]`, `payments[]`, `reviews[]` phục vụ đọc chi tiết đơn.
+- Index đề xuất: `{order_status:1,"timestamps.purchase":-1}`, `{customer.state:1,"timestamps.purchase":-1}`, multikey `items.seller_id`, `items.product_id` theo tần suất truy vấn thực tế.
+- Đối với tọa độ có dạng GeoJSON `Point` `[longitude, latitude]`, index `2dsphere` trên `location` và xác minh phạm vi hợp lệ.
+- Các collection phục vụ UI cần index theo bộ lọc đo được qua `explain("executionStats")`, không tạo index tùy tiện không có workload.
+- MongoDB validator xác nhận kiểu khóa, ngày, danh sách items và phiên bản dữ liệu; không dùng validator để loại vội các bản ghi gốc lỗi cần nghiên cứu.
+
+## 2.4. Định nghĩa nhãn và chọn review — **giao thức phải khóa trước khi chạy**
+
+### 2.4.1. Nhãn chính và nhãn phụ
+
+| Ký hiệu | Điều kiện | Mục đích |
+|---|---|---|
+| `Y_main` (**tên tương thích M1 gốc**) | `1` nếu 1–2 sao, `0` nếu 3–5 sao | Huấn luyện/đánh giá chính, cho điểm nguy cơ của đơn có nhãn |
+| `Y_sens` (**M0 gốc**) | `1` nếu 1–2 sao, `0` nếu 4–5 sao; loại 3 sao | Phân tích độ nhạy nhãn; không áp dụng tỷ lệ lớp cho toàn bộ đơn |
+
+Các nhãn lấy từ điểm `review_score` chỉ sau khi đã chọn đúng một review hợp lệ cho mỗi đơn. Không sử dụng review text, thời điểm review, số review, có/không có bình luận làm **đặc trưng dự báo A/B**; các trường này chỉ dùng để chuẩn hóa nhãn và kiểm định thời điểm.
+
+### 2.4.2. Quy tắc chọn phản hồi đầu tiên
+
+- `review_creation_date` là ngày gửi khảo sát. `review_answer_timestamp` là thời điểm khách trả lời và là mốc quan sát sớm nhất có trong nguồn cho điểm sao. Olist có thể gửi khảo sát lúc khách nhận hàng hoặc khi đến hạn giao dự kiến. [Nguồn Olist D1](https://www.kaggle.com/olistbr/brazilian-ecommerce/home/) · [Từ điển cột D2](https://github.com/aduverger/olist/blob/master/data/README.md#olist_order_reviews_dataset)
+- Dựng nhãn một lần từ toàn bộ review gốc trước khi repair. Một phản hồi hợp lệ có `order_id` đối chiếu được, điểm nguyên 1–5, thời điểm trả lời đọc được và sau thời điểm mua. Nếu có ngày gửi hợp lệ, gắn cờ và loại bản ghi có ngày trả lời sớm hơn ngày gửi. Ghi riêng số bản ghi thiếu ngày gửi, thiếu giờ trả lời và sai thứ tự.
+- Với mỗi `order_id`, chọn bản ghi đầu tiên theo `review_answer_timestamp` tăng dần, rồi `review_id` tăng dần (null cuối), rồi thứ tự bản ghi trong CSV gốc. Lưu khóa truy xuất bản ghi, `review_id_selected`, cả hai timestamp, `review_score`, `Y_main`, `Y_sens` và `label_available_at = review_answer_timestamp`.
+- Audit các đơn dùng chung `review_id` và khách xuất hiện qua biên chia tập. Phân tích độ nhạy S-R có thể dùng phản hồi muộn nhất trong H theo §2.4.3 hoặc loại đơn đa-review. Báo số nhãn đổi và chênh lệch metric. Nhãn chính dùng cùng quy tắc ở mọi mô hình.
+- Với đơn mà phản hồi đầu tiên có trước hoặc đúng giờ giao, đơn vẫn có thể thuộc A. Tính điều kiện B từ phản hồi đầu tiên đã chọn, trước khi lọc theo giờ giao.
+
+### 2.4.3. Cohort theo cửa sổ H tại từng mốc
+
+- `followup_end = t_A + H_primary`. Một đơn đủ thời gian theo dõi tại bước đang xét khi `followup_end <= t_eval`. Dùng `t_fit` cho train, `t_tune` cho val_tune, `t_lock` cho val_calibrate và `t_observation_end` cho test (§5.2.1). Lưu `matured` trong bảng membership của từng split theo `t_eval`.
+- Phản hồi hợp lệ trong H thỏa `t_A < label_available_at <= followup_end`. Sự kiện giao hợp lệ trong H có timestamp thuộc `(t_A, followup_end]` và được quan sát tại `t_eval`. Timestamp hoặc trạng thái giao mâu thuẫn với bằng chứng nguồn được ghi vào nhóm `DELIVERY_TIME_UNKNOWN`; ví dụ trạng thái cuối là delivered nhưng thiếu giờ giao. Nếu có bằng chứng giao sau H hoặc dữ liệu đủ theo dõi và trạng thái xác nhận chưa giao trong H, dùng `NOT_DELIVERED_IN_H`.
+- `S_A` gồm đơn đủ H, giao hợp lệ trong H và có phản hồi hợp lệ trong H. Chỉ tập này được dùng để huấn luyện và đánh giá nhãn chính. Đơn ngoài `S_A` giữ `Y_main` đánh giá là null. Điểm sao nguồn vẫn được bảo toàn cho audit.
+- `S_B` là tập con của `S_A` với `t_A < t_B < label_available_at <= followup_end` và thời điểm giao/phản hồi có độ chính xác đủ để so thứ tự. Phản hồi đúng giờ giao hoặc sớm hơn vẫn có thể thuộc `S_A`.
+- Phân tích E8 giữ mẫu số là toàn bộ đơn đủ H trong cùng split, phân theo trạng thái giao và review. Các metric ML dùng mẫu số có nhãn trong `S_A` hoặc `S_B` tương ứng. Báo nhóm `DELIVERY_TIME_UNKNOWN` riêng trong audit và bảng coverage. Điều kiện giao trong H có thể loại các đơn giao rất trễ. Đo độ nhạy qua E15.
+
+### 2.4.4. Sơ đồ tập mẫu và nhãn
+
+```text
+All orders in split
+  ├─ purchase timestamp không hợp lệ        -> EXCLUDED_BAD_PURCHASE
+  ├─ t_A + H > t_eval                        -> RIGHT_CENSORED
+  └─ t_A + H <= t_eval
+       ├─ thiếu bằng chứng thời điểm giao    -> DELIVERY_TIME_UNKNOWN
+       ├─ xác định không giao trong H       -> NOT_DELIVERED_IN_H
+       └─ giao trong H
+            ├─ thiếu phản hồi trong H       -> MISSING_REVIEW_IN_H (Y_main = null)
+            └─ có phản hồi trong H          -> S_A (Y_main = 1/0)
+                 ├─ thứ tự B không đạt      -> A_ONLY
+                 └─ t_A < t_B < phản hồi    -> S_B (A/B matched)
+```
+
+Ghi số đơn, tỷ lệ dương và lý do loại theo từng split. Dùng chung bảng nhãn canonical cho Raw/Repaired. Khi phân tích độ nhạy thay phản hồi đầu bằng phản hồi cuối, chỉ xét các phản hồi hợp lệ nằm trong cùng H và đã xuất hiện tại `t_eval`. Cách này giữ điều kiện đủ mẫu của phép so sánh chính sách nhãn.
+
+---
+
+### 2.4.5. Danh mục loại mẫu và kiểm toán bỏ sót đơn giao chậm
+
+Phải kiểm toán toàn bộ đơn theo **đúng một lý do ưu tiên** để tổng các nhóm khớp `n_all` của từng split. Thứ tự quy tắc: lỗi purchase → chưa đủ H → thời điểm giao không xác minh được → xác nhận giao sau H hoặc không giao trong H → giao trong H nhưng không có review trong H → `S_A`. Các trạng thái phụ (ví dụ review xảy ra trước giao, review đến sau H, hủy đơn) được lưu **thành cờ riêng**, không đếm cộng vào phân hoạch chính.
+
+| Nhóm/mã | Y_main dùng cho ML | Phân tích phải báo |
+|---|---|---|
+| `RIGHT_CENSORED` | `null` | `t_A+H>t_eval`, số đơn cuối mỗi cohort |
+| `DELIVERY_TIME_UNKNOWN` | `null` | `order_status` cuối kỳ không chứng minh thời điểm giao |
+| `DELIVERED_AFTER_H` | `null` | Số đơn giao trễ qua H nhưng vẫn có thể để review muộn |
+| `NOT_DELIVERED_IN_H` | `null` | Chưa giao/hủy/không xác định giao thành công trước H; tách subgroup bằng cờ |
+| `MISSING_REVIEW_IN_H` | `null` | Đã giao trong H nhưng không có review trong H; có thể review muộn hơn |
+| `S_A` | `0` hoặc `1` | Đã giao và review hợp lệ trong H |
+| `S_B` | Không là phân hoạch độc lập | Tập con của S_A với `t_B<label_available_at` |
+
+Đặc biệt báo `n_delivered_after_H / n_matured`, tỷ lệ review thấp trong các đơn **có review sau H** (chỉ mô tả hậu nghiệm) và sự thay đổi coverage ở H phụ. Không tự gán lớp tốt cho bất kỳ nhóm `null` nào. E8 mô tả *selection bias* nhưng không tuyên bố đã hiệu chỉnh được nó.
+
+## 2.5. Kiểm toán JOIN và ràng buộc toàn vẹn
+
+**Nguy cơ:** JOIN 2 items × 2 payments × 2 reviews có thể tạo **8 dòng** trong cùng đơn; nếu sau đó tính tổng sẽ làm phóng đại giá, phí vận chuyển, thanh toán và số mẫu.
+
+**Thiết kế bắt buộc:**
+
+1. `items_agg = GROUP BY order_id`: `item_count` đếm `order_item_id` hợp lệ (không dùng `count(*)` trên `explode_outer`), `seller_count_distinct`, `sum_item_price`, `sum_freight`, `max_distance_km`, category/physical features.
+2. `payments_agg = GROUP BY order_id`: `sum_payment_value`, `payment_count`, `dominant_payment_type`, `max_installments`.
+3. `reviews_canonical = ROW_NUMBER() OVER(PARTITION BY order_id ORDER BY review_answer_timestamp, review_id NULLS LAST, source_row)=1`: chỉ cột nhãn + timestamp dùng kiểm định.
+4. Nối trái `orders_base` với `items_agg` và `payments_agg` sau khi kiểm tra mỗi bảng phụ tối đa một dòng trên mỗi đơn. Bảng train/evaluation nối thêm `reviews_canonical` bằng `order_id` sau khi dựng xong tập đặc trưng.
+5. Kiểm chứng cardinality và đối chiếu tổng trước/sau bằng `assert`, không chỉ in số dòng.
+
+**Bất biến nghiệm thu:**
+
+- `nunique(order_id) == count(order_features)`.
+- `count(orders LEFT JOIN items_agg) = count(orders)` trước khi lọc mẫu, với khóa duy nhất ở `items_agg`. Số dòng bằng nhau loại trừ cả mất đơn lẫn nhân đơn khi kết hợp với kiểm tra khóa.
+- Tổng `sum_item_price` khi tính trên order-level khớp tổng `price` từ item gốc trong phạm vi cùng đơn; tương tự `freight_value` và `payment_value`.
+- Không có `order_id` nào có nhiều hơn 1 giá trị nhãn chính; nếu có, đánh cờ và quyết định theo quy tắc trước.
+- Các phép kiểm tra chỉ cho phép sai số tiền tệ có quy tắc làm tròn được ghi rõ. **Test đặc biệt** mảng `items=[]`, `items=null`, `payments=[]`, item null, khóa item trùng: không được đếm dòng placeholder là một sản phẩm hoặc một lần thanh toán; tách `missing_item_count` với `item_count=0`.
+
+## 2.6. Quy tắc sửa dữ liệu hai tầng
+
+### R1 — sửa/tạo cờ theo quy tắc tất định, không học từ phân phối
+
+| Mã | Vấn đề từ báo cáo sơ bộ | Hành động V6 | Cảnh báo khoa học |
+|---|---|---|---|
+| R1.1 | Delivered nhưng thiếu ngày nhận | Gắn cờ; **không đưa vào S_A/S_B chính khi không xác minh được giao trong H**. Có thể phân tích phụ A trên quần thể khác nếu ghi rõ. | Không dùng trạng thái cuối kỳ để suy đoán thời điểm giao; báo số loại theo cohort. |
+| R1.2 | Sai thứ tự purchase/approval/carrier/delivery | Gắn cờ, giữ dữ liệu gốc; dùng timestamp chỉ khi hợp lệ với mốc dự báo | Không điền ngày sai bằng ngày khác một cách tùy ý |
+| R1.3 | Một đơn có nhiều review | Dựng nhãn chuẩn từ phản hồi hợp lệ đầu tiên trước repair theo §2.4 | Giữ toàn bộ review gốc và dùng cùng bảng nhãn cho Raw/Repaired. |
+| R1.4 | Trùng `review_id` ở nhiều đơn | Gắn nhóm phụ thuộc, đối chiếu điểm | Không mặc định đây là lỗi hoặc loại tất cả |
+| R1.5 | Tổng payment khác tổng giá+freight | Gắn `payment_mismatch`, không tự đổi tổng | Có thể do đặc điểm giao dịch/hoàn tiền; cần kiểm chứng |
+| R1.6 | Thiếu thuộc tính sản phẩm / danh mục | `unknown` + cờ thiếu; không suy diễn danh mục từ review | Tránh rò rỉ |
+| R1.7 | ZIP mất số 0 đầu | Chuẩn hóa chuỗi đúng 5 ký tự | Không dùng ZIP dạng số nguyên cho JOIN |
+| R1.8 | Tọa độ ngoài phạm vi Brazil | Đánh cờ, kiểm tra hợp lệ, loại khỏi ước lượng ZIP sạch | Phạm vi hình học/các bang cần xác định rõ |
+| R1.9 | Tọa độ trùng lặp | **Không mặc định tất cả là lỗi**; ước lượng tọa độ theo ZIP bằng median/robust estimator, thử có/không dedup | Tần suất lặp có thể là cấu trúc nguồn |
+| R1.10 | ZIP không khớp tọa độ | Gắn cờ, fallback thành phố/bang chỉ khi mapping đáng tin; otherwise missing | Ghi mức bất định địa lý |
+| R1.11 | Ngày dự kiến luôn `00:00` | So sánh trễ theo **ngày Brazil được chuẩn hóa**; lưu timezone giả định | Không so `delivered_timestamp > estimated_midnight` |
+| R1.12 | Tên thành phố và dịch danh mục | Chuẩn hóa chuỗi/canonical mapping theo bảng cố định | Không dùng bảng ánh xạ có nhãn hậu nghiệm |
+
+**Đối chiếu mã implementation:** `02_spark/repair.py` giữ bộ số hiệu lịch sử, nên cùng số R1 có thể mang ý nghĩa khác bảng V6 này (ví dụ implementation R1.7 là payment mismatch, còn V6 R1.7 là chuẩn hóa ZIP). Báo cáo E9 phải xuất crosswalk `implementation_rule` → `v6_spec_rule` và đánh dấu khác biệt phương pháp. Audit hiện tại ghi nhận implementation R1.5 giữ review cuối trong clean-order array, trong khi nhãn canonical V6 chọn review hợp lệ đầu tiên. Với tọa độ, implementation R1.11 dedup dòng chính xác rồi R1.13 dùng mean; cách này chưa đáp ứng V6 R1.9, cần median/robust estimator cùng phân tích độ nhạy có/không dedup trước khi coi repair địa lý là đạt.
+
+### R2 — xử lý học từ train
+
+- `median_imputer`: fit riêng trên train, áp dụng validation/test; lưu tham số.
+- `category_grouper`: gom nhóm danh mục hiếm theo tần suất **train**, giữ `unknown` cho giá trị mới.
+- Winsorization tại P1/P99 là **thí nghiệm phụ**, không coi mặc định là “sửa sai”, vì giao dịch giá cao vẫn có thể là dữ liệu hợp lệ.
+- `StringIndexer` / `OneHotEncoder` / scaler / target statistics (nếu dùng) đều fit train; **không** tính trung bình review toàn bộ dữ liệu làm đặc trưng.
+- R1 có thể chạy trước split vì quy tắc không học thống kê nhãn, nhưng phải đóng băng mã và ghi log; mọi R2 phải fit sau khi xác định split.
+
+## 2.7. Bộ số liệu kiểm soát chất lượng cần nộp
+
+Báo cáo `data_quality_report` bắt buộc có: số dòng nguồn; số đơn duy nhất; số review nhiều trên một đơn; số `review_id` dùng nhiều đơn; số dòng ở từng bước lọc; tỷ lệ missing; thống kê `payment_mismatch`; số ZIP không match; phần trăm đơn có tọa độ hợp lệ; số đơn đủ điều kiện A/B; các nhóm `RIGHT_CENSORED`, `DELIVERY_TIME_UNKNOWN`, `MISSING_REVIEW_IN_H`, `NOT_DELIVERED_IN_H`; phân phối `Y_main` theo split; hash/phiên bản pipeline. Kết quả phải có `H` và `t_observation_end` tương ứng.
+
+---
+## 2.8. Mở rộng MongoDB cho website thương mại điện tử (Commerce domain)
+
+**Kiến trúc dữ liệu:** phân tách namespace hoặc database **`research_olist_*` (offline)** và **`commerce_*` (giao dịch mới)**; không dùng khóa `order_id` Olist làm định danh đơn mới. Ưu tiên dùng `public_order_id` và `internal_order_id` riêng, truy xuất theo `source_system`. Các collection Commerce tối thiểu: `users`, `products`, `inventory`, `carts`, `orders`, `payments`, `shipments`, `reviews`, `risk_assessments`, `audit_events`, `outbox_events`; chi tiết tại Phụ lục K.
+
+- MongoDB Commerce là **nguồn sự thật nghiệp vụ** cho order/payment/stock; pipeline phân tích chỉ có quyền đọc hoặc đọc replica/snapshot theo vai trò, không viết ngược trạng thái đơn từ mô hình.
+- Mỗi dòng đơn lưu giá/thuế/phí ship/khuyến mại và đồng tiền tại thời điểm checkout, snapshot sản phẩm và người mua ở mức cần thiết. Đơn hoàn tất không phụ thuộc thay đổi giá của catalog về sau.
+- `payments` lưu `provider`, `sandbox`, `provider_transaction_id`, kết quả webhook và `idempotency_key`; **không lưu dữ liệu thẻ**. Bảng review chỉ lưu nhãn 1–5 sao khi người mua được xác nhận có quyền đánh giá sản phẩm/đơn đã giao.
+- `risk_assessments` tách khỏi `orders`: một order có thể có nhiều attempt, mỗi attempt lưu `model_id`, `bundle_hash`, `feature_version`, `as_of`, `decision_status`, `raw_score`, `calibrated_score` có thể null, `reason_code`. Không được lưu `Y_main` của đơn mới khi review chưa xuất hiện.
+- Giữ khóa unique theo ngữ cảnh, version optimistic concurrency cho kho; chỉ mục truy vấn chính theo `order_id`, `created_at`, `payment_status`, `shipment_status` và `risk_score` trong read model. Không sinh index tràn lan khi chưa đo workload.
+
+## 2.9. Bất biến dữ liệu xuyên vòng đời đơn Commerce
+
+| Bất biến | Quy tắc nghiệm thu |
+|---|---|
+| Một checkout tạo tối đa một order cho mỗi `idempotency_key` và customer | Hai request trùng trả cùng order hoặc trạng thái nhất quán; không trừ tồn kho hai lần |
+| Tổng tiền thanh toán | Server tính `Σ(item_price_snapshot × qty) + shipping + tax − discount`; không tin tổng tiền do client gửi |
+| Tồn kho | Không âm; reservation/commit/release có tính nguyên tử hoặc cơ chế bù minh bạch; test hai checkout đồng thời cho sản phẩm tồn kho 1 |
+| Payment | Webhook xác minh chữ ký/nguồn theo provider; cùng `provider_event_id` chỉ xử lý một lần; callback trình duyệt không xác nhận thành công thay webhook |
+| Trạng thái đơn | Không chuyển `cancelled→delivered` hoặc `refunded→paid` tùy tiện; lưu lịch sử chuyển trạng thái |
+| Review | Review chỉ của giao dịch hợp lệ đã giao; khóa chính sách một/multiple review; có thời điểm trả lời thực |
+| Phân biệt nguồn | Dữ liệu `source_system=olist` không thể tạo giao dịch Commerce; dữ liệu live không vào tập test Olist |
+| AI | Lỗi/timeout của AI **không khiến order/payment thất bại**; không lộ thông tin nhãn tương lai trong feature checkout |
+
+**Đơn vị tiền tệ:** Olist chủ yếu BRL trong dữ liệu lịch sử; website nếu dùng tiền khác phải ghi `currency` và chính sách mapping riêng. Không chuyển đổi/chuẩn hóa giá một cách thầm lặng hoặc đưa giá VND vào bộ mô hình BRL mà không phân tích sai lệch phân phối.
+
+---
+
+# CHƯƠNG 3. KẾT NỐI, TRUY VẤN VÀ XỬ LÝ DỮ LIỆU BẰNG PYSPARK
+
+## 3.1. Nhiệm vụ PySpark trong hệ thống
+
+1. Kết nối MongoDB qua MongoDB Spark Connector và kiểm tra schema đầu vào.
+2. Đọc nguyên bản hoặc projection cần thiết với filter pushdown, tránh quét trường review text khi chỉ cần nhãn.
+3. Dựng các bảng tổng hợp riêng từ arrays, xác minh JOIN đúng một dòng/đơn (§2.5).
+4. Chuẩn hóa timestamp, ZIP và tính Haversine; dựng `geo_zip_clean` từ `geolocation_raw`.
+5. Áp dụng R1, xuất báo cáo QA và tập feature A/B với hợp đồng thời điểm rõ ràng.
+6. Tạo bảng tổng hợp thống kê/truy vấn, xuất dữ liệu cho R, đào tạo ML và phục vụ API.
+7. Thực hiện thí nghiệm MapReduce và benchmark SQL/DataFrame/RDD.
+
+**Đường dữ liệu:** `Olist CSV → MongoDB raw → Spark read → audit → repair → aggregate → features A/B → Parquet + MongoDB → ML/R/API`.
+
+## 3.2. Cấu hình và phiên bản tham chiếu
+
+- MongoDB 7.x; Spark/PySpark 3.5.x; MongoDB Spark Connector 10.4.x (đúng artifact cho Scala của Spark), Java 17, Python môi trường cố định.
+- `spark.sql.session.timeZone` được cố định, nhưng **giờ gốc Brazil và giả định UTC** phải được kiểm tra; không đổi nhãn timezone để che khác biệt nguồn.
+- `spark.sql.shuffle.partitions` được đo và chọn theo phần cứng (ví dụ 8), không khẳng định giá trị này tối ưu trên mọi máy.
+- Đọc MongoDB dùng schema explicit ở các trường trọng yếu hoặc kiểm tra độ bao phủ schema; không giả định suy luận schema từ 1.000–20.000 document luôn đầy đủ.
+- Ghi môi trường thực nghiệm: số core, RAM, bộ nhớ JVM, chế độ cache, thiết bị lưu trữ và phiên bản thư viện.
+
+## 3.3. Thực thi JOIN an toàn
+
+### 3.3.1. Luồng tạo `items_agg`
+
+- `explode_outer(items)` từ đơn gốc **chỉ trong nhánh items**.
+- JOIN `products` và `sellers` bằng khóa tương ứng, kiểm tra mỗi khóa duy nhất ở bảng danh mục.
+- JOIN hai phiên bản bảng ZIP đã tổng hợp **theo mã ZIP** (mã người mua và từng seller).
+- Haversine tính theo km, kẹp đối số số học vào miền hợp lệ; flag khoảng cách thiếu/bất thường.
+- GroupBy `order_id` cho các thống kê: số **item hợp lệ** (`count_nonnull(order_item_id)`, kèm kiểm tra tính duy nhất cặp `order_id,order_item_id`), số seller phân biệt, tổng giá/ship, sản phẩm đắt nhất theo quy tắc ổn định, physical features theo tổ hợp, `max_distance_km`, `same_state_all`. Khi `explode_outer` gặp mảng trống, không tính dòng null phát sinh là item.
+
+### 3.3.2. Luồng tạo `payments_agg`
+
+- `explode_outer(payments)` **trong DataFrame riêng**, group `order_id`.
+- Tính tổng giá trị thanh toán theo các `payment_sequential` hợp lệ, phương thức chiếm giá trị lớn nhất, `installments_max`, cờ thiếu payment.
+- Không đưa `reviews[]` vào nhánh payment và không nhân payment theo số item.
+
+### 3.3.3. Luồng tạo `reviews_canonical`
+
+- Dựng từ review gốc, chọn phản hồi theo §2.4 và lưu cả thời điểm gửi, thời điểm trả lời, `label_available_at`, `review_score` và `review_id_selected` vào bảng nhãn.
+- Chỉ JOIN vào bảng **nhãn/metadata**, không đưa điểm review vào `features_A` hoặc `features_B`.
+
+### 3.3.4. Kiểm tra cuối
+
+```sql
+-- Pseudocode: mỗi order xuất hiện nhiều nhất một lần trong features
+SELECT COUNT(*) AS total_rows,
+       COUNT(DISTINCT order_id) AS distinct_orders
+FROM order_features_a;
+-- Điều kiện nghiệm thu: total_rows = distinct_orders.
+```
+
+```python
+# Minh họa kiểm tra ở PySpark (không thay thế test đầy đủ)
+assert features_a.count() == features_a.select('order_id').distinct().count()
+assert features_b.count() == features_b.select('order_id').distinct().count()
+# Kiểm tra tổng giá/payments bằng đối chiếu source aggregate độc lập.
+```
+
+## 3.4. Định nghĩa mốc dự báo, đặc trưng và quy tắc `as-of`
+
+### 3.4.1. Mốc A và hai cấp bằng chứng đặc trưng
+
+**Mốc A:** `t_A = order_purchase_timestamp`. Olist là snapshot lịch sử, không có event log cho từng thay đổi catalog/giá/địa điểm; do đó **cả A_core lẫn A_extended đều là tái dựng at-order, không phải dữ liệu vận hành được ghi log đầy đủ**.
+
+**A_core — cấu hình chính, giả định ít nhất có thể:**
+
+- Thuộc tính bản ghi giao dịch: tháng/ngày trong tuần của `purchase_ts`, vùng/ZIP khách gắn với đơn, số dòng item, số seller theo `items[]`, tổng giá item và phí ship của đơn.
+- `est_days = order_estimated_delivery_date − order_purchase_timestamp` trong cấu hình core **chỉ nếu** đối chiếu từ điển dữ liệu xác nhận đây là lời hứa giao hàng tại checkout; luôn báo sensitivity *core_without_estimate*.
+- Cần ghi **giả định snapshot transaction** đối với items/giá/ship vì Olist không có log từng lần thay đổi; chỉ dùng các trường thể hiện giao dịch tại thời điểm phát sinh đơn, không dùng review/delivery/payment chưa xác minh.
+
+**A_extended — bổ sung nguồn catalog/địa lý chưa có lịch sử thời điểm:**
+
+- Từ `products`: danh mục, cân nặng, kích thước, số ảnh, thuộc tính vật lý; từ `sellers`: ZIP/bang/địa điểm; từ `geo_zip`: khoảng cách Haversine, cờ cùng bang.
+- Các thuộc tính này được sử dụng theo giả định *catalog/location stable*; không được tự gọi là đã xác minh **as-of** nếu không có timestamp lịch sử. Báo mức thiếu, số thay đổi chiều đặc trưng và chênh AP/Recall@5% so với A_core trên cùng cohort.
+- Tất cả thống kê lịch sử từ target như seller average review, product average review phải có cửa sổ chỉ dùng nhãn đã xuất hiện trước `t_A`; chưa triển khai trong V6.
+
+**Cấm ở cả hai cấp:** `reviews[]`, review text/time, actual delivery, delivered status, payment info chưa xác minh, thống kê được tính bằng label tương lai, thông tin phản hồi và cờ mẫu hậu nghiệm.
+
+### 3.4.2. Mốc A1 — sau duyệt thanh toán, chỉ phân tích phụ
+
+- `t_A1 = order_approved_at` hợp lệ, có trước giao hàng.
+- Chỉ khi chứng minh được thời điểm payment-type/installments/value thực sự sẵn có trước hoặc tại `t_A1` mới cho vào A1. Nếu không, **không chạy A1** và ghi lý do.
+- A1 không được gộp metric với A_core/A_extended vì khác thời điểm ra quyết định.
+
+### 3.4.3. Mốc B — giao thành công trước phản hồi đầu tiên
+
+- `t_B = order_delivered_customer_date`, chỉ những đơn thuộc `S_B` có `t_A < t_B < label_available_at <= t_A + H`.
+- Khóa cùng dữ liệu nền, mã đơn, nhãn và cutoff cho từng cặp A/B. B thêm `delivery_days`. Nếu cả hai phía dùng cùng biến giao dự kiến đã xác minh, B có thể thêm `delay_days` và `is_late`. Với biến thể bỏ ngày giao dự kiến, B chỉ thêm `delivery_days`, vì hai biến trễ được suy ra từ ngày dự kiến. Chạy riêng cặp extended nếu cần.
+- Khi timestamp chỉ có ngày, giờ không phân biệt được: đánh dấu ambiguous, không tuyên bố B có trước review nếu không chứng minh.
+- B là **phân tích bổ sung sau giao nhưng trước phản hồi**, không gọi là cảnh báo trước giao hàng.
+
+### 3.4.4. Ma trận đặc trưng theo mốc
+
+| Nhóm biến | A_core | A_extended | A1 (phụ) | B_core trên `S_B` | B_extended trên `S_B` |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Calendar, vùng người mua, thông tin item giao dịch | Có* | Có* | Có* | Có* | Có* |
+| Giá item/phí ship giao dịch và số seller | Có* | Có* | Có* | Có* | Có* |
+| Ngày giao dự kiến (`est_days`) | Có*, ablation | Có*, ablation | Có* | Cùng cấu hình A_core | Cùng cấu hình A_extended |
+| Catalog: category, weight, volume, images | Không | Có** | Tùy chọn có điều kiện | Không | Có** |
+| Vị trí seller, Haversine, same-state | Không | Có** | Tùy chọn có điều kiện | Không | Có** |
+| Payment/type/installment/value | Không | Không | Chỉ khi xác minh | Không | Không |
+| `delivery_days` | Không | Không | Không | Có | Có |
+| `delay_days`, `is_late` | Không | Không | Không | Có điều kiện | Có điều kiện |
+| Review/điểm/text/thời điểm và tình trạng chọn mẫu | Không | Không | Không | Không | Không |
+
+`*`: giả định số liệu giao dịch tại lúc đặt mua có thể tái dựng từ snapshot. `**`: giả định thuộc tính catalog/vị trí ổn định chưa có version history. Không đưa `order_id` hoặc giá trị định danh thuần làm đặc trưng numeric. Không đưa các biến chỉ dùng để lọc `S_A`, `S_B` vào vector dự báo.
+
+### 3.4.5. Bảng hợp đồng tính sẵn (`feature_availability_matrix`)
+
+Với **mỗi đặc trưng**, lưu: `feature_name`, `source_table`, `event_time_if_any`, `available_at_evidence`, `availability_tier` (`transaction_snapshot`, `static_snapshot_assumption`, `post_event`, `forbidden`), `allowed_scenarios`, `missing_policy`, `transform_version`, `test_id`.
+
+- Validator chạy tại bước dựng vector ETL, training và API theo allowlist của kịch bản. Từ chối `forbidden` ở mọi mốc. Với `post_event`, phải có mặt trong `allowed_scenarios`, có bằng chứng nguồn và đã xuất hiện tại `snapshot_ts` của kịch bản. Ví dụ delivery hợp lệ ở B; payment chỉ được dùng ở A1 khi đáp ứng §3.4.2. Áp dụng điều kiện về ngày dự kiến cho các biến trễ theo §3.4.3.
+- Các bảng tổng hợp từ Spark/R có thể nhìn thấy review và delivery để **mô tả hậu nghiệm**, nhưng không đi vào `features_A_core/A_extended`.
+- Kiểm thử E14 trên **cùng test có nhãn** với thay đổi duy nhất là tầng đặc trưng và được đăng ký trước khi đánh giá.
+
+---
+
+### 3.4.6. Tiêu chuẩn chứng minh khả dụng dữ liệu tại thời điểm đặt hàng
+
+Mỗi trường A_core phải có một hàng trong `feature_availability_matrix` với bằng chứng cụ thể: `order`/`item` như ảnh chụp giao dịch gốc, nguồn cột, thời điểm mốc, quy tắc transform và kiểm thử cấm biến hậu nghiệm. **Không** coi "có trong CSV cuối kỳ" là bằng chứng đã có trong hệ thống tại checkout. Các biến A_extended tiếp tục được ghi nhãn `static_snapshot_assumption`.
+
+- Mẫu lỗi bắt buộc: có thể đưa `order_status='delivered'` và `review_score=1` vào DataFrame mô tả hậu nghiệm, nhưng API/feature builder A phải từ chối chúng dù chúng đang nằm trong cùng document MongoDB.
+- Không dùng `order_id`, `customer_unique_id` làm ordinal numeric feature; mọi thống kê về seller/customer lấy từ quá khứ phải tính theo `available_at <= t_A`, không chỉ theo `purchase_ts`.
+- E14 ghép đúng `order_id` ở A_core/A_extended, chỉ cho phép sự khác biệt ở những trường được phép, ghi danh sách cột `added/removed` và tỷ lệ missing; không chọn tier thắng sau khi nhìn test.
+
+## 3.5. Truy vấn PySpark bắt buộc
+
+| Mã | Truy vấn nghiệp vụ | Kỹ thuật | Đầu ra |
+|---|---|---|---|
+| Q1 | Số đơn, giá trị đơn theo tháng | `groupBy`, time bucket | `agg_monthly_orders` |
+| Q2 | Phân phối review 1–5 sao theo tháng/bang | JOIN nhãn canonical + group | `agg_review_distribution` |
+| Q3 | Tỷ lệ giao trễ và tỷ lệ review thấp theo bang | case/group, denominator rõ | `agg_state_risk` |
+| Q4 | Review thấp theo nhóm thời gian giao | bucket, group | `agg_delay_score` |
+| Q5 | Khoảng cách, phí ship và review thấp theo nhóm khoảng cách | feature join, bucket | `agg_distance_risk` |
+| Q6 | Review thấp theo danh mục có số đơn tối thiểu | `COUNT DISTINCT order_id`, `HAVING` | `agg_category_risk` |
+| Q7 | Tỷ lệ và giá trị theo phương thức thanh toán | payments_agg; không nhân dòng | `agg_payment_mix` |
+
+Mỗi truy vấn phải nộp SQL hoặc DataFrame code, giải thích đầu vào, đếm số dòng trước/sau, kết quả bảng, thời gian chạy và ít nhất một phép đối soát pandas/MongoDB.
+
+## 3.6. MapReduce: minh họa cơ chế và tính đúng đắn
+
+**Bốn cách cài đặt:** Python tuần tự (`MR-Py`), Python đa tiến trình với local combiner (`MR-MP`), PySpark RDD (`MR-RDD`) và Spark DataFrame/SQL (`DF`).
+
+| Job | Dữ liệu/khóa | Đầu ra | Mức ưu tiên |
+|---|---|---|---|
+| J1 | Tọa độ gốc theo ZIP | count, median hoặc mean/variance, min/max; nếu median không kết hợp đơn giản thì thiết kế riêng mergeable summary/đánh dấu khác phép tính | P1 |
+| J2 | Cặp bang seller × customer | số đơn, tỷ lệ trễ và 1–2 sao | P1 |
+| J3 | Bình luận theo nhóm rating | word count chỉ cho thống kê hồi cứu | P2 |
+| J4 | Danh mục × tháng | số đơn, số review thấp | P2 |
+
+**Lưu ý J1:** mean có thể gom bằng `(sum_lat, sum_lng, n)` và `reduceByKey`; median chính xác không phải phép gộp đơn giản giữa các median cục bộ. Nếu dùng median trong `geo_zip_clean`, triển khai riêng bằng sort/aggregate có kiểm thử; không gọi mean là median.
+
+**Thử nghiệm đúng đắn:** bốn cách chạy cùng phép toán tương đương phải khớp tổng và số dòng; so sai số float trong ngưỡng cho phép, theo dõi thứ tự phép cộng và precision. Không so thời gian của các cách cài đặt khi mỗi cách đang tính một thống kê khác nhau.
+
+## 3.7. Benchmark dữ liệu mở rộng
+
+- Quy mô gốc ×1; bản tổng hợp ×2/×5/×10 **chỉ để benchmark**, không dùng huấn luyện mô hình và không thổi phồng số mẫu độc lập.
+- Sinh các bản sao có `order_id`, `customer_id`, `payment_id` và khóa quan hệ được tái ánh xạ duy nhất; đảm bảo cardinality/joins tương tự dữ liệu gốc.
+- Với dữ liệu địa lý, không nhân bản rồi áp “dedup” làm mất quy mô; định nghĩa tải benchmark đúng theo tác vụ cần đo.
+- Phân biệt chi phí đọc I/O, xử lý và ghi; chạy cold/warm; ≥3 lần đo, ghi median, peak RAM, số core và lỗi hết bộ nhớ.
+- Spark `local[*]` có parallelism nội bộ nhưng không chứng minh fault tolerance hay scale-out của cụm nhiều máy.
+
+---
+
+## 3.8. Hai đường dữ liệu Offline Research và Online Commerce
+
+| Đường dữ liệu | Nguồn | Công cụ | Yêu cầu quyết định |
+|---|---|---|---|
+| Offline nghiên cứu | Olist CSV → MongoDB → Spark → Parquet | PySpark, R, XGBoost | H, feature-as-of, temporal, metric trên nhãn đủ H |
+| Online giao dịch | Website → Commerce backend → MongoDB | HTTP/API, MongoDB | order/stock/payment theo nghiệp vụ; không chờ Spark job |
+| Online AI | `OrderPlaced` đã commit → scoring worker hoặc API → `risk_assessments` | API XGBoost **cùng bundle**; async khuyến nghị | `feature_contract`, mapping, `model_id`, timeout/fallback, no leakage |
+| Analytics vận hành | MongoDB Commerce read-only → aggregation/batch → R/report | PySpark ETL; Kafka/Structured Streaming **P1** | telemetry, completeness, order funnel, drift/coverage |
+
+**Lựa chọn ưu tiên:** Trong MVP, dùng `OrderPlaced` được lưu cùng outbox sau commit, worker bất đồng bộ lấy sự kiện và gọi API XGBoost, ghi kết quả dạng idempotent. Có thể dùng synchronous scoring sau khi order đã được ghi khi cần demo, nhưng đặt giới hạn thời gian và cơ chế dự phòng; **không để phụ thuộc XGBoost quyết định thanh toán**. Kafka không bắt buộc để chứng minh quy trình: outbox+worker/polling đủ cho P0, Kafka chỉ P1 và phải có bằng chứng vận hành nếu tuyên bố đã dùng.
+
+**Feature-as-of từ Commerce:** snapshot tại thời điểm đặt gồm thông tin khách đã cung cấp, item count, seller count (MVP single-seller thường là 1), tổng giá item, ship và ETA nếu thực sự đã hiển thị. `risk_features` được tạo từ snapshot bất biến, có event-time và source audit; cấm lấy giao hàng thực, điểm review, refund outcome hoặc `payment_succeeded` vào A_core.
+
+**Domain shift gate:** Trước mỗi lượt scoring, kiểm tra schema/coverage, currency, ZIP/địa lý, danh mục được mã hóa và khoảng giá ngoài miền Olist. Khi thiếu feature trọng yếu, `risk_status=UNAVAILABLE` hoặc `EXPERIMENTAL_LOW_COVERAGE`, không ép đưa giá trị sai rồi hiển thị xác suất có vẻ chính xác. Cảnh báo chỉ hỗ trợ nhân viên, không tự động hủy/giữ đơn hay phân biệt đối xử với khách.
+
+## 3.9. Hợp đồng sự kiện và lịch sử dữ liệu có thời điểm
+
+- Sự kiện `OrderPlaced`, `OrderCancelled`, `OrderShipped`, `OrderDelivered`, `ReviewSubmitted` theo schema `commerce.orders.v1`. Sandbox ghi `PaymentSucceeded`, `PaymentFailed` và `PaymentRefunded` theo `commerce.payments.v1`. Envelope dùng `event_id`, `event_type`, `order_id`, `aggregate_version`, `occurred_at`, `schema_version` số nguyên, `correlation_id` và `payload` theo [hợp đồng sự kiện](../contracts/events/).
+- Giao dịch ghi order và outbox event trong một ranh giới nhất quán; consumer chống trùng `event_id`, có retry/backoff và dead-letter log. Nếu chưa triển khai transactional outbox, phải công bố nguy cơ dual-write và không gọi là exactly-once.
+- Mọi event chỉ tiến dữ liệu theo thời gian; review mới là nhãn đến sau. Không cập nhật lại feature tại mốc đặt hàng bằng dữ liệu hậu nghiệm.
+- PySpark xử lý được batch replay từ các bản ghi sự kiện đã lưu, phục vụ nghiên cứu drift và tính lại KPI; nếu dùng Kafka/Spark Structured Streaming phải đo latency, checkpoint/restart và khả năng xử lý bản tin trùng.
+
+---
+
+# CHƯƠNG 4. THỐNG KÊ VÀ KIỂM ĐỊNH BẰNG R
+
+## 4.1. Nguồn đầu vào và yêu cầu tái lập
+
+- R 4.x đọc Parquet đã xuất từ PySpark (`arrow`) hoặc query MongoDB (`mongolite`).
+- Các tập phải có `order_id`, `review_score`, `Y_main`, `Y_sens`, `split`, `scenario`, `data_version` và những biến phù hợp theo mục đích.
+- Các phép kiểm định giải thích dùng dữ liệu mô tả hậu nghiệm được phép có `is_late`/`delivery_days`, nhưng **không** trộn bảng giải thích hậu nghiệm với bảng đặc trưng dự báo A.
+- Cố định `set.seed`, session info, scripts, các định nghĩa denominator và xử lý giá trị thiếu.
+
+## 4.2. Thống kê mô tả bắt buộc
+
+1. Phân phối review 1–5 sao, tỷ lệ 1–2 sao trên toàn bộ tập có nhãn và theo train/validation/test.
+2. Số đơn, tổng giá trị, phí ship, seller-count, item-count, thời gian giao, độ trễ, khoảng cách; trình bày median, IQR, P5–P95, missing rate.
+3. Tỷ lệ review thấp theo bang, tháng, danh mục, số seller; kèm **mẫu số** và CI cho tỷ lệ.
+4. Biểu đồ theo nhóm trễ (đúng hạn, 1–3, 4–7, 8–14, >14 ngày) và nhóm khoảng cách; tránh chọn ngưỡng sau khi xem kết quả test.
+5. Phân phối các đặc trưng A giữa train, validation, test để nhận diện drift; biến có độ dịch mạnh cần được thảo luận.
+6. Phân tích chéo quần thể `reviewed` / `not-reviewed`, `delivered` / `not-delivered` với các biến biết trước để xem thiên lệch chọn mẫu.
+
+### 4.2.1. Không để phân tích EDA làm lộ thông tin test
+
+- **Development EDA:** thống kê đặc trưng và thiết kế cleaning/feature trên train và các tập validation theo thời điểm được phép; chỉ phần này mới có thể dẫn đến thay đổi pipeline.
+- **Final descriptive report:** biểu đồ toàn bộ bộ dữ liệu hoặc test được tạo **sau khi đóng băng cấu hình**; chỉ dùng để mô tả và thảo luận kết quả, không quay lại chọn đặc trưng hay ngưỡng.
+- Mọi figure/bảng R phải ghi `dataset_slice`, `H`, `split_version`, `label_policy_version`, `observation_end` và ngày tạo. Với thống kê có review, ghi `n_with_label / n_eligible / n_all_orders` theo ngữ cảnh.
+- E8 xây bảng một dòng mỗi đơn từ `orders` và JOIN trái với đặc trưng A_core cùng thông tin cohort tại `t_eval`. Bắt đầu từ toàn bộ đơn thuộc split để giữ nhóm chưa giao và nhóm thiếu thời điểm giao. Báo số lượng, coverage, thiếu biến và standardized mean differences giữa các nhóm theo §2.4. Dùng đầu vào đã lọc `S_A` riêng cho GLM về điểm sao.
+
+### 4.2.2. Phân tích selection bias theo toàn bộ đơn đủ H (E8 — bắt buộc)
+
+Tạo bảng `selection_profile_v5` từ **mọi đơn thuộc cửa sổ mua** rồi join trái metadata maturity và A_core; không bắt đầu từ các đơn đã giao/have review. Sau đó, trong nhóm đủ H, báo theo thứ tự: `n_all`, `n_matured`, giao trong H, giao sau H, chưa giao trong H, không rõ giờ giao, có review trong H, có review sau H, `n_S_A`, `n_S_B`.
+
+Đối với các nhóm khả so sánh, mô tả missing rate và *standardized mean difference* (SMD) của `order_value`, `freight`, `item_count`, `customer_state`, `est_days`, tỷ lệ đa seller. Không dùng SMD là bằng chứng thiếu nhãn ngẫu nhiên hoặc hiệu chỉnh selection bias đã thành công. Nếu mở rộng IPW/propensity, chỉ gọi là sensitivity và nêu giả định thiếu dữ liệu *missing at random* vốn khó kiểm chứng. Toàn bộ KPI rủi ro trên dashboard phải ghi rõ denominator `n_labeled` và `n_all`.
+
+## 4.3. Kiểm định và kích thước hiệu ứng
+
+| Câu hỏi | Phép kiểm định/thống kê | Báo cáo |
+|---|---|---|
+| Khoảng cách/giá/ship liên hệ điểm sao? | Spearman | ρ và CI, không chỉ p-value |
+| Đặc trưng định lượng khác giữa low và non-low? | Mann–Whitney U hoặc mô hình thích hợp | effect size; median/IQR mỗi nhóm |
+| Có khác biệt giữa nhiều nhóm danh mục/vùng? | Kruskal–Wallis; post-hoc được hiệu chỉnh | ε² và p hiệu chỉnh Holm |
+| Giao trễ/nhiều seller liên hệ low-rating? | Chi-square/Fisher khi tần suất nhỏ | Cramér's V, chênh tỷ lệ/CI |
+| Hiệu ứng đã kiểm soát biến cùng lúc? | GLM logistic; biến phân loại reference rõ | odds ratio, CI, chẩn đoán collinearity |
+| Mô hình ordinal để tránh mất thông tin 1–5 sao? | `MASS::polr` (phụ) | kiểm tra giả định proportional odds; thảo luận nếu vi phạm |
+
+Vì n lớn, p-value nhỏ không tự đồng nghĩa ảnh hưởng thực tiễn lớn. Kết luận tập trung vào độ lớn hiệu ứng, độ ổn định, CI và ý nghĩa nghiệp vụ. Các phép thử nhiều nhóm dùng hiệu chỉnh phù hợp.
+
+## 4.4. Hồi quy logistic giải thích khác mô hình dự báo
+
+- Mô hình **giải thích hậu nghiệm** được phép có `is_late`; mô hình **dự báo A** không được phép có biến đó.
+- Hai mô hình R cần ghi rõ: `R_A` chỉ đặc trưng A và `R_B` thêm đặc trưng B (trên cùng tập S_B nếu so sánh).
+- OR phụ thuộc đơn vị đo: OR cho thêm 1 km không thể xếp hạng trực tiếp với OR cho “có nhiều seller”; nếu cần so độ lớn, quy đổi khác biệt có ý nghĩa (IQR/10 km), marginal effects hoặc standardized coefficients.
+- Không dùng OR như bằng chứng nhân quả; SHAP quan trọng không đồng nghĩa OR lớn hoặc biến là nguyên nhân.
+
+## 4.5. R tham gia đánh giá mô hình
+
+- Đọc file dự đoán từ tất cả mô hình với cùng `order_id`, `Y_main`, `score`, `split` và `run_id`.
+- Tính lại ROC-AUC và thực hiện DeLong cho ROC-AUC theo cặp (khi giả định áp dụng).
+- Bootstrap theo cặp chênh `AP_low`, `Recall@K`, `Brier`, `F1_low`; sử dụng cluster bootstrap khi có phụ thuộc review/customer đáng kể.
+- Nếu nhiều phép so sánh mô hình, báo cáo kiểm soát kiểm định hoặc nêu rõ phân tích khám phá.
+- Không dùng R/test để chọn tham số mô hình; test chỉ phục vụ kết luận cuối.
+
+## 4.6. Sản phẩm đầu ra R
+
+[`03_r_analysis/`](../03_r_analysis) có `descriptive.R`, `hypothesis_tests.R`, `explanatory_models.R`, `model_comparison.R` và các đầu ra bảng/hình legacy. Bàn giao V6 gồm bảng/hình từ đúng cohort, kết quả DeLong khớp `run_id` và `sessionInfo.txt` lưu cùng lần chạy. Đầu vào cho E8 selection bias cần giữ toàn bộ trạng thái giao/nhãn trong H.
+
+---
+
+## 4.7. Báo cáo R trên dữ liệu Commerce sau triển khai
+
+- Dùng bảng chỉ **đơn Commerce đã đủ H** để báo phân phối `review_score` theo tháng/cohort; đơn chưa review trong H giữ nhãn null. Không nhập chung nhãn Commerce vào kết quả Olist `MEASURED_V6`.
+- Trước khi đủ số review quan sát được, chỉ trình bày thống kê mô tả, tỷ lệ order được chấm điểm, missing features, sự cố inference và coverage; không đưa ra AP/ROC-AUC như kết quả online.
+- Sau khi nhãn trưởng thành và có số mẫu thích hợp, mới xây báo cáo `LIVE_OBSERVATIONAL` về AP, Brier, calibration, prevalence, subgroup/feature drift với CI; ghi rõ selection bias như nghiên cứu chính.
+- Có thể dùng R kiểm định khác biệt phân phối feature giữa Olist và Commerce, nhưng **kiểm định drift không tự chứng minh** mô hình sai hay đúng trên thị trường mới. Các quyết định thay đổi mô hình phải tuân thủ giao thức dữ liệu mới và phân quyền phát hành.
+
+---
+
+# CHƯƠNG 5. XGBOOST, KIỂM SOÁT RÒ RỈ, GIẢI THÍCH VÀ PROTOTYPE
+
+## 5.1. Phát biểu bài toán học máy và đại lượng cần ước lượng
+
+Cho đơn `i` với thời điểm mua `t_A,i`, xây dựng vector `x_i(t_A)` chỉ từ thông tin được phép ở §3.4. Đầu ra XGBoost là **điểm xếp hạng rủi ro** khách hàng đưa ra phản hồi đầu tiên 1–2 sao trong cửa sổ H. Nếu hiệu chỉnh tốt và quần thể đủ tương đồng, điểm có thể diễn giải thận trọng là xác suất có điều kiện trên nhóm **delivered + reviewed within H**.
+
+- `Y_main = 1` nếu phản hồi đầu tiên hợp lệ trong H có 1–2 sao; `0` nếu có 3–5 sao; `null` nếu không có nhãn quan sát được trong H.
+- `Y_sens` loại 3 sao để phân tích độ nhạy, không được dùng như xác suất cho toàn bộ đơn.
+- **Mốc chính:** A_core khi mua; **A_extended** là sensitivity có giả định snapshot; **B_core** bổ sung kết quả giao hàng sau giao nhưng trước review trên `S_B`.
+- Không dùng review, delivery, trạng thái delivered, điều kiện đủ mẫu hay biến tạo từ label làm predictor tại A.
+- Đơn vị: `order_id`; split theo purchase date; chưa đánh giá khả năng triển khai chính xác trên toàn bộ đơn mới đặt.
+- Đo chỉ số trên **đúng population có nhãn**. `Recall@5%` là phát hiện trong 5% đơn của population test được chấm, không phải 5% mọi đơn mới.
+
+## 5.2. Temporal protocol, late labels và kiểm toán test độc lập
+
+### 5.2.1. Giao thức bốn giai đoạn và quy tắc tuổi nhãn
+
+Đặt `b0 < b1 < b2 < b3 < b4`, chia thời điểm mua thành các khoảng `train=[b0,b1)`, `val_tune=[b1,b2)`, `val_calibrate=[b2,b3)`, `test=[b3,b4)`. Đặt:
+- `t_fit=b1`: thời điểm giả lập fit mô hình đầu tiên;
+- `t_tune=b2`: thời điểm giả lập chọn tham số/early stopping;
+- `t_lock=b3`: thời điểm đóng băng bundle, calibration và ngưỡng;
+- `t_observation_end`: hạn cuối có thể quan sát nhãn của bản dữ liệu gốc.
+
+**Giao thức chính chốt `H_primary` trước khi tính metric test** bằng profiling giai đoạn phát triển, không xem AP trên test. Mỗi giai đoạn sử dụng **cohort trưởng thành** thỏa đồng thời:
+
+1. `t_A + H_primary <= t_eval` với `t_eval` lần lượt là `t_fit`, `t_tune`, `t_lock` hoặc `t_observation_end`.
+2. `0 < (label_available_at - t_A) <= H_primary` và nhãn được quan sát không muộn hơn `t_eval`.
+3. Điều kiện delivered trong H được xác nhận không muộn hơn `t_eval`; sản phẩm chỉ kết luận trên quần thể có nhãn.
+4. Khóa và lọc trên **đơn vị order**, không lọc dựa vào score của mô hình hay kết quả nhãn tương lai ở mốc `t_eval`.
+
+**Điểm then chốt:** Chia khoảng ngày mua liên tục không có nghĩa được dùng mọi đơn ở sát ranh giới. Ví dụ, ở cuối train có các đơn chưa đủ H ngày theo dõi trước `t_fit`; các đơn này phải **không tham gia fit** ở thời điểm đó, kể cả khi phản hồi nhanh đã xuất hiện. Quy tắc tương tự cho `val_tune` và `val_calibrate`, tránh thiên lệch ưu tiên nhãn đến nhanh. Những khoảng đơn chưa trưởng thành tại thời điểm mỗi bước được báo riêng như *embargo by maturity*, không tự gán nhãn.
+
+**Ví dụ giả lập (chỉ để giải thích logic, không phải lịch cắt thực tế):** Với `H=60 ngày`, đơn mua ngày 10/01 không thể được dùng để fit mô hình vào 01/02 theo giao thức cohort trưởng thành, ngay cả khi khách đã đánh giá vào 20/01. Có thể dùng trong bước fit/kiểm định muộn hơn khi đã có 60 ngày theo dõi.
+
+| Tập | Khoảng ngày mua | Khóa thông tin tại | Điều kiện mature | Vai trò |
+|---|---|---|---|---|
+| Train | `[b0,b1)` | `t_fit=b1` | `t_A+H <= b1` | Fit preprocess, model |
+| Val_tune | `[b1,b2)` | `t_tune=b2` | `t_A+H <= b2` | Hyperparameters, early stopping |
+| Val_calibrate | `[b2,b3)` | `t_lock=b3` | `t_A+H <= b3` | Platt/isotonic, ngưỡng |
+| Test | `[b3,b4)` | `t_observation_end` | `t_A+H <= t_observation_end` | Chấm cuối, **không tối ưu** |
+
+Tính `matured` theo `t_eval` và lưu vào `split_membership`. Trước khi khóa, kiểm tra số đơn đủ H ở mọi giai đoạn và số dương của tập phát triển. Một cửa sổ validation ngắn hơn H sẽ rỗng sau lọc maturity. Dùng `split_manifest` ghi mốc ngày, timezone, H, hash danh sách đơn, số đủ H, số có nhãn và tỷ lệ dương. Nếu test thiếu lớp để tính metric đã đăng ký, báo giá trị chưa tính và lý do. Mọi thiết kế bổ sung sau khi xem test được ghi là phân tích hồi cứu.
+
+**Ràng buộc thực tế:** Sử dụng `order_status='delivered'` từ snapshot lịch sử là điều kiện hậu nghiệm. Với mỗi tập mô phỏng theo `t_eval`, phải kiểm chứng ngày giao đã xảy ra trước `t_eval`; nếu không xác minh được thì loại khỏi tập fit/eval tương ứng. Hệ thống không được dùng trạng thái delivered để tạo đặc trưng A.
+
+### 5.2.2. Quy trình chọn H, cutoff và kiểm tra tính khả thi — không tối ưu trên test
+
+1. **Đóng băng nguồn trước:** ghi hash 9 CSV/Parquet, thời điểm kết thúc quan sát và phiên bản parser timezone. Tách test tiềm năng theo thời điểm mua mà không xem metric mô hình hoặc tỷ lệ low trong phần test. Công bố test đã bị dùng trong legacy trước đây theo §5.2.3.
+2. **Chỉ dùng cohort development để đề xuất H:** tổng hợp phân phối `purchase → delivery`, `purchase → first review answer`, tỷ lệ đủ H, số nhãn và số dương ở các mốc mô phỏng. Có thể xem 30/60/90 ngày như **ứng viên minh họa**, không là H đã chọn. Khóa quy tắc lựa chọn H và các ngưỡng mẫu tối thiểu trong report trước khi chạy test.
+3. **Tính khả thi trước khóa:** với mỗi ứng viên H và `b0..b4`, tính `n_matured`, `n_labeled`, `n_positive`, `n_negative` tại `t_eval` của train, `val_tune` và `val_calibrate`, kể cả phần cuối mỗi khoảng chưa đủ H. Với test chỉ kiểm tra khoảng ngày mua, `n_matured` theo trục thời gian và độ phủ nguồn ở mức tổng quan. Chỉ tính `n_labeled`, `n_positive`, `n_negative` trên test sau khi khóa theo bước 4.
+4. **Khóa lựa chọn từ dữ liệu phát triển:** chọn H/cutoff bảo đảm các tập development có cả hai lớp và đủ số mẫu theo **ngưỡng nêu trước**. Chỉ kiểm tra khả năng theo dõi của test bằng trục thời gian/độ phủ nguồn, **không** xem AP, ROC-AUC hay tỷ lệ thấp của test để đổi cutoff. Nếu không tồn tại cấu hình khả thi, kết thúc với `PROTOCOL_NOT_FEASIBLE` hoặc công khai đánh giá hồi cứu; không lén nới H cho đẹp kết quả.
+5. **Lưu bằng chứng:** `horizon_selection_report.md`, `temporal_feasibility.csv`, `source_coverage_report.json`, `protocol_manifest.json` với hash và người phê duyệt. Một thay đổi sau khóa tạo protocol mới, không được ghi đè dấu vết.
+
+**Đề xuất ngưỡng cần định nghĩa trước khi chạy (`TBD`, không phải kết quả):** `minimum_train_positive`, `minimum_tune_positive`, `minimum_calibrate_positive`, `minimum_test_positive_for_reporting`; quy tắc khi thiếu lớp ở test (`NA`, không dịch cutoff theo metric); khoảng ngày có khả năng nhãn quan sát; và ngân sách tune/compute. Test positive count chỉ được sử dụng để **xác định metric có thể tính và nêu độ bất định sau khi khóa**, không được dùng để tối ưu giao thức.
+
+**Cảnh báo sai lệch chọn mẫu:** điều kiện giao trong H có thể loại đơn giao chậm và đơn đánh giá sau H. Bắt buộc báo `n_delivered_after_H` và `n_late_review` theo §2.4.5, E8/E15. Không gọi `S_A` là toàn bộ đơn đặt hàng.
+
+### 5.2.3. Khóa giao thức và kiểm toán mức độ test đã được sử dụng
+
+Trước E1, dùng `test_exposure_audit.csv` để đối chiếu danh sách test V6 với hợp mã đơn test từ các run legacy có thể truy vết, theo từng run và trên hợp tập. Ghi metric đã xem, quyết định liên quan và nguồn không thể phục hồi. Với E6 `M1` phân tầng, đánh dấu mọi tập test tái dựng từ `splits.parquet` và mã nguồn là bằng chứng tái dựng. Ghi rõ mẫu số overlap là tập test đề xuất trước H hay tập có nhãn sau H.
+
+| Trường | Giá trị | Quy tắc |
+|---|---|---|
+| `protocol_lock_status` | `draft` → `locked_for_test` | Khóa khi đã ghi H, `t_observation_end`, ranh giới ngày, hợp đồng đặc trưng, quy trình fit/tune/calibration, metric và audit với các khoảng trống đã nêu. Lưu hash manifest, commit và thời điểm khóa trước khi xem phân bố nhãn hoặc metric trên test V6. |
+| `test_independence_status` | `untouched` | Có lịch sử đủ để xác nhận tập được giữ ngoài các quyết định thiết kế. Có thể mô tả là hold-out độc lập trong phạm vi quần thể được đánh giá. |
+| `test_independence_status` | `partially_exposed` | Có bằng chứng chồng lấn hoặc ảnh hưởng gián tiếp. Báo cáo theo đánh giá hồi cứu. |
+| `test_independence_status` | `exposed` | Có bằng chứng dùng test để chọn mô hình, đặc trưng hoặc cutoff. Báo cáo khám phá/hồi cứu. |
+| `test_independence_status` | `unknown` | Thiếu lịch sử để kết luận. Có thể khóa và chấm hồi cứu, ghi “chưa chứng minh test độc lập”. |
+
+Đánh giá hồi cứu có thể dùng rolling-origin với các mốc cố định từ trước để đo độ ổn định giữa các cohort. Báo rõ loại bằng chứng ngay cạnh metric. Tránh tạo test mới bằng cách loại các đơn nằm trong test legacy khi việc loại phụ thuộc nhãn cũ, như ví dụ ở §0.2. Xác nhận độc lập cần tập được giữ ngoài thiết kế hoặc dữ liệu mới phù hợp.
+
+Nguồn audit gồm `04_ml/output/experiment_results.json`, `04_ml/output/predictions.parquet`, `04_ml/output/splits.parquet`, `04_ml/output/week7_ml_experiments.json` và lịch sử quyết định trong repo.
+
+### 5.2.4. Hai nhánh kiểm tra bổ sung
+
+1. **Random stratified split:** chỉ dùng để chỉ ra chênh lệch so với temporal, không dùng để chọn XGBoost cho mô hình chính hoặc chọn cutoff; nhãn và H tương thích, báo khác biệt population nếu có.
+2. **Group-dependence sensitivity:** kiểm tra các đơn dùng chung `review_id` hoặc `customer_unique_id`; dùng cluster bootstrap, hoặc biến thể temporal purge các nhóm giao biên. Không trộn nhóm qua thời gian bằng cách split ngẫu nhiên gây rò rỉ.
+
+### 5.2.5. So sánh A và B ghép cặp
+
+- Đánh giá A_core chính trên `S_A` theo từng split đủ tuổi nhãn.
+- Tạo `S_B` chỉ với các đơn ở `S_A` có `t_A < t_B < label_available_at`, giao trong H và timestamp đủ độ chính xác.
+- Huấn luyện hai mô hình **A_core_on_S_B / B_core_on_S_B** trên cùng mã đơn, nhãn, split, quy trình tuning/calibration. B chỉ bổ sung nhóm giao thực tế đã chốt theo §3.4.3, với điều kiện về biến giao dự kiến áp dụng giống nhau cho cả cặp.
+- Chỉ so `ΔAP = AP_B−AP_A` và Recall@K trên cùng `S_B` test, bootstrap theo cặp. Nêu `n`, prevalence, độ bao phủ B và CI. A toàn `S_A` không thể được so trực tiếp như matched A.
+- Nếu làm A_extended/B_extended, báo như phép so sánh độc lập, không gộp với cặp core.
+
+### 5.2.6. Khả năng áp dụng ngoài tập có nhãn
+
+Đầu ra ở §5.1 có điều kiện *delivered/reviewed within H*. Khi dùng để xếp hạng đơn mới, phải gắn cảnh báo **“điểm rủi ro theo phân phối đơn đã giao và có review trong H”**. Hiệu quả của chiến lược can thiệp, chi phí hỗ trợ và độ chính xác trên toàn bộ đơn phát sinh chưa được xác minh. E8 báo mức khác biệt đặc trưng giữa các trạng thái có/không có nhãn, không điền nhãn cho nhóm chưa trả lời.
+
+---
+
+### 5.2.7. Decision gate và giao thức đánh giá khi bộ test đã phơi nhiễm
+
+**Trật tự bắt buộc:** `source audit → canonical label → feature allowlist → H/cutoff feasibility (development) → legacy test exposure → protocol freeze → training/tuning/calibration → test reporting → serving parity`.
+
+| Gate | Được chuyển bước khi | Khi thất bại |
+|---|---|---|
+| `G0_SOURCE` | Hash nguồn, timezone, số đơn và quy tắc JOIN xác định; T03/T04/T05 đạt | Dừng, sửa parser/nhãn, ghi changelog |
+| `G1_FEASIBILITY` | H, ngày cắt, maturity và hai lớp trên dev đủ cho fit/tune/calibrate; mẫu test có thời gian theo dõi hợp lệ theo rule | `PROTOCOL_NOT_FEASIBLE`, không tự điền metric |
+| `G2_EXPOSURE` | Audit legacy đủ phạm vi và gắn một trong `untouched/partially_exposed/exposed/unknown` | Không được tự nhận independent; có thể chuyển sang **retrospective** với lý do |
+| `G3_FREEZE` | `protocol_manifest` đầy đủ, hash/commit, feature contract, metric/threshold/budget đã đăng ký; không còn `TBD` cốt lõi | Chưa được chạy test chính thức |
+| `G4_MEASURE` | Xuất score từng đơn, metric/CI, R, n và coverage, loại bằng chứng | Không ghi `MEASURED_V6`; báo lỗi và nguyên nhân |
+| `G5_SERVE` | T11/T12/T14/T21/T22 + parity batch/API PASS | Tắt hiển thị lời giải thích lỗi hoặc chấm score cũ, không demo thành công |
+
+**Chính sách độc lập:** Với test có overlap legacy và lịch sử lựa chọn feature/mô hình chịu ảnh hưởng, mặc định báo `MEASURED_RETROSPECTIVE` nếu không có nguồn hoàn toàn mới. Việc đăng ký trước V6 tăng khả năng tái lập nhưng **không phục hồi tính độc lập của dữ liệu đã từng dùng**. CI/DeLong không sửa được selection do tối ưu trên test.
+
+## 5.3. Mô hình so sánh và siêu tham số
+
+| Mô hình | Vai trò | Các yêu cầu triển khai |
+|---|---|---|
+| B0: constant prevalence | Mốc ngẫu nhiên/prior | AP của điểm hằng bằng prevalence của tập đánh giá |
+| B1: Logistic Regression | Baseline tuyến tính | Một phiên bản có/không class weight; scaler fit train |
+| B2: Random Forest | Baseline phi tuyến | Đánh giá bằng đúng artifact sẽ dùng phục vụ nếu chọn RF |
+| B3: Spark GBT | Baseline boosting | Ghi rõ thuật toán, điều kiện chọn siêu tham số |
+| **XGB: XGBoost** | **Mô hình trọng tâm** | `objective=binary:logistic`; validation early stopping; báo cáo calibration |
+
+**Gợi ý tìm kiếm XGBoost**, không phải kết quả tối ưu đã biết: `max_depth` {3,5,7}; `learning_rate` {0.03,0.05,0.1}; `min_child_weight` {1,5,10}; `subsample` {0.7,0.9,1.0}; `colsample_bytree` {0.7,0.9,1.0}; `reg_lambda` {1,5,10}; `n_estimators` giới hạn cao kèm early stopping trên validation. Thay đổi hợp lý theo hạ tầng và thời gian.
+
+**Mất cân bằng:**
+
+- Đo baseline prevalence trước khi chọn biện pháp.
+- XGBoost thử `scale_pos_weight=1` và `n_negative/n_positive` **trên train**; có thể thêm class weight theo cùng budget tuning.
+- Không oversample/SMOTE trước chia tập; nếu thử SMOTE, fit chỉ train và nêu hạn chế với dữ liệu one-hot/địa lý.
+- Trình bày AP, Recall@K, Precision@K, F1 tại ngưỡng, confusion matrix lớp 1–2 sao thay vì chỉ Accuracy.
+
+## 5.4. Chọn mô hình, ngưỡng và hiệu chỉnh xác suất
+
+1. Fit tiền xử lý và ứng viên **chỉ trên train đủ tuổi nhãn tại `t_fit`**. Dùng `val_tune` đủ tuổi tại `t_tune` để chọn tham số, điểm dừng và cấu hình theo `AP_low` cho từng họ. Chỉ tune mô hình chính theo `A_core`; `A_extended` là phép so sánh đăng ký riêng. XGBoost là mô hình nghiên cứu chính, kể cả khi baseline đạt AP cao hơn.
+2. Dùng `val_calibrate` **đủ tuổi tại `t_lock`** và độc lập với train/val_tune để fit Platt; isotonic là phân tích độ nhạy nếu có đủ mẫu. Nếu chọn thêm ngưỡng trên chính val_calibrate, phải báo rằng threshold có thể quá khớp tập này; không gọi đó là kiểm định calibration độc lập. Mọi giá trị ngưỡng, cách tối ưu F1 hoặc chi phí cảnh báo và `K=5%` phải nằm trong manifest trước khi đọc test; nếu số dương validation quá ít, ưu tiên ranking/top-K đã định trước hơn là threshold tối ưu thiếu ổn định. K=5% là **ngân sách giả định định trước**, không phải tỷ lệ chi phí thực. Khóa ngưỡng/K trước test và báo số mẫu, số dương.
+3. Đánh giá Brier, log loss, reliability plot, tỷ lệ quan sát/dự báo theo bin, AP trước/sau calibration **trên đúng cohort có nhãn trong H của test**. Calibration có thể làm thay đổi ranking do tie hoặc phương pháp không đơn điệu tuyệt đối, nên ghi quy tắc tie-breaker §6.3.1.
+4. Đóng gói booster, tiền xử lý, bộ hiệu chỉnh, ngưỡng, thứ tự đặc trưng và metadata dưới cùng một `model_id` bất biến. Ghi liên kết đến `run_id` đã đánh giá và quần thể được hiệu chỉnh.
+
+Điểm của một bundle `M0` áp dụng cho quần thể đã loại 3 sao. Trên prototype hiện có, cần hiển thị điều kiện đó cùng score của bundle. V6 diễn giải điểm đã hiệu chỉnh như xác suất ước lượng có điều kiện trên quần thể đánh giá tương ứng.
+
+## 5.5. XGBoost trên Spark và **một model bundle bất biến**
+
+### 5.5.1. Artifact dùng chung cho tất cả các luồng
+
+- Có thể huấn luyện bằng `xgboost.spark.SparkXGBClassifier` nếu môi trường hỗ trợ. Kết quả về hiệu năng chỉ là Spark `local[*]` trên một máy.
+- **Không huấn luyện XGBoost lần nữa trên split khác để phục vụ API.** Xuất booster từ chính mô hình đã đánh giá và giữ kèm transform train-only, calibration, threshold, feature order/schema, label policy, cohort H, split version và commit.
+- Mỗi bundle nhận `model_id` duy nhất bất biến và `bundle_hash`. Bảng `predictions`, `shap_values`, `orders_view`, cache API và bảng thực nghiệm dùng `model_id + feature_version + data_version + cohort_definition`.
+- RF MLlib và RF scikit-learn là **hai thuật toán triển khai khác**; nếu cùng dùng, mỗi phiên bản có run và metric riêng. Không so bằng chỉ AP gần nhau để nói hai model tương đương.
+
+### 5.5.2. Kiểm thử nhất quán giữa Spark và API
+
+Kiểm tra parity trên tối thiểu 1.000 đơn có đủ vector, gồm nhóm bình thường, missing/categorical unseen, giá trị sát ngưỡng, 1–2 sao và 3–5 sao; có thể mở rộng toàn test.
+
+| Thành phần | Phải đối chiếu | Ngưỡng/tiêu chuẩn |
+|---|---|---|
+| Feature schema | cùng allowlist A_core, tên, kiểu, thứ tự | Bằng tuyệt đối |
+| Vector đã xử lý | Spark vs API | Sai số số học được khóa trước |
+| Raw margin XGBoost | Cùng booster và vector | Sai số float khóa trước |
+| Calibrated score | Cùng calibrator | Sai số float khóa trước |
+| Threshold/decision | Cùng threshold | Bằng tuyệt đối, ngoại trừ trường hợp tie được định nghĩa |
+| SHAP | Cùng booster và raw margin | Additivity trong log-odds và ID chính xác |
+| Store/cache | `model_id`, `bundle_hash`, `feature_version`, `data_version` | Không cho phối ghép khác phiên bản |
+| Ranking W2 | `risk_score` giảm dần, tie `order_id` | HTTP 200, toàn bộ trang không trùng/mất |
+| Chi tiết W3 | Prediction và SHAP theo cùng ID | Fail-closed khi thiếu hoặc mismatch |
+
+**Xử lý mismatch:** Nếu prediction đã lưu và SHAP từ bundle khác, **không** hiển thị lời giải thích như thuộc cùng dự đoán. Hoặc tính lại cả prediction+SHAP từ bundle đang phục vụ, hoặc trả trạng thái `MODEL_VERSION_MISMATCH`. `data_version`/`bundle_hash` phải tham gia cache key để không lấy điểm cũ.
+
+**Kết quả parity kỹ thuật hiện có (chưa đóng G5):** E1 H60 primary `S_A` có 13.558 đơn; 12.541 đơn nằm trong miền số của bundle G1 và được chấm qua cùng feature transformer/API scorer. Batch, API scorer và điểm XGBoost E1 khớp tuyệt đối trên vector, raw probability, raw margin, calibrated score và quyết định theo threshold; lần đo áp dụng tolerance `1e-9` (chưa thay thế yêu cầu khóa tolerance độc lập trước một test chưa từng dùng). SHAP log-odds của API khớp native XGBoost contributions sau grouping trong tolerance `1e-6` (chênh lệch lớn nhất 0), additivity lớn nhất `2,81e-6`, và mọi explanation mang cùng `model_id`/bundle hash với score. Response score+SHAP cũng parse được qua schema `ScoreResult` và `RiskAssessment` của Order service trong bộ nhớ. Cả 13.558 ZIP hợp lệ đều ngoài vocab ZIP train và được ánh xạ qua bucket `other` đã fit, đúng hành vi của transformer. Có 1.017 đơn trả `OOD_FEATURE_RANGE`; một request HTTP thật thiếu trường bắt buộc bị từ chối `422`, còn một request hợp lệ trả `200`. Đây là phép đo `TECHNICAL_FIXTURE` tạo từ bundle `DEVELOPMENT_ONLY`, trên test đã `partially_exposed`; chưa xác nhận xử lý outbox end-to-end, ghi/đọc Mongo, ranking W2 hoặc chi tiết W3 trên UI. Artifact và giới hạn: [G2 parity report](../artifacts/v6/research/g2-serving-parity-fixture-v1/report.md), [manifest](../artifacts/v6/research/g2-serving-parity-fixture-v1/g2_parity_manifest.json).
+
+### 5.5.3. Điều kiện nghiệm thu các lỗi đã ghi nhận
+
+Review V2 ghi nhận 4/5 đơn mẫu lệch ID prediction–SHAP. Review V3 xác nhận `GET /orders?sort_by=risk_score` trả `400`. Truy vấn `sort=risk_score` trả `200` với thứ tự mặc định `purchase_timestamp`. Đóng các lỗi khi log hồi quy chứng minh các điều kiện sau. [Tham số API hiện tại](../api/app/routers/orders.py)
+
+1. Không còn mismatch `model_id` trong tập parity và truy xuất chi tiết.
+2. Batch score và `/predict` trả cùng kết quả cho vector giống nhau.
+3. W2 dùng `sort_by=risk_score&sort_dir=desc`, xác minh thứ tự điểm qua các trang theo §5.7.3. W3 trả score và SHAP cùng bundle.
+4. API MongoDB dùng account read-only thực sự (hoặc sửa tuyên bố nếu không triển khai).
+5. Artifact cũ `M0_random` vẫn được đánh dấu `LEGACY_RUN`, không trộn với `Y_main M1 temporal` V6.
+
+---
+
+### 5.5.4. Regression test đóng lỗi W2/W3 và ranh giới chức năng được phép demo
+
+- **W2:** tạo fixture có ngày mua tăng nhưng `risk_score` giảm; gọi `GET /orders?sort_by=risk_score&sort_dir=desc` và kiểm tra thứ tự giảm qua tối thiểu hai trang. Cursor chứa bộ lọc và `model_id`, tie-break theo `order_id`, điểm thiếu cuối.
+- **W3:** với ít nhất 1.000 order (hoặc toàn bộ tập nhỏ hơn), tái chấm booster đúng bundle; so raw margin, calibrated score, threshold, SHAP additivity, hash vector và `model_id`. Một mismatch cũng phải được lưu; ngưỡng chấp nhận và tolerance cho float được đóng băng từ trước.
+- **Stale cache:** thay bundle hoặc `data_version` phải cache miss/invalidate. API không được dùng prediction của run A với SHAP của run B.
+- **Điều kiện demo:** nếu regression chưa PASS, UI chỉ hiển thị thông tin phân tích hậu nghiệm hoặc trạng thái `NOT_VALIDATED`, không tuyên bố top-risk/SHAP được nghiệm thu.
+
+Bảng đóng lỗi cần có: `legacy_case`, nguyên nhân sau điều tra (`TBD` khi chưa xác định), commit sửa, test mới, log PASS, sample hash, thời điểm. **Các triệu chứng được ghi trong V4 là bằng chứng kế thừa, không phải bằng chứng đã sửa.**
+
+## 5.6. SHAP: nội dung được phép diễn giải
+
+- Dùng `TreeExplainer` để giải thích output của XGBoost. Với phân loại nhị phân, chế độ mặc định thường giải thích **raw margin/log-odds**, không phải xác suất đã hiệu chỉnh.
+- Khi dùng raw margin: kiểm thử `base_value + ΣSHAP_j ≈ margin_model`; nếu muốn so với xác suất gốc thì chuyển margin bằng sigmoid sau khi cộng. Giá trị SHAP không tự cộng thành xác suất calibrated của Platt/isotonic.
+- Giao diện hiển thị 2 thành phần riêng: **điểm rủi ro sau hiệu chỉnh (nếu có, trên quần thể nhãn trong H)** và **SHAP giải thích mô hình gốc trong log-odds**; ghi rõ không gian, H, model_id và giới hạn áp dụng.
+- Biến gốc categorical sau one-hot cần nhóm lại có kiểm thử (tổng SHAP theo nhóm bằng tổng cột tương ứng).
+- Kiểm tra ổn định bằng ranking bootstrap/seed (nếu có), permutation importance và E3 feature ablation; **không** lấy mức khớp máy móc với odds ratio R làm tiêu chí đúng/sai.
+- SHAP không chứng minh khách sẽ thay đổi đánh giá nếu doanh nghiệp can thiệp biến đó.
+
+## 5.7. Thiết kế prototype tối thiểu
+
+### 5.7.1. Kiến trúc logic
+
+```text
+CSV Olist (9 files)
+       |
+       v
+MongoDB: source/clean/label/features/logs
+       |
+       v
+PySpark batch: QA + JOIN + feature snapshots A/B
+       |                  |
+       |                  +---> Parquet ---> R: EDA/GLM/tests
+       v
+XGBoost / baselines ---> predictions + model artifact + SHAP
+       |
+       v
+MongoDB read models (orders_view / agg_* / experiment_results)
+       |
+       v
+FastAPI (read-only DB user; POST /predict is non-mutating)
+       |
+       v
+React dashboard (risk list / evidence / evaluation / data quality)
+```
+
+Phạm vi demo là dữ liệu Olist lịch sử và chấm what-if tại API. Điểm rủi ro trên danh sách đơn phải có **model_id và population label**; phần review/delivery của các đơn lịch sử đặt trong khu vực hậu nghiệm riêng, không gợi ý hệ thống từng phát cảnh báo live. Redis, bản đồ và batch SHAP là phần mở rộng theo tiến độ. Luồng xử lý đơn Commerce mới và phát cảnh báo Admin được theo dõi trong [đặc tả Commerce](olist-commerce-microservices.md).
+
+### 5.7.2. Giao diện bắt buộc P0
+
+| Màn hình | Đã kiểm tra hoặc có mã nguồn | Điều kiện nghiệm thu V6 |
+|---|---|---|
+| W1 — Tổng quan | Có KPI, phân phối sao, nguồn bảng feature. | Ghi mẫu số, nguồn và phiên bản dữ liệu cho KPI dùng trong báo cáo. |
+| W2 — Danh sách đơn/rủi ro | Có lọc và keyset. `sort_by=risk_score` hiện trả `400`. | Kiểm tra thứ tự điểm và tính đầy đủ của các trang theo §5.7.3. Ghi mẫu số top-K là tập có nhãn hay tập đơn đã được chấm. |
+| W3 — Chi tiết đơn/cảnh báo | V2 ghi nhận có trường hợp lệch ID giữa điểm và SHAP. | Điểm, ngưỡng, calibration và SHAP đến từ cùng bundle; có trạng thái lỗi khi mismatch. Khu vực hậu nghiệm delivery/review tách rõ. |
+| W4 — Thực nghiệm/chất lượng | Có dữ liệu thí nghiệm cũ, trang chất lượng và log repair. | Báo `run_id`, nhãn, tập chia, `n_test`, tỷ lệ dương và thời điểm chạy. Hiển thị PR, confusion matrix, AP, Recall@K, Precision@K và Brier cho run V6. |
+
+What-if, thống kê R trên web, bản đồ vận chuyển, Sankey và benchmark cache là phần mở rộng demo. Dữ liệu R và kết quả thực nghiệm vẫn là sản phẩm nghiên cứu theo §7.
+
+### 5.7.3. Thiết kế API gọn
+
+| Endpoint Analytics | Hiện có | Bổ sung cho V6 |
+|---|---|---|
+| `GET /health` | Trạng thái MongoDB/Redis, cache mode, `data_version`. | Chỉ rõ trạng thái nạp hoặc lệch phiên bản bundle nếu dùng endpoint để nghiệm thu model. |
+| `GET /stats/overview` | KPI theo nguồn và collection. | Gắn phiên bản và mẫu số cho chỉ số dùng trong demo. |
+| `GET /orders` | Lọc, phân trang keyset. | Hỗ trợ `sort_by=risk_score&sort_dir=desc`. Dùng cùng phiên bản model/feature/data cho một danh sách. |
+| `GET /orders/{id}` | Chi tiết, prediction và SHAP. | Ghép cùng bundle và khai báo trường hợp thiếu điểm hoặc giải thích. |
+| `GET /experiments` | Kết quả theo run, hiện trả artifact cũ. | Gắn giao thức, `split_version` và loại bằng chứng. |
+| `GET /quality/profile`, `GET /quality/repair-log` | Hồ sơ nguồn và nhật ký sửa. | Bổ sung số liệu kiểm tra nhãn, JOIN và lý do loại mẫu. |
+| `POST /predict` | Chấm what-if theo bundle A/M0. | Kiểm tra hợp đồng feature A, trả score của bundle đã đánh giá và giữ luồng dự đoán không ghi dữ liệu nghiệp vụ. |
+
+Khi xếp hạng rủi ro, thứ tự mặc định của chế độ này là `risk_score DESC`, các điểm bằng nhau sắp theo `order_id ASC`, điểm thiếu để cuối. Cursor phải giữ thứ tự, bộ lọc và phiên bản bundle/feature/data qua các trang. Kiểm thử HTTP, tham số trả về và thứ tự mã đơn thực tế trên hai trang trở lên, kể cả khi điểm bằng nhau qua biên trang. Fixture cần có thứ tự thời gian khác thứ tự rủi ro để phát hiện việc vô tình dùng mặc định.
+
+Analytics Compose mặc định kết nối MongoDB cục bộ qua URI không khai báo tài khoản. Quyền chỉ đọc ở lớp cơ sở dữ liệu cần được xác minh tại cấu hình nghiệm thu. Batch dùng quyền ghi riêng. Khóa cache dự đoán cần gắn phiên bản bundle và dữ liệu.
+
+## 5.8. Kiểm thử bắt buộc của prototype
+
+- API dự đoán A kiểm tra allowlist và trả lỗi xác thực cho cột ngoài hợp đồng, gồm `review_score`, `delay_days`, `main_payment_method` và `max_installments`.
+- `/predict` và điểm batch khớp trên cùng vector theo §5.5. Trang chi tiết kiểm tra prediction và SHAP thuộc cùng bundle; nếu khác, không trả giải thích cũ mà tính lại đồng bộ hoặc trả lỗi trạng thái.
+- Đồng bộ `threshold`, calibration và preprocessing giữa API và notebook/job.
+- Mỗi biểu đồ metric hiển thị `n_test`, prevalence, split/scenario, model ID và thời điểm chạy.
+- Phân trang không trùng/bỏ sót theo keyset; API hoạt động khi cache tắt (nếu dùng Redis).
+
+---
+## 5.9. Commerce MVP V6 — website giao dịch thực tế tích hợp XGBoost
+
+### 5.9.1. Vai trò và ranh giới người dùng
+
+| Vai trò | Chức năng | Không được phép |
+|---|---|---|
+| Visitor | catalog, tìm kiếm, xem sản phẩm/giá/tồn kho công khai | xem đơn, lịch sử mua, risk hoặc thông tin người khác |
+| Customer | đăng nhập, cart, checkout, thanh toán sandbox, đơn của mình, review sau giao | ghi trạng thái thanh toán, chỉnh giá/stock tùy ý, xem AI score của khách khác |
+| Staff/Fulfillment | đơn được phân quyền, xử lý giao hàng, xem tín hiệu rủi ro có giới hạn | truy cập nguyên dữ liệu thẻ, thay đổi model artifact |
+| Admin | catalog, inventory, fulfillment, báo cáo risk và log | sửa lịch sử payment/review bất biến không có audit trail |
+| Researcher/ML Operator | run offline ML, model registry, thống kê được cấp quyền | xem PII không cần thiết hoặc cập nhật order nghiệp vụ theo kết quả ML |
+
+**Website P0:** trang đăng ký/login, danh mục, chi tiết sản phẩm, cart, checkout, trang thanh toán thử nghiệm, lịch sử đơn, theo dõi giao hàng, tạo review; admin quản lý catalog/tồn kho, đơn, payment trạng thái, dashboard risk. Không triển khai marketplace đa người bán trước khi chứng minh vòng mua bán một cửa hàng đúng.
+
+### 5.9.2. Transaction flow và điểm gọi AI
+
+```text
+Customer -> Catalog -> Cart -> POST /api/user/checkout/quote
+  -> Server snapshots price/ship/ETA and checks availability
+  -> POST /api/user/orders (quote_id + Idempotency-Key)
+  -> Order(PENDING_RESERVATION) -> Catalog reserves by order_id
+  -> COMMIT Order(PENDING_PAYMENT) + Outbox(OrderPlaced)
+  -> Payment sandbox result by order_id; reconcile if unknown
+  -> Order status transition -> Shipping -> Delivered -> Review
+
+Outbox(OrderPlaced) -> Risk Scoring Worker -> A_core feature snapshot
+  -> Feature contract + OOD/coverage gate
+     + valid -> XGBoost serving bundle -> RiskAssessment(model_id, score, status=EXPERIMENTAL)
+     + timeout/invalid -> RiskAssessment(status=UNAVAILABLE, reason)
+  -> Admin Risk Queue (không ảnh hưởng thành công thanh toán)
+
+Commerce events -> MongoDB analytics read -> PySpark(batch, P0)
+  -> R/KPI + monitoring labels after H (P1)
+```
+
+**Điều kiện:** điểm được tính từ snapshot `OrderPlaced`, không phải từ trạng thái payment thành công sau đó. Không tự biến `risk_score` thành quyết định từ chối khách/đơn. Nếu điểm Olist chưa chứng minh tính chuyển giao, nhãn trên UI là `Tín hiệu thử nghiệm – chưa hiệu chuẩn cho đơn Commerce`; giữ log thao tác của nhân viên nếu họ dùng tín hiệu để hỗ trợ khách.
+
+### 5.9.3. Tính nhất quán model phục vụ
+
+- **Chung bundle:** online scoring và batch replay phải cùng `model_id`, `bundle_hash`, `feature_version`, `calibration_version`, đúng thứ tự biến và quy tắc xử lý missing. Không sinh một mô hình mới riêng cho website chỉ để demo rồi nói đó là kết quả Olist đã đánh giá.
+- **Ưu tiên an toàn:** endpoint inference chỉ đọc dữ liệu đã duyệt và không có quyền trực tiếp chỉnh payment/order; ghi tối thiểu metadata cần để audit.
+- **Sự cố:** nếu `MODEL_VERSION_MISMATCH`, missing feature, currency OOD, timeout hoặc cache stale thì trạng thái `PENDING`/`UNAVAILABLE`, không hiển thị điểm tưởng tượng; checkout vẫn hoàn thành hoặc bị từ chối chỉ theo quy tắc nghiệp vụ, không theo AI.
+- **Chính sách hiệu chuẩn:** xác suất có điều kiện trên tập Olist delivered+reviewed-in-H không được quảng bá là xác suất đúng cho người mua website mới. Ở giai đoạn đầu score chỉ được dùng nội bộ theo chế độ shadow/experimental.
+
+### 5.9.4. Hai giao diện cần phân biệt
+
+**Commerce Customer UI (C1–C7)** và **Research/Admin UI (W1–W4)** phải được nghiệm thu riêng. C1 login; C2 catalog/search; C3 sản phẩm/giỏ; C4 checkout/payment sandbox; C5 lịch sử/chi tiết đơn; C6 theo dõi giao; C7 review. W1–W4 từ V5 giữ yêu cầu lineage, risk sorting, SHAP và bảng thực nghiệm; trong W2/W3 thêm bộ lọc `source_system` để dữ liệu Olist lịch sử không bị nhầm với đơn Commerce mới.
+
+### 5.9.5. Security và mức sẵn sàng vận hành
+
+- Xác thực phiên/token an toàn, phân quyền RBAC theo endpoint và ID ownership; không gửi PII hoặc thông tin thanh toán vào model feature nếu không thuộc hợp đồng.
+- Không lưu số thẻ/CVV; thanh toán thật nếu triển khai phải dùng PSP phù hợp, xác minh webhook signature và kiểm tra replay/idempotency. Sandbox là P0; live gateway là giai đoạn khác.
+- Audit login, thay đổi catalog/stock, chuyển trạng thái đơn và tác vụ xem/chuyển xử lý risk. Giới hạn tốc độ, validate input, CSRF/CORS khi phù hợp với cơ chế auth, che secrets và có backup/restore.
+- Nếu chưa có bằng chứng quy định pháp lý, security review, monitoring và provider approved thì **không** gọi MVP là sản phẩm production-ready dù có thể truy cập từ trình duyệt. Xem tiêu chí G-COMMERCE ở Phụ lục L.
+
+---
+
+# CHƯƠNG 6. MÃ NGUỒN VÀ GIAO THỨC ĐÁNH GIÁ SO SÁNH
+
+## 6.1. Mã nguồn hiện có và vị trí triển khai V6
+
+| Hạng mục | Mã nguồn hiện có | Phần cần bổ sung |
+|---|---|---|
+| Ingest/profiling | [`load_to_mongo.py`](../01_ingest/load_to_mongo.py), [`profile_data.py`](../01_ingest/profile_data.py) | Định danh ổn định cho bản ghi review gốc khi cần tie-break và truy xuất. |
+| Repair/ETL | [`repair.py`](../02_spark/repair.py), [`features.py`](../02_spark/features.py), [`transformers.py`](../02_spark/transformers.py), [`queries.py`](../02_spark/queries.py) | Dùng chung bảng nhãn chuẩn. Tách hợp đồng A/B và audit JOIN/thời điểm. |
+| R | [`03_r_analysis/`](../03_r_analysis) | Tái xuất cohort V6 từ toàn bộ đơn cho E8, lưu `sessionInfo` và tính DeLong trên prediction có cùng đơn, nhãn và split. |
+| ML và hiệu chỉnh | [`make_splits.py`](../04_ml/make_splits.py), [`common.py`](../04_ml/common.py), [`train_spark.py`](../04_ml/train_spark.py), [`train_serving.py`](../04_ml/train_serving.py), [`evaluate.py`](../04_ml/evaluate.py) | Lọc nhãn theo giờ xuất hiện, tập ghép cặp, top-K và xuất chính bundle đã đánh giá. |
+| SHAP và read models | [`shap_batch.py`](../02_spark/shap_batch.py), [`precompute_views.py`](../02_spark/precompute_views.py), [`explain_eval.py`](../04_ml/explain_eval.py) | Tái tạo theo cùng model/feature version và đối chiếu với serving. |
+| MapReduce/benchmark | [`mapreduce/`](../mapreduce), [`benchmarks/`](../benchmarks) | Tái đo khi thay nguồn/tác vụ. Ghi cấu hình, thời gian và kiểm tra parity. |
+| API và web | [`api/`](../api), [`web/`](../web), [`docker-compose.yml`](../docker-compose.yml) | W1–W4 và hợp đồng predict ở §5.7–5.8. |
+| Commerce | [`compose.commerce.yml`](../compose.commerce.yml), [`olist-commerce-microservices.md`](olist-commerce-microservices.md) | Theo dõi checkout, event và cảnh báo đơn mới theo kế hoạch Commerce. |
+
+Các điểm vào legacy và cách chỉ định đích riêng ở Phụ lục B. Mỗi run V6 phải lưu nhãn, H, cohort, các mốc `t_fit/t_tune/t_lock`, `t_observation_end`, trạng thái khóa và tính độc lập, `feature_tier`, phiên bản dữ liệu và artifact model theo Phụ lục B/G.
+
+## 6.2. Ma trận kiểm thử dữ liệu, mô hình và luồng Commerce
+
+| ID | Kiểm thử | Điều kiện đạt |
+|---|---|---|
+| T01 | Quy mô 9 file và nạp MongoDB | Có số dòng từng file, record count, log lỗi; số order raw khớp nguồn |
+| T02 | Tính duy nhất khóa danh mục | `product_id`, `seller_id` duy nhất; nhận diện khóa thiếu |
+| T03 | Tính bất biến JOIN | Một dòng/order; total price/ship/payment không bị nhân bản |
+| T04 | Quy tắc chọn review | Chọn phản hồi hợp lệ đầu tiên theo giờ trả lời. Có ca thứ tự gửi khác thứ tự trả lời, cùng giờ, trùng ID và nhiều đơn dùng chung ID. |
+| T05 | Nhãn chính/phụ | 3 sao thuộc lớp âm ở `Y_main`, bị loại ở `Y_sens` |
+| T06 | Thời điểm feature theo kịch bản | A từ chối payment, kết quả giao và review. B chấp nhận delivery đã xảy ra tại snapshot. Nhánh B bỏ estimate chỉ thêm `delivery_days`. |
+| T07 | Mốc B | Có thứ tự `t_A < t_B < label_available_at`. Test ca trả lời trước giao, đúng giờ giao và cùng ngày có giờ xác định. Hai nhánh so sánh dùng chung mã đơn. |
+| T08 | Temporal split | Mỗi đơn thuộc một tập. Ghi số nhãn trễ và lọc đúng tại `t_fit`, `t_tune`, `t_lock`. Kiểm tra theo dõi test và biên cuối nguồn. |
+| T09 | Preprocessing | Mọi median/category level/capping fit trên train, test chỉ transform |
+| T10 | Raw vs Repaired | Cùng tập đã khóa và cùng nhãn theo từng `order_id` ở mỗi split so sánh, kiểm tra bằng assertion trước khi fit/chấm. |
+| T11 | Parity mô hình | Batch Spark/Python và API cùng vector, score/calibration/threshold trong tolerance |
+| T12 | SHAP | ID bundle khớp với prediction. SHAP cộng đúng trong raw margin và UI ghi rõ không gian giá trị. |
+| T13 | Tái lập | Cùng code/data/split/seed cho kết quả giống trong sai số có công bố |
+| T14 | API | Read-only MongoDB, score không ghi; keyset pagination không trùng/lặp |
+| T15 | Benchmark | Các engine tính **cùng tác vụ** và cùng đầu ra trước khi so thời gian |
+| **T16** | Horizon/maturity | Cùng đơn có thể chưa đủ H tại mốc sớm và đủ tại mốc muộn. Membership phải phản ánh đúng `t_eval`, kể cả đúng biên `t_A + H`. |
+| **T17** | Censoring/missing label | Không phản hồi trong H hoặc chưa đủ H đều **không** bị gán nhãn 0; số lượng và lý do được lưu |
+| **T18** | Test exposure audit | Báo overlap theo từng run và hợp mã đơn, lý do nguồn còn thiếu. Cho phép khóa run hồi cứu khi `unknown`, trường hợp tuyên bố độc lập cần `untouched`. |
+| **T19** | A_core/A_extended | Cả hai dùng cùng cohort/test, không chứa biến cấm; hợp đồng feature tier và ablation có parity |
+| **T20** | Selection bias | Kiểm tra mẫu số từ toàn bộ đơn. Tách đã giao có/không phản hồi, xác nhận chưa giao trong H và thiếu bằng chứng thời điểm giao. Báo coverage với nhãn thiếu là null. |
+| **T21** | Model lineage | `model_id + bundle_hash + feature_version + data_version` thống nhất prediction, SHAP, UI, cache |
+| **T22** | Ranking risk | `/orders?sort_by=risk_score&sort_dir=desc` trả đúng thứ tự trên fixture có thứ tự mua khác thứ tự điểm. Kiểm tra tie theo mã đơn, điểm thiếu cuối, lọc và cursor qua trang. |
+| **T23** | R development EDA | Báo dữ liệu train/validation cho quyết định trước test; toàn tập chỉ mô tả sau khi khóa |
+| **T24** | Early review vs delivery | Ca giao sau review, review đồng thời với giao, review sau H, nhãn xuất hiện trễ được phân loại đúng vào S_A/S_B/censoring |
+| **T25** | Empty/null item and payment arrays | `explode_outer` không đếm placeholder thành item/payment; `order_item_id` hợp lệ được đếm đúng và phát hiện trùng |
+| **T26** | H feasibility preflight | Tính số mature/labeled/positive theo từng `t_eval`; từ chối khóa khi còn `TBD` hoặc validation không đủ hai lớp |
+| **T27** | Selection audit by delivery status | Từ `n_all` phân nhóm rời nhau, có `DELIVERED_AFTER_H`, missing review, unknown delivery; tổng nhóm bằng `n_all` |
+| **T28** | Model release gate | Không chuyển trạng thái `SERVING_PARITY_PASS` nếu T11/T12/T21/T22 thiếu log; manifest và artifact hash khớp |
+
+### 6.2.0. Kiểm thử mở rộng V6: T29–T42 — Commerce giao dịch và AI
+
+| ID | Thành phần | Điều kiện PASS (chưa chạy ở thời điểm biên soạn V6) | Ưu tiên |
+|---|---|---|---|
+| **T29** | Registration/Login/RBAC | khách A không đọc đơn khách B; admin route yêu cầu quyền; session/logout hoạt động | P0-C |
+| **T30** | Product/Cart | catalog/stock/price hợp lệ; cart không nhận số lượng âm, hàng hết hoặc ID giả | P0-C |
+| **T31** | Checkout integrity | server tính lại tổng, snapshot giá/ship/currency; sửa giá client không làm sai order | P0-C |
+| **T32** | Concurrency & idempotency | 2 checkout cho tồn kho 1 không oversell; retry cùng key không tạo/trừ hai lần | P0-C |
+| **T33** | Payment sandbox | webhook chữ ký hợp lệ, duplicate/replay không nhân giao dịch; thất bại hoàn/release stock đúng policy | P0-C |
+| **T34** | Order/shipment state machine | chỉ chuyển trạng thái hợp lệ, ghi audit event; cancel/refund/giao trả tuân policy | P0-C |
+| **T35** | Review eligibility | chỉ người mua đã giao được review, score 1–5, một/multiple review theo policy, timestamp đúng | P0-C |
+| **T36** | AI fail-open | inference timeout/crash vẫn không làm mất checkout; risk_status=UNAVAILABLE và có retry an toàn | P0-C |
+| **T37** | Feature/serving parity | `OrderPlaced` snapshot→A_core vector; cùng bundle, `model_id`, feature order và fallback OOD | P0-C |
+| **T38** | Admin risk isolation | lọc nguồn research/commerce; risk sort/tie/pagination; nhân viên chỉ thấy đơn hợp quyền | P0-C |
+| **T39** | Research–Commerce data isolation | không nhập order live vào test Olist, không dùng nhãn sau mua để chấm tại checkout | P0-C |
+| **T40** | Security & audit | ownership/RBAC, secret redaction, không lưu card/CVV, log dữ liệu tối thiểu, webhook auth | P0-C |
+| **T41** | Monitoring/maturity | đơn chưa đủ H hoặc chưa review giữ nhãn null; drift/coverage/score monitor không thành AP giả | P1-C |
+| **T42** | Full E2E | customer đăng ký→cart→order→sandbox pay→ship→deliver→review, theo dõi event/correlation ID/receipt cùng 1 đơn | P0-C |
+
+**Bằng chứng:** test tự động và log E2E có `order_id`, `run_id`/`model_id` khi liên quan, commit, environment, `result=PASS/FAIL`, thời gian, fixture hash; UI screenshot không thay thế đối soát database và API. Các test chưa chạy đều có trạng thái `NOT_VERIFIED`.
+
+### 6.2.1. Hướng dẫn chạy test và mức bằng chứng
+
+- Kế thừa `51/51` là **legacy test status theo V2**; không đồng nhất với việc **T01–T42 đã PASS trong V6**.
+- Tập test V6 tối thiểu bao gồm *synthetic fixtures* cho mỗi ranh giới H, các thứ tự thời gian bất thường, JOIN 1×N×M, review ID dùng chung, unknown categorical, stale bundle/cache và pagination theo risk.
+- `test_report_v6.json` phải ghi `test_id`, code commit, data fixture hash, expected, actual, status, duration. Không nghiệm thu bằng screenshot hoặc bằng mô tả “đã viết test”.
+- Khóa mã xử lý trước khi chấm test; nếu đổi quy tắc nhãn/horizon/cutoff sau đó, tăng `protocol_version` và chạy lại toàn bộ các test bị ảnh hưởng.
+
+## 6.2.2. Tiêu chuẩn triển khai Commerce: phân biệt acceptance và hiệu quả AI
+
+- **Business acceptance (P0-C):** test T29–T35, T40, T42 PASS. Đơn, kho, tiền và review nhất quán; luồng thất bại và retry không sinh doanh thu giả.
+- **AI integration acceptance (P0-C):** T36–T39 PASS và các test T11/T12/T21/T22 kế thừa từ V5 cũng PASS theo V6. Mọi điểm risk đã lưu có metadata/bundle; lỗi model không phá luồng commerce.
+- **Offline science acceptance (P0-R):** giữ toàn bộ gate chọn H, temporal, chống leakage, MongoDB/PySpark/R, kết quả E1/E2/E5/E7/E8/E9/E14 theo giao thức V6. Không đổi gate nghiên cứu vì website có thêm trang.
+- **Online quality acceptance (P1-C):** T41 và E19 chỉ khi tập đơn thực có nhãn đủ H. Không cho `LIVE_OBSERVATIONAL` bằng chứng thay `MEASURED_V6` Olist.
+
+**Kiến trúc triển khai:** ưu tiên tận dụng các service đang có trong repo; chỉ chia thành microservice mới khi ranh giới ownership, transaction và khả năng vận hành được chứng minh. Một modular backend cũng hợp lệ cho MVP. Không yêu cầu Kafka để nhận PASS P0-C.
+
+## 6.3. Giao thức metric thống nhất
+
+### 6.3.1. Các metric và mục đích
+
+| Metric | Cách đọc | Vai trò |
+|---|---|---|
+| **AP_low / Average Precision** | Diện tích theo tổng precision tại các mức recall thay đổi, theo định nghĩa `sklearn.average_precision_score` | **Chính** |
+| **Recall@K** | Phần trăm đơn low được bắt trong top-K đơn cảnh báo | Chính cho tác nghiệp |
+| **Precision@K** | Phần trăm cảnh báo đúng trong top-K | Chính cho chi phí xử lý |
+| ROC-AUC | Xếp hạng phân biệt hai lớp | Bắt buộc báo cáo |
+| Recall_low, Precision_low, F1_low | Các chỉ số khi chọn ngưỡng | Bắt buộc với ngưỡng đã khóa |
+| Brier score, log loss | Độ tin cậy xác suất | Bắt buộc nếu gọi score là xác suất |
+| Accuracy, balanced accuracy | Tổng quan | Phụ; không dùng Accuracy để kết luận hơn/kém |
+| Latency/memory/throughput | Vận hành | Bảng riêng, không gộp vào metric ML |
+
+- Báo cáo `K ∈ {1%, 5%, 10%, 20%}` của số đơn **đủ nhãn trong quần thể offline** với `k = ceil(K × n_test)`; ghi actual K, prevalence và coverage `n_labeled/n_all`. K=5% là ngân sách **mô phỏng**, không phải bằng chứng chi phí vận hành trên tất cả đơn.
+- Nếu top-K có điểm bằng nhau ở biên, đặt tie-breaker cố định theo `order_id`; nêu rõ. Với baseline dự đoán constant, **AP bằng prevalence**, nhưng top-K dựa trên tie-break có thể lệch ranking ngẫu nhiên; chạy thêm nhiều random seed để trình bày kỳ vọng baseline. Với xếp hạng ngẫu nhiên, kỳ vọng Precision@K ≈ prevalence và Recall@K ≈ K%.
+- Phải thống nhất `positive_label=1`, quy tắc score càng cao càng rủi ro, và cài đặt AP. Không đặt `Spark areaUnderPR` ngang `sklearn AP` như cùng công thức khi có khác biệt tính toán.
+- Khi chọn threshold/K trên validation, khóa lựa chọn trước khi công bố test. Cách tính CI có thể dùng order-bootstrap hoặc customer/review cluster bootstrap khi phụ thuộc đáng kể; giữ nguyên cohort, H và nhãn trong từng bootstrap.
+
+### 6.3.2. Khoảng tin cậy và kiểm định
+
+- Dùng paired bootstrap (ví dụ 1.000 mẫu) để có CI 95% cho AP/Recall@K và hiệu số giữa hai mô hình trên cùng test, công bố đơn vị resampling.
+- Nếu các đơn có chung khách hàng/review phụ thuộc đáng kể, dùng cluster bootstrap theo nhóm tương ứng và thảo luận trade-off số lượng nhóm.
+- DeLong dùng cho hiệu ROC-AUC của mô hình so trên cùng case; không áp dụng máy móc cho AP.
+- McNemar dùng cho quyết định nhị phân của hai model tại threshold đã khóa, không thay thế so sánh score/xếp hạng.
+- Với ít mẫu positive tại K=1%, báo cáo CI tương ứng và thận trọng khi diễn giải.
+
+### 6.3.3. Thứ tự ra quyết định không được đảo
+
+```text
+1) Khóa định nghĩa population, H/observation_end, label policy và split; hoàn tất test exposure audit
+2) Fit preprocess trên train
+3) Train + tuning/early stopping trên nội bộ train/validation
+4) Chọn model theo validation
+5) Fit calibration trên val_calibrate
+6) Khóa ngưỡng theo val_calibrate và ngân sách top-K trước test
+7) Khóa một artifact duy nhất + code commit + feature contract + model_id/bundle_hash
+8) Đánh giá một lần trên test đủ tuổi nhãn, lưu score/coverage; ghi rõ nếu test đã exposed
+9) Kiểm định/giải thích và báo cáo, không quay lại tối ưu theo test
+```
+
+Nếu cần điều chỉnh sau khi thấy test, phải tạo **phiên bản nghiên cứu mới** với test mới hoặc công khai rằng đánh giá là khám phá, không còn là hold-out độc lập.
+
+### 6.3.4. Báo cáo hiệu năng Big Data tối thiểu (E10-lite)
+
+Chọn **một** phép tổng hợp đủ thực chất, ví dụ doanh thu/đơn theo tháng hoặc số đơn review thấp theo nhóm bang, có JOIN đã kiểm toán; chạy bằng PySpark DataFrame và pandas (hoặc MongoDB aggregation). Hai engine phải có cùng nhóm khóa, điều kiện lọc, mẫu số, phép làm tròn và output đã đối chiếu. Lưu thời gian **đọc/tính/ghi** (không lấy thời gian Spark job thuần so với toàn pipeline pandas), peak RAM và cấu hình máy; có ít nhất 3 lần đo nếu khả thi. Báo trung vị, thứ tự warm/cold và sai số output. Đây là minh chứng thực thi một tác vụ, **không** suy ra Spark scale-out hoặc fault tolerance trong `local[*]`.
+
+E10-lite là P0 minh họa hiệu năng; E10 đầy đủ với ×2/×5/×10 và E12 MapReduce thuộc P1/P2.
+
+Run `v6-e10-lite-spark-pandas-g0-h60-r1` tổng hợp số đơn, doanh thu (centavo) của đơn có đủ giá và cước, matured, có nhãn và review thấp theo tháng mua/bang khách hàng. Dùng cùng 73.577 đơn development và 451 nhóm, gồm một warm-up và ba lần đo luân phiên. Output parity đúng trên 2.706 ô số, sai số tối đa 0. Median read/aggregate/write là Spark 0,2663 giây và pandas 0,0319 giây; SparkSession startup 1,41 giây được báo riêng. Phép đo chỉ local một máy, không đọc MongoDB, không đại diện scale-out. 650 đơn thiếu giá hoặc cước vẫn nằm trong số đếm đơn, được đánh dấu `incomplete_revenue_orders` và không cộng vào tổng doanh thu. [Báo cáo E10-lite](../artifacts/v6/research/e10-lite-v1/report.md) · [Manifest](../artifacts/v6/research/e10-lite-v1/e10_manifest.json).
+
+## 6.4. Đối chiếu với nghiên cứu trước: ba mức bằng chứng
+
+| Mức | Điều kiện | Cách diễn giải |
+|---|---|---|
+| **C1 — tái lập được** | Nhãn, tập test, feature availability và metric giống nhau; có source/đầu ra đủ tái lập | Có thể so trực tiếp có kiểm định nếu cùng test |
+| **C2 — cùng Olist nhưng khác giao thức** | Chung data gốc, khác split/nhãn/mốc feature/tiền xử lý | Đặt bảng tham khảo; **không** suy ra mô hình hơn/kém bằng chênh số |
+| **C3 — khác nhiệm vụ** | Churn hoặc late delivery, khác target | Chỉ rút phương pháp/hệ thống |
+
+**Phân loại dự kiến:** P1 C2 (chỉ C1 nếu tái lập protocol), P2 C2, P3 C2, P4 C3, P5 C3. Thêm Zaghloul, Barakat & Rezk (2024) vào tài liệu tham khảo phương pháp **chỉ sau khi kiểm chứng toàn văn dùng chính Olist** (abstract công khai chưa đủ chứng cứ khẳng định dữ liệu).
+
+### 6.4.1. Ma trận quy chiếu bắt buộc khi viết tổng quan tài liệu
+
+| Paper | Target/label | Prediction moment | Feature availability | Split & metric | Mức so sánh |
+|---|---|---|---|---|---|
+| P1 — Madane & Azeroual | Low rating ≤2 trên Olist | At-order/in-fulfillment | At-order dùng cả phương thức và số kỳ thanh toán. | Cutoff 01/05/2018, AUC/PR-AUC/Brier | C2 với V6 |
+| P2 — Orman | 1–2 vs 3–5 | Hồi cứu | Có fulfillment, payment và trạng thái đơn. | Phân tầng 80:20, báo cả metric lớp không hài lòng | C2 |
+| P3 — Xu | Nhãn hài lòng của bài | Hồi cứu sau giao | Có tín hiệu giao vận và review sau giao. | Phân tầng 80:20, báo Accuracy, Precision, Recall, F1, AUC | C2 chỉ tham khảo phương pháp |
+| P4 — Lan & Wang | Late delivery | Theo thời gian | Khác target | Temporal reliability | C3 |
+| P5 — Zeinali et al. | Customer churn | Khác đơn vị quan sát | CRM features | Khác target | C3 |
+
+Những thông tin chưa có trong nguồn hiện đọc phải ghi **“chưa kiểm chứng”**, không viết thành **“tác giả không làm”**. Không gọi một nghiên cứu vượt nghiên cứu khác khi hai nghiên cứu không có cùng cohort, nhãn, split và hàm tính chỉ số. Ghi năm/nơi xếp hạng Q1/Q2 riêng nếu giáo viên yêu cầu.
+
+## 6.4.2. Vì sao Commerce không làm thay đổi kết luận học thuật của Olist
+
+Các bài báo P1–P5 làm cơ sở nghiên cứu **trên Olist**, còn website Commerce là phép thử tích hợp hệ thống trên miền dữ liệu mới. Bằng chứng `COMMERCE_E2E_PASS`/`ONLINE_INFERENCE_TECHNICAL_PASS` không có khả năng chứng minh mô hình V6 vượt các công bố. Muốn so nghiên cứu, phải tái lập giao thức và có điểm/nhãn tương thích; muốn chứng minh ảnh hưởng thực tế đến review xấu, cần dữ liệu khách mua mới, can thiệp có đối chứng và theo dõi H.
+
+## 6.5. Matrix bám yêu cầu giáo viên
+
+| Yêu cầu từ slide | Chương thực hiện | Bằng chứng phải bàn giao |
+|---|---|---|
+| Choose application to apply Big Data | 1 | bối cảnh, data card, mục tiêu, RQ và giới hạn |
+| Database with MongoDB | 2 | collection/index/schema, nguồn và log nạp, screenshot/query mẫu |
+| Connect and query by PySpark | 3 | code connector, Q1–Q7, data lineage, kiểm thử JOIN |
+| Statistical with R Language | 4 | 4 script R, effect size, CI, bảng & hình |
+| Build prototype and repair data | 2, 5 | log R1/R2, Raw vs Repaired, UI/API chạy thật |
+| Build source code and evaluation with others | 5, 6 | repo + baseline + bài báo đối chiếu + protocol |
+| Experiments and results | 7 | bảng metric thật, kiểm toán test exposure, horizon H, cohort coverage, CI, phân tích lỗi và giới hạn |
+| Final project = document + source code | 6–8 | báo cáo + repo + hướng dẫn chạy + demo |
+
+---
+
+## 6.6. Ma trận API/UI và hệ thống nguồn của V6
+
+| Mảng | Chức năng bắt buộc | Endpoint đề xuất/điều kiện | Bằng chứng |
+|---|---|---|---|
+| Customer | Auth, catalog, cart | `/auth/*`, `/products`, `/cart` | T29–T30 |
+| Commerce | Checkout, payments, order status, review | `/checkout`, `/orders/*`, webhook, `/reviews` | T31–T35, T42 |
+| AI | A_core inference từ snapshot sau order commit | `/internal/risk/score` hoặc worker; `model_id` bắt buộc | T36–T37 |
+| Admin | order queue, inventory, risk alerts | `/admin/orders`, `/admin/risk-assessments` | T38, T40 |
+| Research | MongoDB/Spark/R, Q1–Q7, dashboard W1–W4 | Giữ API nghiên cứu và namespace V6 | T01–T28, E1–E15 |
+
+**Không nhất thiết dùng đúng tên URL** nếu repo hiện có cấu trúc khác; Phụ lục L là hợp đồng hành vi để hiện thực/adapt API mà không phá compatibility. Các endpoint trong bảng là thiết kế, **không xác nhận đã tồn tại**.
+
+---
+
+# CHƯƠNG 7. THỰC NGHIỆM, KẾT QUẢ VÀ TIÊU CHÍ NGHIỆM THU
+
+## 7.1. Quy tắc ghi nguồn và trạng thái bằng chứng
+
+| Nhãn | Khi sử dụng |
+|---|---|
+| `PRELIMINARY_FROM_ORIGINAL` | Số liệu kế thừa từ đề cương trước và chưa đối soát lại. |
+| `SOURCE_AUDIT` | Số liệu kiểm tra trực tiếp CSV/Parquet, kèm mẫu số và quy tắc kiểm tra. |
+| `LEGACY_RUN` | Run hoặc benchmark đã có theo pipeline hiện tại, kèm nhãn, thời điểm, tập chia và nguồn artifact. |
+| `MEASURED_V6` | Chỉ dùng cho run thực sự theo protocol manifest V6 đã khóa, có cohort H, cutoff, test exposure, log, phiên bản dữ liệu/mô hình và bằng chứng tái lập. |
+| `EXTERNAL_PUBLISHED` | Kết quả từ công bố bên ngoài, có nguồn và mô tả giao thức. |
+
+Các hàng `SOURCE_AUDIT` ở §7.3 kế thừa phép đo V2. Đối chiếu artifact và API ở §0 dựa trên review V3/V4. Mỗi run `MEASURED_V6` cần ghi đồng thời trạng thái khóa giao thức và mức độc lập của test. Dùng `TBD` trong tài liệu và `null` trong artifact khi chưa đo.
+
+## 7.2. Danh mục 19 thực nghiệm — E1–E19 (ưu tiên V6)
+
+| Mã | Thiết kế V6 | Đầu ra tối thiểu | Ưu tiên | Bằng chứng kế thừa V2/V4 / còn thiếu |
+|---|---|---|---|---|
+| **E1** | Constant/LR/RF/GBT/XGB trên **A_core**, `Y_main`, temporal cohorts đủ H. Cặp A_core/B_core trên `S_B` là mở rộng P1. | AP, top-K, ROC-AUC, Brier, CI, coverage, test-exposure | **P0** | Đã đo hồi cứu H60; test `partially_exposed`, giao thức chính thức `draft`. E1/E7 artifact `e1-retrospective-h60-v1`. |
+| **E2** | Raw/Repaired cùng tập, cùng nhãn canonical trong H; tách tác động R1/R2. | ΔAP/ΔF1, CI, n trước/sau, nhãn giữ nguyên | **P0** | Đã đo Raw/R1/R1+R2 hồi cứu H60 với 13.558 đơn ghép cặp; test `partially_exposed`, giao thức chính thức `draft`. Artifact `e2-retrospective-h60-v1`. |
+| **E3** | Ablation các nhóm biến trong **A_extended**; A_core thử biến giao dự kiến; payment chỉ trong A1 nếu có chứng cứ. | ΔAP theo nhóm và đối chiếu SHAP | P1 | Có ablation A/`M0` phân tầng, gồm nhóm payment cũ. |
+| **E4** | Minh họa leakage bằng biến hậu nghiệm **chỉ trong thí nghiệm kiểm soát trên development**, không dùng để quyết định mô hình test. | Chênh metric và kiểm thử hợp đồng feature | P1 | Có đối chứng leakage. Cần thêm ca availability của payment và timestamp trong A. |
+| **E5** | Temporal vs random M1 với H, maturity guard, test exposure và nhãn trễ. | Metric theo tháng/cohort, n mature/censored, exposure status | **P0** | Đã đo hồi cứu H60: monthly temporal cho 5 model; random split đo constant/LR/RF/XGB, `Spark GBT` chưa chạy vì thiếu Java Runtime. Chênh AP là mô tả do cohort/train period khác nhau; test `partially_exposed`, protocol `draft`. Artifact `e5-retrospective-h60-v1`. |
+| **E6** | Đối chiếu P1–P5 theo C1/C2/C3 và phạm vi kết luận. | Bảng DOI, nhãn, bộ biến, split, metric | **P0** | V2 có bảng ba tầng và `M1` random; cần ghép đúng kết quả chính V6. |
+| **E7** | Ngưỡng, top-K mô phỏng cho tập có nhãn trong H, class weight, calibration tách tập. | PR, Recall@K/Precision@K, Brier, reliability, coverage | **P0** | V2 có ngưỡng/calibration trên M0 random; cần đo V6 M1. |
+| **E8** | R mô tả, kiểm định, GLM; **so các nhóm đủ H từ toàn bộ đơn**, ghi riêng thiếu thời điểm giao. Chỉ dùng dev EDA trước khi khóa. | Effect size, OR, CI, selection profile, script/session info | **P0** | Đã đo hồi cứu H60 trên toàn bộ cohort test; test `partially_exposed`, giao thức chính thức `draft`. Artifact `e8-retrospective-h60-v1`. |
+| **E9** | Audit repair, cardinality, review canonical, ZIP, thanh toán, maturity H. | Log repair, QA nguồn, lý do loại và coverage theo split | **P0** | Đã audit CSV nguồn, join, nhãn canonical và membership H60 theo G0/E1. Log R1 là số hit audit từ source; chưa chạy ghi repair trên MongoDB. Test `partially_exposed`, formal protocol `draft`. Artifact `e9-retrospective-h60-v1`. |
+| **E10** | **P0: E10-lite** một tác vụ PySpark–pandas/MongoDB aggregation có output parity; **P1** mới mở rộng benchmark đa quy mô. | Runtime, RAM, I/O, cấu hình chạy, parity | P0-lite / P1-full | E10-lite đã đo trên G0 development H60: 73.577 đơn, 451 nhóm, 2.706 ô số parity đúng tuyệt đối. Median Spark 0,2663s; pandas 0,0319s; chỉ đo local, không gồm SparkSession startup. Artifact `e10-lite-v1`; E10 đa quy mô còn P1. |
+| **E11** | SHAP, feature ablation và parity đúng một bundle; regression test lỗi API cũ. | Additivity log-odds, mismatch count, API ranking, CI phụ | P1 (parity **P0**) | Theo V2 có lỗi lệch ID và API risk sort; chưa có log V6 PASS. |
+| **E12** | So MapReduce Python/RDD/DF theo các mức dữ liệu. | Tính nhất quán, thời gian, bộ nhớ | P1 (J1–J2), P2 (J3–J4) | Có kết quả và benchmark. Ghi rõ scale đã chạy khi trích dẫn. |
+| **E13** | Benchmark API/Redis theo tải đồng thời và trạng thái cache. | p50/p95, throughput, cache hit và DB reads | P2 | Có artifact API cache benchmark bản V2. |
+| **E14** | **A_core vs A_extended** trên cùng temporal cohorts, ablation `estimated_delivery_date`; không chọn tier theo test. | ΔAP, Recall@5%, thiếu dữ liệu, CI, hợp đồng availability | **P0** | Đã đo hồi cứu H60 trên cùng 13.558 đơn test/1.377 dương. A_core AP 0,1804, Recall@5% 0,1358; A_extended AP 0,1864, Recall@5% 0,1496. ΔAP=0,0060, CI cụm 95% [-0,0022; 0,0152]. Thêm ETA vào A_extended giảm AP còn 0,1765; A_extended vẫn là giả định snapshot, không chứng minh availability tại checkout. Test `partially_exposed`, protocol `draft`. Artifact `e14-retrospective-h60-v1`. |
+| **E15** | **H và chính sách review**: độ bao phủ theo 30/60/90 ngày (nếu profiling hỗ trợ), first vs last response, test-exposure sensitivity. | `n`, prevalence, coverage, số nhãn đổi, Δmetric kèm CI; kết quả chỉ sensitivity | **P0** audit H / P1 sensitivity | Đã audit development theo rule G1: H=60 là ngắn nhất đạt coverage ≥90% và ≥500 dương mỗi split; H=30 trượt coverage, H=90 thiếu dương ở `val_tune`. Test sensitivity cùng score H60: n có nhãn lần lượt 19.139/13.558/7.448 cho H=30/60/90. H60 first-vs-last đổi 2/13.558 nhãn; ΔAP=-0,0008 (CI 95% [-0,0026; 0,0000]). Test `partially_exposed`, protocol `draft`. Artifact `e15-horizon-audit-h60-v1`. |
+
+### 7.2.1. E1 — giao thức chi tiết
+
+- Dữ liệu chính **A_core, Y_main và temporal split**, trên cohort có H/maturity hợp lệ.
+- Các mô hình dùng cùng `order_id`, feature availability và test; tuning ngân sách tương đương được ghi lại.
+- Báo cáo full-class, low-class, confusion matrix tại threshold khóa; kèm `H`, `n_test_labeled`, `n_test_all`, cohort coverage và test-exposure status.
+- Phần B ở P1 chạy cặp A_core/B_core trên cùng `S_B` ở từng split theo §5.2.5. Nếu chạy, báo `n_B`, tỷ lệ dương, chênh AP và CI theo §6.3.
+- Lưu score theo từng đơn, `run_id`, `model_id` và split để tính lại AP, top-K, CI và DeLong.
+
+Run hồi cứu `v6-e1-retrospective-h60-r1` đã chấm năm mô hình trên 13.558 đơn `S_A` ở mốc chính, gồm 1.377 đơn 1–2 sao. [Báo cáo hồi cứu E1/E7](../artifacts/v6/research/e1-retrospective-h60-v1/report.md) ghi mốc proxy, độ phủ nhãn, AP, top-K, calibration, CI và đối chiếu khi lùi mốc bảy ngày. Bundle nghiên cứu vẫn giữ phạm vi development trong cấu hình phục vụ Commerce.
+
+### 7.2.2. E2 — bảo toàn ground truth
+
+- Tạo `Y_main` một lần theo policy canonical, đóng băng nhãn và split trước khi chạy Raw/Repaired.
+- Raw không có nghĩa là thiếu dữ liệu khiến model chạy lỗi; tối thiểu hóa lỗi kiểu/số và giữ missing flags theo policy tương ứng.
+- Khóa cùng danh sách `order_id` và nhãn ở mỗi split trước khi chạy. Nếu một xử lý bắt buộc phải loại đơn, chốt điều kiện loại chung trước khi fit/chấm và báo độ bao phủ của mỗi nhánh. Kiểm tra bằng assertion tập khóa và nhãn giống nhau. Báo R1 và R1+R2 riêng khi cần đo phần đóng góp của R2.
+- Báo số dòng bị ảnh hưởng bởi mỗi rule và nhóm nào chịu tác động metric lớn.
+
+### 7.2.3. E5 — kiểm tra tính sử dụng trên dữ liệu tương lai
+
+- Theo tháng mua: vẽ prevalence low, AP, Recall@10% và Brier của từng khoảng thời gian **đủ H ngày và đủ số positive**; vẽ song song tỷ lệ có nhãn/matured.
+- So temporal với random trên cùng định nghĩa nhãn và trạng thái matured; ghi overlap với legacy tests và mức `test_independence_status`.
+- Không gọi “temporal decay” do model nếu dữ liệu late-label/censoring thay đổi mà chưa kiểm soát.
+
+### 7.2.4. E7 — ngân sách cảnh báo
+
+- `K=5%` nghĩa là đánh dấu top 5% đơn **trong test có nhãn theo H**; đo Recall@5% và Precision@5%; báo denominator và coverage, không diễn giải là 5% tổng đơn sản xuất.
+- Có thể mô phỏng quy trình ưu tiên kiểm tra đơn, nhưng không tuyên bố đã đo hiệu quả can thiệp/giảm review xấu khi không có dữ liệu A/B thử nghiệm.
+- Đối chiếu với ranking ngẫu nhiên/prevalence hoặc kịch bản đơn giản theo freight/distance nếu cần baseline nghiệp vụ.
+
+### 7.2.5. E10/E12 — tính hợp lệ benchmark
+
+- Đo trên cùng máy, khai báo RAM/core/OS, warm-up, số partition, kích thước vào/ra và ổ đĩa.
+- Xác minh các engine tính cùng chỉ số/denominator trước đo tốc độ.
+- Dữ liệu ×k dùng khóa được ánh xạ mới, không bị dedup mất tải; ghi rõ dữ liệu tổng hợp.
+- Nếu Spark chậm hơn pandas trên dữ liệu gốc, **báo cáo trung thực**. Lợi ích có thể nằm ở quy trình dữ liệu đa bảng và khả năng mở rộng thiết kế, không phải tốc độ tuyệt đối ở 100 nghìn đơn.
+
+### 7.2.6. E14 — giá trị bổ sung của đặc trưng giả định snapshot
+
+- Fit cùng model family và tuning budget đã quy định trên A_core, A_extended; các khác biệt feature được log theo `feature_availability_matrix`.
+- Dùng cùng đơn, nhãn và bốn khoảng thời gian cho hai tầng, cùng định nghĩa H.
+- Chạy ablation với/không `estimated_delivery_date` vì giả định tại checkout; báo số mẫu mất biến và cách xử lý missing.
+- Không chọn A_extended để trình bày là “thực tế tại thời điểm đặt” nếu nó thắng AP mà thiếu lịch sử catalog/seller.
+
+Run hồi cứu `v6-e14-a-core-vs-extended-h60-r1` dùng cùng bốn candidate XGBoost trên `train/val_tune/val_calibrate/test`, cùng nhãn và `order_id`; A_core tái tạo đúng score XGBoost E1. Trên 13.558 đơn `S_A` test (1.377 dương), A_core đạt AP 0,1804 và Recall@5% 0,1358; A_extended đạt 0,1864 và 0,1496. Chênh AP ghép cụm là 0,0060 (CI 95% [-0,0022; 0,0152]), nên chưa có bằng chứng chắc chắn về tăng AP; chênh Recall@5% là 0,0138 (CI 95% [0,0000; 0,0259]). ETA sensitivity cho AP 0,1812 ở A_core+ETA và 0,1765 ở A_extended+ETA. Kết quả là hồi cứu trên test `partially_exposed`, protocol `draft`; extended vẫn là giả định snapshot. [Báo cáo E14](../artifacts/v6/research/e14-retrospective-h60-v1/report.md) · [Manifest](../artifacts/v6/research/e14-retrospective-h60-v1/e14_manifest.json).
+
+### 7.2.7. E15 — phân tích nhãn và thời gian theo dõi
+
+- Chốt H chính trước test; lập bảng coverage trên tập phát triển để lựa chọn và định danh manifest.
+- Các H phụ chỉ là sensitivity: thay đổi H có thể thay population, số positive và tỷ lệ đánh giá thấp, nên không diễn giải ΔAP trực tiếp là cải thiện XGBoost.
+- So phản hồi đầu và cuối trong chính cửa sổ H đến `t_eval`. Báo số nhãn đổi, n và overlap trên cùng tập đủ H. Giữ chính sách phản hồi đầu cho kết quả chính.
+- Kèm kiểm toán run legacy đã xem kết quả trên các đơn test V6.
+
+Run `v6-e15-horizon-audit-h60-r1` tái tính feasibility 30/60/90 trên ba split development và khớp lựa chọn H=60 trong manifest G1. Ở test H=30/60/90 lần lượt có 20.259/13.868/7.616 đơn matured và 19.139/13.558/7.448 đơn `S_A`; số dương lần lượt 1.831/1.377/803. Các AP XGBoost 0,1643/0,1804/0,1877 dùng cùng score model H60 trên các cohort khác nhau, nên chỉ là sensitivity và không so trực tiếp. Trong cohort test H60 cố định, 2 nhãn (0,01%) đổi giữa phản hồi đầu/cuối; chênh AP cuối-trừ-đầu là -0,0008 (CI ghép cụm 95% [-0,0026; 0,0000]). Hồi cứu lùi cutoff 7 ngày còn 12.219 nhãn so với 13.558 ở mốc chính. G0 ghi overlap 8.478 order_id trong artifact test legacy lưu được và 8.750 khi tính cả membership tái dựng từ 32 run; lịch sử xem kết quả của con người không biết. [Báo cáo E15](../artifacts/v6/research/e15-horizon-audit-h60-v1/report.md) · [Manifest](../artifacts/v6/research/e15-horizon-audit-h60-v1/e15_manifest.json).
+
+## 7.2.8. E16–E19 — thực nghiệm/kiểm thử tích hợp Commerce V6
+
+| Mã | Mục tiêu | Dữ liệu | Phương pháp & kết quả tối thiểu | Cấp |
+|---|---|---|---|---|
+| **E16** | **Luồng Commerce end-to-end** | Fixture người dùng/sản phẩm/stock + sandbox payment | T29–T35/T42: receipt, order state, inventory, replay webhook, idempotency, negative paths; ảnh/video demo + log DB | **P0-C** |
+| **E17** | **AI online inference chịu lỗi** | Đơn Commerce tạo mới, model bundle đã đánh giá offline | T36–T39: mapping A_core, model hash parity, inference success/fallback, timeout, duplicate event, không chặn checkout; bảng `risk_assessments` | **P0-C** |
+| **E18** | **Tính chuyển giao schema & domain Olist→Commerce** | Feature A_core tập nghiên cứu và order snapshot thực của website | `coverage`, missing/unseen, currency/geo/item/seller statistics, PSI/SME hoặc kiểm tra phân phối mô tả; OOD gate; không kết luận Accuracy online | **P0-C-lite**; P1-C mở rộng |
+| **E19** | **Giám sát sau triển khai khi có nhãn mới** | Đơn Commerce đủ H, review đã có và missingness | Latency/availability, sample coverage, review delay, monthly drift; chỉ tính AP/Brier/Recall@K khi có cohort nhãn đủ định nghĩa và CI | **P1-C**, phụ thuộc dữ liệu |
+
+**Phân biệt đơn vị:** E16 đo tính đúng đắn nghiệp vụ trên order mới và payment sandbox; E17 đo tích hợp kỹ thuật; E18 đo rủi ro phân phối khi chuyển miền; E19 đo chất lượng dự báo quan sát sau khi có nhãn. Không đổi tên E16/E17 thành thí nghiệm chứng minh mô hình XGBoost có hiệu quả can thiệp.
+
+### 7.2.9. Điều kiện để ghi kết quả Commerce
+
+Các số liệu dưới đây là **hạng mục phải đo**, hiện `TBD`: số giao dịch E2E thành công/thất bại theo test, duplicate webhook count, oversell count, retry/idempotency pass, thời gian phản hồi checkout, tỷ lệ chấm được risk, sai lệch feature/API, tỷ lệ OOD/unavailable, event lag khi có queue. Tất cả ghi cùng `environment=sandbox`, `git_commit`, `model_id` (nếu có), `fixture_id` và quy tắc mẫu số.
+
+Nếu chỉ có một vài order demo, không lấy các order đó làm bằng chứng thống kê cho năng lực mô hình. E18 phải phát hiện drift địa lý/tiền tệ khi website không cùng miền Brazil/Olist, không tự convert giá chỉ để AI có đầu vào.
+
+## 7.3. Đối soát dữ liệu gốc và các số liệu sơ bộ
+
+### 7.3.1. Đã đối soát từ CSV và Parquet (SOURCE_AUDIT)
+
+| Hạng mục | Kết quả | Mẫu số hoặc quy tắc |
+|---|---:|---|
+| Đơn duy nhất trong CSV | 99.441 | Theo `order_id` trong orders. |
+| Đơn `delivered` | 96.478 | Theo trạng thái cuối trong orders. |
+| Đã giao và có ít nhất một dòng review 1–5 sao | 95.832 | Chưa áp toàn bộ quy tắc đủ mẫu V6. |
+| Có review 1–5 sao và có giờ giao | 95.824 | Trong 95.832 đơn trên, 8 đơn thiếu giờ giao. |
+| Đơn đã giao có nhiều dòng review có điểm hợp lệ | 525 | Trong nhóm đã giao, mỗi dòng có điểm thuộc 1–5. |
+| Số đơn đổi `M1` khi chuyển từ câu trả lời cuối sang đầu | 86 | So nhãn low/non-low trên 95.832 đơn đã giao có review. |
+| Giờ giao trước ngày gửi khảo sát đầu tiên | 87.543 | Trong 95.824 đơn có review và giờ giao, theo thứ tự timestamp nguồn. |
+| Giờ giao trước giờ khách trả lời đầu tiên | 91.056 | Cùng mẫu số 95.824. So sánh hai timestamp, trước khi áp đầy đủ điều kiện `S_B`. |
+| Nhãn đầu tiên chưa xuất hiện tại cutoff hiện tại | 2.857 | Trong 89.502 đơn đã giao, có review và mua trước 01/08/2018. Tính phản hồi đầu tiên từ cutoff trở đi. |
+| Đối soát số mặt hàng, giá và phí ship | 0 sai lệch trên 96.478 đơn Raw | So Parquet Raw với aggregate CSV items cùng đơn, dung sai tiền 0,005 BRL. |
+| Đối soát nhãn Raw/Clean hiện tại | 0 chênh trên 95.824 đơn chung có nhãn | So hai Parquet theo `order_id`, dùng nhãn hiện tại. |
+
+Cách đối soát CSV trong bảng dùng orders ghép reviews theo `order_id`, lọc điểm 1–5, nhóm theo đơn và lấy min ngày gửi hoặc min/max giờ trả lời cho từng phép đo. Khi so nhãn, tie-break theo `review_id` tương ứng với thứ tự sắp xếp của nhánh đang đo. Số liệu này mô tả tác động của việc đổi cột thời gian. Số mẫu `S_A` và `S_B` cuối cùng phải chạy đầy đủ §2.4 và §5.2. Tỷ lệ dương cũ khoảng 12,81% trên 95.824 đơn và quy mô `M0` cũ 87.908 là `PRELIMINARY_FROM_ORIGINAL`.
+
+### 7.3.2. Giao trễ và review thấp (PRELIMINARY_FROM_ORIGINAL)
+
+| Nhóm | Số đơn sơ bộ | Điểm trung bình sơ bộ | Tỷ lệ 1–2 sao sơ bộ |
+|---|---:|---:|---:|
+| Đúng hạn/sớm | 89.443 | 4,29 | 9,3% |
+| Trễ hạn | 6.381 | 2,27 | 62,4% |
+| Trễ 1–3 ngày | 1.852 | 3,29 | 32,1% |
+| Trễ 4–7 ngày | 1.748 | 2,10 | 67,7% |
+| Trễ 8–14 ngày | 1.446 | 1,67 | 80,2% |
+| Trễ hơn 14 ngày | 1.335 | 1,72 | 78,4% |
+
+**Cách dùng đúng:** Các quan sát cho thấy mối **liên hệ** mạnh giữa giao hàng trễ và đánh giá thấp, không chứng minh quan hệ nhân quả. Hơn nữa, `delay_days` không được đưa vào mốc A.
+
+### 7.3.3. Seller count và địa lý (PRELIMINARY_FROM_ORIGINAL)
+
+- Sơ bộ trong đề cương gốc: 1 seller có 94.563 đơn với low-rating 12,3%; ≥2 seller có 1.261 đơn với low-rating 47,2%.
+- Khoảng cách tính được ở khoảng 99,5% đơn, trung vị khoảng 435 km (đề cương gốc). Các con số phụ thuộc quy tắc ZIP và cần tái xác minh.
+- Không dùng các tỷ lệ sơ bộ để đặt threshold model hoặc chọn feature trên test một cách hậu nghiệm.
+
+### 7.3.4. Chất lượng dữ liệu (PRELIMINARY_FROM_ORIGINAL)
+
+- 261.831 dòng tọa độ trùng hoàn toàn, 31 điểm ngoài phạm vi địa lý đã xét (cần kiểm tra logic xác định Brazil).
+- 814 `review_id` trùng/được dùng nhiều nơi và 547 đơn có nhiều review (mô tả gốc, cần tái đếm với định nghĩa chính xác).
+- 1.359 đơn có carrier timestamp trước approval; 610 sản phẩm thiếu category; 249 đơn lệch payment theo tiêu chí gốc.
+- Khi tái chạy V6, ghi quy tắc, mẫu số và mã đơn mẫu dùng đối soát để giải thích chênh lệch với số liệu cũ.
+
+## 7.4. Bảng kết quả theo giao thức V6 — chưa đo
+
+Nhãn toàn bảng là `Y_main (M1)` và quần thể `delivered + reviewed within H`. Bảng **chờ kết quả `MEASURED_V6`**, chưa có số liệu này. Mỗi hàng cuối phải kèm `H`, `n_all`, `n_labeled`, prevalence, ngày cắt và exposure status. Ví dụ, run được lưu `xgb_clean_m0_scena_temporal_s42` có AP 0,203948 trên 5.889 đơn test và thuộc `LEGACY_RUN`. Bằng chứng của run nằm trong `04_ml/output/experiment_results.json` tại workspace và [báo cáo thực nghiệm hiện tại](../docs/PROJECT_REPORT.md#41-so-sánh-mô-hình-e1-e2-e5-04_mloutputexperiment_resultsjson--32-runs).
+
+| Model | Scenario | Split | n_test_labeled | %low | AP_low | ROC-AUC | Recall@5% | Precision@5% | Brier |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Constant | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| Logistic Regression | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| Random Forest | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| GBT | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| XGBoost | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| XGBoost | B_core, matched S_B | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| XGBoost A_core trên S_B | A_core, matched S_B | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+
+Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ dương, AP, Recall@5% và CI. Hai hàng trên `S_B` thuộc P1. E15 đã audit quy tắc chọn H trên development ở P0; các kết quả đổi H và first-vs-last được ghi riêng là sensitivity, không dùng để đổi H hoặc chọn mô hình. Đi kèm bảng chính có CI cho AP và chênh lệch theo giả thuyết, cùng `n` và tỷ lệ dương theo split, `test_independence_status`. Các điểm công bố P1 được trích theo `EXTERNAL_PUBLISHED` ở phần đối chiếu §6.4.
+
+### 7.4.1. Cách điền kết quả và điều kiện chấp nhận hàng metric
+
+- Mỗi hàng chứa `run_id`, `model_id`, `protocol_manifest_sha256`, `scenario`, `data_version`, `H_primary`, `split_version`, `t_observation_end`, `test_independence_status`, `n_test_all`, `n_test_matured`, `n_test_labeled`, `n_test_positive`, `AP_low`, CI, `Recall@5%`, `Precision@5%`, ROC-AUC, Brier và đường dẫn per-order prediction.
+- Không chép AP 0,203948 của run `xgb_clean_m0_scena_temporal_s42` sang cột V6; đó là **LEGACY_RUN** với nhãn M0, không đúng estimand mới.
+- Không điền `0` cho một phép đo chưa tính; dùng `TBD`/`null` và `status=NOT_RUN` hoặc `METRIC_UNDEFINED` khi thiếu lớp.
+- Khi test `exposed/unknown`, ghi nhãn **retrospective** ngay cạnh headline AP/CI. Không dùng p-value/CI để tuyên bố XGBoost xác nhận vượt baseline độc lập.
+- Để đánh giá bài toán low rating thay vì chỉ Accuracy: báo `AP/prevalence` theo nghĩa **tỷ số mô tả so với prevalence baseline**, nhưng không coi đây là hiệu quả can thiệp; đưa cả `n_labeled/n_all` vào bảng.
+
+### 7.4.2. Bảng nghiệm thu hệ thống (tách khỏi kết quả học máy)
+
+| Nhóm nghiệm thu | Điều kiện PASS | Trạng thái hiện tại |
+|---|---|---|
+| MongoDB raw & indexing | T01, schema validator, số bản ghi, truy vấn mẫu & explain | `PENDING_V6` |
+| PySpark ETL & JOIN | T03/T25, Q1–Q7 có đầu ra đối soát | `PARTIAL_V6`; E9 source CSV và JOIN đã đối soát, ETL MongoDB/Spark chưa đo |
+| R statistics | E8, sessionInfo, effect size và CI theo cohort V6 | `MEASURED_RETROSPECTIVE`; E8, test `partially_exposed`, formal protocol `draft` |
+| XGBoost & baseline | E1/E2/E5/E7/E14, metric thật, prediction per-order | `PARTIAL_V6`; E1/E2/E7/E14 đã đo hồi cứu, E5 đo một phần (random Spark GBT chưa chạy); test `partially_exposed`, formal protocol `draft` |
+| Horizon & nhãn | E15 audit lựa chọn H trên development, first/last và test-exposure sensitivity | `MEASURED_RETROSPECTIVE`; H=60 khớp rule G1, phần sensitivity hồi cứu; test `partially_exposed`, formal protocol `draft` |
+| Model lineage | T11/T12/T21/T28 có log parity và đúng hash | `PARTIAL_V6`; batch/API score và SHAP parity đo trên G1 development fixture; persistence T21/T28 và bundle evaluated còn pending |
+| Risk ranking | T22: sort đúng trên ít nhất hai trang | `PARTIAL_V6`; truy vấn/index theo `calibrated_score DESC, order_id ASC` đã sửa; chưa có bằng chứng chạy hai trang trên MongoDB live |
+| Prototype W1–W4 | Demo nguồn V6, ghi mẫu số và bundle | `PENDING_V6` |
+| E10-lite | Cùng task, output parity và thời gian đo | `MEASURED_V6_DEVELOPMENT`; Spark/pandas parity 0 sai lệch, 3 lần đo/engine; local `local[2]`, không có Mongo connector |
+
+**Không suy ra trạng thái PASS từ việc code hoặc tài liệu có đề cập chức năng.**
+
+## 7.4.3. Bảng chờ nghiệm thu Commerce V6 — không phải metric ML
+
+| Hạng mục | Đơn vị đo/điều kiện nghiệm thu | Trạng thái hiện tại |
+|---|---|---|
+| Customer→checkout→order | T29–T32 + Order persisted | `PARTIAL_V6`; 10 simulated checkouts confirmed; concurrency/idempotency acceptance remains unverified |
+| Sandbox payment & webhook | T33 + duplicate/replay/failure | `PARTIAL_V6`; 10 sandbox-success payments; failure/replay/webhook scenarios remain unverified |
+| Fulfillment→review | T34–T35, đúng timestamp và ownership | `PARTIAL_V6`; Admin ship/deliver and owner review flows are implemented; storefront now shows receipt/history and a delivered-only review form; T34–T35/T42 runtime acceptance remains unverified |
+| Website full E2E | T42 + event/DB reconciliation | `NOT_VERIFIED` |
+| AI integration | T36–T37; fail-open, correct bundle and feature vector | `PARTIAL_V6`; 10 `OrderPlaced` events persisted as `EXPERIMENTAL` with score+SHAP using `TECHNICAL_FIXTURE`; scorer errors map to `UNAVAILABLE` with up to 3 attempts and backoff, but failure/retry/duplicate runtime cases and bundle `EVALUATED_V6` remain unverified ([E17 report](../artifacts/v6/research/e17-commerce-risk-fixture-v1/report.md)) |
+| Admin risk view | T38–T39, no source mixing, safe ranking | `PARTIAL_V6`; Commerce assessments use a separate `risk_assessments` collection and list/detail API queries are constrained to `source_system=commerce_demo`; 10 assessments visible with lineage and SHAP; multi-page sort/pagination runtime acceptance remains unverified |
+| PII/security and audit | T40; no card/CVV, RBAC and tenant/customer isolation | `NOT_VERIFIED` |
+| Compatibility Olist→Commerce | E18 coverage/OOD/feature mapping | `PARTIAL_V6`; descriptive 10-order fixture vs 14,096 G0 H60 train `S_A` features; no PSI/SMD or real-traffic conclusion ([E18-lite report](../artifacts/v6/research/e18-lite-commerce-fixture-v1/report.md)) |
+| Live prediction quality | E19 only if sufficient matured, labeled orders | `NOT_EVALUABLE_YET` |
+
+Khi báo cáo, bổ sung `run_id`, log, fixture size, error count và kết quả đo. Không biến `NOT_VERIFIED` thành PASS chỉ vì có trang web hoặc video giao dịch. Nhãn `MEASURED_V6` dành riêng metric nghiên cứu với protocol khóa; Commerce có trạng thái `COMMERCE_E2E_PASS` / `ONLINE_INFERENCE_TECHNICAL_PASS` riêng.
+
+## 7.5. Danh mục hình/bảng bắt buộc cho báo cáo
+
+1. Sơ đồ kiến trúc và dữ liệu, cardinality từng JOIN; `S_A/S_B`, eligible/matured/censored theo H.
+2. Data flow trước/sau cleaning và phân phối review theo split; số đơn không review trong H và phủ nhãn theo tháng.
+3. Biểu đồ đánh giá thấp theo nhóm trễ và khoảng cách (thống kê R).
+4. Bảng effect size, OR và CI của các biến chính.
+5. Precision–Recall curves / AP cho mô hình A_core.
+6. Recall@K và Precision@K theo ngân sách cảnh báo.
+7. Calibration/reliability curve nếu ứng dụng gọi score là xác suất.
+8. Confusion matrix lớp low và bảng lỗi TP/FP/FN/TN.
+9. SHAP toàn cục, SHAP cho một dự đoán và E3 ablation (kèm chú thích raw/log-odds).
+10. Biểu đồ runtime/memory E10/E12, nếu đã chạy; ghi rõ `local[*]`.
+11. Ma trận test-exposure và overlap run cũ với test chính, cùng mã bằng chứng.
+12. Bảng đối chiếu A_core/A_extended, ablation estimate; bảng sensitivity H/first–last review.
+
+**Danh mục hình mở rộng V6:** sơ đồ hệ thống offline/online, sequence diagram checkout–payment–risk, trạng thái đơn, biểu đồ đối soát tồn kho/giao dịch và bảng feature coverage Olist–Commerce. Chỉ hiển thị đường cong AP/Brier online khi có nhãn đã đủ H.
+
+## 7.6. Tiêu chí quyết định đề tài đạt nghiệm thu
+
+**Điều kiện bắt buộc:**
+
+- Có >5.000 bản ghi gốc và minh chứng nạp MongoDB.
+- Có ít nhất 3 truy vấn PySpark đúng và có chứng cứ chạy, mục tiêu đủ Q1–Q7.
+- Có báo cáo thống kê R và ít nhất hai kiểm định có effect size/CI.
+- JOIN, nhãn, feature-as-of, mẫu Raw/Repaired, **H/maturity và test exposure** qua T01–T10, T16–T20, T23–T27. Gắn cùng bundle cho prediction/SHAP, kiểm tra W2/W3 qua T11–T14, T21–T22, T28. Mỗi PASS có log V6; bộ 51/51 test legacy không thay thế được.
+- Có XGBoost và các baseline B0/LR/RF/GBT trên test temporal `M1` **A_core đủ H** với AP, top-K, ROC-AUC và Brier; báo n_labeled/n_all, H và mức độc lập test. Báo cả kết quả khi XGBoost thấp hơn baseline. Chỉ kết luận về giá trị tăng thêm của giao vận khi đã có kết quả P1 ghép cặp trên `S_B`.
+- Có Raw/Repaired với cùng nhãn/test, E14 A_core vs A_extended, R thống kê selection bias, **E10-lite cùng-tác-vụ đã đối soát**, repo chạy được, prototype dùng bundle thống nhất và báo cáo thực nghiệm không giả số.
+
+**Nghiệm thu nâng cao** gồm đánh giá độ ổn định SHAP, phân tích độ nhạy của hiệu chỉnh, benchmark MapReduce và tải API. Kiểm tra đồng nhất điểm/SHAP và báo cáo chỉ số top-K thuộc phạm vi prototype chính.
+
+---
+## 7.7. Hai đường nghiệm thu không thay thế nhau
+
+| Gate | Phạm vi PASS | Điều kiện không được bỏ qua |
+|---|---|---|
+| **G-RESEARCH** | MongoDB, PySpark, R, nhãn canonical, H, split/test audit, E1/E2/E5/E7/E8/E9/E10-lite/E14/E15, W1–W4 cùng model | H/cutoff có artifact; protocol `draft`, test `partially_exposed`; còn các hạng mục MongoDB, ETL Spark, serving parity và prototype cần log riêng |
+| **G-COMMERCE** | Customer UI C1–C7, backend, payment sandbox, đơn & stock, review, Admin, T29–T35/T40/T42 | payment/idempotency, rollback/release stock, ownership, audit, dữ liệu thật trong sandbox |
+| **G-AI-INTEGRATION** | model bundle online parity, fail-open, feature mapping/OOD, risk queue | T11/T12/T21/T22 + T36–T39, không có mismatch |
+| **G-ONLINE-QUALITY** | đánh giá mô hình trên đơn Commerce mới khi đủ H và review | E19 với quần thể/CI/selection bias; gate có thể **NOT_EVALUABLE_YET** ở MVP |
+| **G-LIVE-DEPLOYMENT** | phục vụ giao dịch thật sau security/payment/privacy/operations review | **Ngoài phạm vi chứng nhận từ đề cương**; không auto PASS từ sandbox |
+
+Nhóm có thể chứng minh website hoạt động mà chưa có đủ nhãn để đo AP online; lúc đó kết luận đúng là **Commerce MVP và tích hợp AI kỹ thuật đã thành công, hiệu quả dự báo trên khách hàng thật chưa được xác minh**. Nếu chưa hoàn tất G-RESEARCH, không coi sản phẩm Commerce là lý do bỏ các yêu cầu giáo viên về PySpark, MongoDB, R và đánh giá mô hình.
+
+---
+
+# CHƯƠNG 8. KẾT LUẬN DỰ KIẾN, GIỚI HẠN VÀ HƯỚNG PHÁT TRIỂN
+
+## 8.1. Kết quả dự kiến được phép kết luận sau khi có dữ liệu đo
+
+1. RQ1: năng lực phân biệt review 1–2 sao **tại thời điểm đặt hàng theo A_core và A_extended** của XGBoost so baseline và baseline prevalence; ghi rõ quần thể có review trong H.
+2. RQ2: mức tăng/giảm do thêm dữ liệu giao hàng thực tế khi so A/B trên cùng tập `S_B`.
+3. RQ3: tác động định lượng của các quy tắc xử lý chất lượng dữ liệu, cách chọn review và H đến số mẫu, missing rate, coverage và metric.
+4. RQ4: các yếu tố liên hệ thống kê với review thấp, có effect size và CI, không suy ra nguyên nhân.
+5. RQ5: chi phí chạy PySpark/MongoDB/pandas trong điều kiện đo và giới hạn quy mô.
+6. RQ6: SHAP giải thích mô hình như thế nào và có được kiểm tra bằng ablation/parity hay không.
+7. RQ7: kết quả nào so trực tiếp được với nghiên cứu trước, kết quả nào chỉ dùng tham khảo và test đã từng được dùng ra quyết định hay chưa.
+
+Kết luận cần trình bày **cả giả thuyết không được dữ liệu ủng hộ**, đặc biệt nếu XGBoost không cải thiện hoặc PySpark không nhanh hơn pandas ở quy mô gốc.
+
+8. **RQ8:** khả năng hoàn thành một vòng mua hàng có bằng chứng đối soát stock, money, order state và webhook sandbox; công bố cả lỗi thử nghiệm chưa sửa, không tự nhận live-ready.
+9. **RQ9:** tỷ lệ feature đủ hợp đồng/compatible, trường hợp out-of-domain và khả năng fail-open khi chấm đơn mới; **tách technical success khỏi online predictive validity**.
+
+## 8.2. Giới hạn nghiên cứu bắt buộc thảo luận
+
+- Dataset chỉ từ Olist ở Brazil giai đoạn 2016–2018; không đại diện đầy đủ cho thương mại điện tử hiện nay hoặc các quốc gia khác.
+- Lớp nhãn phụ thuộc việc khách có review trong H và được giao trong H; đây là quần thể chọn **sau khi biết kết quả**, có selection bias, không đại diện toàn bộ đơn mới.
+- Không có log giao vận liên tục, thay đổi giá/catalog/seller location và can thiệp thực tế; A_core vẫn có giả định transaction snapshot, A_extended có giả định ổn định catalog/location.
+- Dữ liệu review có thể trùng/nhiều-to-one; thứ tự sự kiện có độ chính xác ngày/giờ không đồng nhất.
+- Không quan sát đầy đủ lý do đánh giá thấp: lỗi sản phẩm, đóng gói, kỳ vọng, hành vi cá nhân.
+- SHAP mô tả đóng góp của feature vào **dự đoán mô hình**, không chứng minh quan hệ nhân quả hoặc hiệu quả can thiệp.
+- Spark `local[*]` chỉ kiểm chứng song song trên máy đơn; benchmark dữ liệu nhân bản không chứng minh fault tolerance hoặc scalability trên cluster.
+- Công bố P1 năm 2026 đã nghiên cứu cùng task và cùng dữ liệu, nên đồ án **không tuyên bố là nghiên cứu đầu tiên**.
+- Tính độc lập của test **chưa được chứng minh** khi các run legacy từng dùng tập dữ liệu Olist; báo `test_exposure_status` và tách nghiên cứu hồi cứu khỏi xác nhận độc lập.
+- H fixed cùng điều kiện delivered/reviewed trong H có thể loại bớt đơn giao chậm, gây chọn mẫu; kết quả sensitivity theo H phải đi kèm coverage.
+
+- **Website Commerce nếu ở sandbox:** chưa chứng minh đáp ứng điều kiện pháp lý, bảo mật, thanh toán live, xử lý refund, chăm sóc khách hàng và vận hành 24/7. “Ứng dụng thực tế” trong V6 có nghĩa là hệ thống giao dịch end-to-end được triển khai/kiểm thử, **không** mặc định sẵn sàng thu tiền thật.
+- **Chuyển miền Olist→Commerce:** khác quốc gia, tiền tệ, danh mục sản phẩm, seller count, chính sách giao hàng và propensity review có thể gây covariate/label shift; hiệu quả ước lượng trên Olist không còn được bảo đảm. E18 chỉ kiểm tra coverage/drift; E19 cần nhãn sau H.
+
+## 8.3. Hướng phát triển sau đồ án
+
+- Tạo historical seller-risk features bằng aggregate as-of, tuân thủ label availability và grouped temporal validation.
+- Dữ liệu thật có event streaming (carrier scan, ETA update) để bổ sung mốc dự báo trong vận chuyển; **Commerce V6 đã thiết kế luồng OrderPlaced nhưng chưa chứng minh Kafka/streaming production**.
+- Cost-sensitive alerting: chi phí liên hệ/đền bù và ngân sách top-K; kiểm chứng hiệu quả bằng thử nghiệm ngẫu nhiên nếu có quyền can thiệp thực tế.
+- Kiểm tra shift theo thời gian, calibration định kỳ và đánh giá trên bộ dữ liệu ngoài Olist.
+- Triển khai cụm Spark nhiều máy và MongoDB replica set, đánh giá fault tolerance/scale-out thực.
+- Mở rộng mô hình sang multi-class/ordinal score 1–5 nếu có lý do nghiệp vụ.
+
+---
+
+# KẾ HOẠCH TRIỂN KHAI, RỦI RO VÀ SẢN PHẨM BÀN GIAO
+
+## K1. Thứ tự triển khai V6 — hai luồng song hành
+
+| Giai đoạn | Công việc | Minh chứng hoàn tất |
+|---|---|---|
+| G0 — khóa dữ liệu và giao thức | Review canonical, JOIN, A_core/A_extended; khóa H/observation end/cutoff theo phát triển, kiểm toán test legacy. | Label/cohort manifest, feature contract, test exposure audit, T01–T10/T16–T20/T23–T24. |
+| G1 — chạy lại thực nghiệm chính | Chạy E1/E2/E5/E7/E14, E15 audit H; cập nhật E6, E8 R selection bias, E9 QA. | Điểm từng đơn, CI, cohort coverage, test exposure, A_core/A_extended, bảng R. |
+| G2 — hoàn thiện demo | Xuất đúng một bundle đã đánh giá, tái tính read model/SHAP, sửa W2 risk sort, khóa ID đồng nhất W3. | Parity T11–T14, T21–T22, W1–W4, báo lỗi khi mismatch. |
+| G3 — phần mở rộng | Cặp A/B trên `S_B`, E3/E4/E10/E11/E12/E13, độ nhạy E15 và Commerce theo nguồn lực. | Báo cấu hình, đầu ra, giới hạn còn mở, không ảnh hưởng nghiệm thu P0. |
+
+Bàn giao kết quả chính khi đã kiểm tra JOIN, nhãn canonical, H và trạng thái đủ H, audit test, hợp đồng A_core, E14, E8 và parity. Khi báo kết quả B, kiểm tra thêm mẫu ghép cặp. Hạn nộp do lịch môn học quyết định.
+
+### K1.1. Các bước nghiên cứu kế thừa từ lộ trình V5
+
+**Tuần/đợt 1 — Không chạy test:** dựng bảng nhãn canonical và kiểm toán timezone, JOIN/mảng rỗng; tạo `source_coverage_report`, `temporal_feasibility.csv`, `test_exposure_audit.csv`. Nếu chưa chọn được H và b0..b4 có cỡ mẫu development khả thi, dừng ở `DESIGN_ONLY`.
+
+**Đợt 2 — Khóa manifest:** phê duyệt H, thời gian, feature allowlist, các ngưỡng/policy theo I1–I3; cấp `protocol_manifest_sha256`; đóng băng `data_version`, `feature_version`, code commit. Xác nhận test độc lập ở mức nào, không tự tạo khoảng test “sạch” dựa vào nhãn cũ.
+
+**Đợt 3 — Thực nghiệm có log:** E1/E2/E5/E7/E8/E9/E14 và E10-lite trên đúng cohort; R tính lại CI/DeLong theo `run_id`; lưu per-order predictions. Chỉ chấm test khi gate PASS.
+
+**Đợt 4 — Demo:** xuất **chính bundle đã đánh giá** sang API, tái tính score+SHAP theo bundle, kiểm thử W2/W3 và read-only MongoDB. Nếu không PASS parity, ghi lỗi công khai thay vì demo kết quả không nhất quán.
+
+### K1.2. Lộ trình song song Commerce MVP V6 — không chờ hoàn tất tuning model
+
+| Giai đoạn | Phạm vi | Đầu ra được nghiệm thu |
+|---|---|---|
+| **C0 — Audit hệ thống hiện có** | kiểm tra service catalog/order/payment/gateway có thực sự hoạt động; khoanh trách nhiệm và namespace DB | API inventory, status code, gaps, repo commit; không suy luận từ V5 |
+| **C1 — Storefront & order integrity** | C1–C5, cart, product, stock reservation, checkout idempotency, payment sandbox | T29–T33; trace order + webhook + inventory ledger |
+| **C2 — Fulfillment/review/admin** | C6–C7, state machine, review eligibility, admin orders/catalog | T34–T35/T40/T42; E16 end-to-end |
+| **C3 — AI shadow integration** | OrderPlaced outbox, A_core mapping, scoring worker/API, risk queue và bundle parity | T36–T39, T11/T12/T21/T22; E17/E18-lite, AI failure không phá checkout |
+| **C4 — Monitoring/scale (phụ)** | PySpark batch Commerce, R thống kê, E19 khi có nhãn H; Kafka/Streaming và real gateway chỉ khi phù hợp | T41, logs, drift, release criteria; chưa có nhãn thì không báo AP online |
+
+**Chính sách tiến độ:** C1–C3 là MVP cần đạt nếu tuyên bố website ứng dụng hoàn chỉnh. G0–G3 thuộc nhánh nghiên cứu phải giữ để đáp ứng môn học. Nguồn lực hạn chế thì ưu tiên làm đúng một cửa hàng + sandbox + AI shadow, không mở marketplace multi-seller và streaming phức tạp ngay.
+
+## K2. Ma trận rủi ro và phương án giảm thiểu
+
+| Rủi ro | Mức độ | Dấu hiệu | Biện pháp |
+|---|---|---|---|
+| Nhân dòng khi JOIN | Rất cao | tổng tiền tăng, nhiều dòng/order | tách aggregate, T03, đối chiếu nguồn |
+| Feature leakage tại A | Rất cao | A có biến payment chưa xác minh, delivery hoặc review | Allowlist theo hợp đồng A, T06 và E4. |
+| Chọn review làm lệch nhãn | Cao | Đổi ngày gửi thành giờ trả lời hoặc đổi đầu/cuối làm đổi nhãn | Giữ hai timestamp, log canonical và sensitivity S-R. |
+| Label chưa có tại thời điểm huấn luyện | Cao | test/val review xuất hiện sau mốc đào tạo | `label_available_at`, mô phỏng as-of |
+| Temporal test quá ít positive | Trung bình | CI rộng, metric dao động | kiểm tra phân phối thời gian trước khi khóa, không sửa split dựa vào test score |
+| Calibration không ổn định | Trung bình | isotonic overfit, Brier xấu | val calibration riêng, thử Platt, báo raw |
+| RF Spark khác RF phục vụ | Cao | score per-order khác | dùng chung artifact hoặc coi là mô hình khác |
+| Prediction và SHAP lệch bundle | Cao | ID khác nhau hoặc tổng SHAP lệch raw margin | Khóa theo `model_id`, đối chiếu additivity và parity. |
+| Spark không nhanh hơn pandas | Trung bình | runtime lớn hơn ở quy mô gốc | báo cáo trung thực, phân rã I/O và computation |
+| Scope 11 màn hình vượt năng lực | Cao | thiếu E1/R vì làm UI | khóa P0 4 màn hình trước |
+| Sai/thiếu tài liệu Q1/Q2 | Trung bình | không rõ năm, category, JCR/SJR | kiểm tra trang ranking nguồn; không đoán quartile |
+| Không đủ bằng chứng triển khai | Cao | chỉ có đề cương hoặc ảnh UI mock | script tái chạy, log, README, video và sample output |
+
+### K2.1. Các rủi ro bổ sung V4–V5
+
+| Rủi ro | Mức độ | Tín hiệu nhận biết | Biện pháp/điều kiện dừng |
+|---|---|---|---|
+| H chưa khóa hoặc thiếu cohort trưởng thành | Rất cao | nhiều nhãn xuất hiện sau mốc fit, test cuối kỳ thiếu positive | khóa H trên dev; maturity gap; báo thiếu dữ liệu thay vì nới test sau khi xem metric |
+| Test đã được dùng trong V2 | Rất cao | overlap run_id/order_id, quyết định dựa trên AP cũ | audit F, gắn `partially_exposed`/`exposed`, chuyển diễn giải thành exploratory |
+| A_extended dùng catalog tương lai | Cao | không có event-time cho products/sellers/geo | coi là giả định snapshot, đánh giá ablation E14 |
+| Selection bias bị bỏ qua | Cao | dashboard nói rủi ro “mọi đơn” từ cohort có review | tách nhãn thiếu, báo coverage, hiển thị population |
+| H và review policy làm thay nhãn | Cao | n/prevalence biến động mạnh theo 30/60/90, first/last | E15 sensitivity, không dùng H phụ để chọn model chính |
+| API dùng prediction và SHAP khác bundle | Rất cao | mismatch ID, cache stale, dữ liệu hiển thị lẫn mốc | T21, fail-closed, tái tạo cùng booster, versioned cache |
+
+### K2.2. Rủi ro bổ sung khi mở rộng thành website bán hàng
+
+| Rủi ro | Mức độ | Phòng ngừa/điều kiện chặn phát hành |
+|---|---|---|
+| Giá client bị sửa/checkout double-submit | Rất cao | server-side price calculation, idempotency key, T31/T32 |
+| Oversell hoặc reservation không release | Rất cao | atomic inventory update, stock invariant, concurrency test, reconciliation |
+| Webhook giả/duplicate làm đổi trạng thái payment sai | Rất cao | verify signature + event idempotency + provider state reconcile, T33 |
+| Ai cũng đọc được đơn/điểm risk khách khác | Rất cao | RBAC/ownership, audit, tách admin và customer, T29/T38/T40 |
+| AI timeout phá checkout | Cao | outbox async/fail-open, retry có giới hạn, T36 |
+| Olist→Commerce khác tiền tệ/vùng/danh mục | Cao | mapping gate/coverage/OOD, nhãn `EXPERIMENTAL`, không hiệu chuẩn khi chưa có dữ liệu |
+| Nhập nhằng Olist history và đơn Commerce | Cao | `source_system` + namespace DB + dashboard filter + tests T39 |
+| Dữ liệu thẻ/PII rò rỉ | Rất cao | không giữ card/CVV, secrets, logs minimization, access policies |
+| “Website chạy được” bị nhầm “đã production-ready” | Cao | phân cấp Commerce_E2E vs LiveReady; không dùng PSP thật khi chưa qua gate |
+| Phạm vi quá lớn làm trễ nghiên cứu | Cao | P0-R và P0-C độc lập; bỏ multi-seller, Kafka, streaming nếu thiếu nguồn lực |
+
+## K3. Sản phẩm bàn giao chính thức — Research và Commerce
+
+1. **Tài liệu nghiên cứu:** báo cáo 8 chương, quần thể trong H, mốc A_core/A_extended/B, test exposure, bằng chứng và hạn chế.
+2. **Source code:** repository có README, environment lockfile, quy trình E1/E2/E8/E9/E14/E15, T01–T42 và Docker Compose MongoDB/API/web.
+3. **Kho dữ liệu MongoDB:** raw, clean, labels trong H, feature tiers, repair log, experiment results, model lineage và read views.
+4. **Dữ liệu phụ trợ:** Parquet có metadata, `split_manifest`, `test_exposure_audit`, `horizon_selection_report`, `n_eligible/n_labeled` theo cohort, score từng đơn và R output.
+5. **Mô hình:** booster XGBoost đã đánh giá, preprocessing train-only, calibration, threshold, feature order, `model_id`/`bundle_hash`, commit và manifest G.
+6. **Prototype:** màn hình W1–W4 chạy trên dữ liệu thật cùng API; ảnh/video demo.
+7. **Bộ thực nghiệm:** E1, E2, E5, E6, E7, E8, E9, E14 và audit H trong E15 tối thiểu; E10/E11/E12/E13 khi khả thi; ghi rõ phần chưa thực hiện.
+8. **Tài liệu tái lập:** lệnh chạy, nguồn dữ liệu, version, seed, hardware, thời gian chạy và các giới hạn đã biết.
+9. **Commerce MVP:** source storefront/customer/admin, product/cart/order/checkout/payment-sandbox/fulfillment/review, RBAC, inventory ledger, webhook mock và log E2E T29–T35/T42.
+10. **AI phục vụ đơn mới:** `OrderPlaced` event, `risk_assessments`, feature snapshots A_core, cùng model bundle đã đánh giá, fail-open, risk queue, test T36–T39 và tỷ lệ coverage/OOD E18.
+11. **Vận hành/giám sát:** monitoring kế thừa PySpark/R; trạng thái Commerce/AI tách khỏi `MEASURED_V6`, runbook recovery/rollback và release decision G-COMMERCE/G-AI. Không điền online AP khi nhãn chưa trưởng thành.
+
+---
+
+# TÀI LIỆU THAM KHẢO
+
+## I. Bộ dữ liệu và các nghiên cứu dùng Olist
+
+**[D1]** Olist. *Brazilian E-Commerce Public Dataset by Olist*. Kaggle. https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
+
+**[D2]** Từ điển cột reviews của Olist, bản lưu trong dự án phân tích độc lập. [Mô tả ngày gửi khảo sát và giờ trả lời](https://github.com/aduverger/olist/blob/master/data/README.md#olist_order_reviews_dataset). Đối chiếu quy trình gửi khảo sát với nguồn Olist [D1].
+
+**[P1]** Madane, Y., & Azeroual, M. (2026). *Value, Risk, and Recoverability: An Interpretable Order-Level Prioritization Framework for Service Recovery in E-Commerce*. **Digital, 6**(3), 57. https://doi.org/10.3390/digital6030057
+
+**[P2]** Orman, R. (2026). *Hybrid deep learning for e-commerce customer satisfaction classification*. **Array, 31**. https://doi.org/10.1016/j.array.2026.101153
+
+**[P3]** Xu, Y. (2026). *An ensemble multi-modal cross-attention model for e-commerce customer satisfaction prediction*. **Discover Artificial Intelligence, 6**, Article 1697. https://doi.org/10.1007/s44163-026-02317-6
+
+**[P4]** Lan, Z., & Wang, Y. (2026). *When do e-commerce prediction models fail over time? Cross-task evidence on temporal reliability and model maintenance*. **Scientific Reports**. https://doi.org/10.1038/s41598-026-80365-9
+
+**[P5]** Zeinali, M., Ramezani Asli, L., & Khalili, M. A. (2026). *Integrating Business Intelligence and CRM Systems With a Machine Learning Approach for Predictive Customer Retention in E-Commerce*. **The Scientific World Journal**. https://doi.org/10.1155/tswj/1946904
+
+**[P6, cần đọc full text để xác nhận dữ liệu]** Zaghloul, M., Barakat, S., & Rezk, A. (2024). *Predicting E-commerce customer satisfaction: Traditional machine learning vs. deep learning approaches*. **Journal of Retailing and Consumer Services, 79**, 103865. https://doi.org/10.1016/j.jretconser.2024.103865 . **Không khẳng định P6 dùng Olist khi chưa xác minh dữ liệu trong phương pháp.**
+
+## II. Học máy, thẩm định dự báo và giải thích
+
+**[M1]** Chen, T., & Guestrin, C. (2016). *XGBoost: A scalable tree boosting system*. Proceedings of KDD 2016. https://doi.org/10.1145/2939672.2939785
+
+**[M2]** Breiman, L. (2001). *Random Forests*. Machine Learning, 45, 5–32. https://doi.org/10.1023/A:1010933404324
+
+**[M3]** Friedman, J. H. (2001). *Greedy function approximation: A gradient boosting machine*. The Annals of Statistics, 29(5), 1189–1232. https://doi.org/10.1214/aos/1013203451
+
+**[M4]** Saito, T., & Rehmsmeier, M. (2015). *The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets*. PLOS ONE, 10(3), e0118432. https://doi.org/10.1371/journal.pone.0118432
+
+**[M5]** DeLong, E. R., DeLong, D. M., & Clarke-Pearson, D. L. (1988). *Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach*. Biometrics, 44(3), 837–845.
+
+**[M6]** Kaufman, S., Rosset, S., Perlich, C., & Stitelman, O. (2012). *Leakage in data mining: Formulation, detection, and avoidance*. ACM Transactions on Knowledge Discovery from Data, 6(4).
+
+**[M7]** Lundberg, S. M., & Lee, S.-I. (2017). *A unified approach to interpreting model predictions*. Advances in Neural Information Processing Systems, 30.
+
+**[M8]** Lundberg, S. M., et al. (2020). *From local explanations to global understanding with explainable AI for trees*. Nature Machine Intelligence, 2, 56–67. https://doi.org/10.1038/s42256-019-0138-9
+
+## III. Spark, MapReduce và nền tảng
+
+**[S1]** Dean, J., & Ghemawat, S. (2008). *MapReduce: Simplified data processing on large clusters*. Communications of the ACM, 51(1), 107–113. https://doi.org/10.1145/1327452.1327492
+
+**[S2]** Zaharia, M., et al. (2012). *Resilient distributed datasets: A fault-tolerant abstraction for in-memory cluster computing*. NSDI 2012.
+
+**[S3]** Zaharia, M., et al. (2016). *Apache Spark: A unified engine for big data processing*. Communications of the ACM, 59(11), 56–65. https://doi.org/10.1145/2934664
+
+**[S4]** Meng, X., et al. (2016). *MLlib: Machine learning in Apache Spark*. Journal of Machine Learning Research, 17(34), 1–7.
+
+**Tài liệu công nghệ phải tra cứu theo đúng phiên bản đã cài:** MongoDB Data Model/Indexes/Schema Validation; MongoDB Spark Connector 10.x; XGBoost Spark Interface; scikit-learn metrics/calibration; SHAP `TreeExplainer`; PySpark DataFrame/RDD; R `pROC`, `rstatix`, `arrow`; FastAPI, React.
+
+---
+
+# PHỤ LỤC A. HỢP ĐỒNG DỮ LIỆU (DATA CONTRACT) VÀ NGUỒN GỐC
+
+## A1. Ma trận đặc tả trường dữ liệu theo cấp A_core/A_extended
+
+| Trường | Nguồn | A_core | A_extended | B_core | Căn cứ / điều kiện |
+|---|---|:---:|:---:|:---:|---|
+| `order_id` | orders | Khóa | Khóa | Khóa | Unique; không dùng numeric feature |
+| `purchase_ts` | orders | Có | Có | Có | Mốc mua, timezone kiểm toán |
+| `customer_zip`, `customer_state` | customers | Có* | Có* | Có* | Snapshot customer được gắn với order |
+| `items_total_price`, `freight_total` | items | Có* | Có* | Có* | Cần giả định giá/ship ở checkout và đối soát tổng |
+| `item_count`, `seller_count` | items | Có* | Có* | Có* | Tổ hợp item/seller theo order |
+| `estimated_delivery_date` | orders | Có*, ablation | Có*, ablation | Có* | Nguồn Olist mô tả lời hứa tại checkout; vẫn đo sensitivity |
+| `product_category`, `weight`, `volume` | products | Không | Có** | Không | Không có lịch sử cập nhật catalog |
+| `seller_zip`, `distance_km`, `same_state` | sellers, geo | Không | Có** | Không | Không có thời điểm lịch sử seller/geo đầy đủ |
+| `main_payment_method`, `max_installments` | payments | Không | Không | Không | Chỉ mốc A1 nếu có chứng cứ |
+| `delivered_customer_ts` | orders | Không | Không | Mốc B | Timestamp gốc để kiểm tra thứ tự và tính `delivery_days`. |
+| `delivery_days` | orders | Không | Không | Có | Tính từ giờ giao và giờ mua. |
+| `delay_days`, `is_late` | orders | Không | Không | Có điều kiện | Hai nhánh A/B phải cùng dùng ngày dự kiến đã xác minh. |
+| `review_creation_date`, `review_answer_timestamp` | reviews | Không | Không | Không | Chỉ canonical label, timing audit |
+| `review_score` | reviews | Không | Không | Không | Chỉ nhãn |
+| `customer_unique_id` | customers | Không | Không | Không | Group audit, không dùng làm numeric feature |
+| `delivered_within_H`, `has_review_within_H` | derived outcome | Không | Không | Không | Chỉ cohort eligibility; tuyệt đối không làm predictor A/B |
+
+`*` = giả định dữ liệu giao dịch có thể tái dựng từ snapshot; `**` = giả định thuộc tính catalog/location ổn định chưa kiểm chứng trực tiếp. **A_core không đồng nghĩa 100% có log sự kiện chuẩn ở checkout.** API chỉ chấp nhận các cột trong allowlist của đúng tier; thông tin nhãn, eligibility và hậu nghiệm nằm trong bảng riêng.
+
+## A2. Lược đồ tối thiểu cho đầu ra nghiên cứu
+
+```text
+features
+  key: (order_id, scenario, data_version, feature_version)
+  scenario: A_core | A_extended | A1 | B_core | B_extended
+  snapshot_ts: timestamp
+  feature_allowlist_version: string
+  predictors: approved columns only
+
+labels
+  key: (order_id, data_version, label_policy_version)
+  review_id_selected: nullable string
+  source_row: nullable integer
+  label_available_at: nullable timestamp
+  review_score: 1..5 | null
+  canonical_y_main: 0 | 1 | null
+  canonical_y_sens: 0 | 1 | null
+
+split_membership
+  key: (order_id, split_version)
+  split: train | val_tune | val_calibrate | test
+  t_eval: timestamp
+  H_primary_days: integer
+  followup_end: timestamp
+  matured: boolean
+  review_in_H: nullable boolean
+  delivery_in_H: yes | no | unknown | not_yet_observable
+  eligible_a: boolean
+  eligible_b: boolean
+  exclusion_reason: nullable string
+  Y_main: 0 | 1 | null
+  Y_sens: 0 | 1 | null
+  data_version: string
+  label_policy_version: string
+
+predictions / shap_values
+  key: (order_id, run_id, model_id, data_version, feature_version)
+  bundle_hash: string
+  cohort_definition: string
+  calibration_version: string
+  shap_output_space: raw_margin | other_explicitly_defined_space
+```
+
+Bảng `labels` lưu phản hồi canonical và ánh xạ điểm sao theo nguồn. Bảng `split_membership` ghi khả năng quan sát và nhãn dùng trong lần chạy. Khi chưa đủ H tại `t_eval`, `matured=false`, `review_in_H=null`, `delivery_in_H=not_yet_observable` và nhãn dùng trong đánh giá là null. Khi đã đủ H, `Y_main` và `Y_sens` chỉ có giá trị theo ánh xạ canonical trên cohort đủ nhãn. Trạng thái khóa, tính độc lập và mốc quan sát chung nằm trong protocol/split manifest. Transformer và API chỉ nhận predictor được phép.
+
+---
+
+# PHỤ LỤC B. HƯỚNG DẪN ĐÁNH GIÁ VÀ KIỂM THỬ TÁI LẬP
+
+## B1. Điểm vào repo và tái lập legacy với đích ghi riêng
+
+Chạy từ thư mục gốc với `.venv` và CSV đã chuẩn bị theo [README](../README.md). Khối dưới tái dựng pipeline legacy trong một database mới trên MongoDB cục bộ của Analytics Compose. Đích Parquet, CSV, Spark event log và kết quả R đều nằm trong một thư mục tạm riêng. Lưu tên database, đường dẫn và log nếu dùng để đối chiếu. `repair.py` và `features.py` ghi đè trên **đích được chỉ định**, nên các lệnh đặt rõ cả database lẫn thư mục đầu ra. [Code repair](../02_spark/repair.py) · [Code features](../02_spark/features.py)
+
+```bash
+(
+  set -e
+  OLIST_LEGACY_OUT="$(mktemp -d /tmp/olist-legacy.XXXXXXXX)"
+  OLIST_LEGACY_DB="olist_legacy_${OLIST_LEGACY_OUT##*.}"
+  export MONGO_DATABASE="$OLIST_LEGACY_DB"
+  export MONGO_URI="mongodb://127.0.0.1:27017/$OLIST_LEGACY_DB"
+  export SPARK_EVENTLOG_DIR="$OLIST_LEGACY_OUT/spark-events"
+
+  docker compose up -d --wait mongodb
+  .venv/bin/python 01_ingest/load_to_mongo.py --database "$OLIST_LEGACY_DB"
+  .venv/bin/python 01_ingest/profile_data.py --output "$OLIST_LEGACY_OUT/profile_report.csv"
+  .venv/bin/python 02_spark/repair.py
+  .venv/bin/python 02_spark/features.py --orders-collection orders --output-dir "$OLIST_LEGACY_OUT/spark"
+  .venv/bin/python 02_spark/features.py --orders-collection clean_orders --output-dir "$OLIST_LEGACY_OUT/spark"
+  .venv/bin/python 02_spark/queries.py --source clean_orders
+  .venv/bin/python 04_ml/make_splits.py --spark-output-dir "$OLIST_LEGACY_OUT/spark" \
+    --output "$OLIST_LEGACY_OUT/ml/splits.parquet"
+
+  OLIST_LEGACY_R_INPUT="$OLIST_LEGACY_OUT/r/order_features.csv"
+  .venv/bin/python 03_r_analysis/export_for_r.py \
+    --input "$OLIST_LEGACY_OUT/spark/order_features_clean_orders.parquet" \
+    --output "$OLIST_LEGACY_R_INPUT"
+  for script in descriptive hypothesis_tests explanatory_models; do
+    Rscript "03_r_analysis/${script}.R" --input "$OLIST_LEGACY_R_INPUT" --out-dir "$OLIST_LEGACY_OUT/r"
+  done
+
+  printf 'MongoDB %s\nĐầu ra %s\n' "$OLIST_LEGACY_DB" "$OLIST_LEGACY_OUT"
+)
+```
+
+Các lệnh dưới kiểm tra CLI và bộ test hiện có. Dry-run in kế hoạch năm ứng viên. Bộ test hiện có dùng để kiểm tra baseline repo. T01–T42 cần test và log theo hợp đồng V6.
+
+```bash
+.venv/bin/python 04_ml/train_spark.py --models b0,b1,b3,rf,xgb \
+  --scenarios A --targets M1 --variants clean --split-mode temporal --dry-run
+
+SPARK_LOCAL_IP=127.0.0.1 .venv/bin/python -m pytest \
+  02_spark/tests 04_ml/tests api/tests benchmarks/test_benchmarks.py -q
+```
+
+Để chạy V6, cần triển khai hợp đồng ở §2.4, §3.4 và §5.2. Tạo bảng cohort E8 từ toàn bộ đơn, khóa manifest, huấn luyện và xuất đúng booster, sau đó lưu prediction, kết quả R và kiểm thử theo cùng phiên bản. Script `model_comparison.R` hiện trích so sánh `M0` phân tầng; cần cập nhật bộ lọc run để tái tính DeLong cho `M1` temporal V4. Giữ bảng, model và log V4 trong namespace riêng theo Phụ lục G.
+
+## B2. Metadata của mỗi thí nghiệm
+
+```json
+{
+  "run_id": "example-only",
+  "protocol_version": "V6.0",
+  "status": "not_run",
+  "protocol_lock_status": "draft",
+  "protocol_manifest_sha256": null,
+  "locked_at": null,
+  "artifact_namespace": null,
+  "model_id": null,
+  "model": "xgboost",
+  "scenario": "A_core",
+  "label_definition": "Y_main: first review 1-2 vs 3-5 within H on delivered+reviewed cohort",
+  "H_primary_days": null,
+  "t_fit": null,
+  "t_tune": null,
+  "t_lock": null,
+  "t_observation_end": null,
+  "test_independence_status": "unknown",
+  "feature_tier": "A_core",
+  "bundle_hash": null,
+  "data_version": null,
+  "feature_version": null,
+  "split_version": null,
+  "label_policy_version": null,
+  "split_manifest": null,
+  "git_commit": null,
+  "seed": null,
+  "n_train": null,
+  "n_val_tune": null,
+  "n_val_calibrate": null,
+  "n_test": null,
+  "n_test_matured": null,
+  "n_test_labeled": null,
+  "n_test_unreviewed_in_H": null,
+  "n_test_delivery_time_unknown": null,
+  "test_prevalence": null,
+  "test_coverage": null,
+  "metrics": {
+    "average_precision_low": null,
+    "roc_auc": null,
+    "recall_at_5pct": null,
+    "precision_at_5pct": null,
+    "brier": null
+  }
+}
+```
+
+**Không dùng `0.0` làm giá trị mặc định cho metric chưa chạy:** `null` và `status=not_run` giúp phân biệt chưa tính với kết quả bằng 0 thật.
+
+## B3. Checklist trước khi “khóa” báo cáo
+
+- [ ] Giá trị `order_id` là duy nhất ở từng bảng feature A_core/A_extended/B.
+- [ ] JOIN không nhân bản tổng giá/ship/payment và không tạo nhãn nhiều lần.
+- [ ] Canonical review lấy phản hồi hợp lệ đầu tiên từ dữ liệu gốc. Có test đa-review, cùng giờ, bản ghi gửi sớm nhưng trả lời muộn và truy xuất bản ghi đã chọn.
+- [ ] 3 sao nằm trong lớp âm của nhãn chính `Y_main`.
+- [ ] `features_A_core`, `A_extended` và API áp đúng allowlist, loại payment chưa xác minh, delivery/review/eligibility và thống kê tương lai.
+- [ ] B chỉ chứa đơn có `t_A < t_B < label_available_at <= t_A+H`. So A_core/B_core trên cùng mã đơn và nhãn.
+- [ ] Train, `val_tune`, `val_calibrate`, test có cửa sổ riêng; đã khóa H, cutoff, t_observation_end và maturity tại từng mốc.
+- [ ] Báo cáo tất cả mẫu bị loại theo lý do.
+- [ ] Bảng V6 truy ra `run_id`, H, cohort, split, exposure status và hàm tính metric của mọi phép so sánh.
+- [ ] Không sử dụng test để tuning, chọn ngưỡng hoặc calibration.
+- [ ] SHAP và prediction khớp ID bundle. SHAP cộng tính đúng trong log-odds/raw margin. API sắp xếp được danh sách theo điểm của bundle.
+- [ ] R có source, bảng effect size/CI và tệp `sessionInfo`.
+- [ ] Có bằng chứng MongoDB + PySpark + prototype thật, không chỉ hình mock.
+- [ ] Benchmark dùng phép toán tương đương và không coi bản sao tổng hợp là đơn hàng độc lập.
+- [ ] Bảng so sánh bài báo ghi rõ DOI, task, nhãn, thời điểm, split và metric.
+- [ ] Kết luận liệt kê RQ1–RQ7 và kết quả ủng hộ/không ủng hộ H1–H6.
+
+---
+
+## B4. Checklist P0 bổ sung từ V4, áp dụng cho V6
+
+- [ ] `H_primary` được chọn trên dữ liệu phát triển, đã khóa trước xem metric test V6.
+- [ ] `t_observation_end` được chứng minh bằng độ phủ sự kiện, không nhầm với ngày mua cuối.
+- [ ] Không gán `Y_main=0` cho đơn không có review trong H; không dùng đơn chưa mature.
+- [ ] Audit ghi các run đối chiếu được và nguồn còn thiếu. Manifest khóa cấu hình riêng với `test_independence_status` trước khi chấm.
+- [ ] Bảng E8 giữ toàn bộ đơn đủ H, báo cả nhóm thiếu thời điểm giao. Membership lưu cờ đủ H theo đúng `t_eval`.
+- [ ] Chạy E14 trên cùng cohort và test, phân biệt A_core/A_extended.
+- [ ] Bundle đang phục vụ là chính booster XGBoost được đánh giá trên cohort V6.
+- [ ] T21/T22 có log PASS trước khi demo khả năng xếp hạng rủi ro hoặc waterfall SHAP.
+- [ ] Không tuyên bố xác suất/Recall@K trên mọi đơn vận hành khi chỉ đánh giá tập có nhãn.
+
+---
+
+## B5. Lệnh nghiệm thu Commerce V6 — hợp đồng chứ chưa phải lệnh chạy xác minh
+
+- `checkout_e2e`: fixture tồn kho, test thành công + thanh toán lỗi, có các trạng thái order/cart/payment/stock đúng theo một mã đơn; log webhook duplicate/replay.
+- `ai_integration_e2e`: mock timeout model, input bị thiếu, mismatch model hash, xử lý outbox trùng, A_core mapping và risk queue; kiểm tra fail-open.
+- `data_isolation`: query Olist/Commerce phân biệt `source_system` và namespace; không kết hợp nhãn/review/hậu nghiệm vào vector A.
+- `release_summary`: tổng hợp `test_report_v6.json`, `commerce_e2e_report.json`, `risk_integration_report.json`, `commerce_release_decision.md` cùng commit và môi trường.
+
+Những tên trên là **tác vụ cần hiện thực**. Khi repository chưa có lệnh thực chạy thì không được trình bày cú pháp gợi ý như lệnh đã nghiệm thu thành công. Nếu sử dụng pytest/Playwright/Postman/newman để triển khai, kèm code thực và fixture sau khi hoàn tất.
+
+---
+
+# PHỤ LỤC C. THAY ĐỔI TỪ V3 SANG V4
+
+| Hạng mục | Thay đổi V4 | Minh chứng cần bàn giao |
+|---|---|---|
+| Khóa test | Tách khóa giao thức khỏi mức độc lập. Cho phép chấm hồi cứu với `unknown` đã ghi lý do. | Protocol manifest, audit và hash khóa trước test. |
+| Tuổi nhãn | Tính `matured` cho từng `t_eval` trong membership. Kiểm tra cả cỡ mẫu sau khi lọc đủ H. | Split manifest, phân bố theo mốc, T16/T17. |
+| Hợp đồng B | Kiểm tra availability theo kịch bản. Khi bỏ ngày giao dự kiến, B chỉ thêm `delivery_days` ở B. | Feature contract và T06/T07. |
+| Xếp hạng W2 | Dùng `sort_by` và kiểm thử thứ tự thật, tie, điểm thiếu và phân trang. | T22, dữ liệu fixture và log phản hồi. |
+| Tái lập và R | Ghi đích tách riêng, giữ mẫu số toàn bộ đơn đủ H khi đo thiên lệch chọn mẫu. | Namespace, bảng cohort E8 và đầu ra R. |
+| Phạm vi và nguồn | E8/E14 thuộc P0. Cặp A/B thuộc P1. Ghi cutoff của P1 và split phân tầng của P2/P3. | Ma trận §7.2, nghiệm thu §7.6 và nguồn §6.4. |
+
+---
+
+# PHỤ LỤC D. QUYẾT ĐỊNH NGHIÊN CỨU TRƯỚC KHI CHẠY
+
+| Quyết định | Giá trị V6 (kế thừa quy tắc V5) | Trạng thái |
+|---|---|---|
+| Quần thể chính | Đơn giao và có phản hồi hợp lệ trong H, đủ H tại `t_eval` | Chốt định nghĩa, chờ thống kê cohort. |
+| Nhãn chính | `Y_main=M1`, phản hồi đầu 1–2 so với 3–5 | Chốt định nghĩa, chờ triển khai. |
+| Nhãn phụ | `Y_sens=M0`, loại 3 sao | Chốt cho phân tích độ nhạy. |
+| Chọn review | `review_answer_timestamp` tăng dần, tie-break theo `review_id` và thứ tự nguồn | Chốt quy tắc, chờ audit. |
+| Mốc A_core | Tại lúc đặt, theo hợp đồng snapshot và allowlist | Chốt cấu trúc, chờ parity. |
+| Mốc A_extended | Thêm catalog/seller/geo theo giả định ổn định | E14 đã đo hồi cứu; AP tăng 0,0060 so với A_core nhưng CI 95% cắt qua 0. Vẫn là giả định snapshot, chưa có lịch sử availability tại checkout. |
+| Mốc B_core | Tại lúc giao trước phản hồi, trên `S_B` và dùng quy tắc estimate chung | Phần bổ sung P1, chờ eligibility. |
+| `H_primary` | Chọn từ dữ liệu phát triển | H=60 ngày theo rule G1; E15 tái audit khớp. Formal protocol vẫn `draft`. |
+| `t_observation_end` | Mốc có căn cứ từ độ phủ sự kiện review/delivery | `2018-09-02T23:59:59` theo đồng hồ CSV, retrospective proxy; timezone và thời điểm kết thúc snapshot chưa xác minh, formal protocol `draft`. |
+| `b0..b4` và `t_fit/t_tune/t_lock` | Temporal purchase split, kiểm tra đủ H và cỡ mẫu theo mốc | `2016-09-01`, `2017-09-01`, `2018-01-01`, `2018-05-01`, `2018-09-01` trong E1; t_fit/t_tune/t_lock tương ứng ranh giới split. Đồng hồ CSV, protocol `draft`. |
+| Trạng thái khóa | `protocol_lock_status=draft` đến khi thỏa §5.2.3 | Chờ chốt và lưu hash/commit. |
+| Độc lập test | `test_independence_status=unknown` trước audit theo cohort đã chốt | Chờ audit. Có thể giữ `unknown` nếu bằng chứng còn thiếu, với phạm vi hồi cứu. |
+| Metric | AP_low, Recall@5%, Precision@5%, ROC-AUC, Brier và CI | Chốt định nghĩa. |
+| Hiệu chỉnh | Platt trên val_calibrate đủ H, isotonic là độ nhạy | Chờ fit và kiểm tra. |
+| Model phục vụ | Cùng booster đã đánh giá và cùng ID/hash giữa score–SHAP | Chờ parity và T22. |
+| Các bài báo Q | Kiểm theo SJR/JCR, nhóm ngành và năm | Chờ nguồn xếp hạng nếu báo cáo yêu cầu. |
+
+Đặt `locked_for_test` khi đã hoàn tất điều kiện khóa và ghi audit theo §5.2.3. Nếu mức độc lập còn `unknown`, ghi lý do trong manifest và trình bày kết quả như đánh giá hồi cứu.
+
+---
+
+# PHỤ LỤC E. TÓM TẮT QUY TẮC LIÊM CHÍNH KHOA HỌC
+
+- Chỉ coi `Y_main` là nhãn có phản hồi hợp lệ trong H; đơn thiếu review, chưa mature hay không giao trong H không được mặc định hài lòng.
+- Không dùng “tất cả review trung bình của seller” tính từ tương lai để dự đoán đơn quá khứ.
+- Không gọi việc training XGBoost trên một máy là “huấn luyện phân tán nhiều máy”.
+- Không gọi hệ thống có dashboard là hệ thống cảnh báo thực thời gian nếu pipeline chỉ chạy batch và không có event stream.
+- Không dùng mô hình/metric của bài báo công bố làm đối chứng trực tiếp khi khác nhãn/test/feature thời gian.
+- Không chỉnh lại pipeline vì muốn AP tốt hơn sau khi đã nhìn test; không gọi test cũ là untouched nếu đã từng xem kết quả hoặc ảnh hưởng quyết định.
+- Không nói tác động được xác lập nhân quả nếu chỉ có dữ liệu quan sát.
+- Không che khuất thất bại thực nghiệm; nếu kết quả thấp, báo nguyên nhân, positive prevalence, coverage, uncertainty và giới hạn dữ liệu.
+- Không tuyên bố A_core có log thời gian thực nếu nguồn Olist chỉ là snapshot; không che giấu giả định ổn định catalog/location ở A_extended.
+- Không trình bày prediction và SHAP từ hai bundle khác nhau như một lời giải thích hợp lệ.
+
+---
+
+# PHỤ LỤC F. TEST EXPOSURE AUDIT VÀ PHẠM VI TUYÊN BỐ KẾT QUẢ
+
+## F1. Mẫu bảng `test_exposure_audit.csv`
+
+Một hàng cho mỗi lần chạy legacy có bằng chứng. Nếu thiếu trường, để trống kèm lý do thay vì đoán.
+
+| Cột | Nội dung và phép kiểm |
+|---|---|
+| `legacy_run_id` | ID lần chạy đã tồn tại |
+| `protocol_version` | Nhãn, feature/timestamp và split của run cũ |
+| `source_artifact` | Đường dẫn file metric, predictions, manifest và hash nếu có |
+| `train_period` / `test_period` | Khoảng ngày mua thực sự |
+| `test_order_hash` | SHA-256 của danh sách `order_id` đã sắp xếp |
+| `n_test_overlap_with_v5` | Số đơn trùng giữa test cũ và mẫu số V6 đã ghi. |
+| `pct_overlap_with_v5` | Tỷ lệ trùng theo `n_test_v5`. |
+| `overlap_denominator` | Tập test đề xuất trước H hoặc tập có nhãn sau H. |
+| `id_evidence` | Danh sách có sẵn, tái dựng có căn cứ, hoặc thiếu kèm lý do. |
+| `metrics_viewed` | Chỉ số đã hiển thị trong các run trước V6 (AP, ROC-AUC, F1...) |
+| `decision_influenced` | Feature/cutoff/model/hyperparameter/H có chịu ảnh hưởng không? |
+| `evidence_of_decision` | Commit, issue, notebook log hoặc biên bản |
+| `reviewer` / `audited_at` | Người rà soát và ngày giờ |
+| `exposure_level` | none/partial/full/unknown; lý do rõ |
+
+Liệt kê các `LEGACY_RUN` có thể truy vết và nguồn còn thiếu. Đối chiếu theo từng run, rồi theo hợp mã đơn để tránh đếm lặp một đơn. Kiểm tra metric hoặc biểu đồ đã xem và quyết định chịu ảnh hưởng. Overlap bằng 0 chỉ là một bằng chứng về lịch sử sử dụng. Khi chưa đủ căn cứ, ghi `unknown` cùng lý do.
+
+## F2. Quy tắc báo cáo theo mức độ phơi nhiễm
+
+- `untouched`: có bằng chứng lịch sử đủ thuyết phục test không tham gia tuning/quyết định. Có thể trình bày đánh giá độc lập trong giới hạn dataset/selection bias.
+- `partially_exposed`: test có thể chịu ảnh hưởng gián tiếp, chỉ trình bày thận trọng như hồi cứu; CI phản ánh bất định mẫu, **không xóa** sai lệch do chọn thiết kế.
+- `exposed`: kết quả mang tính exploratory/retrospective, không dùng p-value/CI để tuyên bố xác nhận độc lập một quyết định đã tối ưu trên test.
+- `unknown`: dùng mô tả “đánh giá hồi cứu, chưa chứng minh test độc lập”. Có thể chấm theo manifest đã khóa khi audit ghi rõ các nguồn còn thiếu.
+
+**Lối thoát có trách nhiệm:** walk-forward cố định các mốc từ trước, hoặc dữ liệu mới bên ngoài nếu có; giữ nhãn `exploratory` nếu thiết kế đã chịu ảnh hưởng của các kết quả trước. Không được đổi cutoff sau khi thấy AP để gọi là test mới.
+
+## F3. Bảng mẫu báo cáo đủ quan sát nhãn
+
+| Split | Khoảng mua | t_eval | n_all | n_matured | n_delivered_in_H | n_delivery_time_unknown | n_reviewed_in_H | n_labeled | n_low | prevalence | n_right_censored |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Train | TBD | t_fit | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| Val_tune | TBD | t_tune | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| Val_calibrate | TBD | t_lock | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| Test | TBD | t_observation_end | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+
+`n_all` đếm mọi đơn thuộc cửa sổ mua. `n_matured` đếm các đơn đủ H tại `t_eval`. Trong nhóm này, `n_reviewed_in_H` đếm phản hồi hợp lệ trong H dù có giao trong H hay không. `n_labeled` là số đơn đủ H, giao và có phản hồi hợp lệ trong H theo §2.4. Báo nhóm `n_delivery_time_unknown` độc lập với số xác định chưa giao trong H. Tỷ lệ dương lấy `n_low/n_labeled`. Báo số và coverage theo từng nhóm cho E8.
+
+---
+
+# PHỤ LỤC G. MODEL BUNDLE, LINEAGE VÀ CÁC TÌNH HUỐNG LỖI
+
+## G1. Cấu trúc artifact đề xuất
+
+```text
+artifacts/v6/<run_id>/
+  protocol_manifest.json    # H, cutoff, observation end, test exposure
+  cohort_manifest.json      # S_A, S_B, coverage, label policy
+  feature_contract.json     # A_core/A_extended, allowlist, assumptions
+  preprocess.json           # train-only transforms và feature order
+  booster.json              # XGBoost chính xác đã đánh giá
+  calibration.joblib        # nếu có
+  threshold.json
+  model_manifest.json       # hash, version, provenance, output_space
+  predictions_test.parquet  # order_id, raw_score, calibrated_score, model_id
+  shap_test.parquet         # order_id, SHAP raw margin, model_id
+  metrics.json
+  audit_checks.json         # T01–T42, trạng thái và log
+```
+
+Các đường dẫn trên là **đề xuất cấu trúc đầu ra**, không khẳng định hiện đã có trên repository.
+
+## G2. Mẫu `model_manifest.json` (schema minh họa, không phải kết quả)
+
+```json
+{
+  "protocol_version": "V6.0",
+  "status": "NOT_TRAINED",
+  "run_id": null,
+  "model_id": null,
+  "bundle_hash": null,
+  "git_commit": null,
+  "data_version": null,
+  "feature_version": null,
+  "feature_allowlist_version": null,
+  "feature_tier": "A_core",
+  "target": "Y_main: first low rating in H; delivered and reviewed in H",
+  "H_primary_days": null,
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "split_version": null,
+  "test_independence_status": "unknown",
+  "trained_at": null,
+  "score_output": "binary:logistic",
+  "shap_output_space": "raw_margin",
+  "calibration": null,
+  "threshold": null,
+  "model_file_sha256": null,
+  "preprocess_file_sha256": null
+}
+```
+
+**Nguyên tắc:** Trường trạng thái/ID chưa có là `null`, không ghi `0.0`. Khi chạy thực tế, `bundle_hash` được tính trên nội dung file và manifest được tổ chức tránh vòng lặp tự băm chính nó. API chỉ phục vụ khi tất cả thành phần cần thiết có hash và version hợp lệ.
+
+## G3. Hợp đồng API và xử lý lỗi
+
+| Tình huống | Phản ứng bắt buộc | Kiểm thử |
+|---|---|---|
+| Request A chứa review, payment chưa hợp lệ, actual delivery | Trả validation error; không tự bỏ qua biến lạ nếu làm che leakage | T06 |
+| Model/feature/schema version không trùng | Không chấm hoặc không hiển thị score cũ như score hiện hành | T11, T21 |
+| Prediction và SHAP khác `model_id` | Trả mismatch hoặc tính lại đồng bộ từ cùng bundle | T12, T21 |
+| Score đã cache từ bundle cũ | Cache miss/invalidation theo version, không tái sử dụng | T21 |
+| `sort_by=risk_score&sort_dir=desc` với điểm bằng nhau hoặc thiếu điểm | Thứ tự điểm giảm dần, mã đơn tăng dần khi bằng điểm, điểm thiếu cuối. Cursor giữ bộ lọc và phiên bản. | T22 |
+| Không có nhãn trong H | Không hiển thị là “thực tế đánh giá tốt”; hiển thị thiếu nhãn | T17 |
+| Đơn lịch sử có review/delivery được xem trong UI | Hiển thị riêng khu vực hậu nghiệm, không đưa vào dự báo A | T06, T14 |
+| Tài khoản MongoDB API thử ghi dữ liệu | Thao tác phải thất bại nếu hệ thống công bố read-only | T14 |
+
+## G4. Ma trận đối chiếu batch và serving
+
+Một mẫu được gọi là **parity-pass** nếu bốn tầng đúng cùng lúc:
+1. Dòng `order_id` và vector feature giống nhau (schema + giá trị + thứ tự).
+2. `raw_margin`, score sau calibration, threshold quyết định cùng quy tắc/dung sai.
+3. `base_value + Σ SHAP_j` bằng raw margin trong sai số đã khóa.
+4. `model_id`, `bundle_hash`, `feature_version`, `data_version` trùng ở model, prediction, SHAP, API và read view.
+
+Việc chênh AP dưới 0,01 **không chứng minh** cùng mô hình hoặc lời giải thích đúng. Với các ca mismatch đã được V2 ghi, V6 cần bảng trước/sau kèm `run_id`, mô tả nguyên nhân và test regression chứng minh khắc phục.
+
+---
+
+# PHỤ LỤC H. NHẬT KÝ THAY ĐỔI V3 → V4
+
+| Nhóm | Quyết định từ review | Vị trí |
+|---|---|---|
+| Test | Khóa cấu hình và phân loại độ độc lập riêng. Thêm phép đối chiếu legacy tháng 8/2018. | §0.2, §5.2.3, Phụ lục D/F |
+| Cohort | Tính trạng thái đủ H theo mốc của từng split, phân nhóm thiếu bằng chứng thời điểm giao. | §2.4, Phụ lục A/F |
+| Đặc trưng B | Allowlist theo mốc, chỉ dùng độ trễ/cờ giao trễ khi ngày dự kiến có trong cả cặp. | §3.4, T06/T07 |
+| Ranking | Sửa thành `sort_by=risk_score`, kiểm thử nội dung và thứ tự cả qua biên trang. | §5.7.3, T22 |
+| R và tái lập | Đầu vào toàn đơn cho E8, namespace riêng cho lệnh ghi. | §4.2.1, Phụ lục B |
+| Nghiệm thu và tài liệu | Đồng bộ E8/E14 ở P0 và cặp A/B ở P1, cập nhật các thông số đã kiểm chứng của P1–P3. | §1.8, §6.4, §7.2, §7.6 |
+
+Kết quả chính V6 chờ manifest đã khóa, artifact thí nghiệm và kiểm thử cùng bundle. Kết quả hồi cứu được báo theo đúng trạng thái độc lập của test.
+
+# PHỤ LỤC I. V6 PROTOCOL FREEZE PACKET — BIỂU MẪU ĐIỀN BẰNG CHỨNG, CHƯA PHẢI KẾT QUẢ
+
+> Phụ lục này là "điểm chốt quyết định" của V6. H, cutoff và số liệu đã đo bên dưới được chuyển từ artifact có hash; protocol vẫn `draft` do timezone/source snapshot và phê duyệt chưa xác minh. Các trường còn `TBD` chưa có bằng chứng đủ để khóa.
+
+## I1. Phiếu chốt quyết định trước khi đọc metric test
+
+| Trường cần điền | Trạng thái hiện tại | Quy tắc xác nhận |
+|---|---|---|
+| `protocol_version` | `V6.0` | Chốt khi hash nguồn & code quyết định đã ghi |
+| `protocol_lock_status` | `draft` | Chỉ thành `locked_for_test` sau I3 |
+| `dataset_sha256` | 9 hash CSV trong G0/G1/E1 manifests | Hash file CSV/Parquet thực dùng |
+| `label_policy` | `FIRST_VALID_REVIEW_ANSWER` | T04/T05 pass, thống kê 86 thay đổi được đo lại |
+| `Y_main` | `1–2` vs `3–5`, chỉ trên S_A | Nhãn null cho trường hợp không review trong H |
+| `H_primary_days` | `60` theo rule G1; E15 tái tính khớp | Chọn từ train/development; coverage tối thiểu 90%, ≥500 positive mỗi split |
+| `t_observation_end` | `2018-09-02T23:59:59` retrospective proxy | Thời điểm cuối cùng có bằng chứng sự kiện đầy đủ; snapshot completion chưa xác minh |
+| `b0,b1,b2,b3,b4` | `2016-09-01`, `2017-09-01`, `2018-01-01`, `2018-05-01`, `2018-09-01` | Ngày mua tăng liên tục, số sample hợp lệ sau embargo |
+| `timezone_policy` | `preserve_source_calendar_naive`; timezone chưa xác minh | Xác minh cách diễn giải timestamp nguồn Brazil |
+| `min_train/tune/cal_pos` | `500` positive mỗi split; coverage ≥90% matured | Khóa ngưỡng theo khả năng ước lượng trước test |
+| `feature_tier` | `A_core` | Allowlist và `A_extended` chỉ sensitivity |
+| `test_independence_status` | `partially_exposed` | Cập nhật theo audit F; không auto-untouched |
+| `tuning_budget` | `TBD` | Ràng buộc số trials/time trước tìm kiếm |
+| `selection_metric` | `AP_low` | Chọn trên val_tune; baseline cùng cohort |
+| `topK_primary` | `5%` | Tỷ lệ giả định trên tập có nhãn; ghi phủ nhãn |
+| `calibration` | Platt trên val_calibrate | Phương án fallback nếu mẫu nhỏ ghi trước |
+| `decision_threshold_rule` | `TBD` | Chỉ chọn trên calibration validation, không lấy test |
+| `git_commit`, `owner`, `approved_at` | `TBD` | Điền sau khi kiểm tra và phê duyệt |
+
+**Quy tắc:** Những trường khóa còn `TBD` → `protocol_lock_status=draft`. Không thay thế `TBD` bằng một ngày ngẫu nhiên để đủ điều kiện khóa. Ngưỡng tối thiểu cho nhóm positive ở test dùng để quyết định cách **báo cáo** sau khóa, không dùng tìm test đẹp hơn.
+
+## I2. Bảng quyết định H và độ trưởng thành (mẫu chưa chạy)
+
+| Ứng viên H | n_train_matured | train low | n_tune_matured | tune low | n_cal_matured | cal low | n_test_time_eligible | Kết luận |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 30 ngày (ứng viên) | TBD | TBD | TBD | TBD | TBD | TBD | TBD | Chưa đánh giá |
+| 60 ngày (ứng viên) | TBD | TBD | TBD | TBD | TBD | TBD | TBD | Chưa đánh giá |
+| 90 ngày (ứng viên) | TBD | TBD | TBD | TBD | TBD | TBD | TBD | Chưa đánh giá |
+
+Đây là ứng viên minh họa, không phải ba H buộc phải dùng. `n_test_time_eligible` chỉ từ ngày mua/độ bao phủ nguồn, **không dùng AP của test**. Nếu H khác làm thay population, báo riêng `n_labeled`, prevalence, missing-review và đơn giao sau H; không diễn giải chênh AP như tác động thuần của thuật toán.
+
+Lần chạy khảo sát đầu tiên được lưu trong [G0 development probe](../artifacts/v6/research/g0-development-probe/horizon_selection_report.md), kèm số liệu Python/R, hash nguồn và audit mã đơn. Cửa sổ test đề xuất được gắn `partially_exposed` theo artifact legacy. Mốc quan sát dùng trong khảo sát là giả định. Cột nhãn test để trống và manifest ở trạng thái `draft`.
+
+Lần chạy development `g1-development-h60-v1` dùng H = 60 theo quy tắc ghi trong [manifest của lần chạy](../artifacts/v6/research/g1-development-h60-v1/protocol_manifest.json). Quy tắc lấy H ngắn nhất giữ ít nhất 90% số đơn đã trưởng thành có nhãn và ít nhất 500 mẫu dương ở mỗi tập development. Quy tắc được ghi sau khi có bảng G0 và trước khi sử dụng nhãn test V6. Mốc theo dõi đề xuất là cuối `2018-09-02` theo đồng hồ CSV, dựa trên [số sự kiện theo tuần](../artifacts/v6/research/g1-development-h60-v1/source_timestamp_coverage.csv). Cấu hình chính thức giữ trạng thái `draft` trong khi múi giờ nguồn và mốc hoàn tất snapshot còn thiếu bằng chứng xác nhận.
+
+### I2.1. Giả mã kiểm soát trưởng thành và nhãn (chỉ đặc tả, chưa chạy)
+
+```python
+# Biểu diễn logic, cần triển khai trong repo trước khi gọi đây là code chạy được.
+
+def eligibility(order, h_days, observation_cutoff):
+    if order.purchase_ts is None:
+        return 'EXCLUDED_BAD_PURCHASE', None
+    followup_end = order.purchase_ts + timedelta(days=h_days)
+    if followup_end > observation_cutoff:
+        return 'RIGHT_CENSORED', None
+    if order.delivery_ts_is_unreliable:
+        return 'DELIVERY_TIME_UNKNOWN', None
+    if order.delivery_ts is None:
+        return 'NOT_DELIVERED_IN_H', None
+    if order.delivery_ts > followup_end:
+        if order.delivery_ts <= observation_cutoff:
+            return 'DELIVERED_AFTER_H', None
+        return 'NOT_DELIVERED_IN_H', None  # giao muộn chưa quan sát được tại cutoff
+    first_valid = order.first_valid_review_answer
+    if first_valid is None or first_valid.answer_ts > followup_end:
+        return 'MISSING_REVIEW_IN_H', None
+    return 'S_A', int(first_valid.score <= 2)
+```
+
+Đối với `NOT_DELIVERED_IN_H`, lưu cờ phân biệt chưa giao và hủy; chỉ đưa vào `DELIVERED_AFTER_H` khi thời điểm giao muộn đã khả dụng tại `observation_cutoff`. Chỉ chấm B nếu `order.delivery_ts < first_valid.answer_ts`. Đây là mô phỏng retrospective, không phải function được kiểm thử.
+
+## I3. Mẫu `protocol_manifest.json` **trước khóa**
+
+```json
+{
+  "protocol_version": "V6.0",
+  "protocol_lock_status": "draft",
+  "test_independence_status": "unknown",
+  "data_sha256": null,
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "label_definition": "1=first valid review 1-2; 0=3-5; null if no eligible review in H",
+  "population": "delivered and reviewed within H, matured at split evaluation cutoff",
+  "H_primary_days": null,
+  "timezone_policy": null,
+  "t_observation_end": null,
+  "boundaries_b0_to_b4": null,
+  "min_positive_by_development_split": null,
+  "feature_tier_primary": "A_core",
+  "feature_contract_hash": null,
+  "split_manifest_hash": null,
+  "test_exposure_audit_hash": null,
+  "selection_metric": "AP_low",
+  "topK_primary": 0.05,
+  "calibration_policy": "Platt on val_calibrate",
+  "decision_threshold_rule": null,
+  "hyperparameter_budget": null,
+  "seed": null,
+  "code_commit": null,
+  "approved_at": null,
+  "approved_by": null
+}
+```
+
+Chỉ đặt `locked_for_test` khi đủ các trường khóa, kết quả **G0/G1/G2 PASS về kiểm toán** và `protocol_manifest_sha256` được lưu bất biến. Gate G2 **không** yêu cầu test untouched; yêu cầu công khai trạng thái và không bóp méo bằng chứng.
+
+## I4. Cấu trúc bàn giao V6 đề xuất (chưa xác minh có trên repository)
+
+```text
+artifacts/v6/<run_id>/
+  source_coverage_report.json
+  canonical_labels.parquet
+  cohort_manifest.json
+  temporal_feasibility.csv
+  horizon_selection_report.md
+  split_manifest.json
+  test_exposure_audit.csv
+  protocol_manifest.json
+  feature_contract.json
+  data_quality_report.json
+  preprocessing/
+  booster.json
+  calibration.joblib
+  threshold.json
+  model_manifest.json
+  predictions_test.parquet
+  shap_test.parquet
+  metrics.json
+  r_analysis/sessionInfo.txt
+  r_analysis/tables/
+  r_analysis/figures/
+  benchmark_lite.json
+  test_report_v6.json
+  release_decision.md
+```
+
+Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-order prediction truy ra đúng model/hash/manifest. `LEGACY_RUN` phải được lưu namespace khác.
+
+## I5. Mẫu biên bản nghiệm thu / release decision
+
+| Câu hỏi | Trạng thái V6 trong tài liệu này | Bằng chứng bắt buộc |
+|---|---|---|
+| H và cutoff đã chọn/đặt theo development chưa? | H=60; cutoff proxy `2018-09-02T23:59:59`; formal protocol chưa khóa | G1, E1, E15 artifacts; I1/I2 vẫn cần hoàn tất để đổi `draft` |
+| Test đã được đánh giá đúng mức độc lập chưa? | `partially_exposed`; không phải hold-out độc lập | Audit F/G0 và E1/E15 manifest |
+| Có kết quả `MEASURED_V6` dưới protocol khóa chưa? | Chưa; có kết quả hồi cứu `MEASURED_RETROSPECTIVE` và E10-lite development | Metrics, scores, CI, run_id; formal lock còn `draft` |
+| T03/T04/T05/T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
+| MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
+| T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |
+| W1–W4 có dữ liệu V6 và ghi denominator? | NOT VERIFIED | demo/log nguồn và version |
+| E10-lite output parity & số đo? | VERIFIED; parity 0 sai lệch, 3 lần đo mỗi engine, local `local[2]` | [E10-lite report](../artifacts/v6/research/e10-lite-v1/report.md) và manifest |
+
+**Kết luận khi chưa đủ bằng chứng:** `NOT_READY_FOR_FINAL_EVALUATION`. Khi đạt gate nhưng test exposed, dùng `READY_FOR_RETROSPECTIVE_REPORTING`, **không** ghi `INDEPENDENT_VALIDATION_PASS`.
+
+---
+
+# PHỤ LỤC J. NHẬT KÝ THAY ĐỔI V4 → V5
+
+| Phản biện V4 | Sửa trong V5 | Đầu ra/kiểm thử mục tiêu |
+|---|---|---|
+| Chưa khóa H/cutoff/maturity | Bổ sung preflight và gate G1, phiếu I1/I2, không tự điền số | `temporal_feasibility.csv`, T26 |
+| Test legacy đã được dùng | Giữ số audit kế thừa, phân biệt lock & independence, quy tắc retrospective | Phụ lục F/I, T18 |
+| Selection bias và đơn giao sau H | Thêm phân hoạch cohort, `DELIVERED_AFTER_H`, E8 tất cả đơn đủ H | §2.4.5, §4.2.2, T27 |
+| Snapshot A_core còn giả định | Quy định bằng chứng từng feature, chỉ nói "tái dựng" checkout | §3.4.6, E14/T19 |
+| W2/W3 và SHAP lệch version | Regression test parity và phát hành fail-closed | §5.5.4, T21/T22/T28 |
+| Rủi ro đếm item rỗng | Không dùng `count(*)` sau `explode_outer` để đếm item | §2.5, §3.3.1, T25 |
+| P0 quá dàn trải | Phân lớp P0-GATE, P0-ML, P0-STAT/SYSTEM; RQ2/H2 chỉ kết luận nếu P1 chạy | §1.8, §7.2, §7.6 |
+| Thiếu benchmark tối thiểu Big Data | Thêm E10-lite cùng tác vụ, parity, đo I/O/memory | §6.3.4, §7.4.2 |
+| Chưa có kết quả mô hình V5 | Giữ `TBD` và `MEASURED_V5` chờ thực nghiệm thật; bổ sung mẫu release | §7.4, Phụ lục I |
+| Quartile chưa khóa | Bảo lưu cảnh báo SJR/JCR theo năm/nhóm ngành | §1.3, §6.4 và tài liệu tham khảo |
+
+**Bản V5 là đặc tả để triển khai và nghiệm thu có thể kiểm chứng, không phải tuyên bố rằng đã chạy lại pipeline, đã đóng tất cả lỗi hoặc đã đánh giá test độc lập.**
+
+**Ghi chú lịch sử:** Phần J lưu quyết định đã thực hiện khi biên soạn V5; các phụ lục K–M sau đây là nội dung mới V6.
+
+---
+
+# PHỤ LỤC K. ĐẶC TẢ KIẾN TRÚC E-COMMERCE MVP V6 — GIAO DỊCH ĐẦU CUỐI VÀ TÍCH HỢP AI
+
+> **Phạm vi:** Đây là bản thiết kế để bổ sung vào repository hiện có, không phải xác nhận các dịch vụ mới đã được triển khai. Kế thừa nguyên trạng các kết quả/giới hạn offline của V5; các chức năng Commerce cần có log E16–E18 và T29–T42 trước khi công bố PASS.
+
+## K1. Kiến trúc mục tiêu — phân tách rõ giao dịch, nghiên cứu và AI
+
+```mermaid
+flowchart TD
+  C[Customer Web: React / TypeScript] --> G[Commerce API / Gateway]
+  A[Admin Web] --> G
+  G --> AU[Auth / RBAC]
+  G --> CAT[Catalog + Inventory]
+  G --> ORD[Cart + Checkout + Order]
+  G --> PAY[Payment Adapter - Sandbox]
+  G --> REV[Delivery + Review]
+  CAT --> DB[(Commerce MongoDB)]
+  ORD --> DB
+  PAY --> DB
+  REV --> DB
+  ORD --> OUT[(Transactional Outbox)]
+  OUT --> WRK[Risk Scoring Worker]
+  WRK --> FC[Feature Contract A_core + OOD Gate]
+  FC --> AI[XGBoost Serving - Immutable Bundle]
+  AI --> RISK[(Risk Assessments)]
+  RISK --> A
+  DB --> BATCH[PySpark Batch ETL]
+  BATCH --> R[R Statistics + Monitoring]
+  OLIST[(Olist Research MongoDB)] --> SP[PySpark Research ETL]
+  SP --> TRAIN[Offline ML + R + Test Protocol]
+  TRAIN --> BUNDLE[(Approved Model Bundle)]
+  BUNDLE --> AI
+```
+
+**Ý nghĩa ranh giới:**
+
+1. **Commerce** quyết định việc tạo đơn, tính tiền, thanh toán và kho. Điểm AI không được tham gia commit giao dịch.
+2. **ML offline** chỉ được phát hành bundle từ run đã lưu manifest, không ghi trực tiếp vào payment hoặc inventory.
+3. **Risk worker** chỉ đọc snapshot tại `OrderPlaced`, kiểm tra `feature_contract_version` rồi lưu score/thất bại. Có thể chạy retry sau mà không làm biến đổi checkout snapshot.
+4. **Analytics** đọc Commerce DB qua tài khoản chỉ đọc hoặc export; PySpark xử lý batch ở P0. Nếu tương lai chọn Kafka, chứng minh luồng vận hành mới trước khi tuyên bố streaming.
+5. **Tài khoản/PII** của khách mới ở miền Commerce và không được đổ thẳng vào tập Olist nghiên cứu hoặc các log SHAP công khai.
+
+## K2. Phạm vi sản phẩm, vai trò và mức ưu tiên
+
+| Module | MVP P0-C | Mở rộng P1-C | Không làm ở P0 |
+|---|---|---|---|
+| Identity | đăng ký, login/logout, thông tin người mua, admin/staff, ownership | email verification, password reset | SSO enterprise |
+| Catalog | tìm kiếm, lọc, phân trang, ảnh, chi tiết sản phẩm, giá theo currency | review aggregation, gợi ý | multiple sellers |
+| Inventory | tồn kho, cập nhật quản trị, reservation/commit/release | multi-warehouse | đồng bộ ERP thực |
+| Cart | item/quantity, tính tổng ước lượng, persist theo user | guest cart merge | recommendation engine |
+| Checkout | xác nhận địa chỉ, ship, snapshot giá, idempotency | promotion/coupon nâng cao | checkout qua nhiều seller |
+| Payment | sandbox gateway + webhook + retry/fail/cancel/refund demo | provider thật sau security/legal review | tự xử lý card/CVV |
+| Fulfillment | state machine chuẩn, shipping status, admin cập nhật, review sau delivered | carrier API | định vị vận chuyển trực tiếp |
+| Analytics/AI | order risk shadow mode, Admin risk queue, metadata bundle, coverage | streaming, drift/online quality, model registry UI | tự động từ chối đơn bằng AI |
+| Research | E1–E15 offline như V5; MongoDB/PySpark/R và kết quả thật | extended baselines | coi KPI bán hàng là ML metric |
+
+**Lựa chọn kiến trúc:** Ưu tiên kiểm tra các service đã tồn tại trước khi viết mới. Nếu backend hiện là microservices, giữ ranh giới service hiện có; nếu quá phức tạp để bảo đảm transaction, modular monolith với MongoDB và adapter là phương án MVP chấp nhận được. Không được đổi kiến trúc theo trào lưu mà bỏ qua bất biến thanh toán/tồn kho.
+
+## K3. Thiết kế MongoDB Commerce tối thiểu
+
+| Collection | Khóa và trường cốt lõi | Bất biến/chỉ mục chủ đạo |
+|---|---|---|
+| `commerce.users` | `user_id`, `email`, `password_hash`, `roles`, `created_at`, `status` | unique email canonical; không lưu plaintext password |
+| `commerce.products` | `product_id`, `sku`, `title`, `price_minor`, `currency`, `status`, `category`, `images[]` | SKU unique; giá theo đơn vị nhỏ nhất |
+| `commerce.inventory` | `sku`, `available_qty`, `reserved_qty`, `version` | qty ≥ 0; update có điều kiện/transaction |
+| `commerce.carts` | `cart_id`, `user_id`, `items[]`, `updated_at` | một giỏ active theo policy, giới hạn số lượng |
+| `commerce.orders` | `order_id`, `user_id`, `items_snapshot[]`, `amounts`, `currency`, `state`, `order_ts`, `history[]`, `idempotency_key` | unique `(user_id,idempotency_key)`; snapshot bất biến theo version |
+| `commerce.payments` | `payment_id`, `order_id`, `provider`, `sandbox`, `provider_ref`, `status`, `amount_minor`, `currency`, `processed_events[]` | unique provider event/ref; không lưu thẻ |
+| `commerce.shipments` | `shipment_id`, `order_id`, `carrier`, `status`, `estimated_delivery_at`, `delivered_at` | thứ tự sự kiện; dữ liệu hậu nghiệm không xuất hiện tại A |
+| `commerce.reviews` | `review_id`, `order_id`, `user_id`, `score`, `review_answer_ts`, `comment` | kiểm tra quyền từ order đã giao, score 1..5 |
+| `commerce.outbox_events` | `event_id`, `aggregate_id`, `type`, `payload`, `created_at`, `published_at`, `attempts` | unique event_id; retry, DLQ/status log |
+| `commerce.risk_assessments` | `order_id`, `source_system`, `as_of`, `model_id`, `bundle_hash`, `feature_version`, `status`, `score`, `reason` | một assessment theo `(order_id,model_id,as_of,feature_version)` nếu policy idempotent |
+| `commerce.audit_events` | `event_id`, `actor_id`, `action`, `target_id`, `at`, `reason`, `correlation_id` | append-only; có retention và phân quyền |
+
+**Không gộp collection Commerce vào collection Olist `orders_raw`**. Có thể dùng MongoDB cùng instance cho demo, nhưng phải có namespace, user/role và backup khác nhau. Việc xuất dữ liệu để làm analytics chỉ chứa các trường được phép và có metadata `source_system=commerce`.
+
+### K3.1. Ví dụ `Order` — chỉ là schema minh họa
+
+```json
+{
+  "order_id": "sample-commerce-order",
+  "source_system": "commerce",
+  "customer_id": "sample-user",
+  "state": "PENDING_PAYMENT",
+  "currency": "VND",
+  "amounts": {
+    "items_minor": 250000,
+    "shipping_minor": 20000,
+    "discount_minor": 0,
+    "tax_minor": 0,
+    "total_minor": 270000
+  },
+  "items_snapshot": [
+    {"sku": "SKU-EXAMPLE", "qty": 1, "unit_price_minor": 250000}
+  ],
+  "idempotency_key": "example-key",
+  "placed_at": null,
+  "payment_status": "PENDING",
+  "shipment_status": "NOT_SHIPPED",
+  "research_label": null
+}
+```
+
+Các giá trị giá/SKU ở trên là **dữ liệu giả minh họa**, không phải giao dịch hay sản phẩm đang tồn tại. `placed_at` phải được gắn từ clock server khi tạo đơn thực; không tự gán thời điểm từ client làm sự thật. Đồng tiền dùng đúng trong website thực tế; cần audit chuyển miền Olist BRL→Commerce VND trước khi inference.
+
+### K3.2. Ví dụ `RiskAssessment` — không suy ra xác suất online đã được kiểm chứng
+
+```json
+{
+  "order_id": "sample-commerce-order",
+  "source_system": "commerce",
+  "scenario": "A_core",
+  "model_id": null,
+  "bundle_hash": null,
+  "feature_version": null,
+  "feature_snapshot_hash": null,
+  "as_of": null,
+  "status": "NOT_SCORED",
+  "raw_score": null,
+  "calibrated_score": null,
+  "population_note": "Model trained on Olist delivered-and-reviewed cohort",
+  "online_validation_status": "UNVALIDATED",
+  "reason_code": "MODEL_BUNDLE_NOT_DEPLOYED"
+}
+```
+
+Trong vận hành, mọi score thành công phải đi kèm `model_id` thực, `bundle_hash`, snapshot hash và thời điểm. Nếu chưa có model V6 được xác minh, để score null thay vì lấy model M0 legacy rồi gọi là V6.
+
+## K4. Máy trạng thái đơn hàng, thanh toán và tồn kho
+
+```text
+Order:
+  CART --quote + place--> PENDING_RESERVATION
+  PENDING_RESERVATION --stock-held--> PENDING_PAYMENT
+  PENDING_RESERVATION --stock-or-price-rejected--> CANCELLED
+  PENDING_PAYMENT --payment-succeeded + consume-stock--> CONFIRMED
+  PENDING_PAYMENT --payment-failed + release-stock--> PAYMENT_FAILED
+  PENDING_PAYMENT --payment-unknown/reconcile--> PENDING_PAYMENT
+  CONFIRMED --ship--> SHIPPED --deliver--> DELIVERED
+  CONFIRMED --cancel--> CANCELLATION_PENDING --refund + restore-stock--> CANCELLED
+  DELIVERED --customer-review--> DELIVERED (review là tài nguyên riêng)
+
+Payment sandbox:
+  No transaction -> SUCCEEDED | FAILED
+  SUCCEEDED -> REFUNDED
+
+Inventory reservation:
+  AVAILABLE -> RESERVED -> CONSUMED -> RESTORED (sau hoàn tiền)
+                         -> RELEASED (sau kết quả thanh toán thất bại)
+```
+
+**Quy tắc:**
+
+1. `CONFIRMED` yêu cầu kết quả thanh toán thành công từ Payment backend và Catalog đã ghi nhận trừ tồn. Tích hợp PSP bên ngoài phải xác minh phản hồi/webhook theo hợp đồng provider.
+2. Order ghi đơn chờ giữ tồn trước, sau đó worker gọi Catalog theo `order_id`. Catalog giữ tồn bằng transaction trong database của mình. Sau khi Catalog xác nhận, Order ghi `PENDING_PAYMENT` và `OrderPlaced` trong cùng transaction Order.
+3. Timeout, mất kết nối hoặc phản hồi chưa xác định giữ nguyên `PENDING_PAYMENT` và lượt giữ tồn. Worker đọc lại Payment theo mã đơn trước khi thử tiếp. Catalog trả tồn đúng một lần sau khi Payment xác nhận thất bại. Webhook của PSP bên ngoài phải xử lý replay theo khóa sự kiện provider.
+4. Review 1–5 sao chỉ được nhận từ owner order đã `DELIVERED` và tuân policy số review (MVP một review mỗi đơn; multi-review là P1). Không dùng nội dung review để chấm `A_core` cho đơn đã từng đặt.
+5. Không định nghĩa refund/cancel thiếu chính sách: nếu MVP chưa có hoàn tiền thật, mô phỏng trong sandbox và hiển thị trạng thái/chứng từ minh bạch.
+
+## K5. Trình tự checkout và tích hợp scoring
+
+```mermaid
+sequenceDiagram
+  actor User as Customer
+  participant Web as Storefront
+  participant API as Commerce API
+  participant DB as MongoDB Order
+  participant Cat as Catalog Service
+  participant PSP as Payment Service Sandbox
+  participant Worker as Risk Worker
+  participant ML as XGBoost API
+  participant Admin as Admin Dashboard
+  User->>Web: Confirm checkout
+  Web->>API: POST /api/user/checkout/quote
+  API->>Cat: Read current offers and availability
+  API-->>Web: Quote + totals + ETA
+  Web->>API: POST /api/user/orders + Idempotency-Key
+  API->>DB: Commit PENDING_RESERVATION + OrderCreated
+  API-->>Web: order_id + checkout state
+  API->>Cat: Worker reserves stock by order_id
+  Cat-->>API: Reservation confirmed
+  API->>DB: Commit PENDING_PAYMENT + OrderPlaced
+  API->>PSP: Read or simulate payment by order_id
+  alt Payment result known
+    PSP-->>API: SUCCEEDED or FAILED
+    API->>Cat: Consume or release stock by order_id
+    API->>DB: Record the verified status
+  else Payment result unknown
+    API->>DB: Keep waiting and schedule reconciliation
+  end
+  DB-->>Worker: OrderPlaced event via outbox poll/transport
+  Worker->>ML: A_core snapshot + bundle version
+  alt valid feature mapping and bundle
+    ML-->>Worker: risk + model_id + metadata
+    Worker->>DB: Upsert RiskAssessment(EXPERIMENTAL)
+  else timeout/OOD/mismatch
+    Worker->>DB: Upsert RiskAssessment(UNAVAILABLE + reason)
+  end
+  DB-->>Admin: New order and risk status
+  Web-->>User: Order/payment status independent of AI
+```
+
+**Thời điểm:** `OrderPlaced` xảy ra khi order đã commit, trước mọi dữ liệu phản hồi khách và giao hàng. Nếu event worker chạy muộn sau thanh toán, **feature snapshot vẫn là giá trị tại OrderPlaced**, không lấy status/payment hiện tại để đưa vào A_core. Không bảo đảm event bus đúng một lần; thiết kế là *at-least-once + idempotent consumers* khi có retry.
+
+## K6. Hợp đồng ánh xạ Olist `A_core` → dữ liệu Commerce
+
+| Feature research | Nguồn Commerce tại checkout | Điều kiện chấp nhận | Fallback |
+|---|---|---|---|
+| `purchase_month`, `purchase_weekday` | `orders.placed_at` server time | timezone policy nhất quán | lỗi snapshot → UNAVAILABLE |
+| `customer_state`, `customer_zip` | address snapshot do người mua nhập | vùng/ZIP phù hợp từ điển train; không tự map bang Việt Nam thành bang Brazil | `OOD_GEO` / unavailable |
+| `items_total_price` | `Σitems_snapshot.unit_price_minor×qty` | quy đổi đơn vị/currency phải có mapping được chứng minh; **không giả định tương đương BRL** | `OOD_CURRENCY` |
+| `freight_total` | shipping quote đã xác nhận ở checkout | giá trị cùng định nghĩa với feature train | missing/coverage flag |
+| `item_count` | sum qty hoặc dòng item theo chính định nghĩa Olist train | khóa rõ count-of-lines vs count-of-quantities | fail contract nếu sai nghĩa |
+| `seller_count` | số seller theo order | MVP một cửa hàng thường =1; variance khác train | ghi drift/coverage, không tạo seller giả |
+| `est_days` | ETA đã hiện cho khách nếu có | tính theo checkout + estimated delivery; có test bỏ estimate | missing flag / `A_core_without_estimate` nếu bundle tương ứng tồn tại |
+| `review_score` / `delivery_days` | nguồn hậu nghiệm | **CẤM tuyệt đối** tại A_core | reject request |
+
+**Nguyên tắc chuyển miền:** V6 không tự tạo số chuyển đổi VND→BRL, không dùng location Brazil giả hoặc seller count giả chỉ để nhận được risk score. Có thể tạo một mẫu **compatible sandbox** giả lập cấu trúc Olist để kiểm tra inference kỹ thuật, nhưng phải đánh dấu `SIMULATED_INPUT` và tách hẳn khỏi đơn Việt Nam thực. Việc chấm Commerce thật chỉ được bật khi mapping hợp lý và được phê duyệt; nếu không, admin hiển thị `risk_status=UNAVAILABLE/OOD`, nhưng ecommerce vẫn hoạt động.
+
+## K7. Giao diện khách hàng và Admin — tiêu chuẩn nghiệm thu trực quan
+
+| Trang | Tác vụ buộc hoạt động | Thất bại phải được thể hiện |
+|---|---|---|
+| C1. Authentication | login/registration/logout; điều hướng theo role | sai credentials, session hết hạn |
+| C2. Catalog | list/search/filter, giá/currency/tồn kho | sản phẩm không có/ẩn |
+| C3. Cart | add/remove/update qty; render tổng ước lượng | sold-out, invalid qty |
+| C4. Checkout/payment | snapshot order, tạo payment sandbox | double submit, payment fail/timeout |
+| C5. Order history/detail | chỉ order của user, receipt và trạng thái | forbidden khác user |
+| C6. Shipping | theo dõi order progression qua dữ liệu backend | không có shipment, status chưa cập nhật |
+| C7. Reviews | score 1–5 cho đơn đã giao | submit trước delivery hoặc trùng policy |
+| W1. Overview | Olist research KPI **và** Commerce KPI tách nguồn | không trộn denominator |
+| W2. Risk queue | source filter, sorting risk descending & null last | phiên bản model/score cũ hoặc chưa có |
+| W3. Order detail | score, explanation, model hash, audit; thông tin hậu nghiệm tách vùng | mismatched bundle phải fail-closed |
+| W4. Research panel | protocol, metrics, report/CI, historical vs current | không gán `MEASURED_V6` cho legacy |
+
+**Dữ liệu hiển thị:** Risk score của Commerce giai đoạn đầu là *experimental ranking*, không hứa với khách rằng họ “sắp chấm điểm xấu”. Admin có thể ưu tiên kiểm tra vận chuyển; mọi thao tác thực tế phải có audit log và chính sách công bằng phù hợp.
+
+## K8. Bộ triển khai và kiểm soát môi trường
+
+- **Local/sandbox:** web, Commerce API, MongoDB (cấu hình thực sự hỗ trợ transaction nếu dùng), payment sandbox emulator/PSP adapter, background worker, Research API/ML bundle, Redis tùy chọn. Compose và seed tài khoản demo chỉ cho môi trường test.
+- **Secrets:** sử dụng biến môi trường/vault, không commit mật khẩu/token/PSP secret. Tài khoản MongoDB API theo least privilege, Research read-only với nguồn Commerce.
+- **Observability:** structured logs có request ID/order ID/correlation ID nhưng loại trừ địa chỉ chi tiết, token, thông tin thanh toán. Có metrics tỷ lệ checkout failure, webhook retry, queue lag, AI timeout, model mismatch, risk unavailable và DB errors.
+- **Backup/restore:** diễn tập snapshot dữ liệu sandbox, công bố RPO/RTO mục tiêu nếu vận hành thật, không chỉ lưu JSON giả lập.
+- **Security/Privacy:** phân quyền người mua, mã hóa kênh, chống rate abuse, retention/delete chính sách rõ; review nội bộ trước kết nối thanh toán thật.
+- **Khả năng mở rộng:** Kafka, Spark Structured Streaming, Redis và multi-seller là phần mở rộng sau khi luồng giao dịch tối thiểu đúng và có nhu cầu đo được.
+
+## K9. Tổ chức mã nguồn đề xuất (không khẳng định đã tồn tại)
+
+```text
+commerce/
+  web/                  # React/Next-like storefront tùy nền hiện có
+  backend/
+    auth/
+    catalog/
+    inventory/
+    cart/
+    checkout/
+    orders/
+    payment_adapter/
+    shipping/
+    reviews/
+    outbox/
+    risk_integration/
+    admin/
+  tests/
+    e2e/
+    api/
+    contract/
+    concurrency/
+research/
+  ...                   # Giữ các thư mục 01_ingest, 02_spark,
+                        # 03_r_analysis, 04_ml đã có ở root nếu phù hợp
+artifacts/v6/
+  research/             # cohort, protocol, metrics, test-exposure
+  commerce/             # sandbox E2E logs, security/stock/payment reports
+  ai_integration/       # mapping, parity, model hash, OOD, fail-open
+```
+
+Không buộc di chuyển thư mục nghiên cứu hiện có; sơ đồ trên là cấu trúc logic. Khi triển khai phải đối chiếu với repo đang sử dụng, tránh tạo duplicate routes hoặc duplicate order/payment source of truth.
+
+---
+
+# PHỤ LỤC L. HỢP ĐỒNG API, SỰ KIỆN VÀ RELEASE GATES — COMMERCE V6
+
+## L1. API Commerce và điểm tích hợp dự kiến
+
+> Đường dẫn sandbox dưới đây theo gateway và [OpenAPI trong repo](../contracts/openapi/). Webhook của PSP và endpoint experiments là điểm tích hợp dự kiến.
+
+| Method & path | Ai được gọi | Request quan trọng | Đầu ra/điều kiện |
+|---|---|---|---|
+| `POST /api/auth/register` | guest | email, password, tên | hồ sơ khách, không lộ hash/token trong log |
+| `POST /api/auth/login` | registered | credentials, portal | session có thời hạn, role hợp lệ |
+| `GET /api/user/catalog/products` | public | bộ lọc, cursor | sản phẩm và tồn khả dụng, có giới hạn page size |
+| `GET /api/user/catalog/products/{product_id}` | public | product id | giá BRL và tồn khả dụng theo SKU |
+| `GET /api/user/cart`, `PUT/DELETE /api/user/cart/items/{sku}` | customer | SKU và số lượng khi cập nhật | giỏ hàng theo chủ sở hữu |
+| `POST /api/user/checkout/quote` | customer | address_id | báo giá có hạn, phí giao, ETA và tổng tiền BRL |
+| `POST /api/user/orders` | customer | quote_id, payment_method, `Idempotency-Key` | order_id, giá snapshot và trạng thái xử lý; retry an toàn |
+| `GET/PUT /internal/payments/{order_id}`, `POST /internal/payments/{order_id}/refund` | Order Service | order_id; số tiền, BRL và phương thức mô phỏng khi PUT | tra cứu, tạo kết quả thanh toán hoặc hoàn tiền theo mã đơn |
+| `POST /payments/webhooks/provider` | PSP đã xác minh, endpoint dự kiến | signed event, provider_event_id | verify signature/replay, idempotent state update |
+| `GET /api/user/orders`, `GET /api/admin/orders` | customer/admin theo route | cursor, bộ lọc trạng thái cho Admin | khách xem đơn của mình, Admin theo RBAC |
+| `GET /api/user/orders/{order_id}`, `GET /api/admin/orders/{order_id}` | owner/admin theo route | order_id | chi tiết, lịch sử, thanh toán và giao hàng |
+| `POST /api/admin/orders/{order_id}/{action}` | Admin | `ship`, `deliver` hoặc `cancel` | chuyển trạng thái hợp lệ, hủy có hoàn tiền trước xuất hàng |
+| `POST /api/user/orders/{order_id}/reviews` | owner sau delivered | 1–5 sao và bình luận tùy chọn | review_id, review_answer_ts; từ chối khi chưa đủ điều kiện |
+| `GET /api/admin/risk-assessments`, `GET /api/admin/orders/{order_id}/risk` | Admin | status, page/limit hoặc order_id | Bộ chấm điểm và trạng thái của đơn Commerce, điểm giảm dần và giá trị null ở cuối danh sách |
+| `POST /internal/commerce-risk/score` | Order worker | snapshot `A_CORE_CHECKOUT_V1` | Điểm thử nghiệm hoặc lý do từ chối, chỉ từ bundle có SHA-256 đã cấu hình |
+| `GET /admin/experiments` | authorized researcher/admin | protocol/run filters | R/ML metrics rõ status `MEASURED_V6/LEGACY_RUN` |
+
+**HTTP status:** Quy ước `400/422` input lỗi, `401` chưa xác thực, `403` không có quyền, `404` không tồn tại/không được phép tiết lộ, `409` conflict inventory/idempotency/state, `429` rate limit, `5xx` lỗi máy chủ. Trả cùng mã `correlation_id` trong log và phản hồi an toàn. Response không chứa dữ liệu nhạy cảm hoặc stack trace.
+
+## L2. Mẫu contract cho sự kiện `OrderPlaced`
+
+```json
+{
+  "event_id": "c3778cfe-bbbd-4903-9132-8a82221bf419",
+  "event_type": "OrderPlaced",
+  "schema_version": 1,
+  "aggregate_version": 2,
+  "order_id": "8a48cfbc-fdd6-438c-9ac6-e163887bdc8e",
+  "occurred_at": "2026-12-14T03:00:00Z",
+  "correlation_id": "a64ea386-f722-407a-adea-33758c77733b",
+  "payload": {
+    "snapshot_version": "A_CORE_CHECKOUT_V1",
+    "placed_at": "2026-12-14T03:00:00Z",
+    "source_system": "commerce_demo",
+    "input_kind": "COMMERCE_DEMO",
+    "currency": "BRL",
+    "items_total_minor": 25000,
+    "shipping_minor": 1200,
+    "item_count": 1,
+    "seller_count": 1,
+    "estimated_delivery_at": "2026-12-21T03:00:00Z",
+    "customer_state": "SP",
+    "customer_zip_prefix": "01001"
+  }
+}
+```
+
+Ví dụ theo [schema `commerce.orders.v1`](../contracts/events/commerce.orders.v1.schema.json). Order ghi event trong cùng transaction chuyển đơn sang `PENDING_PAYMENT`. Snapshot dùng bang và tiền tố ZIP. Địa chỉ đầy đủ cần quyền truy cập đơn. Mốc E17 kiểm thử và version hóa mapping từ `A_CORE_CHECKOUT_V1` sang feature contract của model bundle.
+
+## L3. Data contracts và compatibility gate
+
+| Gate | Điều kiện chấp nhận | Trạng thái nếu không đạt |
+|---|---|---|
+| `CURRENCY_MATCH` | currency và scale giá tương thích feature train, hoặc mapping có căn cứ | `OOD_CURRENCY` |
+| `GEO_COMPATIBLE` | mã địa lý nằm trong miền/bộ mã có căn cứ, không gán vùng giả | `OOD_GEO` |
+| `FEATURE_COMPLETE` | tất cả trường bắt buộc đủ; cột tùy chọn có missing policy đúng | `FEATURE_INCOMPLETE` |
+| `AS_OF_VALID` | thời điểm feature không sau `OrderPlaced` | `INVALID_AS_OF` |
+| `MODEL_BUNDLE_MATCH` | hash/feature version/transform/calibration thống nhất | `MODEL_VERSION_MISMATCH` |
+| `NO_LEAKAGE` | không có review/payment outcome/delivery actual hoặc eligibility hậu nghiệm | `FORBIDDEN_FEATURE` |
+| `ONLINE_VALIDATION` | chưa có dữ liệu kiểm chứng online | giữ nhãn `EXPERIMENTAL` dù scoring technically successful |
+
+Khi không đạt gate, `risk_assessments` vẫn được ghi với `status=UNAVAILABLE` và `reason_code`, để tách thất bại tương thích dữ liệu khỏi thất bại HTTP. Không nên trả số giả `0.5` cho các trường hợp unknown vì sẽ làm sai ranking và calibration.
+
+## L4. Test scenarios bắt buộc theo yêu cầu nghiệp vụ
+
+| Scenario | Điều kiện ban đầu | Hành động | Expected result | Test ID |
+|---|---|---|---|---|
+| Happy path | user valid, tồn kho 2, sandbox sẵn sàng | checkout→webhook success→ship→deliver→review | 1 order, 1 payment state, kho cập nhật, 1 review owner, logs nhất quán | T29–T35/T42 |
+| Double checkout | 1 giỏ + 1 idempotency key | gửi hai request đồng thời | không tạo 2 đơn/trừ kho 2 lần | T31/T32 |
+| Oversell | tồn kho 1 | hai user checkout đồng thời | tối đa 1 reservation thành công; kho không âm | T32 |
+| Modified price | frontend gửi amount thấp hơn server | checkout | server tính lại, client không ghi đè amount | T31 |
+| Invalid webhook | chữ ký sai, hoặc event replay | gửi webhook | không đổi order/payment; audit/reject theo policy | T33/T40 |
+| Payment fail | đã reserved stock | Payment xác nhận thất bại | đơn sang `PAYMENT_FAILED`, trả tồn một lần | T32/T33/T34 |
+| Payment unavailable | đã reserved stock | Payment mất kết nối rồi hoạt động lại | giữ tồn và `PENDING_PAYMENT` đến khi đối soát được kết quả | T32/T33/T34 |
+| Review before delivery | order chưa giao | POST review 1–2 sao | reject; không tạo nhãn hoặc event review | T35 |
+| Cross-user access | user A truy cập order B | GET order B | deny; không rò rỉ PII | T29/T40 |
+| AI timeout | scoring service down | checkout thành công | order/payment bình thường, risk UNAVAILABLE/retry log | T36 |
+| Duplicate event | worker nhận `OrderPlaced` 2 lần | xử lý 2 lần | một assessment theo key version; không nhân tác vụ nghiệp vụ | T36/T37 |
+| Incompatible geography/currency | order live không khớp Olist | gọi scoring | `OOD_*`/UNAVAILABLE; không gán địa lý/tiền giả | T37/T39 |
+| Model mismatch | serving bundle mới, SHAP cache cũ | xem admin detail | fail-closed không hiển thị SHAP cũ | T37/T38 |
+| Data source isolation | Olist + Commerce cùng instance | search risk orders | đúng filter, source metadata và denominator | T38/T39 |
+| Label delayed | order mới chưa đủ H | chạy monitoring R/PySpark | label null; không báo AP live | T41 |
+
+Các scenario phải có fixture riêng, reset state theo transaction/test namespace, tránh tương tác với dữ liệu người dùng thật. Lưu log `expected`, `actual`, `test_id`, `commit`, `duration`, `fixture_hash` và trạng thái PASS/FAIL.
+
+## L5. Hai gói phát hành độc lập
+
+### L5.1. `research_release_decision.md`
+
+Trạng thái được kế thừa từ V5: `DESIGN_ONLY`, `FROZEN_PROTOCOL`, `MEASURED_RETROSPECTIVE` hoặc `MEASURED_INDEPENDENT`, `SERVING_PARITY_PASS`; yêu cầu H/cutoff/test-exposure/feature manifest, AP/CI, MongoDB–PySpark–R, T01–T28. V6 không nới điều kiện này vì có website mới.
+
+### L5.2. `commerce_release_decision.md`
+
+| Field | Giá trị mặc định V6 | Điều kiện chuyển đổi |
+|---|---|---|
+| `commerce_release_status` | `COMMERCE_DESIGN_ONLY` | E16 + T29–T35/T40/T42 PASS để thành `COMMERCE_E2E_PASS` |
+| `risk_integration_status` | `NOT_VERIFIED` | Để đạt `ONLINE_INFERENCE_TECHNICAL_PASS`, E17 phải có ít nhất một đơn sandbox gắn `SIMULATED_INPUT` đi từ `OrderPlaced` tới điểm hiển thị trên Admin với đúng bundle đã đánh giá. Kiểm tra fallback trên ca timeout/OOD riêng, cùng các test T36–T39, T11/T12/T21/T22. |
+| `online_model_validation_status` | `UNVALIDATED` | E19 với data đủ H và kiểm định appropriate |
+| `payment_mode` | `SANDBOX_ONLY` | chuyển LIVE phải qua provider/security/legal readiness độc lập |
+| `inventory_integrity` | `NOT_VERIFIED` | concurrency, idempotency và payment-failure release PASS |
+| `security_status` | `NOT_VERIFIED` | RBAC, PII, webhook auth, secrets, logs, backup review |
+| `live_deployment_status` | `NOT_AUTHORIZED_BY_THIS_DOCUMENT` | external approvals cho payment, privacy và operations |
+
+**Release decision rule:** Nếu E16 PASS nhưng E17 FAIL, có thể demo website Commerce **không có risk score** hoặc hiện `UNAVAILABLE`. Nếu E17 PASS nhưng E16 FAIL, không được tuyên bố website bán hàng đã sẵn sàng. Nếu E19 chưa đủ dữ liệu, không được nói AI dự báo đúng trên người dùng thực. Nếu T33/T40 không PASS, không kết nối cổng thanh toán thật.
+
+## L6. Performance, SLO và kiểm thử phục hồi
+
+- Lưu p50/p95 checkout, tỷ lệ lỗi 4xx/5xx, API catalog latency, event-worker delay, AI scoring latency, risk `UNAVAILABLE`, duplicate webhook, inventory conflicts. Đây là **chỉ số cần đo**, chưa có giá trị tại V6.
+- Ngưỡng SLO phải được chọn theo phần cứng và quy mô thử nghiệm **trước** khi làm benchmark; không đặt ngưỡng “Redis nhanh ×5”, “PySpark luôn nhanh hơn” hoặc AI p95 tùy ý chỉ để chứng minh thành công.
+- Thử restart worker khi outbox còn pending, duplicate webhook sau restart, replay event và model rollback; order/payment không đổi sai. Đo quy tắc retry/backoff và số dead-letter thực.
+- Với sandbox payment, mô phỏng mất kết nối và kiểm tra order giữ `PENDING_PAYMENT` cùng lượt giữ tồn. Sau khi kết nối lại, đối soát kết quả backend rồi mới chuyển trạng thái và cập nhật tồn. Tích hợp PSP bên ngoài cần ca kiểm thử chữ ký webhook và replay riêng.
+- Giữ changelog model/feature và khả năng rollback bundle nếu online risk không phù hợp; rollback AI không rollback business order hay làm mất dữ liệu đã ghi.
+
+## L7. Theo dõi dữ liệu live sau khi đủ thời gian H
+
+| Cohort Commerce | Mốc | Metric hợp lệ | Tuyên bố bị cấm |
+|---|---|---|---|
+| Mới đặt, chưa giao/chưa review | `t_order` | số đơn, score coverage, OOD, latency | Accuracy/AP trên tất cả đơn |
+| Đã giao nhưng chưa đủ H | `t_delivery` | giao hàng/trạng thái, pending labels | gán review thấp=0 |
+| Đã đủ H, có review | `t_order+H` trở đi | AP/Brier/top-K có điều kiện trên quần thể có nhãn, CI, prevalence | suy ra hiệu quả cho tất cả đơn mà không xét selection bias |
+| Đã đủ H, không có review | `t_order+H` trở đi | số thiếu nhãn, đặc trưng khác biệt, coverage | xem như 5 sao hoặc lớp 0 |
+
+Khi lượng dữ liệu live còn ít, báo bảng thống kê mô tả, không tự tạo AP/Brier giả. Mọi dự đoán dùng vào hoạt động hỗ trợ khách hàng phải có log và giới hạn trách nhiệm, ưu tiên đánh giá shadow mode trước can thiệp.
+
+---
+
+# PHỤ LỤC M. NHẬT KÝ THAY ĐỔI V5 → V6 VÀ MA TRẬN TRUY VẾT
+
+## M1. Những nội dung V5 được giữ nguyên (không làm loãng đề tài nghiên cứu)
+
+- 8 chương nghiên cứu, 9 tệp dữ liệu Olist, nhãn `Y_main` 1–2/3–5 và `Y_sens` 1–2/4–5; chính sách review đầu tiên, H/maturity và temporal split.
+- Nguyên tắc chỉ fit preprocessing trên train; aggregate trước JOIN; kiểm tra payment/freight và nhãn canonical; `A_core/A_extended/B` theo feature-as-of.
+- Giao thức AP/Recall@K/Brier/CI, matched A/B và phân tích selection bias; 5 bài báo Olist theo C1/C2/C3; tất cả số liệu legacy vẫn là legacy.
+- `protocol_lock_status=draft` khi chưa có H/cutoff; test exposure phải audit và các run đã xem test báo hồi cứu nếu phù hợp.
+- T01–T28 và E1–E15 không được coi là PASS/đã chạy chỉ vì V6 được tạo.
+- Lỗi lệch ID prediction–SHAP và sắp xếp W2 cũ vẫn cần regression test, không gắn trạng thái đã sửa.
+
+## M2. Những nội dung mới và vị trí
+
+| Mong muốn mở rộng | Sửa trong V6 | Bằng chứng cần có |
+|---|---|---|
+| Website bán hàng thực tế | §1 O8, §2.8/2.9, §5.9, Phụ lục K | E16/T29–T35/T42 |
+| Checkout và thanh toán | K4/K5, L1/L4 | server-side price, idempotency, stock, webhook sandbox |
+| Customer/Admin roles | §5.9.1/5.9.4, K2/K7 | auth ownership, RBAC, C1–C7 và W1–W4 |
+| AI chấm đơn mới | §3.8/3.9, §5.9, K5/K6, L3 | E17, T36–T39 và parity T11/T12/T21/T22 |
+| Phân tách Olist/Commerce | §2.8, §3.8, §6.6, K1/K3, L3 | namespace/source_system, T39 |
+| Dữ liệu lệch miền | §3.8, K6, L3/L7 | E18 coverage/OOD/currency/geo audit |
+| R/PySpark theo dữ liệu live | §3.8/3.9, §4.7, L7 | E19 khi có nhãn đủ H; không công bố AP khi chưa đo |
+| Nghiệm thu độc lập | §6.2.2, §7.7, L5 | Research vs Commerce vs AI vs Online quality status |
+| Kế hoạch hai luồng | K1.2, K2.2, K3 | C0–C4 song song G0–G3 |
+| Mở rộng tests | §6.2.0, L4 | T29–T42 với log riêng |
+
+## M3. Tiêu chuẩn đánh giá chất lượng V6 theo yêu cầu giáo viên
+
+| Yêu cầu | Artifact/Phần việc | Bằng chứng tối thiểu |
+|---|---|---|
+| >5.000 records | Olist hơn 99 nghìn đơn theo nguồn | `source_coverage_report`, MongoDB count |
+| MongoDB | raw Olist + Commerce collections | schema, index, queries, nghiệp vụ payment/inventory đúng |
+| PySpark | research ETL, Q1–Q7, Commerce batch đọc nguồn mới | script/query log và output parity, E10-lite |
+| R statistics | descriptive/inference từ cohort V6, optional Commerce monitoring | report effect size/CI/sessionInfo; không trộn nhãn live chưa mature |
+| Repair data + prototype | R1/R2, W1–W4; Commerce C1–C7 | data quality log, API và UI end-to-end |
+| Source code + evaluation | XGBoost/baselines + Commerce source + tests | commit, manifest, E1/E2/E16/E17, T01–T42 |
+| Experiments/results | E1–E19 với mức ưu tiên | metric thật, CI, status, không đưa TODO thành kết quả |
+
+## M4. Những điều không được tuyên bố từ bản V6
+
+1. Không tuyên bố đã có website live-ready, thanh toán thật, Kafka streaming hoặc AI dự báo tốt cho tất cả khách hàng nếu chưa có bằng chứng.
+2. Không gộp dữ liệu Olist Brazil với đơn Commerce khác thị trường rồi công bố AP trên một tập chung.
+3. Không hiển thị score `0.5` hoặc xác suất giả khi mapping ngoài miền, model vắng mặt hoặc timeout.
+4. Không cho phép dữ liệu review, giao hàng thực hoặc kết quả thanh toán phát sinh sau checkout đi vào feature `A_core`.
+5. Không dùng thành công checkout/payment để thay thế bằng chứng Big Data MongoDB/PySpark/R và thực nghiệm XGBoost.
+6. Không nói SHAP cho một order đến từ mô hình đó khi `model_id`/hash lệch.
+7. Không khẳng định hiệu quả giảm đánh giá thấp nếu chưa có thử nghiệm can thiệp có đối chứng.
+8. Không coi trạng thái bảo mật hoặc luật pháp là PASS chỉ vì dùng sandbox.
+
+## M5. Quyết định thiết kế ở thời điểm tạo tài liệu
+
+| Quyết định | Trạng thái V6 |
+|---|---|
+| Mô hình nghiên cứu chính `A_core`/XGBoost, H chưa khóa | `DESIGN_DEFINED / PROTOCOL_DRAFT` |
+| Các kết quả V5 legacy | `LEGACY_RUN`, không chuyển thành `MEASURED_V6` |
+| Commerce một cửa hàng, single seller MVP, payment sandbox | `COMMERCE_DESIGN_ONLY` |
+| Outbox + worker là thiết kế ưu tiên P0, Kafka/Streaming P1 | `PARTIAL_V6`; success path persisted for 10 fixture orders; retry/failure behavior remains unverified |
+| Online feature compatibility Olist→Commerce | `PARTIAL_V6`, descriptive E18-lite only; larger approved sample still needed |
+| Online inference technical success | `PARTIAL_V6` observed with a technical fixture; release acceptance remains `NOT_VERIFIED` pending EVALUATED_V6 bundle and T36–T39 |
+| Online predictive validity | `UNVALIDATED`, phụ thuộc nhãn H của E19 |
+| Production payment/privacy/operations review | `OUT_OF_SCOPE_FOR_AUTOMATIC_PASS` |
+
+**Kết luận V6:** Commerce đã chạy được 10 checkout sandbox và đường `OrderPlaced → worker → risk_assessments → Admin` bằng technical fixture; E18-lite cũng đã mô tả độ phủ trên 10 snapshot. Đây là bằng chứng tích hợp một phần, không phải nghiệm thu E16/E17, không xác nhận độ chính xác dự báo và không thay thế bundle `EVALUATED_V6`. Các gate còn lại cần log cho luồng fulfillment/review, lỗi/retry, duplicate event, isolation/ranking, miền dữ liệu thực và release model.
+
+**KẾT THÚC ĐỀ CƯƠNG CHI TIẾT V6.0**

@@ -1,0 +1,18 @@
+feature,tier,source,time_evidence,model_role
+purchase_month,transaction_snapshot_assumption,olist_orders_dataset.csv,Purchase timestamp in order record,A_core
+purchase_weekday,transaction_snapshot_assumption,olist_orders_dataset.csv,Purchase timestamp in order record,A_core
+customer_state,transaction_snapshot_assumption,olist_customers_dataset.csv,Customer record snapshot; no mutation history,A_core
+customer_zip_prefix,transaction_snapshot_assumption,olist_customers_dataset.csv,Customer record snapshot; no mutation history,A_core
+item_count,transaction_snapshot_assumption,olist_order_items_dataset.csv,Order item snapshot; no mutation history,A_core
+seller_count,transaction_snapshot_assumption,olist_order_items_dataset.csv,Order item snapshot; no mutation history,A_core
+total_price,transaction_snapshot_assumption,olist_order_items_dataset.csv,Order item snapshot; no mutation history,A_core
+total_freight,transaction_snapshot_assumption,olist_order_items_dataset.csv,Order item snapshot; no mutation history,A_core
+most_expensive_item_category,static_snapshot_assumption,olist_products_dataset.csv,No catalog/location version history; value could have changed after order,A_extended
+product_weight_g,static_snapshot_assumption,olist_products_dataset.csv,No catalog/location version history; value could have changed after order,A_extended
+product_volume_cm3,static_snapshot_assumption,olist_products_dataset.csv,No catalog/location version history; value could have changed after order,A_extended
+product_photos_qty,static_snapshot_assumption,olist_products_dataset.csv,No catalog/location version history; value could have changed after order,A_extended
+seller_state,static_snapshot_assumption,olist_sellers_dataset.csv,No catalog/location version history; value could have changed after order,A_extended
+seller_zip_prefix,static_snapshot_assumption,olist_sellers_dataset.csv,No catalog/location version history; value could have changed after order,A_extended
+max_distance_km,static_snapshot_assumption,geolocation ZIP median lookup,No catalog/location version history; value could have changed after order,A_extended
+same_state_flag,static_snapshot_assumption,customers + sellers,No catalog/location version history; value could have changed after order,A_extended
+est_days,sensitivity_only,olist_orders_dataset.csv,Dictionary says informed at purchase; source CSV has no event/version history,ETA ablation only

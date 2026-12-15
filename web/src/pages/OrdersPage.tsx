@@ -8,10 +8,12 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download, RotateCcw } from 'lucide-rea
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
+import { PageControls } from '../components/CommerceList'
 import {
   DeliveryStatusBadge,
   ReviewScoreBadge,
 } from '../components/StatusBadges'
+import { usePagination } from '../hooks/usePagination'
 import { formatBRL, formatDateTime, formatNumber } from '../lib/format'
 import { formatPaymentMethod, formatSourceLabel } from '../lib/labels'
 import type { OrderListItem } from '../types/api'
@@ -148,14 +150,10 @@ export function OrdersPage() {
   const [multiSellerOnly, setMultiSellerOnly] = useState(false)
   const [sortBy, setSortBy] = useState('purchase_timestamp')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
-  const [limit, setLimit] = useState(50)
-  const [cursorStack, setCursorStack] = useState<Array<string | null>>([null])
 
   useEffect(() => {
     document.title = 'Khám phá đơn hàng | Olist Analytics'
   }, [])
-
-  const currentCursor = cursorStack[cursorStack.length - 1] ?? undefined
 
   const filterParams = useMemo(
     () => ({
@@ -180,15 +178,17 @@ export function OrdersPage() {
     ],
   )
 
+  const pagination = usePagination(JSON.stringify([filterParams, sortBy, sortDir]))
+  const { page, limit } = pagination
   const queryParams = useMemo(
     () => ({
       ...filterParams,
       sort_by: sortBy,
       sort_dir: sortDir,
-      cursor: currentCursor,
+      page,
       limit,
     }),
-    [filterParams, sortBy, sortDir, currentCursor, limit],
+    [filterParams, sortBy, sortDir, page, limit],
   )
 
   const ordersQuery = useQuery({
@@ -201,11 +201,8 @@ export function OrdersPage() {
     queryFn: () => apiClient.ordersFacets(filterParams),
   })
 
-  const resetPaging = () => setCursorStack([null])
-
   const handleSort = (colId: string) => {
     if (!SORTABLE_COLUMNS.has(colId)) return
-    resetPaging()
     if (sortBy === colId) {
       setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))
     } else {
@@ -215,7 +212,6 @@ export function OrdersPage() {
   }
 
   const toggleScore = (score: number) => {
-    resetPaging()
     setSelectedScores((prev) =>
       prev.includes(score) ? prev.filter((s) => s !== score) : [...prev, score].sort(),
     )
@@ -233,7 +229,6 @@ export function OrdersPage() {
     setMultiSellerOnly(false)
     setSortBy('purchase_timestamp')
     setSortDir('desc')
-    setCursorStack([null])
   }
 
   const tableData = useMemo(
@@ -272,7 +267,6 @@ export function OrdersPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            resetPaging()
             setSearchTerm(searchInput.trim())
           }}
           className="surface-card p-4 space-y-4"
@@ -312,10 +306,7 @@ export function OrdersPage() {
               <select
                 id="order-source"
                 value={source}
-                onChange={(e) => {
-                  resetPaging()
-                  setSource(e.target.value)
-                }}
+                onChange={(e) => setSource(e.target.value)}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
                 <option value="auto">{formatSourceLabel('auto')}</option>
@@ -331,10 +322,7 @@ export function OrdersPage() {
               <select
                 id="order-delivery"
                 value={deliveryStatus}
-                onChange={(e) => {
-                  resetPaging()
-                  setDeliveryStatus(e.target.value)
-                }}
+                onChange={(e) => setDeliveryStatus(e.target.value)}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
                 <option value="all">Tất cả</option>
@@ -351,10 +339,7 @@ export function OrdersPage() {
               <select
                 id="order-state"
                 value={customerState}
-                onChange={(e) => {
-                  resetPaging()
-                  setCustomerState(e.target.value)
-                }}
+                onChange={(e) => setCustomerState(e.target.value)}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
                 <option value="">Tất cả bang</option>
@@ -375,10 +360,7 @@ export function OrdersPage() {
               <select
                 id="order-category"
                 value={category}
-                onChange={(e) => {
-                  resetPaging()
-                  setCategory(e.target.value)
-                }}
+                onChange={(e) => setCategory(e.target.value)}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
                 <option value="">Tất cả danh mục</option>
@@ -397,10 +379,7 @@ export function OrdersPage() {
               <select
                 id="order-payment"
                 value={paymentMethod}
-                onChange={(e) => {
-                  resetPaging()
-                  setPaymentMethod(e.target.value)
-                }}
+                onChange={(e) => setPaymentMethod(e.target.value)}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
                 <option value="">Tất cả</option>
@@ -452,10 +431,7 @@ export function OrdersPage() {
                   id="multi-seller-check"
                   type="checkbox"
                   checked={multiSellerOnly}
-                  onChange={(e) => {
-                    resetPaging()
-                    setMultiSellerOnly(e.target.checked)
-                  }}
+                  onChange={(e) => setMultiSellerOnly(e.target.checked)}
                 />
                 <span>≥ 2 người bán</span>
               </label>
@@ -484,22 +460,6 @@ export function OrdersPage() {
             : data
               ? `${data.total_is_estimate ? 'Khoảng ' : ''}${formatNumber(data.total_matching)} đơn phù hợp`
               : ''}
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="orders-limit">Dòng/trang:</label>
-          <select
-            id="orders-limit"
-            value={limit}
-            onChange={(e) => {
-              resetPaging()
-              setLimit(Number(e.target.value))
-            }}
-            className="rounded border border-[var(--border-color)] bg-[var(--bg-surface)] px-2 py-1 text-xs"
-          >
-            <option value={25}>25</option>
-            <option value={50}>50</option>
-            <option value={100}>100</option>
-          </select>
         </div>
       </div>
 
@@ -583,33 +543,7 @@ export function OrdersPage() {
         </table>
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          disabled={cursorStack.length <= 1 || ordersQuery.isFetching}
-          onClick={() => setCursorStack((prev) => prev.slice(0, -1))}
-          className="rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm font-medium min-h-[40px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          ← Trang trước
-        </button>
-
-        <span className="text-xs text-[var(--text-muted)] tabular-nums">
-          Trang {cursorStack.length}
-        </span>
-
-        <button
-          type="button"
-          disabled={!data?.has_more || !data?.next_cursor || ordersQuery.isFetching}
-          onClick={() => {
-            if (data?.next_cursor) {
-              setCursorStack((prev) => [...prev, data.next_cursor])
-            }
-          }}
-          className="rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm font-medium min-h-[40px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          Trang tiếp →
-        </button>
-      </div>
+      <PageControls pagination={pagination} total={data?.total_matching} />
     </div>
   )
 }

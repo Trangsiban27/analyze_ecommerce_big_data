@@ -88,3 +88,10 @@ export function formatBytes(bytes: number | null | undefined): string {
   const digits = idx === 0 ? 0 : val >= 100 ? 0 : val >= 10 ? 1 : 2
   return `${val.toFixed(digits)} ${units[idx]}`
 }
+
+export function formatBRLMinor(minor: number): string {
+  return 'R$ ' + new Intl.NumberFormat('vi-VN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(minor / 100)
+}

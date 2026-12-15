@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -444,3 +444,51 @@ class SparkHistoryDetailResponse(BaseModel):
     history_server: SparkHistoryServerInfo
     application: SparkApplicationDetail
     cached: bool = False
+
+
+AuthRole = Literal["USER", "ADMIN"]
+PortalTarget = Literal["shop", "admin"]
+AccountStatus = Literal["ACTIVE", "BLOCKED"]
+
+
+class AuthUser(BaseModel):
+    sub: str
+    email: str
+    name: str
+    role: AuthRole
+    account_status: AccountStatus = "ACTIVE"
+    customer_state: str | None = None
+
+
+class AuthLoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+    portal: PortalTarget = "shop"
+    remember: bool = False
+
+
+class AuthOidcRequest(BaseModel):
+    portal: PortalTarget = "shop"
+    hint_email: str | None = Field(default=None, max_length=254)
+    remember: bool = False
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "Bearer"
+    expires_in: int
+    portal: PortalTarget
+    redirect_to: str
+    user: AuthUser
+    correlation_id: str
+
+
+class AuthSessionResponse(BaseModel):
+    user: AuthUser
+    correlation_id: str
+
+
+class AuthLogoutResponse(BaseModel):
+    ok: bool = True
+    correlation_id: str
+
