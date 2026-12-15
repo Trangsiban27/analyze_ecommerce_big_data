@@ -87,19 +87,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2.5 flex-wrap">
             {(() => {
               const isConnected = health?.mongodb === 'connected'
-              const isError = healthQuery.isError || (health && !isConnected)
+              const isDatabaseUnavailable = Boolean(health && !isConnected)
+              const isError = healthQuery.isError || isDatabaseUnavailable
               const dotClass = isError
                 ? 'bg-rose-500'
                 : isConnected
                   ? 'bg-emerald-500'
                   : 'bg-amber-500'
-              const label = isError
-                ? 'Mất kết nối dữ liệu'
+              const label = healthQuery.isError
+                ? 'Không kiểm tra được MongoDB'
+                : isDatabaseUnavailable
+                  ? 'MongoDB gián đoạn'
                 : isConnected
-                  ? 'Hệ thống sẵn sàng'
-                  : 'Đang kết nối…'
+                  ? 'MongoDB sẵn sàng'
+                  : 'Đang kiểm tra MongoDB…'
               return (
                 <span
+                  title="Trạng thái này chỉ kiểm tra kết nối MongoDB của API phân tích."
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium border ${
                     isError
                       ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30'
