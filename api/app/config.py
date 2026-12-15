@@ -38,6 +38,9 @@ class Settings(BaseModel):
     r_tables_dir: Path = Path(
         os.getenv("R_TABLES_DIR", str(PROJECT_ROOT / "03_r_analysis" / "tables"))
     )
+    commerce_batch_output_dir: Path = Path(
+        os.getenv("COMMERCE_BATCH_OUTPUT_DIR", str(PROJECT_ROOT / "artifacts" / "v6" / "commerce-batch"))
+    )
     spark_events_dir: Path = Path(
         os.getenv("SPARK_EVENTLOG_DIR", str(PROJECT_ROOT / "spark-events"))
     )

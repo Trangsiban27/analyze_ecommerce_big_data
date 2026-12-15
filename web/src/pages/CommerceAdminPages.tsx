@@ -33,6 +33,13 @@ function AdminTable({ title, fields, children, busy }: {
   )
 }
 
+const commerceBatchKpiLabels: Record<string, string> = {
+  confirmed_per_placed: 'Xác nhận / đặt',
+  payment_succeeded_per_placed: 'Thanh toán thành công / đặt',
+  delivered_per_placed: 'Đã giao / đặt',
+  reviewed_per_placed: 'Có review / đặt',
+}
+
 export function CommerceProductsPage() {
   const pagination = usePagination()
   const { page, limit } = pagination
@@ -464,6 +471,11 @@ export function CommerceMonitoringPage() {
     queryFn: commerceApi.adminMonitoring,
     refetchInterval: 15_000,
   })
+  const batchResult = useQuery({
+    queryKey: ['commerce-batch-report'],
+    queryFn: commerceApi.adminCommerceBatchReport,
+    refetchInterval: 60_000,
+  })
   const data = result.data
 
   if (result.isPending) return <LoadingList />
@@ -546,6 +558,77 @@ export function CommerceMonitoringPage() {
         <div><span className="block text-xs text-[var(--text-muted)]">Chưa đủ điều kiện nhãn</span><strong>{data.matured_commerce_orders_without_eligible_review}</strong></div>
       </div>
       <Alert tone="info">Chất lượng dự báo online: chưa đánh giá. Không tính AP/Brier từ đơn chưa đủ H hoặc thiếu review; các số trên chỉ mô tả độ trưởng thành và độ phủ nhãn.</Alert>
+    </section>
+    <section className="surface-card space-y-4 p-4">
+      <div>
+        <h2 className="m-0 text-lg font-bold">Thống kê Commerce từ PySpark và R</h2>
+        <p className="m-0 mt-1 text-sm text-[var(--text-muted)]">
+          {batchResult.data?.available
+            ? `Run ${batchResult.data.run_id} · ${formatDateTime(batchResult.data.generated_at)}`
+            : 'Báo cáo batch gần nhất; dữ liệu chỉ gồm thống kê tổng hợp.'}
+        </p>
+      </div>
+      {batchResult.isPending ? <LoadingList />
+        : batchResult.isError ? <CommerceError error={batchResult.error} retry={() => batchResult.refetch()} />
+          : !batchResult.data?.available ? <Alert tone="info">{batchResult.data?.message ?? 'Chưa có kết quả Commerce batch.'}</Alert>
+            : <>
+              {!batchResult.data.r_report_available &&
+                <Alert tone="warning">Run này chưa có bảng R. Hãy chạy bước R sau PySpark để cập nhật thống kê.</Alert>}
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <article className="rounded-lg border border-[var(--border-color)] p-3">
+                  <p className="m-0 text-xs text-[var(--text-muted)]">Order đã đặt trong batch</p>
+                  <strong className="mt-1 block text-xl tabular-nums">{batchResult.data.risk_coverage?.commerce_placed_orders?.toLocaleString('vi-VN') ?? '—'}</strong>
+                </article>
+                <article className="rounded-lg border border-[var(--border-color)] p-3">
+                  <p className="m-0 text-xs text-[var(--text-muted)]">Đã có điểm kỹ thuật</p>
+                  <strong className="mt-1 block text-xl tabular-nums">
+                    {batchResult.data.risk_coverage?.experimental_scored_orders ?? '—'}/
+                    {batchResult.data.risk_coverage?.commerce_placed_orders ?? '—'}
+                  </strong>
+                </article>
+                <article className="rounded-lg border border-[var(--border-color)] p-3">
+                  <p className="m-0 text-xs text-[var(--text-muted)]">Độ phủ scoring</p>
+                  <strong className="mt-1 block text-xl tabular-nums">
+                    {batchResult.data.risk_coverage?.score_coverage == null
+                      ? '—'
+                      : `${(batchResult.data.risk_coverage.score_coverage * 100).toFixed(1)}%`}
+                  </strong>
+                </article>
+                <article className="rounded-lg border border-[var(--border-color)] p-3">
+                  <p className="m-0 text-xs text-[var(--text-muted)]">Đơn đủ H / có nhãn</p>
+                  <strong className="mt-1 block text-xl tabular-nums">
+                    {batchResult.data.label_maturity?.matured_orders ?? '—'} /
+                    {batchResult.data.label_maturity?.eligible_review_labels ?? '—'}
+                  </strong>
+                </article>
+              </div>
+              {batchResult.data.monthly_kpis.length > 0 && <AdminTable title="Chỉ số Commerce theo tháng từ R"
+                fields={['Tháng', 'Nguồn', 'Chỉ số', 'Tử số / mẫu số', 'Tỷ lệ']}>
+                {batchResult.data.monthly_kpis.map((row) => <tr key={`${row.period}-${row.input_kind}-${row.metric}`}>
+                  <td className="whitespace-nowrap px-4 py-3">{row.period}</td>
+                  <td className="px-4 py-3">{row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{commerceBatchKpiLabels[row.metric] ?? row.metric}</td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">{row.numerator ?? '—'} / {row.denominator ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.rate == null ? '—' : `${(row.rate * 100).toFixed(1)}%`}</td>
+                </tr>)}
+              </AdminTable>}
+              {batchResult.data.review_delay_by_month.length > 0 && <AdminTable title="Thời gian từ giao hàng đến review theo tháng"
+                fields={['Tháng / nguồn', 'Review hợp lệ', 'Có review trong H', 'Trung bình (ngày)', 'Trung vị', 'P90']}>
+                {batchResult.data.review_delay_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}`}>
+                  <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.valid_review_delay_orders ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.reviews_within_horizon ?? '—'}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.mean_review_delay_days == null ? '—' : row.mean_review_delay_days.toFixed(2)}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.median_review_delay_days == null ? '—' : row.median_review_delay_days.toFixed(2)}</td>
+                  <td className="px-4 py-3 tabular-nums">{row.p90_review_delay_days == null ? '—' : row.p90_review_delay_days.toFixed(2)}</td>
+                </tr>)}
+              </AdminTable>}
+              <Alert tone="info">
+                Tình trạng chất lượng online: chưa đánh giá. Bảng trên là thống kê mô tả từ batch; không phải AP/Brier hay bằng chứng mô hình hiệu quả.
+                {batchResult.data.risk_coverage?.evidence_counts && Object.entries(batchResult.data.risk_coverage.evidence_counts).length > 0 &&
+                  <> Bằng chứng điểm: {Object.entries(batchResult.data.risk_coverage.evidence_counts).map(([key, count]) => `${key} ${count}`).join(', ')}.</>}
+              </Alert>
+            </>}
     </section>
   </section>
 }

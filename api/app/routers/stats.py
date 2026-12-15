@@ -14,7 +14,7 @@ from app.schemas.models import (
     SparkSQLBundleResponse,
     TimeseriesResponse,
 )
-from app.services.analytics_service import list_r_outputs
+from app.services.analytics_service import list_commerce_batch_report, list_r_outputs
 from app.services.stats_service import (
     fetch_overview_kpis,
     fetch_spark_sql_bundle,
@@ -120,3 +120,11 @@ async def stats_r_overview(
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     return {**list_r_outputs(settings.r_tables_dir), "cached": False}
+
+
+@router.get("/commerce-batch")
+def stats_commerce_batch(
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    """Return aggregate-only output from the latest Commerce Spark/R batch."""
+    return list_commerce_batch_report(settings.commerce_batch_output_dir)

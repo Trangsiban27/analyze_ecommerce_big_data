@@ -97,6 +97,52 @@ export interface CommerceMonitoring {
   online_quality_status: 'NOT_EVALUABLE_YET'
 }
 
+export interface CommerceBatchReport {
+  available: boolean
+  message: string
+  run_id: string | null
+  generated_at: string | null
+  online_quality_status: 'NOT_EVALUABLE_YET'
+  risk_coverage: {
+    commerce_placed_orders: number | null
+    assessed_orders: number | null
+    unassessed_orders: number | null
+    experimental_scored_orders: number | null
+    unavailable_orders: number | null
+    score_coverage: number | null
+    evidence_counts: Record<string, number> | null
+  } | null
+  label_maturity: {
+    as_of: string | null
+    horizon_days: number | null
+    commerce_placed_orders: number | null
+    matured_orders: number | null
+    eligible_review_labels: number | null
+    matured_without_eligible_review: number | null
+    not_yet_matured_orders: number | null
+  } | null
+  monthly_kpis: Array<{
+    period: string
+    input_kind: string
+    metric: string
+    numerator: number | null
+    denominator: number | null
+    rate: number | null
+    interpretation: string
+  }>
+  review_delay_by_month: Array<{
+    placed_month: string
+    input_kind: string
+    valid_review_delay_orders: number | null
+    reviews_within_horizon: number | null
+    mean_review_delay_days: number | null
+    median_review_delay_days: number | null
+    p90_review_delay_days: number | null
+    interpretation: string
+  }>
+  r_report_available: boolean
+}
+
 interface PriceFacet {
   price_band: string
   min_price_minor: number
@@ -285,6 +331,7 @@ export const commerceApi = {
   adminRisk: (page: number, limit: number, status: string) =>
     commerceFetch<{ items: CommerceRisk[]; total_matching: number }>('/admin/risk-assessments' + buildQueryString({ page, limit, status })),
   adminMonitoring: () => commerceFetch<CommerceMonitoring>('/admin/monitoring'),
+  adminCommerceBatchReport: () => commerceFetch<CommerceBatchReport>('/admin/analytics/stats/commerce-batch'),
   fulfillment: (id: string, action: 'ship' | 'deliver' | 'cancel') => commerceFetch<CommerceAdminOrderDetail>(
     '/admin/orders/' + encodeURIComponent(id) + '/' + action, { method: 'POST' },
   ),

@@ -213,6 +213,7 @@ services:
       COMMERCE_RISK_BUNDLE_SHA256: ${COMMERCE_RISK_BUNDLE_SHA256:-}
       ML_OUTPUT_DIR: /app/04_ml/output
       R_TABLES_DIR: /app/03_r_analysis/tables
+      COMMERCE_BATCH_OUTPUT_DIR: /app/commerce-batch
       SPARK_EVENTLOG_DIR: /app/spark-events
     extra_hosts:
       - host.docker.internal:host-gateway
@@ -222,6 +223,7 @@ services:
       - ./04_ml:/app/04_ml:ro
       - ./artifacts/v6/research/g2-serving-parity-fixture-v1/technical_fixture_bundle:/app/technical_fixture_bundle:ro
       - ./03_r_analysis:/app/03_r_analysis:ro
+      - ./artifacts/v6/commerce-batch:/app/commerce-batch:ro
       - ./spark-events:/app/spark-events:ro
     depends_on:
       mongo-init:

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -352,6 +354,130 @@ def list_r_outputs(r_tables_dir: Path) -> dict[str, Any]:
             else "Chưa có file CSV/JSON trong `03_r_analysis/tables/`."
         ),
         "items": items,
+    }
+
+
+def _read_batch_csv(path: Path, fields: tuple[str, ...]) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if not reader.fieldnames or not set(fields).issubset(reader.fieldnames):
+                return []
+            rows = []
+            for row in reader:
+                rows.append({field: row.get(field) for field in fields})
+                if len(rows) >= 120:
+                    break
+            return rows
+    except (OSError, csv.Error):
+        return []
+
+
+def _optional_number(value: Any, *, integer: bool = False) -> int | float | None:
+    if value is None or str(value).strip() == "":
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number):
+        return None
+    if integer:
+        return int(number) if number.is_integer() else None
+    return number
+
+
+def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
+    """Read the newest complete Commerce batch and expose only allowlisted aggregates."""
+    unavailable = {
+        "available": False,
+        "message": "Chưa có kết quả PySpark/R Commerce batch.",
+        "run_id": None,
+        "generated_at": None,
+        "online_quality_status": "NOT_EVALUABLE_YET",
+        "risk_coverage": None,
+        "label_maturity": None,
+        "monthly_kpis": [],
+        "review_delay_by_month": [],
+        "r_report_available": False,
+    }
+    if not output_dir.is_dir():
+        return unavailable
+
+    runs: list[tuple[str, Path, dict[str, Any]]] = []
+    try:
+        children = list(output_dir.iterdir())
+    except OSError:
+        return unavailable
+    for child in children:
+        if not child.is_dir():
+            continue
+        manifest = _safe_load_json(child / "run_manifest.json")
+        if isinstance(manifest, dict) and manifest.get("run_id") == child.name:
+            runs.append((str(manifest.get("generated_at") or ""), child, manifest))
+    if not runs:
+        return unavailable
+
+    _, run_dir, manifest = max(runs, key=lambda item: (item[0], item[1].name))
+    risk = _safe_load_json(run_dir / "risk_coverage.json")
+    maturity = _safe_load_json(run_dir / "label_maturity.json")
+    risk = risk if isinstance(risk, dict) else {}
+    maturity = maturity if isinstance(maturity, dict) else {}
+
+    monthly_kpis = []
+    for row in _read_batch_csv(
+        run_dir / "commerce_kpi_by_month.csv",
+        ("period", "input_kind", "metric", "numerator", "denominator", "rate", "interpretation"),
+    ):
+        monthly_kpis.append({
+            **row,
+            "numerator": _optional_number(row["numerator"], integer=True),
+            "denominator": _optional_number(row["denominator"], integer=True),
+            "rate": _optional_number(row["rate"]),
+        })
+
+    review_delays = []
+    for row in _read_batch_csv(
+        run_dir / "commerce_review_delay_by_month.csv",
+        ("placed_month", "input_kind", "valid_review_delay_orders", "reviews_within_horizon",
+         "mean_review_delay_days", "median_review_delay_days", "p90_review_delay_days", "interpretation"),
+    ):
+        review_delays.append({
+            **row,
+            "valid_review_delay_orders": _optional_number(row["valid_review_delay_orders"], integer=True),
+            "reviews_within_horizon": _optional_number(row["reviews_within_horizon"], integer=True),
+            "mean_review_delay_days": _optional_number(row["mean_review_delay_days"]),
+            "median_review_delay_days": _optional_number(row["median_review_delay_days"]),
+            "p90_review_delay_days": _optional_number(row["p90_review_delay_days"]),
+        })
+
+    risk_summary = {
+        key: risk.get(key)
+        for key in (
+            "commerce_placed_orders", "assessed_orders", "unassessed_orders",
+            "experimental_scored_orders", "unavailable_orders", "score_coverage", "evidence_counts",
+        )
+    }
+    maturity_summary = {
+        key: maturity.get(key)
+        for key in (
+            "as_of", "horizon_days", "commerce_placed_orders", "matured_orders",
+            "eligible_review_labels", "matured_without_eligible_review", "not_yet_matured_orders",
+        )
+    }
+    return {
+        "available": True,
+        "message": "Đã nạp kết quả aggregate-only từ Commerce batch.",
+        "run_id": run_dir.name,
+        "generated_at": manifest.get("generated_at"),
+        "online_quality_status": "NOT_EVALUABLE_YET",
+        "risk_coverage": risk_summary,
+        "label_maturity": maturity_summary,
+        "monthly_kpis": monthly_kpis,
+        "review_delay_by_month": review_delays,
+        "r_report_available": (run_dir / "commerce_kpi_by_month.csv").is_file(),
     }
 
 
