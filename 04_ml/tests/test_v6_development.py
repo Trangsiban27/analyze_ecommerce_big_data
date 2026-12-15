@@ -1,5 +1,6 @@
 """Guard V6 development selection and train-only encoding."""
 
+import copy
 from pathlib import Path
 import sys
 
@@ -49,11 +50,18 @@ def test_train_only_preprocess_maps_unknown_zip_and_top_k_breaks_ties_by_id():
                           "customer_zip_prefix": ["01001"] * 25 + ["01111"]})
     preprocess = fit_preprocess(train, list(train.columns))
     encoder = FeatureTransformer(preprocess)
+    fitted_snapshot = copy.deepcopy(preprocess)
     record = {"total_price": None, "customer_state": "RJ", "customer_zip_prefix": "01111"}
     transformed = encoder.transform_to_dict(record)
     assert transformed["total_price"] == 10.0
     assert transformed["customer_state__other"] == transformed["customer_zip_prefix__other"] == 1.0
     assert "customer_zip_prefix__01111" not in encoder.feature_names
+    assert preprocess["fitted_on"] == "train"
+    assert preprocess["quantile_bounds"] == {}  # V6 A_core has no capping stage.
+    assert preprocess == fitted_snapshot  # Validation transforms cannot mutate train-fitted state.
+    extreme = encoder.transform_to_dict({"total_price": 999999.0, "customer_state": "RJ"})
+    assert extreme["total_price"] == 999999.0
+    assert preprocess == fitted_snapshot
 
     ids = np.array([f"order{i:02}" for i in reversed(range(20))])
     labels = np.zeros(20, dtype=int)
