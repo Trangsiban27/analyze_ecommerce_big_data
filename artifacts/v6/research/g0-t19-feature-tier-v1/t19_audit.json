@@ -1,0 +1,129 @@
+{
+  "audit_id": "v6-t19-feature-tier-contract-v1",
+  "status": "PASS_WITH_DOCUMENTED_SCOPE",
+  "created_at_local_date": "2026-12-15",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "source_run_id": "v6-e14-a-core-vs-extended-h60-r1",
+  "test_independence_status": "partially_exposed",
+  "formal_protocol_lock_status": "draft",
+  "code_hash_mismatches_outside_e14_feature_path": [
+    "04_ml/run_v6_development.py",
+    "04_ml/run_v6_retrospective.py"
+  ],
+  "test_counts": {
+    "n_all": 25844,
+    "n_matured": 13868,
+    "n_labeled_S_A": 13558,
+    "n_positive": 1377,
+    "n_negative": 12181
+  },
+  "variant_dimensions": {
+    "a_core": 35,
+    "a_core_plus_eta": 37,
+    "a_extended": 243,
+    "a_extended_plus_eta": 245
+  },
+  "variant_metrics": {
+    "a_core": {
+      "ap_calibrated": 0.18037378535145326,
+      "ap_raw": 0.18037378535145326,
+      "brier_calibrated": 0.09335220557492577,
+      "brier_raw": 0.2407085712736021,
+      "n_negative": 12181,
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "precision_at_5pct": 0.275811209439528,
+      "prevalence": 0.10156365245611447,
+      "recall_at_5pct": 0.13580246913580246,
+      "roc_auc": 0.5877821615469929,
+      "split": "test",
+      "top_k": 678
+    },
+    "a_core_plus_eta": {
+      "ap_calibrated": 0.1811694848203098,
+      "ap_raw": 0.1811694848203098,
+      "brier_calibrated": 0.09413782663764655,
+      "brier_raw": 0.2431766836412008,
+      "n_negative": 12181,
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "precision_at_5pct": 0.30383480825958703,
+      "prevalence": 0.10156365245611447,
+      "recall_at_5pct": 0.14960058097313,
+      "roc_auc": 0.581373231654689,
+      "split": "test",
+      "top_k": 678
+    },
+    "a_extended": {
+      "ap_calibrated": 0.18642214554967929,
+      "ap_raw": 0.18642214554967929,
+      "brier_calibrated": 0.09263551288876197,
+      "brier_raw": 0.23959411071308845,
+      "n_negative": 12181,
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "precision_at_5pct": 0.30383480825958703,
+      "prevalence": 0.10156365245611447,
+      "recall_at_5pct": 0.14960058097313,
+      "roc_auc": 0.6070508036105374,
+      "split": "test",
+      "top_k": 678
+    },
+    "a_extended_plus_eta": {
+      "ap_calibrated": 0.17649704049075282,
+      "ap_raw": 0.17649704049075282,
+      "brier_calibrated": 0.09308627878912125,
+      "brier_raw": 0.0894247560132431,
+      "n_negative": 12181,
+      "n_orders": 13558,
+      "n_positive": 1377,
+      "precision_at_5pct": 0.2728613569321534,
+      "prevalence": 0.10156365245611447,
+      "recall_at_5pct": 0.13435003631082063,
+      "roc_auc": 0.5974720919998925,
+      "split": "test",
+      "top_k": 678
+    }
+  },
+  "feature_tier_contract": {
+    "a_core_exact_vector_names_source": "G1 xgb_bundle/preprocess.json",
+    "a_core_feature_count": 35,
+    "a_extended_declared_raw_features": [
+      "most_expensive_item_category",
+      "product_weight_g",
+      "product_volume_cm3",
+      "product_photos_qty",
+      "seller_state",
+      "seller_zip_prefix",
+      "max_distance_km",
+      "same_state_flag"
+    ],
+    "a_extended_assumption": "static_snapshot_assumption; no catalog/location event-time history",
+    "eta_role": "sensitivity-only ablation; excluded from main A_core",
+    "limitation": "E14 did not persist the expanded A_extended one-hot feature-name vector; tier extensions are checked against the saved availability allowlist, feature-construction code hash, dimensions, and per-order parity artifacts."
+  },
+  "ablation_scope": "E14 ETA sensitivity (A_core/A_extended with and without est_days); broader E3 grouped ablation remains P1.",
+  "checks": {
+    "e14_artifact_hashes_match_manifest": true,
+    "e14_feature_path_code_hashes_match_manifest": true,
+    "source_csv_hashes_match_manifest": true,
+    "e14_input_hashes_match_manifest": true,
+    "a_core_exact_vector_and_declared_extensions_pass_scenario_a_contract": true,
+    "feature_tier_and_eta_ablation_deltas_match_registration": true,
+    "four_variants_share_test_ids_labels_and_a_core_matches_e1": true,
+    "test_prediction_denominators_match_cohort_coverage": true,
+    "retrospective_test_boundary_is_preserved": true
+  },
+  "evidence_hashes": {
+    "e14_manifest": "8391d4b06da41e5ac31d50af6c74a3be524cf68330f7f6903d613248ce1c8054",
+    "e14_summary": "3d372252701fa6f4a086b30f775297028b349bff249445ad4744c97009296ff9",
+    "e14_test_predictions": "51cd96302f8de23a45e6d4e11f84baa5ffe639e90d606011d7d9565cdf47adb9",
+    "e1_test_predictions": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8",
+    "g1_a_core_preprocess": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14",
+    "shared_feature_contract": "e7019145e6e4e9ad7e999be86165d93ae00c7160e5287d6f0b1bd8486635d882"
+  },
+  "environment": {
+    "python": "3.14.5",
+    "pandas": "3.1.1"
+  }
+}

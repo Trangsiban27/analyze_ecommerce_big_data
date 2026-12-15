@@ -1,0 +1,9 @@
+{
+  "audit_id": "v6-t19-feature-tier-contract-v1",
+  "audit_code_sha256": "7750e52fdbae19682b4ac0f5db1926998c2b585cfb16fa369410ba0ee20e3d0d",
+  "artifacts_sha256": {
+    "report.md": "c195dc131567503893e54d32e2da37b87415cfa0e58b24ea66d34c7c11a45c60",
+    "t19_audit.json": "6009033c9ebf0b183ff1c60fa576369b14b991c8b996ae8aa7571685c59a3a0c"
+  },
+  "source_manifest_sha256": "8391d4b06da41e5ac31d50af6c74a3be524cf68330f7f6903d613248ce1c8054"
+}
