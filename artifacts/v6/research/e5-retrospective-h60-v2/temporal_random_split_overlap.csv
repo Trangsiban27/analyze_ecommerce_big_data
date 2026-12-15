@@ -1,0 +1,4 @@
+random_split,n_temporal_test_candidates_in_split,n_temporal_test_S_A_in_split,share_of_temporal_test_candidates,share_of_temporal_test_S_A,interpretation
+test,5109,2658,0.1976861167002012,0.19604661454491812,Membership overlap only.
+train,18172,9543,0.7031419284940412,0.7038648768254905,Random train labels may include outcomes from temporal test orders.
+val_calibrate,2563,1357,0.09917195480575762,0.10008850862959139,Membership overlap only.

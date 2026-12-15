@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="650" viewBox="0 0 980 650">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<style>text{font-family:Arial,sans-serif;fill:#243044}.title{font-size:22px;font-weight:700}.label{font-size:14px}.small{font-size:12px}</style>
+<text x="86" y="34" class="title">E5 · Temporal test H=60 · XGBoost theo tháng mua</text>
+<text x="86" y="56" class="label" font-weight="700">Coverage và prevalence</text>
+<line x1="86" y1="286.0" x2="948" y2="286.0" stroke="#dfe4ea"/>
+<text x="74" y="290.0" class="small" text-anchor="end">0.00</text>
+<line x1="86" y1="232.5" x2="948" y2="232.5" stroke="#dfe4ea"/>
+<text x="74" y="236.5" class="small" text-anchor="end">0.25</text>
+<line x1="86" y1="179.0" x2="948" y2="179.0" stroke="#dfe4ea"/>
+<text x="74" y="183.0" class="small" text-anchor="end">0.50</text>
+<line x1="86" y1="125.5" x2="948" y2="125.5" stroke="#dfe4ea"/>
+<text x="74" y="129.5" class="small" text-anchor="end">0.75</text>
+<line x1="86" y1="72.0" x2="948" y2="72.0" stroke="#dfe4ea"/>
+<text x="74" y="76.0" class="small" text-anchor="end">1.00</text>
+<line x1="86" y1="72" x2="86" y2="286" stroke="#667085"/>
+<line x1="86" y1="286" x2="948" y2="286" stroke="#667085"/>
+<text x="86.0" y="308" class="small" text-anchor="middle">2018-05</text>
+<text x="373.3" y="308" class="small" text-anchor="middle">2018-06</text>
+<text x="660.7" y="308" class="small" text-anchor="middle">2018-07</text>
+<text x="948.0" y="308" class="small" text-anchor="middle">2018-08</text>
+<polyline points="86.0,262.9 373.3,264.8 660.7,271.2" fill="none" stroke="#147d72" stroke-width="2.5"/>
+<circle cx="86.0" cy="262.9" r="4" fill="#147d72"/>
+<circle cx="373.3" cy="264.8" r="4" fill="#147d72"/>
+<circle cx="660.7" cy="271.2" r="4" fill="#147d72"/>
+<line x1="94" y1="90" x2="116" y2="90" stroke="#147d72" stroke-width="3"/>
+<text x="122" y="94" class="small">Tỷ lệ low rating</text>
+<polyline points="86.0,77.3 373.3,76.2 660.7,76.7" fill="none" stroke="#c2413b" stroke-width="2.5"/>
+<circle cx="86.0" cy="77.3" r="4" fill="#c2413b"/>
+<circle cx="373.3" cy="76.2" r="4" fill="#c2413b"/>
+<circle cx="660.7" cy="76.7" r="4" fill="#c2413b"/>
+<line x1="294" y1="90" x2="316" y2="90" stroke="#c2413b" stroke-width="3"/>
+<text x="322" y="94" class="small">Nhãn / matured</text>
+<text x="86" y="350" class="label" font-weight="700">Metric (chỉ tháng đủ 200 dương và 200 âm)</text>
+<line x1="86" y1="580.0" x2="948" y2="580.0" stroke="#dfe4ea"/>
+<text x="74" y="584.0" class="small" text-anchor="end">0.00</text>
+<line x1="86" y1="522.9" x2="948" y2="522.9" stroke="#dfe4ea"/>
+<text x="74" y="526.9" class="small" text-anchor="end">0.08</text>
+<line x1="86" y1="473.0" x2="948" y2="473.0" stroke="#dfe4ea"/>
+<text x="74" y="477.0" class="small" text-anchor="end">0.15</text>
+<line x1="86" y1="415.9" x2="948" y2="415.9" stroke="#dfe4ea"/>
+<text x="74" y="419.9" class="small" text-anchor="end">0.23</text>
+<line x1="86" y1="366.0" x2="948" y2="366.0" stroke="#dfe4ea"/>
+<text x="74" y="370.0" class="small" text-anchor="end">0.30</text>
+<line x1="86" y1="366" x2="86" y2="580" stroke="#667085"/>
+<line x1="86" y1="580" x2="948" y2="580" stroke="#667085"/>
+<text x="86.0" y="602" class="small" text-anchor="middle">2018-05</text>
+<text x="373.3" y="602" class="small" text-anchor="middle">2018-06</text>
+<text x="660.7" y="602" class="small" text-anchor="middle">2018-07</text>
+<text x="948.0" y="602" class="small" text-anchor="middle">2018-08</text>
+<polyline points="86.0,443.6 373.3,446.6" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+<circle cx="86.0" cy="443.6" r="4" fill="#2563eb"/>
+<circle cx="373.3" cy="446.6" r="4" fill="#2563eb"/>
+<line x1="94" y1="384" x2="116" y2="384" stroke="#2563eb" stroke-width="3"/>
+<text x="122" y="388" class="small">AP</text>
+<polyline points="86.0,430.8 373.3,384.7" fill="none" stroke="#d97706" stroke-width="2.5"/>
+<circle cx="86.0" cy="430.8" r="4" fill="#d97706"/>
+<circle cx="373.3" cy="384.7" r="4" fill="#d97706"/>
+<line x1="249" y1="384" x2="271" y2="384" stroke="#d97706" stroke-width="3"/>
+<text x="277" y="388" class="small">Recall@10%</text>
+<polyline points="86.0,511.0 373.3,515.1" fill="none" stroke="#15803d" stroke-width="2.5"/>
+<circle cx="86.0" cy="511.0" r="4" fill="#15803d"/>
+<circle cx="373.3" cy="515.1" r="4" fill="#15803d"/>
+<line x1="404" y1="384" x2="426" y2="384" stroke="#15803d" stroke-width="3"/>
+<text x="432" y="388" class="small">Brier</text>
+<text x="490" y="630" class="small" text-anchor="middle">Tháng mua</text>
+</svg>

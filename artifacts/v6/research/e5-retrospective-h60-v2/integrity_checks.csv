@@ -1,0 +1,7 @@
+check,passed
+e1_model_predictions_match_S_A_membership,True
+random_assignment_partitions_all_candidates,True
+random_model_partitions_are_disjoint,True
+random_test_predictions_match_canonical_H_labels,True
+temporal_months_partition_test_candidates,True
+joined_money_totals_conserved,True

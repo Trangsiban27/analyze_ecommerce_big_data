@@ -168,10 +168,13 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python 04_ml/run_v6_e9.py \
 
 ### Temporal so với random bằng E5
 
-[Báo cáo E5](artifacts/v6/research/e5-retrospective-h60-v1/report.md) so sánh H=60 và nhãn canonical trên test temporal với random split của cùng cửa sổ dữ liệu. Bảng theo tháng giữ riêng số mature, coverage nhãn và metric khi đủ ít nhất 200 mẫu mỗi lớp. Random test có thể được huấn luyện bằng các đơn muộn hơn trong cùng cửa sổ; đây là so sánh hồi cứu, không phải ước lượng độc lập về temporal decay. Logistic, Random Forest và XGBoost đã đo; random Spark GBT được ghi `NOT_RUN_ENVIRONMENT` nếu máy thiếu Java Runtime.
+[Báo cáo E5 v2](artifacts/v6/research/e5-retrospective-h60-v2/report.md) so sánh H=60 và nhãn canonical trên test temporal với random split của cùng cửa sổ dữ liệu; cả năm mô hình đã có kết quả. Bảng theo tháng giữ riêng số mature, coverage nhãn và metric khi đủ ít nhất 200 mẫu mỗi lớp. Random train chứa nhiều đơn thuộc temporal test nên chênh lệch chỉ mô tả, không phải ước lượng độc lập về temporal decay. Test `partially_exposed`, protocol `draft`.
 
 ```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python 04_ml/run_v6_e5.py \
+JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home" \
+PATH="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home/bin:$PATH" \
+SPARK_LOCAL_IP=127.0.0.1 PYSPARK_PYTHON="$PWD/.venv/bin/python" \
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 .venv/bin/python 04_ml/run_v6_e5.py \
   --output-dir /tmp/olist-v6-e5-rerun
 ```
 

@@ -1,0 +1,92 @@
+{
+  "parameters": {
+    "logistic": {
+      "class_weight": "balanced",
+      "max_iter": 700,
+      "random_state": 42
+    },
+    "random_forest": {
+      "max_depth": 8,
+      "n_estimators": 160,
+      "min_samples_leaf": 15,
+      "class_weight": "balanced_subsample",
+      "random_state": 42,
+      "n_jobs": 2
+    },
+    "xgboost": {
+      "eta": 0.05,
+      "subsample": 0.85,
+      "colsample_bytree": 0.85,
+      "lambda": 2,
+      "tree_method": "hist",
+      "objective": "binary:logistic",
+      "nthread": 2,
+      "disable_default_eval_metric": true,
+      "seed": 42,
+      "max_depth": 3,
+      "scale_pos_weight": 6.697033618984839,
+      "tree_rounds": 52,
+      "weight_mode": "negative_to_positive_train"
+    },
+    "spark_gbt": {
+      "maxIter": 40,
+      "maxDepth": 3,
+      "seed": 42,
+      "spark_version": "3.5.9"
+    }
+  },
+  "calibration": {
+    "constant": {
+      "method": "platt",
+      "fitted_on": "val",
+      "coef": 0.7949689202828778,
+      "intercept": -0.418038430844943,
+      "eps": 1e-06,
+      "raw_threshold": 0.5,
+      "calibrated_threshold": 0.396986
+    },
+    "logistic": {
+      "method": "platt",
+      "fitted_on": "val",
+      "coef": 0.7701757837916854,
+      "intercept": -1.9204165472505954,
+      "eps": 1e-06,
+      "raw_threshold": 0.5,
+      "calibrated_threshold": 0.127815
+    },
+    "random_forest": {
+      "method": "platt",
+      "fitted_on": "val",
+      "coef": 1.9243895867728704,
+      "intercept": -1.895791715823466,
+      "eps": 1e-06,
+      "raw_threshold": 0.5,
+      "calibrated_threshold": 0.130586
+    },
+    "xgboost": {
+      "method": "platt",
+      "fitted_on": "val",
+      "coef": 1.2243696909429227,
+      "intercept": -1.9094936683081762,
+      "eps": 1e-06,
+      "raw_threshold": 0.5,
+      "calibrated_threshold": 0.129038
+    },
+    "spark_gbt": {
+      "method": "platt",
+      "fitted_on": "val",
+      "coef": 1.0389863280052654,
+      "intercept": 0.02465751918576067,
+      "eps": 1e-06,
+      "raw_threshold": 0.5,
+      "calibrated_threshold": 0.506164
+    }
+  },
+  "model_status": {
+    "constant": "MEASURED_RANDOM_SPLIT",
+    "logistic": "MEASURED_RANDOM_SPLIT",
+    "random_forest": "MEASURED_RANDOM_SPLIT",
+    "xgboost": "MEASURED_RANDOM_SPLIT",
+    "spark_gbt": "MEASURED_RANDOM_SPLIT"
+  }
+}

@@ -554,7 +554,7 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, legacy_dir: Path,
         raise ValueError("At least one E5 integrity check failed.")
 
     summary = {
-        "run_id": "v6-e5-temporal-vs-random-h60-r1",
+        "run_id": f"v6-{output.name}",
         "status": ("MEASURED_RETROSPECTIVE" if all(value.startswith("MEASURED_")
                    for value in random_model_protocol["model_status"].values()) else "PARTIAL_ENVIRONMENT"),
         "formal_protocol_lock_status": protocol["formal_protocol_lock_status"],
