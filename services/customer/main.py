@@ -154,7 +154,7 @@ def account_claims(record: dict) -> dict:
             "email": record["email"], "account_status": customer_profile.get("account_status", "ACTIVE")}
 
 
-def local_principal(token: str | None = Depends(read_session_token)) -> dict:
+def local_principal(request: Request, token: str | None = Depends(read_session_token)) -> dict:
     if not token:
         raise unauthenticated()
     db = database()
@@ -162,13 +162,17 @@ def local_principal(token: str | None = Depends(read_session_token)) -> dict:
     account = db.accounts.find_one({"_id": session["account_id"]}) if session else None
     if not account:
         raise unauthenticated()
-    return {**account_claims(account), "exp": int(session["expires_at"].timestamp())}
+    claims = {**account_claims(account), "exp": int(session["expires_at"].timestamp())}
+    request.state.actor_id = claims["sub"]
+    request.state.actor_role = claims["role"]
+    return claims
 
 
 app.dependency_overrides[principal] = local_principal
 
 
-def issue_session(account: dict, payload: SessionOptions, response: Response, token: str | None):
+def issue_session(account: dict, payload: SessionOptions, response: Response, token: str | None,
+                  request: Request):
     if account["role"] != ("ADMIN" if payload.portal == "admin" else "USER"):
         raise ApiError(403, "FORBIDDEN", "Tài khoản này không có quyền đăng nhập vào khu vực đã chọn.")
     user = account_claims(account)
@@ -181,12 +185,15 @@ def issue_session(account: dict, payload: SessionOptions, response: Response, to
         db.sessions.delete_one({"_id": session_key(token)})
     response.set_cookie(SESSION_COOKIE, new_token, max_age=ttl if payload.remember else None,
                         path=SESSION_PATH, httponly=True, secure=secure_cookie(), samesite="lax")
+    request.state.actor_id = user["sub"]
+    request.state.actor_role = user["role"]
     return {"user": user, "portal": payload.portal, "expires_in": ttl}
 
 
 @app.post("/api/auth/login", response_model=LoginResponse, dependencies=[Depends(mutation_origin)],
           responses={401: {"description": "Invalid credentials"}, 403: {"description": "Forbidden"}})
-def login(payload: LoginRequest, response: Response, token: str | None = Depends(read_session_token)):
+def login(payload: LoginRequest, response: Response, request: Request,
+          token: str | None = Depends(read_session_token)):
     password = payload.password.get_secret_value()
     if len(password) > 256:
         raise ApiError(400, "VALIDATION_ERROR", "Mật khẩu vượt quá giới hạn độ dài.")
@@ -198,11 +205,11 @@ def login(payload: LoginRequest, response: Response, token: str | None = Depends
         raise ApiError(401, "UNAUTHORIZED", "Email hoặc mật khẩu chưa đúng.") from None
     if not account:
         raise ApiError(401, "UNAUTHORIZED", "Email hoặc mật khẩu chưa đúng.")
-    return issue_session(account, payload, response, token)
+    return issue_session(account, payload, response, token, request)
 
 
 @app.post("/api/auth/register", response_model=Profile, status_code=201, dependencies=[Depends(mutation_origin)])
-def register(payload: Registration):
+def register(payload: Registration, request: Request):
     customer_id = str(uuid4())
     profile = {"customer_id": customer_id, "name": payload.name, "email": payload.email.lower(),
                "account_status": "ACTIVE", "created_at": now()}
@@ -219,6 +226,8 @@ def register(payload: Registration):
             session.with_transaction(create)
     except DuplicateKeyError as exc:
         raise ApiError(409, "ACCOUNT_EXISTS", "Email này đã có tài khoản.") from exc
+    request.state.actor_id = customer_id
+    request.state.actor_role = "USER"
     return profile
 
 
@@ -246,13 +255,18 @@ def demo_login(payload: SessionOptions, request: Request, response: Response,
     account = database().accounts.find_one({"_id": ident})
     if not account:
         raise ApiError(404, "NOT_FOUND", "Tài khoản demo chưa sẵn sàng.")
-    return issue_session(account, payload, response, token)
+    return issue_session(account, payload, response, token, request)
 
 
 @app.post("/api/auth/logout", dependencies=[Depends(mutation_origin)])
-def logout(response: Response, token: str | None = Depends(read_session_token)):
+def logout(response: Response, request: Request, token: str | None = Depends(read_session_token)):
     if token:
-        database().sessions.delete_one({"_id": session_key(token)})
+        db = database()
+        session = db.sessions.find_one({"_id": session_key(token), "expires_at": {"$gt": now()}})
+        if session and (account := db.accounts.find_one({"_id": session["account_id"]})):
+            request.state.actor_id = account["_id"]
+            request.state.actor_role = account["role"]
+        db.sessions.delete_one({"_id": session_key(token)})
     response.delete_cookie(SESSION_COOKIE, path=SESSION_PATH, httponly=True, secure=secure_cookie(), samesite="lax")
     return {"ok": True}
 

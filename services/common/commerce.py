@@ -118,7 +118,12 @@ def principal(request: Request, token: str | None = Depends(read_session_token))
         if result.status_code == 401:
             raise unauthenticated()
         result.raise_for_status()
-        return result.json()
+        claims = result.json()
+        if not isinstance(claims, dict):
+            raise ValueError("Invalid identity response.")
+        request.state.actor_id = claims.get("sub")
+        request.state.actor_role = claims.get("role")
+        return claims
     except (httpx.HTTPError, ValueError) as exc:
         raise ApiError(503, "IDENTITY_UNAVAILABLE", "Dịch vụ đăng nhập đang gián đoạn.") from exc
 
@@ -211,6 +216,8 @@ def application(name: str) -> FastAPI:
                 "timestamp": now().isoformat(), "service": name, "version": version,
                 "level": "INFO", "event": request.method, "route": request.url.path,
                 "correlation_id": request.state.correlation_id, "status": response.status_code,
+                "actor_id": getattr(request.state, "actor_id", None),
+                "actor_role": getattr(request.state, "actor_role", None),
                 "duration_ms": round((time.monotonic() - started) * 1000),
             }))
         return response

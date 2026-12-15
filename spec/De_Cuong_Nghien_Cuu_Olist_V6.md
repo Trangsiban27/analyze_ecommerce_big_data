@@ -1451,7 +1451,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 | Website full E2E | T42 + event/DB reconciliation | `NOT_VERIFIED` |
 | AI integration | T36–T37; fail-open, correct bundle and feature vector | `PARTIAL_V6`; 10 `OrderPlaced` events persisted as `EXPERIMENTAL` with score+SHAP using `TECHNICAL_FIXTURE`; scorer errors map to `UNAVAILABLE` with up to 3 attempts and backoff, but failure/retry/duplicate runtime cases and bundle `EVALUATED_V6` remain unverified ([E17 report](../artifacts/v6/research/e17-commerce-risk-fixture-v1/report.md)) |
 | Admin risk view | T38–T39, no source mixing, safe ranking | `PARTIAL_V6`; Commerce assessments use a separate `risk_assessments` collection and list/detail API queries are constrained to `source_system=commerce_demo`; 10 assessments visible with lineage and SHAP; multi-page sort/pagination runtime acceptance remains unverified |
-| PII/security and audit | T40; no card/CVV, RBAC and tenant/customer isolation | `NOT_VERIFIED` |
+| PII/security and audit | T40; no card/CVV, RBAC and tenant/customer isolation | `PARTIAL_V6`; role/ownership guards and sandbox-only payment fields are implemented; structured request logs now carry actor ID/role, and admin order transitions write transactional audit events; RBAC, PII, and audit acceptance remain unverified |
 | Compatibility Olist→Commerce | E18 coverage/OOD/feature mapping | `PARTIAL_V6`; descriptive 10-order fixture vs 14,096 G0 H60 train `S_A` features; no PSI/SMD or real-traffic conclusion ([E18-lite report](../artifacts/v6/research/e18-lite-commerce-fixture-v1/report.md)) |
 | Live prediction quality | E19 only if sufficient matured, labeled orders | `NOT_EVALUABLE_YET` |
 

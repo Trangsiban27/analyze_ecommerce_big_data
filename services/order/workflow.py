@@ -39,6 +39,13 @@ def transition(order, status, event_type=None, *, work_token=None, event_payload
         )
         if not updated:
             raise ApiError(409, "ORDER_CHANGED", "Trạng thái đơn vừa thay đổi. Vui lòng tải lại.")
+        if actor_id := fields.get("last_actor_id"):
+            db.audit_events.insert_one({
+                "_id": str(uuid4()), "occurred_at": timestamp, "correlation_id": order["correlation_id"],
+                "actor_id": actor_id, "actor_role": "ADMIN", "action": "order.status_transition",
+                "resource_type": "order", "resource_id": order_id,
+                "from_status": order["status"], "to_status": status,
+            }, session=session)
         if event_type:
             write_order_event(db, session, event_type, order_id, updated["version"], order["correlation_id"],
                               event_payload if event_payload is not None else {"status": status})

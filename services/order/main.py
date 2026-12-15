@@ -150,6 +150,8 @@ async def lifespan(_app):
     db.orders.create_index([("status", 1), ("created_at", -1), ("_id", -1)], name="status_created")
     db.orders.create_index([("created_at", -1), ("_id", -1)], name="admin_created")
     db.orders.create_index("work_at")
+    db.audit_events.create_index([("resource_id", 1), ("occurred_at", -1)], name="audit_resource_time")
+    db.audit_events.create_index([("actor_id", 1), ("occurred_at", -1)], name="audit_actor_time")
     db.quotes.create_index("expires_at", expireAfterSeconds=0)
     try:
         risk.initialize(db)
