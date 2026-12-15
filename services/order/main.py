@@ -443,7 +443,8 @@ def admin_order_events(order_id: UUID):
 
 
 @app.post("/api/admin/orders/{order_id}/{action}", response_model=AdminOrderDetail, dependencies=MUTATION)
-def fulfillment(order_id: UUID, action: Literal["ship", "deliver", "cancel"], claims: dict = Depends(admin)):
+def fulfillment(order_id: UUID, action: Literal["ship", "deliver", "cancel"], request: Request,
+                claims: dict = Depends(admin)):
     order = find_order(order_id)
     expected, target, event_type = {
         "ship": ("CONFIRMED", "SHIPPED", "OrderShipped"),
@@ -455,7 +456,10 @@ def fulfillment(order_id: UUID, action: Literal["ship", "deliver", "cancel"], cl
     if order["status"] != expected:
         raise ApiError(409, "ORDER_STATE_CONFLICT", "Không thể thực hiện thao tác ở trạng thái hiện tại.")
     fields = {"delivered_at": now()} if action == "deliver" else {}
-    return transition(order, target, event_type, last_actor_id=claims["sub"], **fields)
+    if action == "cancel":
+        fields["cancel_correlation_id"] = request.state.correlation_id
+    return transition(order, target, event_type, correlation_id=request.state.correlation_id,
+                      last_actor_id=claims["sub"], **fields)
 
 
 @app.post("/api/user/orders/{order_id}/reviews", response_model=Review, dependencies=MUTATION)

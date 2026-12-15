@@ -14,9 +14,10 @@ logger = logging.getLogger("uvicorn.error")
 WORK_STATES = ("PENDING_RESERVATION", "PENDING_PAYMENT", "CANCELLATION_PENDING")
 
 
-def transition(order, status, event_type=None, *, work_token=None, event_payload=None, **fields):
+def transition(order, status, event_type=None, *, work_token=None, event_payload=None, correlation_id=None, **fields):
     db = database()
     order_id = order["_id"]
+    event_correlation_id = correlation_id or order["correlation_id"]
     filters = {"_id": order_id, "version": order["version"], "status": order["status"]}
     if work_token:
         filters["work_token"] = work_token
@@ -27,6 +28,8 @@ def transition(order, status, event_type=None, *, work_token=None, event_payload
     if status in WORK_STATES:
         status_change["work_at"] = timestamp
     unset = {"work_token": ""}
+    if status != "CANCELLATION_PENDING":
+        unset["cancel_correlation_id"] = ""
     if status not in WORK_STATES:
         unset["work_at"] = ""
 
@@ -41,13 +44,13 @@ def transition(order, status, event_type=None, *, work_token=None, event_payload
             raise ApiError(409, "ORDER_CHANGED", "Trạng thái đơn vừa thay đổi. Vui lòng tải lại.")
         if actor_id := fields.get("last_actor_id"):
             db.audit_events.insert_one({
-                "_id": str(uuid4()), "occurred_at": timestamp, "correlation_id": order["correlation_id"],
+                "_id": str(uuid4()), "occurred_at": timestamp, "correlation_id": event_correlation_id,
                 "actor_id": actor_id, "actor_role": "ADMIN", "action": "order.status_transition",
                 "resource_type": "order", "resource_id": order_id,
                 "from_status": order["status"], "to_status": status,
             }, session=session)
         if event_type:
-            write_order_event(db, session, event_type, order_id, updated["version"], order["correlation_id"],
+            write_order_event(db, session, event_type, order_id, updated["version"], event_correlation_id,
                               event_payload if event_payload is not None else {"status": status})
         return updated
 
@@ -58,9 +61,11 @@ def transition(order, status, event_type=None, *, work_token=None, event_payload
 def process_order(order):
     order_id = order["_id"]
     state = order["status"]
+    workflow_correlation_id = (order.get("cancel_correlation_id") or order["correlation_id"]
+                               if state == "CANCELLATION_PENDING" else order["correlation_id"])
 
     def call(service, method, path, payload=None):
-        return service_request(service, method, path, order["correlation_id"], payload=payload)
+        return service_request(service, method, path, workflow_correlation_id, payload=payload)
 
     if state == "PENDING_RESERVATION":
         items = [{key: line[key] for key in ("sku", "qty", "price_minor", "price_version")}
@@ -97,7 +102,8 @@ def process_order(order):
         if payment["status"] != "REFUNDED":
             raise ApiError(409, "PAYMENT_CONFLICT", "Cần đối soát hoàn tiền.")
         call("catalog", "POST", f"/internal/reservations/{order_id}/restore")
-        transition(order, "CANCELLED", "OrderCancelled", work_token=order["work_token"], payment_status="REFUNDED")
+        transition(order, "CANCELLED", "OrderCancelled", work_token=order["work_token"],
+                   correlation_id=workflow_correlation_id, payment_status="REFUNDED")
         return
 
     payment_path = f"/internal/payments/{order_id}"
