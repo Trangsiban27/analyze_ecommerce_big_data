@@ -106,7 +106,7 @@ def read_risk_assessments(spark: SparkSession, uri: str) -> DataFrame:
     )
 
 
-def order_snapshot(events: DataFrame) -> DataFrame:
+def order_snapshot(events: DataFrame, horizon_days: int) -> DataFrame:
     """Collapse events to one temporary row per placed Commerce order."""
     timed = events.withColumn("event_time", F.to_timestamp("occurred_at"))
     summary = timed.groupBy("order_id").agg(
@@ -127,9 +127,26 @@ def order_snapshot(events: DataFrame) -> DataFrame:
         F.min(F.when(F.col("event_type") == "ReviewSubmitted",
                       F.to_timestamp("review_answer_ts"))).alias("review_answer_ts"),
     )
-    return summary.filter(
+    snapshot = summary.filter(
         (F.col("source_system") == COMMERCE_SOURCE) & F.col("placed_at").isNotNull()
     ).withColumn("placed_month", F.date_format("placed_at", "yyyy-MM"))
+    valid_review_delay = (
+        F.col("delivered_at").isNotNull() & F.col("review_answer_ts").isNotNull()
+        & (F.col("delivered_at") >= F.col("placed_at"))
+        & (F.col("review_answer_ts") >= F.col("delivered_at"))
+    )
+    return snapshot.withColumn(
+        "review_delay_days",
+        F.when(valid_review_delay,
+               (F.col("review_answer_ts").cast("long") - F.col("delivered_at").cast("long")) / 86400.0),
+    ).withColumn(
+        "review_within_horizon",
+        F.when(
+            valid_review_delay
+            & (F.col("review_answer_ts") <= F.col("placed_at") + F.expr(f"INTERVAL {horizon_days} DAYS")),
+            1,
+        ).otherwise(0),
+    )
 
 
 def write_csv(dataframe: DataFrame, path: Path) -> None:
@@ -229,7 +246,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         )
         write_csv(event_counts, run_dir / "event_counts_by_day")
 
-        orders = order_snapshot(commerce_events)
+        orders = order_snapshot(commerce_events, horizon_days)
         funnel = (
             orders.groupBy("placed_month", "input_kind")
             .agg(
@@ -246,6 +263,25 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             .orderBy("placed_month", "input_kind")
         )
         write_csv(funnel, run_dir / "monthly_order_funnel")
+
+        review_months = orders.select("placed_month", "input_kind").distinct()
+        review_delays = (
+            orders.filter(F.col("review_delay_days").isNotNull())
+            .groupBy("placed_month", "input_kind")
+            .agg(
+                F.countDistinct("order_id").alias("valid_review_delay_orders"),
+                F.sum("review_within_horizon").alias("reviews_within_horizon"),
+                F.avg("review_delay_days").alias("mean_review_delay_days"),
+                F.percentile_approx("review_delay_days", 0.5, 10000).alias("median_review_delay_days"),
+                F.percentile_approx("review_delay_days", 0.9, 10000).alias("p90_review_delay_days"),
+            )
+        )
+        review_delay_by_month = (
+            review_months.join(review_delays, ["placed_month", "input_kind"], "left")
+            .fillna({"valid_review_delay_orders": 0, "reviews_within_horizon": 0})
+            .orderBy("placed_month", "input_kind")
+        )
+        write_csv(review_delay_by_month, run_dir / "review_delay_by_month")
 
         now_utc = datetime.now(timezone.utc)
         cutoff = now_utc - timedelta(days=horizon_days)
@@ -300,7 +336,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             "horizon_days": horizon_days,
             "outputs": [
                 "event_counts_by_day", "monthly_order_funnel", "risk_assessments_by_status",
-                "risk_coverage.json", "label_maturity.json",
+                "risk_coverage.json", "review_delay_by_month", "label_maturity.json",
             ],
             "privacy": "No customer identifiers, address, ZIP, payment credentials, event payloads, or order IDs are written to outputs.",
             "online_quality_status": "NOT_EVALUABLE_YET",

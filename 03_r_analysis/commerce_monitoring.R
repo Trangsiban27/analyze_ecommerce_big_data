@@ -56,6 +56,28 @@ expand_rates <- function(data, period_name) {
 monthly <- expand_rates(funnel, function(row) row$placed_month[[1]])
 write.csv(monthly, file.path(run_dir, "commerce_kpi_by_month.csv"), row.names = FALSE, na = "")
 
+delay_dir <- file.path(run_dir, "review_delay_by_month")
+delay_parts <- list.files(delay_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
+if (length(delay_parts) != 1) {
+  stop("Expected exactly one Spark CSV part in review_delay_by_month")
+}
+review_delay <- read.csv(delay_parts[[1]], stringsAsFactors = FALSE, check.names = FALSE)
+required_delay <- c(
+  "placed_month", "input_kind", "valid_review_delay_orders", "reviews_within_horizon",
+  "mean_review_delay_days", "median_review_delay_days", "p90_review_delay_days"
+)
+missing_delay <- setdiff(required_delay, names(review_delay))
+if (length(missing_delay) > 0) {
+  stop(paste("Missing expected review-delay columns:", paste(missing_delay, collapse = ", ")))
+}
+review_delay$interpretation <- ifelse(
+  as.numeric(review_delay$valid_review_delay_orders) > 0,
+  "DESCRIPTIVE_ONLY",
+  "NO_VALID_REVIEW_DELAY"
+)
+write.csv(review_delay, file.path(run_dir, "commerce_review_delay_by_month.csv"),
+          row.names = FALSE, na = "")
+
 if (nrow(funnel) > 0) {
   grouped <- aggregate(
     funnel[setdiff(required, c("placed_month", "input_kind"))],
