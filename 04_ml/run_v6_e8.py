@@ -1,6 +1,7 @@
 """Run the R selection audit against the sealed V6 retrospective cohort."""
 
 import argparse
+from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -138,6 +139,7 @@ def run(source, retrospective, g1, output, protocol_sha):
         ], check=True)
         write_json(results / "source_join.json", join_audit)
         write_json(results / "e8_manifest.json", {
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "scope": protocol["scope"], "test_independence_status": protocol["test_independence_status"],
             "formal_protocol_lock_status": protocol["formal_protocol_lock_status"],
             "evaluation_run_id": protocol["run_id"], "evaluation_protocol_sha256": protocol_sha,

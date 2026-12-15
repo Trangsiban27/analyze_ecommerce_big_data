@@ -1,6 +1,7 @@
 """Freeze and execute a retrospective V6 holdout analysis under an observation proxy."""
 
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
@@ -207,6 +208,7 @@ def measure(g0: Path, g1: Path, source: Path, output: Path, expected_sha: str):
         write_json(staging / "model_thresholds.json", thresholds)
         write_json(staging / "retrospective_run.json", {
             "analysis_scope": protocol["scope"], "formal_protocol_lock_status": "draft",
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "evaluation_status": "MEASURED_RETROSPECTIVE" if audit[0]["metrics_reportable"] else "INSUFFICIENT_LABELED_CLASSES",
             "test_independence_status": protocol["test_independence_status"], "evaluation_protocol_sha256": expected_sha,
             "model_ids": model_ids, "xgb_bundle_sha256": protocol["xgb_bundle_sha256"], "development_scores_reproduced": True,

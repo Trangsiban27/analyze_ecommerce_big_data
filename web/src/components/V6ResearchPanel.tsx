@@ -73,9 +73,10 @@ function ResearchArtifact({ item }: { item: V6ResearchDashboardItem }) {
           <div className="text-xs">Population: {item.population}</div>
         </article>
         <article className="surface-card p-3 space-y-1">
-          <div className="text-xs text-[var(--text-muted)]">Mốc và ngày artifact R</div>
+          <div className="text-xs text-[var(--text-muted)]">Mốc và thời điểm chạy</div>
           <div className="text-sm">{item.observation_end ?? 'Chưa ghi'}</div>
-          <div className="text-xs">Bảng E8 tạo ngày {item.created_on ?? 'chưa ghi'} · thời điểm chạy E1 chưa ghi</div>
+          <div className="text-xs">E1: {item.e1_run_timestamp ?? 'chưa ghi'} · E8: {item.e8_generated_at_utc ?? 'chưa ghi'}</div>
+          <div className="text-xs">Ngày tạo bảng R: {item.created_on ?? 'chưa ghi'}</div>
         </article>
       </div>
 
@@ -197,8 +198,8 @@ function ResearchArtifact({ item }: { item: V6ResearchDashboardItem }) {
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed">
         Kết quả này là hồi cứu trên Olist, giao thức chính thức còn draft và tập test đã lộ một phần. Không diễn giải như đánh giá độc lập hoặc hiệu quả dự báo trên đơn Commerce mới.
       </div>
-      {item.e1_run_timestamp === null && (
-        <p className="m-0 text-xs text-[var(--text-muted)]">Artifact E1 chưa ghi thời điểm chạy chính xác; panel không suy thời gian chạy từ timestamp của file.</p>
+      {(item.e1_run_timestamp === null || item.e8_generated_at_utc === null) && (
+        <p className="m-0 text-xs text-[var(--text-muted)]">Artifact run hiện tại thiếu timestamp chính xác ở E1 hoặc E8; runner mới sẽ ghi UTC cho lần chạy tiếp theo. Panel không suy thời gian chạy từ timestamp của file.</p>
       )}
       <details className="text-xs text-[var(--text-muted)]">
         <summary className="cursor-pointer">Artifact và provenance</summary>

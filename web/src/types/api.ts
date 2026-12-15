@@ -360,6 +360,7 @@ export interface V6ResearchDashboardItem {
   population: string;
   created_on: string | null;
   e1_run_timestamp: string | null;
+  e8_generated_at_utc: string | null;
   sample: Record<string, unknown>;
   metrics: V6ResearchMetric[];
   paired_ci: Array<Record<string, unknown>>;

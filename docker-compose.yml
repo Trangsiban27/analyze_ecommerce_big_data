@@ -51,8 +51,7 @@ services:
       - ./features:/app/features:ro
       - ./04_ml:/app/04_ml:ro
       - ./03_r_analysis:/app/03_r_analysis:ro
-      - ./artifacts/v6/research/e1-retrospective-h60-v1:/app/v6-research/e1-retrospective-h60-v1:ro
-      - ./artifacts/v6/research/e8-retrospective-h60-v1:/app/v6-research/e8-retrospective-h60-v1:ro
+      - ./artifacts/v6/research:/app/v6-research:ro
       - ./spark-events:/app/spark-events:ro
     depends_on:
       mongodb:

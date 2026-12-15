@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
@@ -171,13 +172,58 @@ def _sha256_matches(path: Path, expected: Any) -> bool:
     return digest == expected
 
 
+def _artifact_sort_key(path: Path, metadata: dict[str, Any]) -> tuple[bool, str, int, str]:
+    generated_at = metadata.get("generated_at_utc")
+    version_match = re.search(r"-v(\d+)$", path.name)
+    version = int(version_match.group(1)) if version_match else 0
+    return (isinstance(generated_at, str), generated_at if isinstance(generated_at, str) else "", version, path.name)
+
+
+def _latest_complete_e1_e8_pair(
+    research_dir: Path,
+) -> tuple[Path, Path, dict[str, Any], dict[str, Any], dict[str, Any]] | None:
+    e1_candidates: list[tuple[Path, dict[str, Any], dict[str, Any]]] = []
+    for e1_dir in research_dir.glob("e1-retrospective-h60-*"):
+        if not e1_dir.is_dir():
+            continue
+        protocol = _safe_load_json(e1_dir / "evaluation_protocol.json")
+        run = _safe_load_json(e1_dir / "results" / "retrospective_run.json")
+        if isinstance(protocol, dict) and isinstance(run, dict):
+            e1_candidates.append((e1_dir, protocol, run))
+
+    e1_candidates.sort(key=lambda row: _artifact_sort_key(row[0], row[1] | row[2]), reverse=True)
+    for e1_dir, protocol, run in e1_candidates:
+        matching_e8: list[tuple[Path, dict[str, Any]]] = []
+        for e8_dir in research_dir.glob("e8-retrospective-h60-*"):
+            if not e8_dir.is_dir():
+                continue
+            manifest = _safe_load_json(e8_dir / "e8_manifest.json")
+            if (
+                isinstance(manifest, dict)
+                and manifest.get("evaluation_run_id") == protocol.get("run_id")
+                and manifest.get("evaluation_protocol_sha256") == run.get("evaluation_protocol_sha256")
+            ):
+                matching_e8.append((e8_dir, manifest))
+        matching_e8.sort(key=lambda row: _artifact_sort_key(row[0], row[1]), reverse=True)
+        if matching_e8:
+            e8_dir, manifest = matching_e8[0]
+            return e1_dir, e8_dir, protocol, run, manifest
+    return None
+
+
 def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
-    """Read the versioned E1/E8 retrospective artifacts for the W4 dashboard."""
-    e1_dir = research_dir / "e1-retrospective-h60-v1"
-    e8_dir = research_dir / "e8-retrospective-h60-v1"
-    protocol = _safe_load_json(e1_dir / "evaluation_protocol.json")
-    run = _safe_load_json(e1_dir / "results" / "retrospective_run.json")
-    e8_manifest = _safe_load_json(e8_dir / "e8_manifest.json")
+    """Read the newest complete, lineage-matched E1/E8 artifacts for W4."""
+    pair = _latest_complete_e1_e8_pair(research_dir)
+    if pair is None:
+        return {
+            "module": "v6_research",
+            "available": False,
+            "message": "Chưa tìm thấy cặp artifact E1/E8 V6 khớp run và protocol.",
+            "items": [],
+            "cached": False,
+        }
+    e1_dir, e8_dir, protocol, run, e8_manifest = pair
+    run_path = e1_dir / "results" / "retrospective_run.json"
     metrics_raw = _read_csv_rows(e1_dir / "results" / "test_metrics.csv")
     top_k_raw = _read_csv_rows(e1_dir / "results" / "top_k.csv")
     coverage_raw = _read_csv_rows(e1_dir / "results" / "cohort_coverage.csv")
@@ -186,7 +232,7 @@ def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
     spearman_raw = _read_csv_rows(e8_dir / "spearman_associations.csv")
     prevalence_raw = _read_csv_rows(e8_dir / "selection_prevalence.csv")
 
-    required = [protocol, run, e8_manifest, metrics_raw, top_k_raw, coverage_raw, bootstrap_raw]
+    required = [metrics_raw, top_k_raw, coverage_raw, bootstrap_raw]
     if not all(required):
         return {
             "module": "v6_research",
@@ -199,6 +245,7 @@ def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
     protocol_sha = run.get("evaluation_protocol_sha256")
     if (
         not _sha256_matches(e1_dir / "evaluation_protocol.json", protocol_sha)
+        or not _sha256_matches(run_path, e8_manifest.get("retrospective_run_sha256"))
         or e8_manifest.get("evaluation_run_id") != protocol.get("run_id")
         or e8_manifest.get("evaluation_protocol_sha256") != protocol_sha
         or run.get("test_independence_status") != protocol.get("test_independence_status")
@@ -301,6 +348,8 @@ def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
         for row in [*_typed_csv_rows(prevalence_raw), *primary_r_rows, *primary_spearman]
         if row.get("created_on")
     ]
+    e1_artifact_prefix = f"artifacts/v6/research/{e1_dir.name}"
+    e8_artifact_prefix = f"artifacts/v6/research/{e8_dir.name}"
 
     item = {
         "kind": "v6_research_dashboard",
@@ -320,7 +369,8 @@ def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
         "label_policy": protocol.get("label_policy"),
         "population": protocol.get("population"),
         "created_on": max(primary_r_dates) if primary_r_dates else None,
-        "e1_run_timestamp": None,
+        "e1_run_timestamp": run.get("generated_at_utc"),
+        "e8_generated_at_utc": e8_manifest.get("generated_at_utc"),
         "sample": primary_coverage,
         "metrics": metric_rows,
         "paired_ci": paired_ci,
@@ -336,15 +386,15 @@ def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
             if not rows
         ],
         "artifact_paths": [
-            "artifacts/v6/research/e1-retrospective-h60-v1/evaluation_protocol.json",
-            "artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv",
-            "artifacts/v6/research/e1-retrospective-h60-v1/results/top_k.csv",
-            "artifacts/v6/research/e1-retrospective-h60-v1/results/paired_cluster_bootstrap.csv",
-            "artifacts/v6/research/e1-retrospective-h60-v1/report.md",
-            "artifacts/v6/research/e8-retrospective-h60-v1/e8_manifest.json",
-            "artifacts/v6/research/e8-retrospective-h60-v1/glm_associations.csv",
-            "artifacts/v6/research/e8-retrospective-h60-v1/spearman_associations.csv",
-            "artifacts/v6/research/e8-retrospective-h60-v1/report.md",
+            f"{e1_artifact_prefix}/evaluation_protocol.json",
+            f"{e1_artifact_prefix}/results/test_metrics.csv",
+            f"{e1_artifact_prefix}/results/top_k.csv",
+            f"{e1_artifact_prefix}/results/paired_cluster_bootstrap.csv",
+            f"{e1_artifact_prefix}/report.md",
+            f"{e8_artifact_prefix}/e8_manifest.json",
+            f"{e8_artifact_prefix}/glm_associations.csv",
+            f"{e8_artifact_prefix}/spearman_associations.csv",
+            f"{e8_artifact_prefix}/report.md",
         ],
     }
     return {
