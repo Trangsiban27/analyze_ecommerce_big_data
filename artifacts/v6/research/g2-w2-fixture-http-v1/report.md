@@ -4,7 +4,7 @@
 
 **Code:** `047cd34` + `14d289b`; kiểm tra bổ sung sau commit `99381e7`
 
-**Loại bằng chứng:** `TECHNICAL_FIXTURE`, gọi HTTP thật tới API local.
+**Loại bằng chứng:** `TECHNICAL_FIXTURE`, gọi HTTP thật tới API local; kèm unit regression cho cursor.
 
 ## Cô lập dữ liệu
 
@@ -43,6 +43,10 @@ Gọi `GET /orders/risk-models?source=auto`, sau đó gọi `GET /orders` với 
 | Lineage response | Model, bundle hash, feature version, model data version và source data version được trả về |
 | Dùng cursor cũ sau khi đổi filter SP → RJ | HTTP `400`, cursor bị từ chối |
 
+## Regression tự động
+
+Thêm [unit regression cho W2 cursor](../../../../api/tests/test_risk_cursor.py), chạy bằng `.venv/bin/python -m pytest -q api/tests/test_risk_cursor.py`: **2 passed**. Ca này khóa comparator tie/null và từ chối cursor khi filter hash hoặc bundle hash đổi. Nó kiểm tra logic cursor trong service; kết quả phân trang aggregation thực tế vẫn dựa trên HTTP fixture ở trên.
+
 ## Kết luận và giới hạn
 
-Các điều kiện API của T22 đã đạt trên fixture cô lập; đây là kiểm tra HTTP thủ công, chưa thêm thành regression test tự động. Không có công cụ điều khiển browser khả dụng trong phiên này nên chưa kiểm tra giao diện W2 trên browser. Vì vậy T22 API có bằng chứng fixture, còn nghiệm thu toàn màn hình W2 vẫn chưa hoàn tất.
+Các điều kiện API của T22 đã đạt trên fixture cô lập và có unit regression bảo vệ logic cursor. Không có công cụ browser hoặc browser runtime cài trong môi trường này nên chưa kiểm tra giao diện W2 trên browser. Vì vậy T22 API có bằng chứng fixture, còn nghiệm thu toàn màn hình W2 vẫn chưa hoàn tất.
