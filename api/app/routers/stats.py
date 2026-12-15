@@ -41,6 +41,8 @@ async def stats_overview(
         "to": date_to,
         "state": state,
         "category": category,
+        # A cached KPI must not be relabeled with a newer data version.
+        "data_version": settings.data_version,
     }
     data, hit = await cache.get_or_set(
         "stats_overview",
@@ -56,7 +58,7 @@ async def stats_overview(
             max_time_ms=settings.mongo_max_time_ms,
         ),
     )
-    return {**data, "cached": hit}
+    return {**data, "data_version": settings.data_version, "cached": hit}
 
 
 @router.get("/timeseries", response_model=TimeseriesResponse)

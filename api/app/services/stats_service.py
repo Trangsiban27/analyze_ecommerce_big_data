@@ -91,14 +91,14 @@ async def fetch_overview_kpis(
                     "$sum": {"$cond": [{"$eq": ["$is_late", 1]}, 1, 0]}
                 },
                 "review_count": {
-                    "$sum": {"$cond": [{"$ne": ["$review_score", None]}, 1, 0]}
+                    "$sum": {"$cond": [{"$isNumber": "$review_score"}, 1, 0]}
                 },
                 "low_rating_count": {
                     "$sum": {
                         "$cond": [
                             {
                                 "$and": [
-                                    {"$ne": ["$review_score", None]},
+                                    {"$isNumber": "$review_score"},
                                     {"$lte": ["$review_score", 2]},
                                 ]
                             },
@@ -109,6 +109,9 @@ async def fetch_overview_kpis(
                 },
                 "average_score": {"$avg": "$review_score"},
                 "average_distance_km": {"$avg": "$max_distance_km"},
+                "distance_order_count": {
+                    "$sum": {"$cond": [{"$isNumber": "$max_distance_km"}, 1, 0]}
+                },
                 "multi_seller_orders": {
                     "$sum": {"$cond": [{"$gte": ["$seller_count", 2]}, 1, 0]}
                 },
@@ -163,10 +166,13 @@ async def fetch_overview_kpis(
         "low_rating_rate_pct": round(low_rating_count / review_count * 100, 2)
         if review_count
         else None,
+        "low_rating_count": low_rating_count,
         "review_count": review_count,
         "average_distance_km": round(float(row["average_distance_km"]), 1)
         if row.get("average_distance_km") is not None
         else None,
+        "distance_order_count": int(row.get("distance_order_count", 0)),
+        "multi_seller_orders": multi_seller_orders,
         "multi_seller_pct": round(multi_seller_orders / delivered_count * 100, 2)
         if delivered_count
         else None,

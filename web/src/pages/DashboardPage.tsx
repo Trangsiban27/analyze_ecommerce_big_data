@@ -369,6 +369,14 @@ export function DashboardPage() {
         </form>
       </search>
 
+      {kpis && (
+        <div className="surface-card flex flex-wrap gap-x-5 gap-y-1 px-4 py-3 text-xs text-[var(--text-muted)]" aria-label="Nguồn và phiên bản dữ liệu KPI">
+          <span>Nguồn: <strong className="font-medium text-[var(--text-primary)]">{formatSourceLabel(kpis.source)}</strong></span>
+          <span>Bảng feature: <code className="font-mono text-[var(--text-primary)]">{kpis.feature_collection}</code></span>
+          <span>Phiên bản dữ liệu: <code className="font-mono text-[var(--text-primary)]">{kpis.data_version}</code></span>
+        </div>
+      )}
+
       {overviewQuery.isError && (
         <div role="alert" className="surface-card p-4 border-rose-500/40 bg-rose-500/10 text-sm">
           Không tải được dữ liệu tổng quan. Vui lòng kiểm tra kết nối máy chủ và thử lại.
@@ -398,7 +406,7 @@ export function DashboardPage() {
             {overviewQuery.isLoading ? '…' : formatBRL(kpis?.revenue)}
           </div>
           <div className="mt-1 text-xs text-[var(--text-muted)]">
-            Gồm tiền hàng &amp; vận chuyển
+            Gồm tiền hàng &amp; vận chuyển · {formatNumber(kpis?.order_count)} đơn trong phạm vi
           </div>
         </article>
 
@@ -428,7 +436,7 @@ export function DashboardPage() {
                 : '—'}
           </div>
           <div className="mt-1 text-xs text-[var(--text-muted)]">
-            1–2★: {formatPct(kpis?.low_rating_rate_pct)} ({formatNumber(kpis?.review_count)} lượt)
+            1–2★: {formatPct(kpis?.low_rating_rate_pct)} ({formatNumber(kpis?.low_rating_count)} / {formatNumber(kpis?.review_count)}) · TB trên {formatNumber(kpis?.review_count)} lượt
           </div>
         </article>
 
@@ -443,6 +451,9 @@ export function DashboardPage() {
               : kpis?.average_distance_km !== null && kpis?.average_distance_km !== undefined
                 ? `${formatNumber(kpis.average_distance_km, 1)} km`
                 : '—'}
+          </div>
+          <div className="mt-1 text-xs text-[var(--text-muted)]">
+            Tính trên {formatNumber(kpis?.distance_order_count)} đơn có khoảng cách
           </div>
         </article>
       </section>

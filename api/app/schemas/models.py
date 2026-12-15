@@ -28,6 +28,7 @@ class CacheStatsResponse(BaseModel):
 class OverviewKPIResponse(BaseModel):
     source: str
     feature_collection: str
+    data_version: str
     order_count: int
     delivered_count: int
     revenue: float
@@ -36,8 +37,11 @@ class OverviewKPIResponse(BaseModel):
     eligible_orders: int
     average_score: float | None = None
     low_rating_rate_pct: float | None = None
+    low_rating_count: int
     review_count: int
     average_distance_km: float | None = None
+    distance_order_count: int
+    multi_seller_orders: int
     multi_seller_pct: float | None = None
     cached: bool = False
 

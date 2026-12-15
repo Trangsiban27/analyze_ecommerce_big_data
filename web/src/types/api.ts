@@ -19,6 +19,7 @@ export interface CacheStatsResponse {
 export interface OverviewKPIResponse {
   source: string;
   feature_collection: string;
+  data_version: string;
   order_count: number;
   delivered_count: number;
   revenue: number;
@@ -27,8 +28,11 @@ export interface OverviewKPIResponse {
   eligible_orders: number;
   average_score: number | null;
   low_rating_rate_pct: number | null;
+  low_rating_count: number;
   review_count: number;
   average_distance_km: number | null;
+  distance_order_count: number;
+  multi_seller_orders: number;
   multi_seller_pct: number | null;
   cached: boolean;
 }
