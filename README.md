@@ -43,7 +43,18 @@ Các hợp đồng sự kiện nằm trong [contracts/events](contracts/events).
 
 Mở [Shop](http://127.0.0.1:8088/shop/), đăng ký hoặc đăng nhập, thêm SKU vào giỏ, chọn địa chỉ Brazil và lấy báo giá BRL. Shop có hai lựa chọn mô phỏng thanh toán thành công và thất bại. Khách theo dõi giao dịch trong [Đơn hàng](http://127.0.0.1:8088/shop/orders). Admin dùng [Đơn hàng Commerce](http://127.0.0.1:8088/admin/commerce-orders) để hủy và hoàn tiền trước giao, xuất hàng, hoặc xác nhận đã giao. Sau khi giao, chủ đơn có thể gửi một đánh giá.
 
-Order lấy giá và phiên bản giá từ Catalog, lập báo giá có hạn 10 phút và nhận `Idempotency-Key` khi đặt đơn. Catalog giữ hoặc trả tồn kho theo mã đơn. Order ghi `OrderPlaced` vào MongoDB trong cùng transaction chuyển đơn sang `PENDING_PAYMENT` sau khi Catalog xác nhận giữ tồn. Khi Payment gián đoạn, worker giữ đơn ở trạng thái chờ và đối soát trước khi tiếp tục. Phí giao và ETA là quy tắc demo. Thanh toán dùng bộ mô phỏng nội bộ. Tích hợp PSP/webhook và chuyển tiếp sự kiện sang Kafka thuộc các mốc tiếp theo.
+Order lấy giá và phiên bản giá từ Catalog, lập báo giá có hạn 10 phút và nhận `Idempotency-Key` khi đặt đơn. Catalog giữ hoặc trả tồn kho theo mã đơn. Order ghi `OrderPlaced` vào MongoDB trong cùng transaction chuyển đơn sang `PENDING_PAYMENT` sau khi Catalog xác nhận giữ tồn. Khi Payment gián đoạn, worker giữ đơn ở trạng thái chờ và đối soát trước khi tiếp tục. Phí giao và ETA là quy tắc demo. Thanh toán và webhook chạy trong sandbox nội bộ; tích hợp PSP thật và chuyển tiếp sự kiện sang Kafka thuộc các mốc tiếp theo.
+
+### PySpark batch analytics cho Commerce
+
+Job batch đọc metadata từ `outbox_events` của Order và Payment bằng tài khoản chỉ có quyền `find` trên hai collection này. Job xuất số event theo ngày, funnel đơn hàng theo tháng và độ trưởng thành của nhãn review H=60; không xuất mã đơn, định danh khách, địa chỉ, ZIP hay nội dung payload. Nguồn hiện đọc một partition cho mỗi collection; chưa đo scale-out. Kết quả mỗi lần chạy được ghi vào thư mục con riêng trong `artifacts/v6/commerce-batch/`. Việc chạy batch không tự tạo bằng chứng E19 và không tính AP/Brier online.
+
+```bash
+python3 scripts/configure_commerce.py
+docker compose --env-file .env.commerce -f compose.commerce.yml --profile tools run --rm --build commerce-analytics-batch
+```
+
+`label_maturity.json` giữ `online_quality_status=NOT_EVALUABLE_YET`; chỉ cập nhật kết luận này sau khi có cohort nhãn đủ điều kiện và protocol E19.
 
 Chạy smoke test checkout trên một project Compose riêng. Script tạo khách và đơn thử, đồng thời dùng hết một SKU seed có đúng một đơn vị tồn kho khi kiểm thử giao hàng và review.
 

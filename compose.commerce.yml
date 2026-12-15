@@ -39,6 +39,7 @@ services:
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
       ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?}
+      COMMERCE_ANALYTICS_DB_PASSWORD: ${COMMERCE_ANALYTICS_DB_PASSWORD:?Run scripts/configure_commerce.py}
     volumes:
       - ./infra/commerce:/bootstrap:ro
 
@@ -181,6 +182,22 @@ services:
     depends_on:
       catalog:
         condition: service_healthy
+
+  commerce-analytics-batch:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: infra/commerce/analytics-batch.Dockerfile
+    environment:
+      COMMERCE_ORDERS_MONGO_URI: mongodb://commerce_analytics:${COMMERCE_ANALYTICS_DB_PASSWORD:?Run scripts/configure_commerce.py}@mongo:27017/commerce_orders?authSource=admin&replicaSet=commerce
+      COMMERCE_PAYMENTS_MONGO_URI: mongodb://commerce_analytics:${COMMERCE_ANALYTICS_DB_PASSWORD:?Run scripts/configure_commerce.py}@mongo:27017/commerce_payments?authSource=admin&replicaSet=commerce
+      COMMERCE_ANALYTICS_HORIZON_DAYS: ${COMMERCE_ANALYTICS_HORIZON_DAYS:-60}
+      SPARK_EVENTLOG_ENABLED: "false"
+    volumes:
+      - ./artifacts/v6/commerce-batch:/output
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
 
   analytics-api:
     image: olist-commerce-analytics-api:${APP_VERSION:-week1}
