@@ -1,0 +1,31 @@
+{
+  "run_id": "v6-t18-test-exposure-r1",
+  "status": "PASS_AUDIT_PARTIALLY_EXPOSED",
+  "test_independence_status": "partially_exposed",
+  "protocol_lock_status": "draft",
+  "input_sha256": {
+    "g0_protocol_manifest": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "g0_split_manifest": "bd9e30112a533ebc39cf16bde00c18089896e24bd4a7497042912959cb55f9a8",
+    "g0_test_exposure_audit": "ff0696b6ea1a209d6a1400eff9613b0379d18a914c683bf2e273c084a54473bf",
+    "g0_test_exposure_summary": "5640b545a5be49f880cb25a412f7edae975e0f3fb23fe7e251bc5bab6085fdfa",
+    "orders_csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "legacy_predictions": "17610d27cc05a8f514f478790dd308fce89484d8879dc3a4dd88def110714f00",
+    "legacy_splits": "493fcdd8cc6a9eea882b2fce50aa97d4dca802f0e04c431f6e56c0c8de64782f",
+    "legacy_week7_manifest": "2cb32de7c49ad60b39f690c841d74e6418773cc32697abb2cb977497c749a222",
+    "candidate_order_ids": "f1c8bd985f776a4121521265f368aab76cd5123ed85dd373a426830891272e67",
+    "clean_feature_id_projection": "d8050713cb3b67150ab09478df15c80ca38e0b06e41fe85fe80ba0d4de69d29c"
+  },
+  "code_sha256": {
+    "04_ml/run_v6_t18_exposure_audit.py": "1f2b216d400ef69ad94fbf61f244890492affc76bc277d3ed9b16ae3bff0e27c",
+    "04_ml/v6_exposure.py": "ef47a7890ae2fd172a2926797afd32091438532a83a86af8faa11cd813dee7de",
+    "04_ml/preflight_v6.py": "3f307edddd3027df4c04592ba7a28c2612e960eef8787c9beb3daec8742e1b8f",
+    "04_ml/audit_v6.py": "a7ae6a385b6488b55db9904d21767bb7f012abe59741c1e494f1123d5ba45a92",
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d"
+  },
+  "v6_spec_sha256": "76d1ef927e85bec16cc98af2da1b694a0482e54334322622aed767b8e7faf0b0",
+  "audit_sha256": "ff0696b6ea1a209d6a1400eff9613b0379d18a914c683bf2e273c084a54473bf",
+  "summary_sha256": "14ee8cc9434fe6888d530c28f7962e379ba7bd8c56721a7172d04e7bc931afde",
+  "report_sha256": "3b12e8caf85d77c98bbb192852bd260cc38984f6811674a652e485504abb570d",
+  "candidate_labels_read": false,
+  "research_only": true
+}

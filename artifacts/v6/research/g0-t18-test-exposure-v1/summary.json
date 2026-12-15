@@ -1,0 +1,35 @@
+{
+  "run_id": "v6-t18-test-exposure-r1",
+  "status": "PASS_AUDIT_PARTIALLY_EXPOSED",
+  "test_independence_status": "partially_exposed",
+  "protocol_lock_status": "draft",
+  "candidate_denominator": "orders in proposed test purchase window before H/label filtering",
+  "n_candidate_test_orders": 25844,
+  "candidate_test_order_hash": "f1c8bd985f776a4121521265f368aab76cd5123ed85dd373a426830891272e67",
+  "n_audit_rows": 44,
+  "evidence_counts": {
+    "RECORDED": 32,
+    "RECONSTRUCTED": 11,
+    "RECORDED_AND_RECONSTRUCTED": 1
+  },
+  "recorded_overlap": 8478,
+  "recorded_overlap_pct": 32.80451942423773,
+  "recorded_plus_reconstructed_overlap": 8750,
+  "recorded_plus_reconstructed_overlap_pct": 33.856988082340195,
+  "legacy_union_ids": 19374,
+  "missing_or_unverified_entries": 0,
+  "human_metric_view_history": "unknown/unavailable",
+  "decision_influence_history": "unknown",
+  "candidate_labels_read": false,
+  "test_scores_used_for_this_audit": false,
+  "legacy_source_files_currently_hash_matched": true,
+  "source_sha256": {
+    "orders_csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "legacy_predictions": "17610d27cc05a8f514f478790dd308fce89484d8879dc3a4dd88def110714f00",
+    "legacy_splits": "493fcdd8cc6a9eea882b2fce50aa97d4dca802f0e04c431f6e56c0c8de64782f",
+    "legacy_week7_manifest": "2cb32de7c49ad60b39f690c841d74e6418773cc32697abb2cb977497c749a222",
+    "candidate_order_ids": "f1c8bd985f776a4121521265f368aab76cd5123ed85dd373a426830891272e67",
+    "clean_feature_id_projection": "d8050713cb3b67150ab09478df15c80ca38e0b06e41fe85fe80ba0d4de69d29c"
+  },
+  "generated_at_utc": "2026-12-15T14:55:09.110155+00:00"
+}
