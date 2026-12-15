@@ -101,6 +101,11 @@ class CommerceMonitoring(BaseModel):
     risk_input_kind_counts: dict[str, int]
     experimental_by_input_kind_counts: dict[str, int]
     risk_evidence_counts: dict[str, int]
+    scoring_bundle_status: Literal["NOT_CONFIGURED", "INVALID", "CONFIGURED", "UNAVAILABLE"]
+    scoring_bundle_model_id: str | None
+    scoring_bundle_hash: str | None
+    scoring_bundle_data_version: str | None
+    scoring_bundle_evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"] | None
     pending_risk_events: int
     retrying_risk_events: int
     stuck_risk_events: int
@@ -119,6 +124,14 @@ class CommerceMonitoring(BaseModel):
 
 
 HORIZON_DAYS = 60
+
+
+class BundleStatus(BaseModel):
+    status: Literal["NOT_CONFIGURED", "INVALID", "CONFIGURED"]
+    model_id: str | None = None
+    bundle_hash: str | None = None
+    data_version: str | None = None
+    evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"] | None = None
 
 
 def grouped_counts(collection, match: dict, expression: str | dict) -> dict[str, int]:
@@ -290,6 +303,25 @@ def commerce_monitoring(request: Request):
         logger.warning("Payment webhook monitoring unavailable correlation_id=%s status=%s",
                        request.state.correlation_id, exc.status)
 
+    scoring_bundle_status = "UNAVAILABLE"
+    scoring_bundle_model_id = None
+    scoring_bundle_hash = None
+    scoring_bundle_data_version = None
+    scoring_bundle_evidence = None
+    try:
+        bundle = service_request(
+            "risk", "GET", "/internal/commerce-risk/status", request.state.correlation_id,
+        )
+        bundle_status = BundleStatus.model_validate(bundle)
+        scoring_bundle_status = bundle_status.status
+        scoring_bundle_model_id = bundle_status.model_id
+        scoring_bundle_hash = bundle_status.bundle_hash
+        scoring_bundle_data_version = bundle_status.data_version
+        scoring_bundle_evidence = bundle_status.evidence
+    except Exception as exc:
+        logger.warning("Risk bundle status unavailable correlation_id=%s error=%s",
+                       request.state.correlation_id, type(exc).__name__)
+
     cutoff = timestamp - timedelta(days=HORIZON_DAYS)
     matured_filter = {"risk_input_kind": "COMMERCE_DEMO", "placed_at": {"$lte": cutoff}}
     matured_count = orders.count_documents(matured_filter)
@@ -316,6 +348,11 @@ def commerce_monitoring(request: Request):
         "experimental_by_input_kind_counts": grouped_counts(
             assessments, {"source_system": COMMERCE_SOURCE, "status": "EXPERIMENTAL"}, "$input_kind"),
         "risk_evidence_counts": counts(risk_facets.get("evidence", [])),
+        "scoring_bundle_status": scoring_bundle_status,
+        "scoring_bundle_model_id": scoring_bundle_model_id,
+        "scoring_bundle_hash": scoring_bundle_hash,
+        "scoring_bundle_data_version": scoring_bundle_data_version,
+        "scoring_bundle_evidence": scoring_bundle_evidence,
         "pending_risk_events": pending_count, "retrying_risk_events": retrying_count,
         "stuck_risk_events": stuck_count, "oldest_pending_age_seconds": oldest_age,
         "pending_order_work_count": pending_order_work_count,

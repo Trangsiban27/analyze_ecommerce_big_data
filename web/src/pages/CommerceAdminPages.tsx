@@ -548,6 +548,26 @@ export function CommerceMonitoringPage() {
             {Object.entries(data.risk_evidence_counts).map(([key, value]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{key === 'TECHNICAL_FIXTURE' ? 'Fixture kỹ thuật' : key === 'EVALUATED_V6' ? 'Đã đánh giá V6' : 'Không có điểm'}</span><strong>{value}</strong></p>)}
           </div>
         </div>
+        <div className="space-y-2 border-t border-[var(--border-color)] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="m-0 text-sm font-semibold">Bundle đang cấu hình</h3>
+            <Badge tone={data.scoring_bundle_status === 'INVALID' ? 'error'
+              : data.scoring_bundle_status === 'CONFIGURED' && data.scoring_bundle_evidence === 'TECHNICAL_FIXTURE' ? 'warning'
+                : data.scoring_bundle_status === 'CONFIGURED' ? 'accent' : 'neutral'}>
+              {data.scoring_bundle_status === 'NOT_CONFIGURED' ? 'Chưa cấu hình'
+                : data.scoring_bundle_status === 'INVALID' ? 'Không hợp lệ'
+                  : data.scoring_bundle_status === 'UNAVAILABLE' ? 'Không truy vấn được'
+                    : data.scoring_bundle_evidence === 'TECHNICAL_FIXTURE' ? 'TECHNICAL_FIXTURE'
+                      : data.scoring_bundle_evidence === 'EVALUATED_V6' ? 'EVALUATED_V6' : 'Đã nạp'}
+            </Badge>
+          </div>
+          {data.scoring_bundle_model_id && <p className="m-0 text-sm">Model: <span className="font-mono">{data.scoring_bundle_model_id}</span></p>}
+          {data.scoring_bundle_data_version && <p className="m-0 text-sm">Phiên bản dữ liệu: <span className="font-mono">{data.scoring_bundle_data_version}</span></p>}
+          {data.scoring_bundle_hash && <p className="m-0 break-all text-xs text-[var(--text-muted)]">SHA-256: <span className="font-mono">{data.scoring_bundle_hash}</span></p>}
+          {data.scoring_bundle_status === 'CONFIGURED' && <Alert tone={data.scoring_bundle_evidence === 'TECHNICAL_FIXTURE' ? 'warning' : 'info'}>
+            Trạng thái bundle và hash không thay thế nghiệm thu luồng E17 (T36–T39), cũng không xác nhận chất lượng dự báo online.
+          </Alert>}
+        </div>
       </section>
       <section className="surface-card space-y-3 p-4">
         <h2 className="m-0 text-lg font-bold">Trạng thái đơn</h2>

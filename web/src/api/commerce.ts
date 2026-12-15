@@ -75,6 +75,11 @@ export interface CommerceMonitoring {
   risk_input_kind_counts: Record<string, number>
   experimental_by_input_kind_counts: Record<string, number>
   risk_evidence_counts: Record<string, number>
+  scoring_bundle_status: 'NOT_CONFIGURED' | 'INVALID' | 'CONFIGURED' | 'UNAVAILABLE'
+  scoring_bundle_model_id: string | null
+  scoring_bundle_hash: string | null
+  scoring_bundle_data_version: string | null
+  scoring_bundle_evidence: 'EVALUATED_V6' | 'TECHNICAL_FIXTURE' | null
   pending_risk_events: number
   retrying_risk_events: number
   stuck_risk_events: number

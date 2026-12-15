@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.deps import get_settings_dep
-from app.ml.commerce_risk import CheckoutSnapshot, score_checkout
+from app.ml.commerce_risk import CheckoutSnapshot, load_risk_bundle, score_checkout
 
 router = APIRouter(tags=["commerce-risk"])
 service_token = APIKeyHeader(name="X-Service-Token", scheme_name="CommerceServiceToken", auto_error=False)
@@ -44,6 +44,14 @@ class ScoreAvailable(BaseModel):
     shap_contributions: list[ShapContribution]
 
 
+class BundleStatus(BaseModel):
+    status: Literal["NOT_CONFIGURED", "INVALID", "CONFIGURED"]
+    model_id: str | None = None
+    bundle_hash: str | None = None
+    data_version: str | None = None
+    evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"] | None = None
+
+
 ScoreResponse = Annotated[ScoreAvailable | ScoreUnavailable, Field(discriminator="status")]
 
 
@@ -60,3 +68,25 @@ def require_service_token(
              dependencies=[Depends(require_service_token)])
 def score(snapshot: CheckoutSnapshot, settings: Settings = Depends(get_settings_dep)) -> dict:
     return score_checkout(snapshot, settings.commerce_risk_bundle_dir, settings.commerce_risk_bundle_sha256)
+
+
+@router.get("/internal/commerce-risk/status", response_model=BundleStatus,
+            dependencies=[Depends(require_service_token)])
+def bundle_status(settings: Settings = Depends(get_settings_dep)) -> dict:
+    path = settings.commerce_risk_bundle_dir
+    expected = settings.commerce_risk_bundle_sha256
+    if path is None and expected is None:
+        return {"status": "NOT_CONFIGURED"}
+    if path is None or not expected:
+        return {"status": "INVALID"}
+    try:
+        _, release = load_risk_bundle(path, expected)
+    except (ValueError, OSError, KeyError, TypeError, AttributeError, RuntimeError):
+        return {"status": "INVALID"}
+    return {
+        "status": "CONFIGURED",
+        "model_id": release.model_id,
+        "bundle_hash": expected,
+        "data_version": release.data_version,
+        "evidence": release.evidence,
+    }
