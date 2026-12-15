@@ -115,6 +115,20 @@ def _scoring_bundle_hash(
     return hashlib.sha256(canonical).hexdigest()
 
 
+def _scoring_feature_version(
+    metadata: dict[str, Any], preprocess: dict[str, Any]
+) -> str | None:
+    declared = metadata.get("feature_version")
+    if isinstance(declared, str) and declared.strip():
+        return declared.strip()
+    tier = metadata.get("feature_tier") or preprocess.get("preprocess_tier")
+    preprocess_version = preprocess.get("version")
+    if isinstance(tier, str) and tier.strip() and preprocess_version is not None:
+        scenario = metadata.get("scenario") or "A"
+        return f"{scenario}:{tier.strip()}@{preprocess_version}"
+    return None
+
+
 def _clean_scalar(val: Any) -> Any:
     """Normalize pandas/numpy scalars into strict Python/BSON-safe values."""
     if val is None:
@@ -325,7 +339,9 @@ def score_orders_batch(
         "scored": True,
         "model_id": artifacts["model_id"],
         "bundle_hash": artifacts["bundle_hash"],
-        "feature_version": artifacts["metadata"].get("feature_version"),
+        "feature_version": _scoring_feature_version(
+            artifacts["metadata"], artifacts["preprocess"]
+        ),
         "data_version": str(
             artifacts["data_version"]
         ),
