@@ -10,7 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from pyspark.sql import DataFrame, SparkSession, functions as F
-from pyspark.sql.types import IntegerType, StringType, StructField, StructType
+from pyspark.sql.types import DoubleType, IntegerType, StringType, StructField, StructType
 
 MONGO_CONNECTOR = "org.mongodb.spark:mongo-spark-connector_2.12:10.4.0"
 ORDER_EVENT_TYPES = (
@@ -37,6 +37,13 @@ EVENT_SCHEMA = StructType([
     StructField("review_score", IntegerType(), True),
     StructField("review_answer_ts", StringType(), True),
 ])
+RISK_SCHEMA = StructType([
+    StructField("order_id", StringType(), True),
+    StructField("status", StringType(), True),
+    StructField("input_kind", StringType(), True),
+    StructField("evidence", StringType(), True),
+    StructField("calibrated_score", DoubleType(), True),
+])
 
 
 def read_outbox(spark: SparkSession, uri: str, database: str, event_types: tuple[str, ...]) -> DataFrame:
@@ -62,6 +69,34 @@ def read_outbox(spark: SparkSession, uri: str, database: str, event_types: tuple
         .option("connection.uri", uri)
         .option("database", database)
         .option("collection", "outbox_events")
+        .option(
+            "partitioner",
+            "com.mongodb.spark.sql.connector.read.partitioner.SinglePartitionPartitioner",
+        )
+        .option("aggregation.pipeline", json.dumps(pipeline, separators=(",", ":")))
+        .load()
+    )
+
+
+def read_risk_assessments(spark: SparkSession, uri: str) -> DataFrame:
+    """Read only score status and evidence fields needed for coverage monitoring."""
+    pipeline = [
+        {"$match": {"source_system": COMMERCE_SOURCE}},
+        {"$project": {
+            "_id": 0,
+            "order_id": 1,
+            "status": 1,
+            "input_kind": 1,
+            "evidence": {"$ifNull": ["$evidence", "NONE"]},
+            "calibrated_score": 1,
+        }},
+    ]
+    return (
+        spark.read.schema(RISK_SCHEMA)
+        .format("mongodb")
+        .option("connection.uri", uri)
+        .option("database", "commerce_orders")
+        .option("collection", "risk_assessments")
         .option(
             "partitioner",
             "com.mongodb.spark.sql.connector.read.partitioner.SinglePartitionPartitioner",
@@ -136,6 +171,55 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         )
         order_count = placed_order_ids.count()
 
+        risk_assessments = (
+            read_risk_assessments(spark, orders_uri)
+            .join(placed_order_ids, "order_id", "inner")
+            .dropDuplicates(["order_id"])
+        )
+        risk_assessment_counts = (
+            risk_assessments.groupBy("input_kind", "status", "evidence")
+            .agg(
+                F.countDistinct("order_id").alias("assessed_orders"),
+                F.countDistinct(F.when(
+                    (F.col("status") == "EXPERIMENTAL") & F.col("calibrated_score").isNotNull(),
+                    F.col("order_id"),
+                )).alias("scored_orders"),
+            )
+            .orderBy("input_kind", "status", "evidence")
+        )
+        write_csv(risk_assessment_counts, run_dir / "risk_assessments_by_status")
+        risk_totals = risk_assessments.agg(
+            F.countDistinct("order_id").alias("assessed_orders"),
+            F.countDistinct(F.when(
+                (F.col("status") == "EXPERIMENTAL") & F.col("calibrated_score").isNotNull(),
+                F.col("order_id"),
+            )).alias("scored_orders"),
+            F.countDistinct(F.when(F.col("status") == "UNAVAILABLE", F.col("order_id"))).alias("unavailable_orders"),
+        ).first().asDict()
+        assessed_count = int(risk_totals.get("assessed_orders") or 0)
+        scored_count = int(risk_totals.get("scored_orders") or 0)
+        unavailable_count = int(risk_totals.get("unavailable_orders") or 0)
+        evidence_rows = (
+            risk_assessments.groupBy("evidence")
+            .agg(F.countDistinct("order_id").alias("assessed_orders"))
+            .collect()
+        )
+        risk_coverage_report = {
+            "commerce_placed_orders": order_count,
+            "assessed_orders": assessed_count,
+            "unassessed_orders": max(0, order_count - assessed_count),
+            "experimental_scored_orders": scored_count,
+            "unavailable_orders": unavailable_count,
+            "score_coverage": scored_count / order_count if order_count else None,
+            "evidence_counts": {
+                row["evidence"] or "NONE": row["assessed_orders"] for row in evidence_rows
+            },
+            "online_quality_status": "NOT_EVALUABLE_YET",
+        }
+        (run_dir / "risk_coverage.json").write_text(
+            json.dumps(risk_coverage_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
         event_counts = (
             commerce_events
             .withColumn("event_date", F.to_date("event_time"))
@@ -202,15 +286,22 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             "generated_at": now_utc.isoformat(),
             "source_collections": [
                 "commerce_orders.outbox_events",
+                "commerce_orders.risk_assessments",
                 "commerce_payments.outbox_events",
             ],
-            "read_access": "find on outbox_events only",
+            "read_access": "find on commerce_orders.outbox_events, commerce_orders.risk_assessments, commerce_payments.outbox_events",
             "source_partitioner": "SinglePartitionPartitioner; scale-out not measured",
-            "projected_fields": list(EVENT_SCHEMA.fieldNames()),
+            "projected_fields": {
+                "events": list(EVENT_SCHEMA.fieldNames()),
+                "risk_assessments": list(RISK_SCHEMA.fieldNames()),
+            },
             "input_event_count_after_deduplication": input_event_count,
             "commerce_placed_order_count": order_count,
             "horizon_days": horizon_days,
-            "outputs": ["event_counts_by_day", "monthly_order_funnel", "label_maturity.json"],
+            "outputs": [
+                "event_counts_by_day", "monthly_order_funnel", "risk_assessments_by_status",
+                "risk_coverage.json", "label_maturity.json",
+            ],
             "privacy": "No customer identifiers, address, ZIP, payment credentials, event payloads, or order IDs are written to outputs.",
             "online_quality_status": "NOT_EVALUABLE_YET",
         }

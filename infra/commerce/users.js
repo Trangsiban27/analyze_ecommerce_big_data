@@ -15,15 +15,19 @@ for (const [username, database, password, role] of [
 const adminDb = db.getSiblingDB("admin");
 const analyticsPassword = process.env.COMMERCE_ANALYTICS_DB_PASSWORD;
 if (!analyticsPassword) throw new Error("Missing password for commerce_analytics");
+const analyticsPrivileges = [
+  {resource: {db: "commerce_orders", collection: "outbox_events"}, actions: ["find"]},
+  {resource: {db: "commerce_orders", collection: "risk_assessments"}, actions: ["find"]},
+  {resource: {db: "commerce_payments", collection: "outbox_events"}, actions: ["find"]}
+];
 if (!adminDb.getRole("commerce_outbox_reader")) {
   adminDb.createRole({
     role: "commerce_outbox_reader",
-    privileges: [
-      {resource: {db: "commerce_orders", collection: "outbox_events"}, actions: ["find"]},
-      {resource: {db: "commerce_payments", collection: "outbox_events"}, actions: ["find"]}
-    ],
+    privileges: analyticsPrivileges,
     roles: []
   });
+} else {
+  adminDb.updateRole("commerce_outbox_reader", {privileges: analyticsPrivileges, roles: []});
 }
 if (!adminDb.getUser("commerce_analytics")) {
   adminDb.createUser({
