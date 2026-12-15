@@ -101,11 +101,15 @@ def process_order(order):
         return
 
     payment_path = f"/internal/payments/{order_id}"
+    payment = None
     try:
         payment = call("payment", "GET", payment_path)
     except ApiError as exc:
         if exc.code != "PAYMENT_NOT_FOUND":
             raise
+    if payment is None or payment["status"] == "PENDING":
+        # A previous attempt may have stored the sandbox intent but failed
+        # before its signed callback committed. PUT reuses that intent/event ID.
         payment = call("payment", "PUT", payment_path, {
             "total_minor": order["total_minor"], "currency": order["currency"], "method": order["payment_method"],
         })
