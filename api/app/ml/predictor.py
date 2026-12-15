@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import sys
@@ -28,6 +29,7 @@ class ServingBundle:
     """Loaded serving model, canonical transformer, threshold config, and SHAP explainer."""
 
     model_id: str
+    bundle_hash: str
     model_family: str
     bundle_dir: Path
     transformer: FeatureTransformer
@@ -40,6 +42,35 @@ class ServingBundle:
     categorical_features: tuple[str, ...]
     metadata: dict[str, Any]
     calibration: dict[str, Any] | None = None
+
+
+def _bundle_hash(
+    source_path: Path,
+    *,
+    model_file_name: str,
+    model_bytes: bytes | None,
+    preprocess: dict[str, Any],
+    threshold_cfg: dict[str, Any],
+    metadata: dict[str, Any],
+) -> str:
+    """Hash the model and its scoring contract so details cannot mix versions."""
+    names = ("metadata.json", model_file_name, "preprocess.json", "threshold.json")
+    if source_path.is_dir():
+        blobs = {
+            name: (source_path / name).read_bytes()
+            for name in names
+            if (source_path / name).is_file()
+        }
+    else:
+        blobs = {
+            "metadata.json": json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode(),
+            model_file_name: model_bytes if model_bytes is not None else source_path.read_bytes(),
+            "preprocess.json": json.dumps(preprocess, sort_keys=True, separators=(",", ":")).encode(),
+            "threshold.json": json.dumps(threshold_cfg, sort_keys=True, separators=(",", ":")).encode(),
+        }
+    hashes = {name: hashlib.sha256(blob).hexdigest() for name, blob in blobs.items()}
+    canonical = json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def resolve_active_bundle_dir(models_dir: Path) -> Path | None:
@@ -112,6 +143,14 @@ def _build_bundle_from_dicts(
 
     return ServingBundle(
         model_id=str(metadata.get("model_id", model_id_default)),
+        bundle_hash=_bundle_hash(
+            source_path,
+            model_file_name=model_file_name,
+            model_bytes=model_bytes,
+            preprocess=preprocess,
+            threshold_cfg=threshold_cfg,
+            metadata=metadata,
+        ),
         model_family=model_family,
         bundle_dir=source_path,
         transformer=transformer,
@@ -261,6 +300,8 @@ def predict_record_with_shap(
     return {
         "model_loaded": True,
         "model_id": bundle.model_id,
+        "bundle_hash": bundle.bundle_hash,
+        "data_version": bundle.data_version,
         "model_family": bundle.model_family,
         "risk_score": round(risk_score, 6),
         "raw_risk_score": round(raw_prob, 6),

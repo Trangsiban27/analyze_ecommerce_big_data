@@ -307,6 +307,8 @@ export interface PredictRequest {
 export interface PredictResponse {
   model_loaded: boolean;
   model_id?: string | null;
+  bundle_hash?: string | null;
+  data_version?: string | null;
   model_family?: string | null;
   risk_score: number | null;
   raw_risk_score?: number | null;

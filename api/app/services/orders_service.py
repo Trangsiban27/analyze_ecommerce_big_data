@@ -72,6 +72,28 @@ def decode_cursor(cursor: str, field_type: str) -> tuple[Any, str]:
     return val, last_id
 
 
+def _explanation_lineage_status(
+    prediction: dict[str, Any] | None,
+    explanation: dict[str, Any] | None,
+) -> str | None:
+    """Return a fail-closed status unless score and SHAP share a known bundle."""
+    if not prediction or not explanation:
+        return "MODEL_LINEAGE_UNVERIFIED"
+
+    prediction_model = prediction.get("model_id") or prediction.get("run_id")
+    explanation_model = explanation.get("model_id") or explanation.get("run_id")
+    prediction_hash = prediction.get("bundle_hash")
+    explanation_hash = explanation.get("bundle_hash")
+
+    if prediction_model and explanation_model and prediction_model != explanation_model:
+        return "MODEL_VERSION_MISMATCH"
+    if prediction_hash and explanation_hash and prediction_hash != explanation_hash:
+        return "MODEL_VERSION_MISMATCH"
+    if not prediction_model or not explanation_model or not prediction_hash or not explanation_hash:
+        return "MODEL_LINEAGE_UNVERIFIED"
+    return None
+
+
 def build_keyset_condition(
     sort_by: str, sort_dir: str, cursor_token: str | None
 ) -> dict[str, Any] | None:
@@ -543,29 +565,48 @@ async def get_order_detail(
         if raw_shap:
             shap_doc = serialize_bson(raw_shap)
 
-    if serving_bundle is not None and feat_doc is not None and (prediction is None or shap_doc is None):
+    lineage_status = _explanation_lineage_status(prediction, shap_doc)
+    if serving_bundle is not None and feat_doc is not None and lineage_status is not None:
         import anyio
 
         live = await anyio.to_thread.run_sync(predict_record_with_shap, serving_bundle, feat_doc)
-        if prediction is None:
-            prediction = {
-                "source": "live_serving_model",
-                "model_id": live["model_id"],
-                "model_family": live["model_family"],
-                "risk_score": live["risk_score"],
-                "raw_risk_score": live.get("raw_risk_score"),
-                "alert": live["alert"],
-                "threshold": live["threshold"],
-                "brier_score": live["brier_score"],
-            }
-        if shap_doc is None:
+        shared_lineage = {
+            "model_id": live["model_id"],
+            "bundle_hash": live["bundle_hash"],
+            "data_version": live["data_version"],
+        }
+        prediction = {
+            "source": "live_serving_model",
+            **shared_lineage,
+            "model_family": live["model_family"],
+            "risk_score": live["risk_score"],
+            "raw_risk_score": live.get("raw_risk_score"),
+            "alert": live["alert"],
+            "threshold": live["threshold"],
+            "brier_score": live["brier_score"],
+        }
+        shap_doc = {
+            "source": "live_serving_model",
+            **shared_lineage,
+            "base_value": live["base_value"],
+            "raw_output": live["raw_output"],
+            "shap_space": live["shap_space"],
+            "contributions": live["shap_contributions"],
+        }
+    elif lineage_status is not None:
+        if shap_doc is not None:
             shap_doc = {
-                "source": "live_serving_model",
-                "model_id": live["model_id"],
-                "base_value": live["base_value"],
-                "raw_output": live["raw_output"],
-                "shap_space": live["shap_space"],
-                "contributions": live["shap_contributions"],
+                "status": lineage_status,
+                "reason_code": lineage_status,
+                "model_id": shap_doc.get("model_id"),
+                "bundle_hash": shap_doc.get("bundle_hash"),
+                "contributions": [],
+            }
+        elif prediction is not None:
+            shap_doc = {
+                "status": "SHAP_UNAVAILABLE",
+                "reason_code": "NO_MATCHING_EXPLANATION",
+                "contributions": [],
             }
 
     return {

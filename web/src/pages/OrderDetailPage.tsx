@@ -49,6 +49,14 @@ export function OrderDetailPage() {
   const isLate = (features?.is_late as number | null | undefined) ?? null
   const delayDays = (features?.delay_days as number | null | undefined) ?? null
   const reviewScore = (features?.review_score as number | null | undefined) ?? null
+  const shapStatus = order.shap_explanation?.status
+  const shapStatusMessage = shapStatus === 'MODEL_VERSION_MISMATCH'
+    ? 'Điểm và lời giải thích thuộc các phiên bản mô hình khác nhau. Đã ẩn SHAP để tránh ghép sai.'
+    : shapStatus === 'MODEL_LINEAGE_UNVERIFIED'
+      ? 'Không đủ thông tin phiên bản để xác nhận SHAP thuộc về điểm này. Lời giải thích đã được ẩn.'
+      : shapStatus === 'SHAP_UNAVAILABLE'
+        ? 'Không có lời giải thích từ cùng phiên bản mô hình với điểm rủi ro.'
+        : null
 
   const milestones = [
     { key: 'purchase', label: 'Đặt hàng' },
@@ -284,19 +292,43 @@ export function OrderDetailPage() {
       <section className="surface-card p-4 space-y-3">
         <h2 className="text-base font-semibold m-0">Rủi ro đánh giá thấp (SHAP)</h2>
         {order.prediction || order.shap_explanation ? (
-          <ShapExplanationPanel
-            riskScore={(order.prediction?.risk_score as number | null | undefined) ?? null}
-            threshold={(order.prediction?.threshold as number | null | undefined) ?? null}
-            alert={
-              (order.prediction?.alert as boolean | null | undefined) ??
-              (order.prediction?.y_pred !== undefined && order.prediction?.y_pred !== null
-                ? Boolean(order.prediction.y_pred)
-                : null)
-            }
-            contributions={
-              (order.shap_explanation?.contributions as ShapContributionItem[] | undefined) ?? []
-            }
-          />
+          <>
+            {shapStatusMessage && (
+              <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                {shapStatusMessage}
+              </div>
+            )}
+            <ShapExplanationPanel
+              riskScore={(order.prediction?.risk_score as number | null | undefined) ?? null}
+              rawRiskScore={(order.prediction?.raw_risk_score as number | null | undefined) ?? null}
+              threshold={(order.prediction?.threshold as number | null | undefined) ?? null}
+              alert={
+                (order.prediction?.alert as boolean | null | undefined) ??
+                (order.prediction?.y_pred !== undefined && order.prediction?.y_pred !== null
+                  ? Boolean(order.prediction.y_pred)
+                  : null)
+              }
+              contributions={
+                shapStatusMessage
+                  ? []
+                  : (order.shap_explanation?.contributions as ShapContributionItem[] | undefined) ?? []
+              }
+            />
+            {typeof order.prediction?.model_id === 'string' && (
+              <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                <div>
+                  <dt className="text-[var(--text-muted)]">Model ID</dt>
+                  <dd className="m-0 break-all font-mono">{order.prediction.model_id}</dd>
+                </div>
+                {typeof order.prediction.bundle_hash === 'string' && (
+                  <div>
+                    <dt className="text-[var(--text-muted)]">Bundle SHA-256</dt>
+                    <dd className="m-0 break-all font-mono">{order.prediction.bundle_hash}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+          </>
         ) : (
           <p className="text-xs text-[var(--text-muted)] m-0">
             Chưa có dữ liệu dự báo rủi ro cho đơn hàng này.

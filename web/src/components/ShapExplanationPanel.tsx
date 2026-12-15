@@ -89,15 +89,19 @@ export function ShapExplanationPanel({
         <div className="rounded-xl bg-[var(--bg-subtle)]/55 p-3.5">
           <div className="text-xs text-[var(--text-muted)]">Đánh giá</div>
           <div className="mt-1.5">
-            {alert ? (
+            {alert === true ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Rủi ro cao</span>
               </span>
-            ) : (
+            ) : alert === false ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Dưới ngưỡng</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-slate-500/10 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Chưa xác định
               </span>
             )}
           </div>
