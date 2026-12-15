@@ -123,6 +123,20 @@ export function CommerceOrdersPage() {
   )
 }
 
+const commerceEventLabels: Record<string, string> = {
+  OrderCreated: 'Đơn hàng được tạo',
+  OrderPlaced: 'Đơn hàng đã được ghi nhận',
+  OrderConfirmed: 'Thanh toán thành công, đơn được xác nhận',
+  OrderPaymentFailed: 'Thanh toán thất bại',
+  PaymentSucceeded: 'Thanh toán thành công',
+  PaymentFailed: 'Thanh toán bị từ chối',
+  PaymentRefunded: 'Đã hoàn tiền',
+  OrderShipped: 'Đơn hàng đã gửi đi',
+  OrderDelivered: 'Đơn hàng đã giao',
+  OrderCancelled: 'Đơn hàng đã hủy',
+  ReviewSubmitted: 'Khách đã gửi đánh giá',
+}
+
 export function CommerceOrderPage() {
   const { orderId = '' } = useParams()
   const client = useQueryClient()
@@ -270,7 +284,9 @@ export function CommerceOrderPage() {
               : eventResult.data.length ? <ol className="m-0 space-y-3 border-l border-[var(--border-color)] pl-4">
                 {eventResult.data.map((event) => <li key={event.event_id} className="relative">
                   <span aria-hidden="true" className="absolute -left-[1.33rem] top-1.5 size-2 rounded-full bg-[var(--accent)]" />
-                  <p className="m-0 text-sm font-semibold">{event.event_type} · v{event.aggregate_version}</p>
+                  <p className="m-0 text-sm font-semibold" title={event.event_type}>
+                    {commerceEventLabels[event.event_type] ?? event.event_type} · v{event.aggregate_version}
+                  </p>
                   <p className="m-0 mt-0.5 text-xs text-[var(--text-muted)]">{formatDateTime(event.occurred_at)}</p>
                   <p className="m-0 mt-0.5 break-all font-mono text-[10px] text-[var(--text-muted)]">Event {event.event_id}</p>
                   <p className="m-0 mt-0.5 break-all font-mono text-[10px] text-[var(--text-muted)]">Trace {event.correlation_id}</p>
