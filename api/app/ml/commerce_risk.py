@@ -15,6 +15,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.ml.explainers import extract_binary_shap_vector, group_shap_contributions
 from app.ml.predictor import _build_bundle_from_dicts, score_transformed_row
+from features.contract import validate_feature_contract
 
 CONTRACT = "A_CORE_CHECKOUT_V1"
 ARTIFACTS = ("metadata.json", "model.json", "preprocess.json", "threshold.json")
@@ -129,6 +130,7 @@ def load_risk_bundle(path: Path, expected: str):
         f"{column}__{value}" for column, values in vocabularies.items() for value in values
     }
     features = preprocess["scenario_a_features"]
+    validate_feature_contract(features, "A")
     if (not features or set(numeric) - NUMERIC or set(vocabularies) - CATEGORICAL
             or len(features) != len(expected_features) or set(features) != expected_features
             or ("freight_ratio" in numeric and not {"total_price", "total_freight"}.issubset(numeric))):

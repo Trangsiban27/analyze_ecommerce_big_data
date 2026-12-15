@@ -155,7 +155,7 @@ def run_e3_ablation(
     n_estimators: int = 1000,
     early_stopping_rounds: int = 50,
 ) -> dict[str, Any]:
-    """E3: Leave-one-group-out ablation across the 5 ABLATION_GROUPS vs SHAP ranking."""
+    """E3: Leave-one-group-out ablation across the allowed prediction feature groups."""
     y_train = train_df["low_score_m0"].to_numpy(dtype=np.int64)
     y_val = val_df["low_score_m0"].to_numpy(dtype=np.int64)
     y_test = test_df["low_score_m0"].to_numpy(dtype=np.int64)

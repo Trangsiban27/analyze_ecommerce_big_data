@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from features.calibration import apply_platt_array, fit_platt_calibration
+from features.contract import validate_feature_contract
 from features.transform import FeatureTransformer
 
 SEED = 42
@@ -49,6 +50,7 @@ EVAL_SPLITS = ("val_tune", "val_calibrate")
 
 
 def fit_preprocess(train: pd.DataFrame, predictors: list[str]) -> dict:
+    validate_feature_contract(predictors, "A")
     categorical = ("customer_state", "customer_zip_prefix")
     numeric = [name for name in predictors if name not in categorical]
     vocabularies = {}

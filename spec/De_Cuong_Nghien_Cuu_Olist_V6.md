@@ -87,7 +87,7 @@ Khóa giao thức và ghi nhận mức độ độc lập là hai quyết địn
 | H và thời gian | H cố định, đủ tuổi H trước mỗi lần fit/tune/calibrate/eval | **TBD** | `horizon_selection_report.md`, ngày cắt, mẫu số, positive count |
 | Split | Train → tune → calibration → test theo ngày mua | **TBD** | `split_manifest.json`, danh sách order hash, embargo, timezone |
 | Test independence | Audit toàn bộ legacy run; không tự nhận untouched | **UNKNOWN/EXPOSURE RISK** | Bảng overlap và lịch sử quyết định; classification có lý do |
-| Feature-as-of | A_core, A_extended, B; forbidden feature allowlist | Đã định nghĩa; **chưa PASS V6** | Feature-contract và regression tests ở Spark/API |
+| Feature-as-of | A_core, A_extended, B; forbidden feature allowlist | T06 PASS cho contract A/B và điều kiện B; chưa huấn luyện B, G1 bundle vẫn development-only | [T06 report](../artifacts/v6/research/g0-t06-feature-contract-v1/report.md); feature-contract regression và API bundle guard |
 | Chống nhân dòng | Aggregate từng nhánh trước JOIN | Đã định nghĩa; **chưa PASS V6** | Kiểm tra giá/ship/payment và mảng null/rỗng |
 | XGBoost/baselines | Cùng cohort/split và metric AP | **Chưa huấn luyện V6** | `run_id`, prediction per-order, CI, `MEASURED_V6` |
 | Phục vụ/SHAP | Cùng bundle, feature order, calibration | **Lỗi legacy đang mở** | T11/T12/T21/T22 + đối chiếu batch–API |
@@ -1272,7 +1272,7 @@ Các hàng `SOURCE_AUDIT` ở §7.3 kế thừa phép đo V2. Đối chiếu art
 |---|---|---|---|---|
 | **E1** | Constant/LR/RF/GBT/XGB trên **A_core**, `Y_main`, temporal cohorts đủ H. Cặp A_core/B_core trên `S_B` là mở rộng P1. | AP, top-K, ROC-AUC, Brier, CI, coverage, test-exposure | **P0** | Đã đo hồi cứu H60; test `partially_exposed`, giao thức chính thức `draft`. E1/E7 artifact `e1-retrospective-h60-v1`. |
 | **E2** | Raw/Repaired cùng tập, cùng nhãn canonical trong H; tách tác động R1/R2. | ΔAP/ΔF1, CI, n trước/sau, nhãn giữ nguyên | **P0** | Đã đo Raw/R1/R1+R2 hồi cứu H60 với 13.558 đơn ghép cặp; test `partially_exposed`, giao thức chính thức `draft`. Artifact `e2-retrospective-h60-v1`. |
-| **E3** | Ablation các nhóm biến trong **A_extended**; A_core thử biến giao dự kiến; payment chỉ trong A1 nếu có chứng cứ. | ΔAP theo nhóm và đối chiếu SHAP | P1 | Có ablation A/`M0` phân tầng, gồm nhóm payment cũ. |
+| **E3** | Ablation các nhóm biến trong **A_extended**; A_core thử biến giao dự kiến; payment chỉ trong A1 nếu có chứng cứ. | ΔAP theo nhóm và đối chiếu SHAP | P1 | Artifact legacy có nhóm payment từ mô hình M0; T06 bỏ payment khỏi feature groups mới của A/B. Chỉ nghiên cứu payment trong A1 nếu đạt điều kiện khả dụng tại `t_A1`. |
 | **E4** | Minh họa leakage bằng biến hậu nghiệm **chỉ trong thí nghiệm kiểm soát trên development**, không dùng để quyết định mô hình test. | Chênh metric và kiểm thử hợp đồng feature | P1 | Có đối chứng leakage. Cần thêm ca availability của payment và timestamp trong A. |
 | **E5** | Temporal vs random M1 với H, maturity guard, test exposure và nhãn trễ. | Metric theo tháng/cohort, n mature/censored, exposure status | **P0** | Đã đo hồi cứu H60 cho cả 5 model; Spark GBT random split được bổ sung trong artifact v2. Chênh AP chỉ mô tả vì cohort và giai đoạn train khác nhau; random train chứa 70,39% nhãn temporal test. Test `partially_exposed`, protocol `draft`; không kết luận temporal decay hay độc lập. [Artifact E5 v2](../artifacts/v6/research/e5-retrospective-h60-v2/report.md). |
 | **E6** | Đối chiếu P1–P5 theo C1/C2/C3 và phạm vi kết luận. | Bảng DOI, nhãn, bộ biến, split, metric | **P0** | Đã cập nhật crosswalk từ nguồn bài báo và ghép E1: V6 RF AP 0,1826; XGB AP 0,1804. P1 cùng ngưỡng nhãn 1–2 và holdout theo thời gian; số liệu chỉ mô tả vì cohort/giao thức khác và V6 test `partially_exposed`, protocol `draft`. P2 cùng nhãn nhưng split/feature khác; P3 ngưỡng ≥4 và hậu nghiệm; P4/P5 khác target. [Báo cáo E6](../artifacts/v6/research/e6-literature-crosswalk-v1/report.md). |
@@ -2256,6 +2256,7 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 | T03 PASS? | PASS cho source CSV JOIN; chưa bao gồm ETL MongoDB/Spark (T25) | [T03 report](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md) và E9 source audit |
 | T04 PASS? | PASS cho canonical review selection; regression cover tie, duplicate/shared ID và invalid response | [T04 report](../artifacts/v6/research/g0-t04-review-policy-v1/report.md) |
 | T05 PASS? | PASS: 3 sao là lớp 0 của `Y_main` và null trong `Y_sens` | [T05 report](../artifacts/v6/research/g0-t05-review-labels-v1/report.md) |
+| T06 PASS? | PASS cho allowlist feature A/B và eligibility B; không đồng nghĩa đã huấn luyện/phát hành model B | [T06 report](../artifacts/v6/research/g0-t06-feature-contract-v1/report.md) |
 | T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
 | MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
 | T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |

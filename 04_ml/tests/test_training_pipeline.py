@@ -105,7 +105,10 @@ def test_train_spark_dry_run_and_leakage_guard(tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="Leakage detected"):
             assert_no_leakage(["max_distance_km", bad_col], scenario="A")
 
-    assert_no_leakage(["max_distance_km", "delivery_days", "delay_days", "is_late"], scenario="B")
+    assert_no_leakage(
+        ["max_distance_km", "est_days", "delivery_days", "delay_days", "is_late"],
+        scenario="B",
+    )
     with pytest.raises(ValueError, match="Leakage detected"):
         assert_no_leakage(["review_score"], scenario="B")
 

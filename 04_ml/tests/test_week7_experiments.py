@@ -109,7 +109,7 @@ def test_e3_e4_e6_e7_week7_pipeline(tmp_path: Path) -> None:
     artifacts = fit_variant_preprocess_artifacts(train_df, "clean")
     params = load_tuned_xgb_params(tmp_path / "missing_models")
 
-    # E3: Ablation across all 5 ABLATION_GROUPS
+    # E3: Ablation across the allowed prediction feature groups.
     e3 = run_e3_ablation(
         train_df,
         val_df,

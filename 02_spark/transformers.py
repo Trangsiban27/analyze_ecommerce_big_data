@@ -28,7 +28,6 @@ BASE_SCENARIO_A_NUMERIC_COLS: tuple[str, ...] = (
     "max_distance_km",
     "est_days",
     "same_state_flag",
-    "max_installments",
 )
 
 SCENARIO_A_NUMERIC_COLS: tuple[str, ...] = (
@@ -40,7 +39,6 @@ SCENARIO_A_NUMERIC_COLS: tuple[str, ...] = (
     "max_distance_km",
     "est_days",
     "same_state_flag",
-    "max_installments",
 )
 
 SCENARIO_B_EXTRA_NUMERIC_COLS: tuple[str, ...] = (
@@ -57,7 +55,6 @@ DEFAULT_CAPPED_NUMERIC_COLS: tuple[str, ...] = (
     "freight_ratio",
     "max_distance_km",
     "est_days",
-    "max_installments",
     "delivery_days",
     "delay_days",
 )
@@ -65,7 +62,6 @@ DEFAULT_CAPPED_NUMERIC_COLS: tuple[str, ...] = (
 CATEGORICAL_COLS: tuple[str, ...] = (
     "customer_state",
     "most_expensive_item_category",
-    "main_payment_method",
 )
 
 BINARY_FLAG_COLS: tuple[str, ...] = ("same_state_flag", "is_late")

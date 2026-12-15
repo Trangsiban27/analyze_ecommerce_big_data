@@ -21,6 +21,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from app.ml.explainers import extract_binary_shap_vector, group_shap_contributions  # noqa: E402
 from features.calibration import apply_platt_scalar  # noqa: E402
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint  # noqa: E402
+from features.contract import validate_feature_contract  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
 
 
@@ -142,6 +143,11 @@ def _build_bundle_from_dicts(
     model_bytes: bytes | None = None,
     model_path: Path | None = None,
 ) -> ServingBundle | None:
+    try:
+        validate_feature_contract(preprocess.get("scenario_a_features", []), "A")
+    except (TypeError, ValueError):
+        return None
+
     import shap
 
     transformer = FeatureTransformer(preprocess, scenario="A")

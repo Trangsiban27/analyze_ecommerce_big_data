@@ -21,6 +21,7 @@ if str(PROJECT_DIR / "04_ml") not in sys.path:
     sys.path.append(str(PROJECT_DIR / "04_ml"))
 
 from evaluate import compute_metrics, select_best_threshold  # noqa: E402
+from features.contract import validate_feature_contract  # noqa: E402
 
 _transformers = importlib.import_module("02_spark.transformers")
 fit_preprocess_artifacts = _transformers.fit_preprocess_artifacts
@@ -34,32 +35,11 @@ DEFAULT_ML_OUTPUT_DIR = PROJECT_DIR / "04_ml" / "output"
 DEFAULT_SPLITS_PATH = DEFAULT_ML_OUTPUT_DIR / "splits.parquet"
 DEFAULT_MODELS_DIR = PROJECT_DIR / "04_ml" / "models"
 
-GLOBAL_LEAKAGE_COLS: frozenset[str] = frozenset(
-    {
-        "review_score",
-        "low_score_m0",
-        "low_score_m1",
-        "answer_timestamp",
-        "review_comment_title",
-        "review_comment_message",
-    }
-)
-SCENARIO_A_FORBIDDEN_COLS: frozenset[str] = frozenset(
-    {
-        "delivery_days",
-        "delay_days",
-        "is_late",
-        "delivered_carrier_timestamp",
-        "delivered_customer_timestamp",
-    }
-)
-
 ABLATION_GROUPS: dict[str, tuple[str, ...]] = {
     "geo": ("max_distance_km", "same_state_flag", "customer_state"),
     "sellers": ("seller_count", "item_count"),
     "category": ("most_expensive_item_category",),
     "est_days": ("est_days",),
-    "payment": ("main_payment_method", "max_installments"),
 }
 
 
@@ -108,6 +88,8 @@ def resolve_feature_names(
             for col in base
             if not any(col == pref or col.startswith(f"{pref}__") for pref in dropped_prefixes)
         ]
+        if scenario_key == "B" and drop_key == "est_days":
+            base = [col for col in base if col not in {"delay_days", "is_late"}]
 
     assert_no_leakage(base, scenario_key)
     return base
@@ -121,20 +103,7 @@ def assert_no_leakage(
     """Validate that no target, review, or post-delivery leakage columns enter feature matrices."""
     if allow_leakage_demo:
         return
-    scenario_key = scenario.strip().upper()
-    forbidden = set(GLOBAL_LEAKAGE_COLS)
-    if scenario_key == "A":
-        forbidden |= SCENARIO_A_FORBIDDEN_COLS
-
-    leaked = [
-        name
-        for name in feature_names
-        if name in forbidden or any(name.startswith(f"{col}__") for col in forbidden)
-    ]
-    if leaked:
-        raise ValueError(
-            f"Leakage detected for Scenario {scenario_key}: {sorted(leaked)}"
-        )
+    validate_feature_contract(feature_names, scenario)
 
 
 def compute_class_weight_ratio(y_train: np.ndarray) -> float:
