@@ -203,12 +203,12 @@ P1 báo cáo mô hình at-order sử dụng Random Forest/Gradient Boosting và 
 | XGBoost | Không phải mô hình chính | Baseline | Thành phần ensemble | Mô hình trọng tâm |
 | Mốc ra dự báo | At-order có phương thức và số kỳ thanh toán. In-fulfillment dùng kết quả giao. | Phân loại hồi cứu với tín hiệu fulfillment. | Phân tích hồi cứu sau giao, có tín hiệu review. | A_core tại lúc mua, A_extended là phép so sánh phụ. |
 | Chia tập | Temporal, train trước 01/05/2018 và test từ mốc đó | Phân tầng 80:20 | Phân tầng 80:20 | Temporal, có điều kiện đủ H tại từng mốc |
-| H cố định và thời điểm nhãn khả dụng | **Cần kiểm tra toàn văn trước khi nhận định có/không** | Cần kiểm tra | Cần kiểm tra | Đặc tả và kiểm thử tường minh |
+| H cố định và thời điểm nhãn khả dụng | Tập phân tích gồm đơn đã giao/được đánh giá; temporal split theo ngày đặt đơn, chưa thấy maturity guard H=60 tương đương trong mô tả đã kiểm tra | Hậu nghiệm; không cùng thời điểm dự báo | Hậu nghiệm sau giao | Đặc tả maturity H=60; test còn `partially_exposed` |
 | JOIN/repair có bảo toàn nhãn | Chưa đủ chứng cứ để kết luận | Chưa đủ chứng cứ | Chưa đủ chứng cứ | T03/T04/T10 |
 | MongoDB–PySpark–R | Không phải trọng tâm bài | Không phải trọng tâm bài | Không phải trọng tâm bài | Trục công nghệ của đồ án |
 | SHAP/diễn giải | Có | Cần kiểm tra phạm vi | Có phương pháp giải thích | Đúng bundle + kiểm thử raw margin |
 
-Nguồn cho cột mốc và chia tập gồm [P1 §2.4](https://www.mdpi.com/2673-6470/6/3/57), [P2 abstract](https://www.sciencedirect.com/science/article/pii/S2590005626004765) và [P3 §4.2](https://link.springer.com/article/10.1007/s44163-026-02317-6). Ô chưa kiểm chứng ghi rõ phạm vi bằng chứng.
+Nguồn cho cột mốc và chia tập gồm [P1 §2.2–2.4 và Table 5](https://www.mdpi.com/2673-6470/6/3/57), [P2 abstract](https://www.sciencedirect.com/science/article/pii/S2590005626004765), [P3 §3.1 và §4.2–4.3](https://link.springer.com/article/10.1007/s44163-026-02317-6). Ngưỡng P3 là hài lòng khi điểm sao ≥4, khác nhãn 1–2 của V6. Các con số đã công bố và giới hạn so sánh được ghi trong [báo cáo crosswalk E6](../artifacts/v6/research/e6-literature-crosswalk-v1/report.md). Ô chưa kiểm chứng tiếp tục ghi rõ phạm vi bằng chứng.
 
 ## 1.4. Mục tiêu nghiên cứu
 
@@ -1209,11 +1209,11 @@ Run `v6-e10-lite-spark-pandas-g0-h60-r1` tổng hợp số đơn, doanh thu (cen
 
 | Paper | Target/label | Prediction moment | Feature availability | Split & metric | Mức so sánh |
 |---|---|---|---|---|---|
-| P1 — Madane & Azeroual | Low rating ≤2 trên Olist | At-order/in-fulfillment | At-order dùng cả phương thức và số kỳ thanh toán. | Cutoff 01/05/2018, AUC/PR-AUC/Brier | C2 với V6 |
-| P2 — Orman | 1–2 vs 3–5 | Hồi cứu | Có fulfillment, payment và trạng thái đơn. | Phân tầng 80:20, báo cả metric lớp không hài lòng | C2 |
-| P3 — Xu | Nhãn hài lòng của bài | Hồi cứu sau giao | Có tín hiệu giao vận và review sau giao. | Phân tầng 80:20, báo Accuracy, Precision, Recall, F1, AUC | C2 chỉ tham khảo phương pháp |
-| P4 — Lan & Wang | Late delivery | Theo thời gian | Khác target | Temporal reliability | C3 |
-| P5 — Zeinali et al. | Customer churn | Khác đơn vị quan sát | CRM features | Khác target | C3 |
+| P1 — Madane & Azeroual | Điểm 1–2 trên Olist; 93.663 đơn trong phân tích rủi ro | At-order và in-fulfillment | At-order dùng thông tin sẵn có khi đặt; mô hình thứ hai thêm thời gian giao/thực giao/trễ | Train trước 01/05/2018, test sau mốc đó (68.892/24.771); at-order RF AUC 0,611, PR-AUC 0,181, Brier 0,087; calibrated GB 0,609/0,178/0,084 | C2; chung nhãn và dữ liệu nhưng khác cohort, feature/split và mức độc lập |
+| P2 — Orman | 1–2 vs 3–5; 108.449 đơn | Hồi cứu | Có fulfillment, payment, seller/location và trạng thái đơn; bỏ review text | Phân tầng 80:20, SMOTE chỉ trên train; GRU-LSTM ở lớp không hài lòng: Recall 0,1435, F1 0,2414 | C2; chung nhãn nhưng khác đặc trưng và giao thức |
+| P3 — Xu | Hài lòng nếu điểm ≥4; 96.358 đơn | Hồi cứu sau giao | 23 đặc trưng; có review và 7 tín hiệu hậu sự kiện | Phân tầng 77.086/19.272; MM-CrossNet Accuracy 0,8425, F1 0,9059; GBDT có AUC 0,7857 | C2 cho cùng dữ liệu, chỉ tham khảo phương pháp do nhãn/ngưỡng khác |
+| P4 — Lan & Wang | Giao trễ trong số đơn Olist đã giao thành công | Dự báo theo thời gian | Đặc trưng quan sát trước khi hoàn tất outcome; bài tập trung reliability/maintenance | Nghiên cứu bốn dataset–task với đánh giá temporal; không phải low-rating | C3 — khác target |
+| P5 — Zeinali et al. | Churn khách hàng, không có hoạt động mua trong 180 ngày | As-of theo customer | RFM, review/satisfaction và service features trước mốc dự báo | Chia customer-level stratified 80:20; XGBoost AUC 0,85, F1 0,81 | C3 — khác target và đơn vị quan sát |
 
 Những thông tin chưa có trong nguồn hiện đọc phải ghi **“chưa kiểm chứng”**, không viết thành **“tác giả không làm”**. Không gọi một nghiên cứu vượt nghiên cứu khác khi hai nghiên cứu không có cùng cohort, nhãn, split và hàm tính chỉ số. Ghi năm/nơi xếp hạng Q1/Q2 riêng nếu giáo viên yêu cầu.
 
@@ -1273,7 +1273,7 @@ Các hàng `SOURCE_AUDIT` ở §7.3 kế thừa phép đo V2. Đối chiếu art
 | **E3** | Ablation các nhóm biến trong **A_extended**; A_core thử biến giao dự kiến; payment chỉ trong A1 nếu có chứng cứ. | ΔAP theo nhóm và đối chiếu SHAP | P1 | Có ablation A/`M0` phân tầng, gồm nhóm payment cũ. |
 | **E4** | Minh họa leakage bằng biến hậu nghiệm **chỉ trong thí nghiệm kiểm soát trên development**, không dùng để quyết định mô hình test. | Chênh metric và kiểm thử hợp đồng feature | P1 | Có đối chứng leakage. Cần thêm ca availability của payment và timestamp trong A. |
 | **E5** | Temporal vs random M1 với H, maturity guard, test exposure và nhãn trễ. | Metric theo tháng/cohort, n mature/censored, exposure status | **P0** | Đã đo hồi cứu H60 cho cả 5 model; Spark GBT random split được bổ sung trong artifact v2. Chênh AP chỉ mô tả vì cohort và giai đoạn train khác nhau; random train chứa 70,39% nhãn temporal test. Test `partially_exposed`, protocol `draft`; không kết luận temporal decay hay độc lập. [Artifact E5 v2](../artifacts/v6/research/e5-retrospective-h60-v2/report.md). |
-| **E6** | Đối chiếu P1–P5 theo C1/C2/C3 và phạm vi kết luận. | Bảng DOI, nhãn, bộ biến, split, metric | **P0** | V2 có bảng ba tầng và `M1` random; cần ghép đúng kết quả chính V6. |
+| **E6** | Đối chiếu P1–P5 theo C1/C2/C3 và phạm vi kết luận. | Bảng DOI, nhãn, bộ biến, split, metric | **P0** | Đã cập nhật crosswalk từ nguồn bài báo và ghép E1: V6 RF AP 0,1826; XGB AP 0,1804. P1 cùng ngưỡng nhãn 1–2 và holdout theo thời gian; số liệu chỉ mô tả vì cohort/giao thức khác và V6 test `partially_exposed`, protocol `draft`. P2 cùng nhãn nhưng split/feature khác; P3 ngưỡng ≥4 và hậu nghiệm; P4/P5 khác target. [Báo cáo E6](../artifacts/v6/research/e6-literature-crosswalk-v1/report.md). |
 | **E7** | Ngưỡng, top-K mô phỏng cho tập có nhãn trong H, class weight, calibration tách tập. | PR, Recall@K/Precision@K, Brier, reliability, coverage | **P0** | `MEASURED_RETROSPECTIVE` cùng E1: class-weight winner chọn trên G1 development; Platt calibration và ngưỡng 5% fit trên `val_calibrate`; top-K, Brier, reliability và coverage báo trên test H60. Test `partially_exposed`, protocol `draft`. [E1/E7 report](../artifacts/v6/research/e1-retrospective-h60-v1/report.md). |
 | **E8** | R mô tả, kiểm định, GLM; **so các nhóm đủ H từ toàn bộ đơn**, ghi riêng thiếu thời điểm giao. Chỉ dùng dev EDA trước khi khóa. | Effect size, OR, CI, selection profile, script/session info | **P0** | Đã đo hồi cứu H60 trên toàn bộ cohort test; test `partially_exposed`, giao thức chính thức `draft`. Artifact `e8-retrospective-h60-v1`. |
 | **E9** | Audit repair, cardinality, review canonical, ZIP, thanh toán, maturity H. | Log repair, QA nguồn, lý do loại và coverage theo split | **P0** | Đã audit CSV nguồn, join, nhãn canonical và membership H60 theo G0/E1. Log R1 là số hit audit từ source; chưa chạy ghi repair trên MongoDB. Test `partially_exposed`, formal protocol `draft`. Artifact `e9-retrospective-h60-v1`. |
