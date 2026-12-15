@@ -102,6 +102,13 @@ export interface OrderListItem {
   main_payment_method: string | null;
   max_installments: number | null;
   risk_score: number | null;
+  risk_model_id: string | null;
+  risk_bundle_hash: string | null;
+  risk_feature_version: string | null;
+  risk_data_version: string | null;
+  risk_target: string | null;
+  risk_population_label: string | null;
+  risk_evidence: string | null;
   alert?: boolean | null;
 }
 
@@ -111,12 +118,39 @@ export interface OrdersListResponse {
   limit: number;
   sort_by: string;
   sort_dir: 'asc' | 'desc';
+  risk_model_id: string | null;
+  risk_bundle_hash: string | null;
+  risk_feature_version: string | null;
+  risk_data_version: string | null;
+  risk_source_data_version: string | null;
+  risk_target: string | null;
+  risk_population_label: string | null;
+  risk_evidence: string | null;
+  risk_scored_matching: number | null;
   next_cursor: string | null;
   has_more: boolean;
   total_matching: number | null;
   total_is_estimate: boolean;
   items: OrderListItem[];
   cached: boolean;
+}
+
+export interface OrderRiskModelOption {
+  model_id: string;
+  bundle_hash: string | null;
+  feature_version: string | null;
+  data_version: string | null;
+  target: string | null;
+  population_label: string | null;
+  evidence: string | null;
+  scored_count: number;
+  selectable: boolean;
+}
+
+export interface OrderRiskModelsResponse {
+  source: string;
+  source_data_version: string;
+  models: OrderRiskModelOption[];
 }
 
 export interface FacetBucket {

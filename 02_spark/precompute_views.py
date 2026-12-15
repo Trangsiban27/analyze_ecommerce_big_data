@@ -9,6 +9,7 @@ serving probabilities (`risk_score`, `alert`) and ESR compound indexes.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -68,8 +69,50 @@ ORDERS_VIEW_FIELDS: tuple[str, ...] = (
     "main_payment_method",
     "max_installments",
     "risk_score",
+    "risk_model_id",
+    "risk_bundle_hash",
+    "risk_feature_version",
+    "risk_data_version",
+    "risk_target",
+    "risk_population_label",
+    "risk_evidence",
     "alert",
 )
+
+RISK_POPULATION_LABELS = {
+    "M0": "M0 · review 1–2 sao so với 4–5 sao; loại 3 sao",
+    "M1": "M1/Y_main · review 1–2 sao so với 3–5 sao",
+    "Y_main": "Y_main · review 1–2 sao so với 3–5 sao",
+}
+
+
+def _scoring_bundle_hash(
+    *,
+    source_path: Path,
+    model_file_name: str,
+    model_bytes: bytes | None,
+    preprocess: dict[str, Any],
+    threshold_cfg: dict[str, Any],
+    metadata: dict[str, Any],
+) -> str:
+    """Match the API bundle hash so batch scores retain exact scoring lineage."""
+    names = ("metadata.json", model_file_name, "preprocess.json", "threshold.json")
+    if source_path.is_dir():
+        blobs = {
+            name: (source_path / name).read_bytes()
+            for name in names
+            if (source_path / name).is_file()
+        }
+    else:
+        blobs = {
+            "metadata.json": json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode(),
+            model_file_name: model_bytes if model_bytes is not None else source_path.read_bytes(),
+            "preprocess.json": json.dumps(preprocess, sort_keys=True, separators=(",", ":")).encode(),
+            "threshold.json": json.dumps(threshold_cfg, sort_keys=True, separators=(",", ":")).encode(),
+        }
+    hashes = {name: hashlib.sha256(blob).hexdigest() for name, blob in blobs.items()}
+    canonical = json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def _clean_scalar(val: Any) -> Any:
@@ -150,8 +193,19 @@ def _load_serving_scoring_artifacts(models_dir: Path) -> dict[str, Any] | None:
             booster.load_model(str(json_model))
             return {
                 "model_id": str(metadata.get("model_id", bundle_dir.name)),
+                "bundle_hash": _scoring_bundle_hash(
+                    source_path=bundle_dir,
+                    model_file_name="model.json",
+                    model_bytes=None,
+                    preprocess=preprocess,
+                    threshold_cfg=threshold_cfg,
+                    metadata=metadata,
+                ),
                 "preprocess": preprocess,
                 "threshold": float(threshold_cfg["threshold"]),
+                "data_version": str(
+                    threshold_cfg.get("data_version", metadata.get("data_version", "1"))
+                ),
                 "calibration": threshold_cfg.get("calibration"),
                 "metadata": metadata,
                 "kind": "xgboost",
@@ -162,8 +216,19 @@ def _load_serving_scoring_artifacts(models_dir: Path) -> dict[str, Any] | None:
 
             return {
                 "model_id": str(metadata.get("model_id", bundle_dir.name)),
+                "bundle_hash": _scoring_bundle_hash(
+                    source_path=bundle_dir,
+                    model_file_name="model.joblib",
+                    model_bytes=None,
+                    preprocess=preprocess,
+                    threshold_cfg=threshold_cfg,
+                    metadata=metadata,
+                ),
                 "preprocess": preprocess,
                 "threshold": float(threshold_cfg["threshold"]),
+                "data_version": str(
+                    threshold_cfg.get("data_version", metadata.get("data_version", "1"))
+                ),
                 "calibration": threshold_cfg.get("calibration"),
                 "metadata": metadata,
                 "kind": "sklearn",
@@ -182,8 +247,21 @@ def _load_serving_scoring_artifacts(models_dir: Path) -> dict[str, Any] | None:
                 booster.load_model(bytearray(ckpt["model_bytes"]))
                 return {
                     "model_id": str(ckpt.get("model_id", "best")),
+                    "bundle_hash": _scoring_bundle_hash(
+                        source_path=models_dir / "best.pt",
+                        model_file_name=model_file,
+                        model_bytes=bytes(ckpt["model_bytes"]),
+                        preprocess=dict(ckpt["preprocess"]),
+                        threshold_cfg=dict(ckpt["threshold"]),
+                        metadata=dict(ckpt.get("metadata") or {}),
+                    ),
                     "preprocess": dict(ckpt["preprocess"]),
                     "threshold": float(ckpt["threshold"]["threshold"]),
+                    "data_version": str(
+                        ckpt["threshold"].get(
+                            "data_version", (ckpt.get("metadata") or {}).get("data_version", "1")
+                        )
+                    ),
                     "calibration": ckpt["threshold"].get("calibration"),
                     "metadata": dict(ckpt.get("metadata") or {}),
                     "kind": "xgboost",
@@ -205,7 +283,14 @@ def score_orders_batch(
         return (
             [None] * len(pdf),
             [None] * len(pdf),
-            {"scored": False, "model_id": None, "threshold": None},
+            {
+                "scored": False,
+                "model_id": None,
+                "bundle_hash": None,
+                "feature_version": None,
+                "data_version": None,
+                "threshold": None,
+            },
         )
 
     transformer = FeatureTransformer(artifacts["preprocess"], scenario="A")
@@ -235,9 +320,21 @@ def score_orders_batch(
     threshold = float(artifacts["threshold"])
     risk_scores = [round(float(p), 6) for p in probs]
     alerts = [bool(p >= threshold) for p in probs]
+    target = artifacts["metadata"].get("target")
     return risk_scores, alerts, {
         "scored": True,
         "model_id": artifacts["model_id"],
+        "bundle_hash": artifacts["bundle_hash"],
+        "feature_version": artifacts["metadata"].get("feature_version"),
+        "data_version": str(
+            artifacts["data_version"]
+        ),
+        "target": target,
+        "population_label": (
+            artifacts["metadata"].get("population_label")
+            or RISK_POPULATION_LABELS.get(str(target))
+        ),
+        "evidence": artifacts["metadata"].get("evidence") or "LEGACY_RUN",
         "threshold": threshold,
         "calibrated": bool(artifacts.get("calibration")),
         "alert_count": int(sum(1 for a in alerts if a)),
@@ -620,6 +717,13 @@ def run_precompute(
         orders_pdf = orders_view_sdf.toPandas()
         risk_scores, alerts, scoring_info = score_orders_batch(orders_pdf, models_dir=models_dir)
         orders_pdf["risk_score"] = risk_scores
+        orders_pdf["risk_model_id"] = scoring_info.get("model_id")
+        orders_pdf["risk_bundle_hash"] = scoring_info.get("bundle_hash")
+        orders_pdf["risk_feature_version"] = scoring_info.get("feature_version")
+        orders_pdf["risk_data_version"] = scoring_info.get("data_version")
+        orders_pdf["risk_target"] = scoring_info.get("target")
+        orders_pdf["risk_population_label"] = scoring_info.get("population_label")
+        orders_pdf["risk_evidence"] = scoring_info.get("evidence")
         orders_pdf["alert"] = alerts
         orders_pdf = orders_pdf[list(ORDERS_VIEW_FIELDS)]
 

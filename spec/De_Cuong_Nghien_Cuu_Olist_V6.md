@@ -902,7 +902,7 @@ Kiểm tra parity trên tối thiểu 1.000 đơn có đủ vector, gồm nhóm 
 
 **Xử lý mismatch:** Nếu prediction đã lưu và SHAP từ bundle khác, **không** hiển thị lời giải thích như thuộc cùng dự đoán. Hoặc tính lại cả prediction+SHAP từ bundle đang phục vụ, hoặc trả trạng thái `MODEL_VERSION_MISMATCH`. `data_version`/`bundle_hash` phải tham gia cache key để không lấy điểm cũ.
 
-**Cập nhật G2/W3:** Order detail hiện so `model_id` và `bundle_hash`; nếu lineage thiếu/lệch thì tính lại cả score lẫn SHAP từ serving bundle. Khi không có bundle để tái chấm, API giữ score nếu có nhưng trả trạng thái `MODEL_VERSION_MISMATCH` hoặc `MODEL_LINEAGE_UNVERIFIED` cùng danh sách SHAP rỗng; UI hiển thị lý do và bundle hash khi có. Cache chi tiết gắn với hash bundle. Đây là sửa fail-closed, chưa phải nghiệm thu G2: regression HTTP/browser, kiểm tra dữ liệu Mongo và toàn bộ parity T11–T14/T21–T22 vẫn cần log PASS.
+**Cập nhật G2/W2/W3:** W2 có mã cho `risk_score DESC`, tie-break `order_id ASC`, điểm thiếu/khác lineage ở cuối; bộ chọn model lấy các phiên bản nhất quán từ `/orders/risk-models`. Mỗi danh sách và cursor khóa `model_id`, `bundle_hash`, `feature_version`, model `data_version`, source `data_version`, target, population và evidence; response báo số đơn có điểm trên tổng quần thể đã review sau lọc. Precompute lưu lineage model vào `orders_view`. W3 Order detail so `model_id` và `bundle_hash`; nếu lineage thiếu/lệch thì tính lại score+SHAP cùng serving bundle; nếu không có bundle thì giữ trạng thái mismatch/unverified và ẩn SHAP. Cache chi tiết gắn hash bundle. Đây mới là triển khai mã, chưa nghiệm thu G2: regression HTTP/browser, kiểm tra Mongo và parity T11–T14/T21–T22 vẫn cần log PASS.
 
 **Kết quả parity kỹ thuật hiện có (chưa đóng G5):** E1 H60 primary `S_A` có 13.558 đơn; 12.541 đơn nằm trong miền số của bundle G1 và được chấm qua cùng feature transformer/API scorer. Batch, API scorer và điểm XGBoost E1 khớp tuyệt đối trên vector, raw probability, raw margin, calibrated score và quyết định theo threshold; lần đo áp dụng tolerance `1e-9` (chưa thay thế yêu cầu khóa tolerance độc lập trước một test chưa từng dùng). SHAP log-odds của API khớp native XGBoost contributions sau grouping trong tolerance `1e-6` (chênh lệch lớn nhất 0), additivity lớn nhất `2,81e-6`, và mọi explanation mang cùng `model_id`/bundle hash với score. Response score+SHAP cũng parse được qua schema `ScoreResult` và `RiskAssessment` của Order service trong bộ nhớ. Cả 13.558 ZIP hợp lệ đều ngoài vocab ZIP train và được ánh xạ qua bucket `other` đã fit, đúng hành vi của transformer. Có 1.017 đơn trả `OOD_FEATURE_RANGE`; một request HTTP thật thiếu trường bắt buộc bị từ chối `422`, còn một request hợp lệ trả `200`. Đây là phép đo `TECHNICAL_FIXTURE` tạo từ bundle `DEVELOPMENT_ONLY`, trên test đã `partially_exposed`; chưa xác nhận xử lý outbox end-to-end, ghi/đọc Mongo, ranking W2 hoặc chi tiết W3 trên UI. Artifact và giới hạn: [G2 parity report](../artifacts/v6/research/g2-serving-parity-fixture-v1/report.md), [manifest](../artifacts/v6/research/g2-serving-parity-fixture-v1/g2_parity_manifest.json).
 
@@ -920,7 +920,7 @@ Review V2 ghi nhận 4/5 đơn mẫu lệch ID prediction–SHAP. Review V3 xác
 
 ### 5.5.4. Regression test đóng lỗi W2/W3 và ranh giới chức năng được phép demo
 
-- **W2:** tạo fixture có ngày mua tăng nhưng `risk_score` giảm; gọi `GET /orders?sort_by=risk_score&sort_dir=desc` và kiểm tra thứ tự giảm qua tối thiểu hai trang. Cursor chứa bộ lọc và `model_id`, tie-break theo `order_id`, điểm thiếu cuối.
+- **W2:** tạo fixture có ngày mua tăng nhưng `risk_score` giảm; gọi `GET /orders?sort_by=risk_score&sort_dir=desc` và kiểm tra thứ tự giảm qua tối thiểu hai trang. Cursor giữ bộ lọc, `model_id`, `bundle_hash`, feature/model-data/source-data version và label; kiểm tra tie theo `order_id`, điểm thiếu cuối, cùng mẫu số có nhãn/đã chấm.
 - **W3:** với ít nhất 1.000 order (hoặc toàn bộ tập nhỏ hơn), tái chấm booster đúng bundle; so raw margin, calibrated score, threshold, SHAP additivity, hash vector và `model_id`. Một mismatch cũng phải được lưu; ngưỡng chấp nhận và tolerance cho float được đóng băng từ trước.
 - **Stale cache:** thay bundle hoặc `data_version` phải cache miss/invalidate. API không được dùng prediction của run A với SHAP của run B.
 - **Điều kiện demo:** nếu regression chưa PASS, UI chỉ hiển thị thông tin phân tích hậu nghiệm hoặc trạng thái `NOT_VALIDATED`, không tuyên bố top-risk/SHAP được nghiệm thu.
@@ -970,7 +970,7 @@ Phạm vi demo là dữ liệu Olist lịch sử và chấm what-if tại API. �
 | Màn hình | Đã kiểm tra hoặc có mã nguồn | Điều kiện nghiệm thu V6 |
 |---|---|---|
 | W1 — Tổng quan | Có KPI, phân phối sao, nguồn bảng feature. | Ghi mẫu số, nguồn và phiên bản dữ liệu cho KPI dùng trong báo cáo. |
-| W2 — Danh sách đơn/rủi ro | Có lọc và keyset. `sort_by=risk_score` hiện trả `400`. | Kiểm tra thứ tự điểm và tính đầy đủ của các trang theo §5.7.3. Ghi mẫu số top-K là tập có nhãn hay tập đơn đã được chấm. |
+| W2 — Danh sách đơn/rủi ro | Có lọc/keyset; mã hỗ trợ xếp hạng theo score, chọn một cohort model có lineage thống nhất và đưa score thiếu/khác lineage xuống cuối. | Chạy hồi quy HTTP trên ít nhất hai trang, kiểm tra tie, null cuối, filter/cursor/version; ghi rõ mẫu số top-K. Chưa PASS khi chưa có log chạy. |
 | W3 — Chi tiết đơn/cảnh báo | V2 ghi nhận có trường hợp lệch ID giữa điểm và SHAP. | Điểm, ngưỡng, calibration và SHAP đến từ cùng bundle; có trạng thái lỗi khi mismatch. Khu vực hậu nghiệm delivery/review tách rõ. |
 | W4 — Thực nghiệm/chất lượng | Có dữ liệu thí nghiệm cũ, trang chất lượng và log repair. | Báo `run_id`, nhãn, tập chia, `n_test`, tỷ lệ dương và thời điểm chạy. Hiển thị PR, confusion matrix, AP, Recall@K, Precision@K và Brier cho run V6. |
 
@@ -982,13 +982,13 @@ What-if, thống kê R trên web, bản đồ vận chuyển, Sankey và benchma
 |---|---|---|
 | `GET /health` | Trạng thái MongoDB/Redis, cache mode, `data_version`. | Chỉ rõ trạng thái nạp hoặc lệch phiên bản bundle nếu dùng endpoint để nghiệm thu model. |
 | `GET /stats/overview` | KPI theo nguồn và collection. | Gắn phiên bản và mẫu số cho chỉ số dùng trong demo. |
-| `GET /orders` | Lọc, phân trang keyset. | Hỗ trợ `sort_by=risk_score&sort_dir=desc`. Dùng cùng phiên bản model/feature/data cho một danh sách. |
+| `GET /orders` | Lọc, phân trang keyset và page-number. | Mã hỗ trợ `sort_by=risk_score&sort_dir=desc`; giữ bundle/feature/model-data/source-data version trong cursor và metadata response. `/orders/risk-models` liệt kê cohort chọn được. Chưa nghiệm thu nếu thiếu log HTTP. |
 | `GET /orders/{id}` | Chi tiết, prediction và SHAP. | Ghép cùng bundle và khai báo trường hợp thiếu điểm hoặc giải thích. |
 | `GET /experiments` | Kết quả theo run, hiện trả artifact cũ. | Gắn giao thức, `split_version` và loại bằng chứng. |
 | `GET /quality/profile`, `GET /quality/repair-log` | Hồ sơ nguồn và nhật ký sửa. | Bổ sung số liệu kiểm tra nhãn, JOIN và lý do loại mẫu. |
 | `POST /predict` | Chấm what-if theo bundle A/M0. | Kiểm tra hợp đồng feature A, trả score của bundle đã đánh giá và giữ luồng dự đoán không ghi dữ liệu nghiệp vụ. |
 
-Khi xếp hạng rủi ro, thứ tự mặc định của chế độ này là `risk_score DESC`, các điểm bằng nhau sắp theo `order_id ASC`, điểm thiếu để cuối. Cursor phải giữ thứ tự, bộ lọc và phiên bản bundle/feature/data qua các trang. Kiểm thử HTTP, tham số trả về và thứ tự mã đơn thực tế trên hai trang trở lên, kể cả khi điểm bằng nhau qua biên trang. Fixture cần có thứ tự thời gian khác thứ tự rủi ro để phát hiện việc vô tình dùng mặc định.
+Khi xếp hạng rủi ro, thứ tự mặc định của chế độ này là `risk_score DESC`, các điểm bằng nhau sắp theo `order_id ASC`, điểm thiếu hoặc không thuộc lineage đã chọn để cuối. Cursor giữ thứ tự, bộ lọc và phiên bản model/bundle/feature/model-data/source-data/label qua các trang. Mã hiện thực các điều kiện này; vẫn phải kiểm thử HTTP, tham số trả về và thứ tự mã đơn thực tế trên hai trang trở lên, kể cả khi điểm bằng nhau qua biên trang. Fixture cần có thứ tự thời gian khác thứ tự rủi ro để phát hiện việc vô tình dùng mặc định.
 
 Analytics Compose mặc định kết nối MongoDB cục bộ qua URI không khai báo tài khoản. Quyền chỉ đọc ở lớp cơ sở dữ liệu cần được xác minh tại cấu hình nghiệm thu. Batch dùng quyền ghi riêng. Khóa cache dự đoán cần gắn phiên bản bundle và dữ liệu.
 
@@ -1280,7 +1280,7 @@ Các hàng `SOURCE_AUDIT` ở §7.3 kế thừa phép đo V2. Đối chiếu art
 | **E8** | R mô tả, kiểm định, GLM; **so các nhóm đủ H từ toàn bộ đơn**, ghi riêng thiếu thời điểm giao. Chỉ dùng dev EDA trước khi khóa. | Effect size, OR, CI, selection profile, script/session info | **P0** | Đã đo hồi cứu H60 trên toàn bộ cohort test; test `partially_exposed`, giao thức chính thức `draft`. Artifact `e8-retrospective-h60-v1`. |
 | **E9** | Audit repair, cardinality, review canonical, ZIP, thanh toán, maturity H. | Log repair, QA nguồn, lý do loại và coverage theo split | **P0** | Đã audit CSV nguồn, join, nhãn canonical và membership H60 theo G0/E1. Log R1 là số hit audit từ source; chưa chạy ghi repair trên MongoDB. Test `partially_exposed`, formal protocol `draft`. Artifact `e9-retrospective-h60-v1`. |
 | **E10** | **P0: E10-lite** một tác vụ PySpark–pandas/MongoDB aggregation có output parity; **P1** mới mở rộng benchmark đa quy mô. | Runtime, RAM, I/O, cấu hình chạy, parity | P0-lite / P1-full | E10-lite đã đo trên G0 development H60: 73.577 đơn, 451 nhóm, 2.706 ô số parity đúng tuyệt đối. Median Spark 0,2663s; pandas 0,0319s; chỉ đo local, không gồm SparkSession startup. Artifact `e10-lite-v1`; E10 đa quy mô còn P1. |
-| **E11** | SHAP, feature ablation và parity đúng một bundle; regression test lỗi API cũ. | Additivity log-odds, mismatch count, API ranking, CI phụ | P1 (parity **P0**) | Đã sửa fail-closed W3 ở API/UI: lineage `model_id` + `bundle_hash` được đối chiếu; có bundle thì tái chấm score+SHAP cùng lần, thiếu bundle thì ẩn SHAP và nêu trạng thái. Cache chi tiết thêm bundle hash. Chưa chạy regression/HTTP/browser nên chưa nhận PASS; W2 `risk_score` sort và parity Mongo/browser còn mở. |
+| **E11** | SHAP, feature ablation và parity đúng một bundle; regression test lỗi API cũ. | Additivity log-odds, mismatch count, API ranking, CI phụ | P1 (parity **P0**) | Đã có mã fail-closed W3 ở API/UI và W2 ranking khóa model/bundle/feature/data, population; precompute ghi lineage và UI cho chọn model. Cache chi tiết thêm bundle hash. Chưa chạy regression/HTTP/browser, xác nhận Mongo hoặc parity trình duyệt nên chưa nhận PASS. |
 | **E12** | So MapReduce Python/RDD/DF theo các mức dữ liệu. | Tính nhất quán, thời gian, bộ nhớ | P1 (J1–J2), P2 (J3–J4) | Có kết quả và benchmark. Ghi rõ scale đã chạy khi trích dẫn. |
 | **E13** | Benchmark API/Redis theo tải đồng thời và trạng thái cache. | p50/p95, throughput, cache hit và DB reads | P2 | Có artifact API cache benchmark bản V2. |
 | **E14** | **A_core vs A_extended** trên cùng temporal cohorts, ablation `estimated_delivery_date`; không chọn tier theo test. | ΔAP, Recall@5%, thiếu dữ liệu, CI, hợp đồng availability | **P0** | Đã đo hồi cứu H60 trên cùng 13.558 đơn test/1.377 dương. A_core AP 0,1804, Recall@5% 0,1358; A_extended AP 0,1864, Recall@5% 0,1496. ΔAP=0,0060, CI cụm 95% [-0,0022; 0,0152]. Thêm ETA vào A_extended giảm AP còn 0,1765; A_extended vẫn là giả định snapshot, không chứng minh availability tại checkout. Test `partially_exposed`, protocol `draft`. Artifact `e14-retrospective-h60-v1`. |
@@ -1559,7 +1559,7 @@ Kết luận cần trình bày **cả giả thuyết không được dữ liệu
 |---|---|---|
 | G0 — khóa dữ liệu và giao thức | Review canonical, JOIN, A_core/A_extended; khóa H/observation end/cutoff theo phát triển, kiểm toán test legacy. | Label/cohort manifest, feature contract, test exposure audit, T01–T10/T16–T20/T23–T24. |
 | G1 — chạy lại thực nghiệm chính | Chạy E1/E2/E5/E7/E14, E15 audit H; cập nhật E6, E8 R selection bias, E9 QA. | Điểm từng đơn, CI, cohort coverage, test exposure, A_core/A_extended, bảng R. |
-| G2 — hoàn thiện demo | Xuất đúng một bundle đã đánh giá, tái tính read model/SHAP, sửa W2 risk sort, khóa ID đồng nhất W3. | Parity T11–T14, T21–T22, W1–W4, báo lỗi khi mismatch. |
+| G2 — hoàn thiện demo | Xuất đúng một bundle đã đánh giá, tái tính read model/SHAP, hoàn tất kiểm chứng W2 risk sort và khóa ID đồng nhất W3. | Parity T11–T14, T21–T22, W1–W4, báo lỗi khi mismatch. |
 | G3 — phần mở rộng | Cặp A/B trên `S_B`, E3/E4/E10/E11/E12/E13, độ nhạy E15 và Commerce theo nguồn lực. | Báo cấu hình, đầu ra, giới hạn còn mở, không ảnh hưởng nghiệm thu P0. |
 
 Bàn giao kết quả chính khi đã kiểm tra JOIN, nhãn canonical, H và trạng thái đủ H, audit test, hợp đồng A_core, E14, E8 và parity. Khi báo kết quả B, kiểm tra thêm mẫu ghép cặp. Hạn nộp do lịch môn học quyết định.
@@ -2711,7 +2711,7 @@ Khi lượng dữ liệu live còn ít, báo bảng thống kê mô tả, không
 - Giao thức AP/Recall@K/Brier/CI, matched A/B và phân tích selection bias; 5 bài báo Olist theo C1/C2/C3; tất cả số liệu legacy vẫn là legacy.
 - `protocol_lock_status=draft` khi chưa có H/cutoff; test exposure phải audit và các run đã xem test báo hồi cứu nếu phù hợp.
 - T01–T28 và E1–E15 không được coi là PASS/đã chạy chỉ vì V6 được tạo.
-- Lỗi lệch ID prediction–SHAP và sắp xếp W2 cũ vẫn cần regression test, không gắn trạng thái đã sửa.
+- Đã có sửa mã cho lệch ID prediction–SHAP và ranking W2; cả hai vẫn cần regression test và log hồi quy trước khi đánh dấu đã nghiệm thu.
 
 ## M2. Những nội dung mới và vị trí
 

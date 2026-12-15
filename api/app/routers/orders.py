@@ -10,6 +10,7 @@ import anyio
 from app.cache import CacheService
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
+from app.db import resolve_feature_collection
 from app.ml.predictor import ServingBundle, load_serving_bundle
 from app.schemas.models import (
     OrderDetailResponse,
@@ -21,6 +22,8 @@ from app.services.orders_service import (
     get_order_detail,
     get_orders_facets,
     list_orders,
+    risk_model_options,
+    risk_sort_context,
     stream_orders_csv,
 )
 
@@ -97,6 +100,21 @@ async def orders_facets(
     return {**data, "cached": hit}
 
 
+@router.get("/risk-models")
+async def orders_risk_models(
+    source: str | None = Query(default="auto"),
+    db: AsyncDatabase = Depends(get_db_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    coll_name, resolved_source = await resolve_feature_collection(db, source)
+    models = await risk_model_options(db[coll_name], resolved_source, settings.mongo_max_time_ms)
+    return {
+        "source": resolved_source,
+        "source_data_version": settings.data_version,
+        "models": models,
+    }
+
+
 @router.get("/export")
 async def orders_export_csv(
     source: str | None = Query(default="auto"),
@@ -113,18 +131,33 @@ async def orders_export_csv(
     max_distance: float | None = Query(default=None, ge=0),
     sort_by: str = Query(default="purchase_timestamp"),
     sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    risk_model_id: str | None = Query(default=None, min_length=1, max_length=120),
+    risk_bundle_hash: str | None = Query(default=None, min_length=64, max_length=64),
     max_rows: int = Query(default=25_000, ge=1, le=100_000),
     db: AsyncDatabase = Depends(get_db_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> StreamingResponse:
     if sort_by not in SORT_FIELDS:
         raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
+    if sort_by == "risk_score":
+        if sort_dir != "desc":
+            raise HTTPException(status_code=400, detail="Risk score only supports descending order.")
+        coll_name, resolved_source = await resolve_feature_collection(db, source)
+        try:
+            _, risk_model_id, _, _, _, risk_bundle_hash, _, _ = await risk_sort_context(
+                db[coll_name], resolved_source, risk_model_id, risk_bundle_hash,
+                settings.mongo_max_time_ms
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     parsed_scores = _parse_scores(review_scores)
     stream = stream_orders_csv(
         db,
         source=source,
         sort_by=sort_by,
         sort_dir=sort_dir,
+        risk_model_id=risk_model_id,
+        risk_bundle_hash=risk_bundle_hash,
         max_rows=max_rows,
         max_time_ms=settings.mongo_max_time_ms,
         q=q,
@@ -162,6 +195,8 @@ async def orders_list(
     max_distance: float | None = Query(default=None, ge=0),
     sort_by: str = Query(default="purchase_timestamp"),
     sort_dir: str = Query(default="desc", pattern="^(asc|desc)$"),
+    risk_model_id: str | None = Query(default=None, min_length=1, max_length=120),
+    risk_bundle_hash: str | None = Query(default=None, min_length=64, max_length=64),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     page: int | None = Query(default=None, ge=1, le=2_147_483_647),
@@ -173,6 +208,38 @@ async def orders_list(
         raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
     if page is not None and cursor:
         raise HTTPException(status_code=400, detail="Choose either page or cursor.")
+    risk_lineage_key = None
+    if sort_by == "risk_score":
+        if sort_dir != "desc":
+            raise HTTPException(status_code=400, detail="Risk score only supports descending order.")
+        coll_name, resolved_source = await resolve_feature_collection(db, source)
+        try:
+            (
+                _,
+                risk_model_id,
+                target,
+                population_label,
+                evidence,
+                bundle_hash,
+                feature_version,
+                risk_data_version,
+            ) = await risk_sort_context(
+                db[coll_name], resolved_source, risk_model_id, risk_bundle_hash,
+                settings.mongo_max_time_ms
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        risk_lineage_key = {
+            "model_id": risk_model_id,
+            "target": target,
+            "population_label": population_label,
+            "evidence": evidence,
+            "bundle_hash": bundle_hash,
+            "feature_version": feature_version,
+            "risk_data_version": risk_data_version,
+            "source_data_version": settings.data_version,
+        }
+        risk_bundle_hash = bundle_hash
     parsed_scores = _parse_scores(review_scores)
     params = {
         "source": source,
@@ -189,6 +256,10 @@ async def orders_list(
         "max_distance": max_distance,
         "sort_by": sort_by,
         "sort_dir": sort_dir,
+        "risk_model_id": risk_model_id,
+        "risk_bundle_hash": risk_bundle_hash,
+        "risk_lineage": risk_lineage_key,
+        "source_data_version": settings.data_version,
         "cursor": cursor,
         "limit": limit,
         "page": page,
@@ -206,6 +277,9 @@ async def orders_list(
                 sort_dir=sort_dir,
                 cursor_token=cursor,
                 page_number=page,
+                risk_model_id=risk_model_id,
+                risk_bundle_hash=risk_bundle_hash,
+                source_data_version=settings.data_version,
                 max_time_ms=settings.mongo_max_time_ms,
                 q=q,
                 delivery_status=delivery_status,

@@ -111,6 +111,13 @@ class OrderListItem(BaseModel):
     main_payment_method: str | None = None
     max_installments: int | None = None
     risk_score: float | None = None
+    risk_model_id: str | None = None
+    risk_bundle_hash: str | None = None
+    risk_feature_version: str | None = None
+    risk_data_version: str | None = None
+    risk_target: str | None = None
+    risk_population_label: str | None = None
+    risk_evidence: str | None = None
     alert: bool | None = None
 
 
@@ -120,6 +127,15 @@ class OrdersListResponse(BaseModel):
     limit: int
     sort_by: str
     sort_dir: str
+    risk_model_id: str | None = None
+    risk_bundle_hash: str | None = None
+    risk_feature_version: str | None = None
+    risk_data_version: str | None = None
+    risk_source_data_version: str | None = None
+    risk_target: str | None = None
+    risk_population_label: str | None = None
+    risk_evidence: str | None = None
+    risk_scored_matching: int | None = None
     next_cursor: str | None = None
     has_more: bool
     total_matching: int | None = None

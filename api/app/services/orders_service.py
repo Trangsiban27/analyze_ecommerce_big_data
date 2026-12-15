@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import hashlib
 import io
 import re
 from datetime import datetime, timezone
@@ -24,7 +25,14 @@ SORT_FIELDS: dict[str, str] = {
     "delivery_days": "float",
     "delay_days": "int",
     "review_score": "int",
+    "risk_score": "float",
     "order_id": "str",
+}
+
+RISK_POPULATION_LABELS = {
+    "M0": "M0 · review 1–2 sao so với 4–5 sao; loại 3 sao",
+    "M1": "M1/Y_main · review 1–2 sao so với 3–5 sao",
+    "Y_main": "Y_main · review 1–2 sao so với 3–5 sao",
 }
 
 ORDER_LIST_PROJECTION = {
@@ -51,25 +59,40 @@ ORDER_LIST_PROJECTION = {
     "main_payment_method": 1,
     "max_installments": 1,
     "risk_score": 1,
+    "risk_model_id": 1,
+    "risk_bundle_hash": 1,
+    "risk_feature_version": 1,
+    "risk_data_version": 1,
+    "risk_target": 1,
+    "risk_population_label": 1,
+    "risk_evidence": 1,
     "alert": 1,
 }
 
 
-def encode_cursor(sort_value: Any, last_id: str) -> str:
+def encode_cursor(
+    sort_value: Any,
+    last_id: str,
+    risk_version: dict[str, str] | None = None,
+) -> str:
     serialized_val = serialize_bson(sort_value)
-    payload = orjson.dumps({"v": serialized_val, "id": last_id})
+    payload_data: dict[str, Any] = {"v": serialized_val, "id": last_id}
+    if risk_version is not None:
+        payload_data["risk_version"] = risk_version
+    payload = orjson.dumps(payload_data)
     return base64.urlsafe_b64encode(payload).decode("ascii")
 
 
-def decode_cursor(cursor: str, field_type: str) -> tuple[Any, str]:
+def decode_cursor(cursor: str, field_type: str) -> tuple[Any, str, dict[str, str] | None]:
     raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
     data = orjson.loads(raw)
     val = data.get("v")
     last_id = str(data["id"])
+    risk_version = data.get("risk_version")
     if val is not None and field_type == "date" and isinstance(val, str):
         dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
         val = dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
-    return val, last_id
+    return val, last_id, risk_version if isinstance(risk_version, dict) else None
 
 
 def _explanation_lineage_status(
@@ -94,17 +117,191 @@ def _explanation_lineage_status(
     return None
 
 
+async def risk_model_options(
+    collection: Any,
+    resolved_source: str,
+    max_time_ms: int,
+) -> list[dict[str, Any]]:
+    """List internally consistent, fully versioned model cohorts available for ranking."""
+    if resolved_source != "orders_view":
+        return []
+
+    eligible = {
+        "risk_score": {"$type": "number"},
+        "risk_model_id": {"$type": "string"},
+        "risk_bundle_hash": {"$type": "string"},
+        "risk_feature_version": {"$type": "string"},
+        "risk_data_version": {"$type": "string"},
+        "risk_target": {"$type": "string"},
+        "risk_population_label": {"$type": "string"},
+        "risk_evidence": {"$type": "string"},
+    }
+    metadata_fields = {
+        "bundle_hash": "$risk_bundle_hash",
+        "feature_version": "$risk_feature_version",
+        "data_version": "$risk_data_version",
+        "target": "$risk_target",
+        "population_label": "$risk_population_label",
+        "evidence": "$risk_evidence",
+    }
+    pipeline = [
+        {"$match": eligible},
+        {
+            "$group": {
+                "_id": "$risk_model_id",
+                **{key: {"$addToSet": value} for key, value in metadata_fields.items()},
+                "scored_count": {"$sum": 1},
+            }
+        },
+        {"$sort": {"_id": 1}},
+    ]
+    cursor = await collection.aggregate(pipeline, maxTimeMS=max_time_ms, allowDiskUse=True)
+    rows = await cursor.to_list(length=None)
+    options: list[dict[str, Any]] = []
+    for row in rows:
+        model_id = row.get("_id")
+        if not isinstance(model_id, str) or not model_id:
+            continue
+        metadata = {
+            key: str(row[key][0]) if len(row.get(key, [])) == 1 else None
+            for key in metadata_fields
+        }
+        is_consistent = all(bool(metadata[key]) for key in metadata_fields)
+        target = metadata["target"]
+        if target == "M0":
+            reviewed_population = {"review_score": {"$in": [1, 2, 4, 5]}}
+        elif target in {"M1", "Y_main"}:
+            reviewed_population = {"review_score": {"$in": [1, 2, 3, 4, 5]}}
+        else:
+            reviewed_population = None
+        selectable = (
+            is_consistent
+            and reviewed_population is not None
+            and metadata["population_label"] == RISK_POPULATION_LABELS[target]
+        )
+        options.append(
+            {
+                "model_id": model_id,
+                **metadata,
+                "scored_count": int(row.get("scored_count", 0)) if selectable else 0,
+                "selectable": selectable,
+            }
+        )
+    return options
+
+
+async def risk_sort_context(
+    collection: Any,
+    resolved_source: str,
+    requested_model_id: str | None,
+    requested_bundle_hash: str | None,
+    max_time_ms: int,
+) -> tuple[dict[str, Any], str | None, str | None, str | None, str | None, str | None, str | None, str | None]:
+    """Lock one risk ranking to a complete bundle/feature/data and label context."""
+    if resolved_source != "orders_view":
+        raise ValueError("Sắp xếp theo rủi ro cần nguồn orders_view đã có lineage mô hình.")
+    if requested_model_id and requested_bundle_hash:
+        selected_doc = await collection.find_one(
+            {
+                "risk_score": {"$type": "number"},
+                "risk_model_id": requested_model_id,
+                "risk_bundle_hash": requested_bundle_hash,
+                "risk_feature_version": {"$type": "string"},
+                "risk_data_version": {"$type": "string"},
+                "risk_target": {"$type": "string"},
+                "risk_population_label": {"$type": "string"},
+                "risk_evidence": {"$type": "string"},
+            },
+            {
+                "_id": 0,
+                "risk_model_id": 1,
+                "risk_bundle_hash": 1,
+                "risk_feature_version": 1,
+                "risk_data_version": 1,
+                "risk_target": 1,
+                "risk_population_label": 1,
+                "risk_evidence": 1,
+            },
+            max_time_ms=max_time_ms,
+        )
+        if selected_doc is None:
+            raise ValueError("Phiên bản model/bundle đã chọn không còn hợp lệ; hãy chọn lại.")
+        selected = {
+            "model_id": selected_doc["risk_model_id"],
+            "bundle_hash": selected_doc["risk_bundle_hash"],
+            "feature_version": selected_doc["risk_feature_version"],
+            "data_version": selected_doc["risk_data_version"],
+            "target": selected_doc["risk_target"],
+            "population_label": selected_doc["risk_population_label"],
+            "evidence": selected_doc["risk_evidence"],
+        }
+        if not all(str(value).strip() for value in selected.values()):
+            raise ValueError("Lineage của model/bundle chưa đầy đủ để xếp hạng.")
+        if selected["target"] not in {"M0", "M1", "Y_main"}:
+            raise ValueError(f"Không thể xếp hạng target `{selected['target']}`.")
+        if selected["population_label"] != RISK_POPULATION_LABELS[selected["target"]]:
+            raise ValueError("Nhãn quần thể không khớp với target của model đã chọn.")
+    else:
+        options = await risk_model_options(collection, resolved_source, max_time_ms)
+        selectable = [item for item in options if item["selectable"]]
+        if not selectable:
+            raise ValueError("Không có risk_score với bundle, feature, data và nhãn nhất quán để xếp hạng.")
+        if requested_model_id is None:
+            if len(selectable) != 1:
+                raise ValueError("Nguồn có nhiều phiên bản model; hãy chọn một model trước khi xếp hạng.")
+            selected = selectable[0]
+        else:
+            selected = next((item for item in selectable if item["model_id"] == requested_model_id), None)
+            if selected is None:
+                raise ValueError("Phiên bản model đã chọn không còn hợp lệ; hãy chọn lại model.")
+
+    target = selected["target"]
+    reviewed_population = (
+        {"review_score": {"$in": [1, 2, 4, 5]}}
+        if target == "M0"
+        else {"review_score": {"$in": [1, 2, 3, 4, 5]}}
+    )
+    return (
+        reviewed_population,
+        selected["model_id"],
+        target,
+        selected["population_label"],
+        selected["evidence"],
+        selected["bundle_hash"],
+        selected["feature_version"],
+        selected["data_version"],
+    )
+
+
 def build_keyset_condition(
-    sort_by: str, sort_dir: str, cursor_token: str | None
+    sort_by: str,
+    sort_dir: str,
+    cursor_token: str | None,
+    risk_version: dict[str, str] | None = None,
 ) -> dict[str, Any] | None:
     if not cursor_token:
         return None
     field_type = SORT_FIELDS[sort_by]
-    val, last_id = decode_cursor(cursor_token, field_type)
+    val, last_id, cursor_risk_version = decode_cursor(cursor_token, field_type)
     op = "$gt" if sort_dir == "asc" else "$lt"
 
     if sort_by == "order_id":
         return {"_id": {op: last_id}}
+
+    if sort_by == "risk_score":
+        if sort_dir != "desc":
+            raise ValueError("Risk score chỉ hỗ trợ xếp hạng giảm dần.")
+        if not risk_version or cursor_risk_version != risk_version:
+            raise ValueError("Cursor rủi ro không còn cùng phiên bản model; hãy tải lại trang đầu.")
+        if val is None:
+            return {"__risk_sort_score": None, "order_id": {"$gt": last_id}}
+        return {
+            "$or": [
+                {"__risk_sort_score": {"$lt": val}},
+                {"__risk_sort_score": val, "order_id": {"$gt": last_id}},
+                {"__risk_sort_score": None},
+            ]
+        }
 
     if val is None:
         if sort_dir == "asc":
@@ -222,10 +419,15 @@ async def list_orders(
     cursor_token: str | None = None,
     max_time_ms: int = 10_000,
     page_number: int | None = None,
+    risk_model_id: str | None = None,
+    risk_bundle_hash: str | None = None,
+    source_data_version: str = "1",
     **filters: Any,
 ) -> dict[str, Any]:
     if sort_by not in SORT_FIELDS:
         raise ValueError(f"Unsupported sort_by field: {sort_by}")
+    if sort_by == "risk_score" and sort_dir != "desc":
+        raise ValueError("Risk score chỉ hỗ trợ xếp hạng giảm dần.")
     direction = DESCENDING if sort_dir == "desc" else ASCENDING
     sort_dir_norm = "desc" if sort_dir == "desc" else "asc"
     clamped_limit = max(1, min(int(limit), 200))
@@ -235,7 +437,41 @@ async def list_orders(
     coll = db[coll_name]
 
     base_filter = build_orders_filter(**filters)
-    keyset = build_keyset_condition(sort_by, sort_dir_norm, cursor_token)
+    risk_model = risk_target = risk_population = risk_evidence = None
+    risk_bundle = risk_feature = risk_data = None
+    risk_source_data = None
+    risk_version: dict[str, str] | None = None
+    if sort_by == "risk_score":
+        (
+            risk_filter,
+            risk_model,
+            risk_target,
+            risk_population,
+            risk_evidence,
+            risk_bundle,
+            risk_feature,
+            risk_data,
+        ) = await risk_sort_context(
+            coll, resolved_source, risk_model_id, risk_bundle_hash, max_time_ms
+        )
+        base_filter = {"$and": [base_filter, risk_filter]} if base_filter else risk_filter
+        if risk_model is not None:
+            risk_source_data = str(source_data_version)
+            risk_version = {
+                "model_id": risk_model,
+                "bundle_hash": str(risk_bundle),
+                "feature_version": str(risk_feature),
+                "data_version": str(risk_data),
+                "source_data_version": str(source_data_version),
+                "target": str(risk_target),
+                "population_label": str(risk_population),
+                "evidence": str(risk_evidence),
+                "filter_hash": hashlib.sha256(
+                    orjson.dumps(serialize_bson(base_filter), option=orjson.OPT_SORT_KEYS)
+                ).hexdigest(),
+            }
+
+    keyset = build_keyset_condition(sort_by, sort_dir_norm, cursor_token, risk_version)
     if base_filter and keyset:
         query: dict[str, Any] = {"$and": [base_filter, keyset]}
     elif keyset:
@@ -243,24 +479,94 @@ async def list_orders(
     else:
         query = base_filter
 
-    sort_spec = [(sort_by, direction)]
-    if sort_by != "order_id":
-        sort_spec.append(("_id", direction))
-
     total_is_estimate = not base_filter and page_number is None
     if total_is_estimate:
         total_matching = int(await coll.estimated_document_count())
     else:
         total_matching = int(await coll.count_documents(base_filter, maxTimeMS=max_time_ms))
 
+    risk_scored_matching: int | None = None
+    if sort_by == "risk_score" and risk_model is not None:
+        scored_filter: dict[str, Any] = {
+            "risk_score": {"$type": "number"},
+            "risk_model_id": risk_model,
+            "risk_bundle_hash": risk_bundle,
+            "risk_feature_version": risk_feature,
+            "risk_data_version": risk_data,
+            "risk_target": risk_target,
+            "risk_population_label": risk_population,
+            "risk_evidence": risk_evidence,
+        }
+        scored_query = {"$and": [base_filter, scored_filter]} if base_filter else scored_filter
+        risk_scored_matching = int(
+            await coll.count_documents(scored_query, maxTimeMS=max_time_ms)
+        )
+
     docs = []
     if page_number is None or offset < total_matching:
-        docs = await (
-            coll.find(query, ORDER_LIST_PROJECTION, max_time_ms=max_time_ms)
-            .sort(sort_spec)
-            .skip(offset)
-            .limit(clamped_limit + 1)
-        ).to_list(length=clamped_limit + 1)
+        if sort_by == "risk_score":
+            score_matches_version = {
+                "$and": [
+                    {"$eq": ["$risk_model_id", risk_model]},
+                    {"$eq": ["$risk_bundle_hash", risk_bundle]},
+                    {"$eq": ["$risk_feature_version", risk_feature]},
+                    {"$eq": ["$risk_data_version", risk_data]},
+                    {"$eq": ["$risk_target", risk_target]},
+                    {"$eq": ["$risk_population_label", risk_population]},
+                    {"$eq": ["$risk_evidence", risk_evidence]},
+                    {"$isNumber": "$risk_score"},
+                ]
+            }
+            pipeline: list[dict[str, Any]] = []
+            if base_filter:
+                pipeline.append({"$match": base_filter})
+            pipeline.extend(
+                [
+                    {
+                        "$set": {
+                            "__risk_sort_score": {
+                                "$cond": [score_matches_version, "$risk_score", None]
+                            }
+                        }
+                    },
+                    {
+                        "$set": {
+                            "risk_score": "$__risk_sort_score",
+                            "alert": {
+                                "$cond": [score_matches_version, "$alert", None]
+                            },
+                        }
+                    },
+                ]
+            )
+            if keyset:
+                pipeline.append({"$match": keyset})
+            pipeline.extend(
+                [
+                    {"$sort": {"__risk_sort_score": -1, "order_id": 1}},
+                    {"$skip": offset},
+                    {"$limit": clamped_limit + 1},
+                    {
+                        "$project": {
+                            **ORDER_LIST_PROJECTION,
+                            "_id": 1,
+                            "__risk_sort_score": 1,
+                        }
+                    },
+                ]
+            )
+            cursor = await coll.aggregate(pipeline, maxTimeMS=max_time_ms, allowDiskUse=True)
+            docs = await cursor.to_list(length=clamped_limit + 1)
+        else:
+            sort_spec = [(sort_by, direction)]
+            if sort_by not in {"order_id"}:
+                sort_spec.append(("_id", direction))
+            docs = await (
+                coll.find(query, ORDER_LIST_PROJECTION, max_time_ms=max_time_ms)
+                .sort(sort_spec)
+                .skip(offset)
+                .limit(clamped_limit + 1)
+            ).to_list(length=clamped_limit + 1)
 
     has_more = len(docs) > clamped_limit
     page_docs = docs[:clamped_limit]
@@ -268,13 +574,21 @@ async def list_orders(
     next_cursor = None
     if has_more and page_docs:
         last_doc = page_docs[-1]
-        sort_key = "order_id" if sort_by == "order_id" else sort_by
-        next_cursor = encode_cursor(last_doc.get(sort_key), str(last_doc["_id"]))
+        sort_key = "__risk_sort_score" if sort_by == "risk_score" else sort_by
+        cursor_id = (
+            str(last_doc.get("order_id"))
+            if sort_by == "risk_score"
+            else str(last_doc["_id"])
+        )
+        next_cursor = encode_cursor(
+            last_doc.get(sort_key), cursor_id, risk_version if sort_by == "risk_score" else None
+        )
 
     items = []
     for doc in page_docs:
         serialized = serialize_bson(doc)
         serialized.pop("_id", None)
+        serialized.pop("__risk_sort_score", None)
         items.append(serialized)
 
     return {
@@ -283,6 +597,15 @@ async def list_orders(
         "limit": clamped_limit,
         "sort_by": sort_by,
         "sort_dir": sort_dir_norm,
+        "risk_model_id": risk_model,
+        "risk_bundle_hash": risk_bundle,
+        "risk_feature_version": risk_feature,
+        "risk_data_version": risk_data,
+        "risk_source_data_version": risk_source_data,
+        "risk_target": risk_target,
+        "risk_population_label": risk_population,
+        "risk_evidence": risk_evidence,
+        "risk_scored_matching": risk_scored_matching,
         "next_cursor": next_cursor,
         "has_more": has_more,
         "total_matching": total_matching,
@@ -378,13 +701,42 @@ async def stream_orders_csv(
     sort_dir: str = "desc",
     max_rows: int = 25_000,
     max_time_ms: int = 10_000,
+    risk_model_id: str | None = None,
+    risk_bundle_hash: str | None = None,
     **filters: Any,
 ) -> AsyncIterator[bytes]:
     if sort_by not in SORT_FIELDS:
         sort_by = "purchase_timestamp"
+    if sort_by == "risk_score" and sort_dir != "desc":
+        raise ValueError("Risk score chỉ hỗ trợ xếp hạng giảm dần.")
     direction = DESCENDING if sort_dir == "desc" else ASCENDING
-    coll_name, _ = await resolve_feature_collection(db, source)
+    coll_name, resolved_source = await resolve_feature_collection(db, source)
+    coll = db[coll_name]
     base_filter = build_orders_filter(**filters)
+    risk_lineage: tuple[str | None, ...] = (None,) * 7
+    if sort_by == "risk_score":
+        (
+            risk_filter,
+            selected_model,
+            target,
+            population_label,
+            evidence,
+            bundle_hash,
+            feature_version,
+            data_version,
+        ) = await risk_sort_context(
+            coll, resolved_source, risk_model_id, risk_bundle_hash, max_time_ms
+        )
+        risk_lineage = (
+            selected_model,
+            target,
+            population_label,
+            evidence,
+            bundle_hash,
+            feature_version,
+            data_version,
+        )
+        base_filter = {"$and": [base_filter, risk_filter]} if base_filter else risk_filter
 
     columns = [
         "order_id",
@@ -406,6 +758,14 @@ async def stream_orders_csv(
         "low_score_m1",
         "main_payment_method",
         "max_installments",
+        "risk_score",
+        "risk_model_id",
+        "risk_bundle_hash",
+        "risk_feature_version",
+        "risk_data_version",
+        "risk_target",
+        "risk_population_label",
+        "risk_evidence",
     ]
     projection = {col: 1 for col in columns}
     projection["_id"] = 0
@@ -415,16 +775,56 @@ async def stream_orders_csv(
     writer.writerow(columns)
     yield ("\ufeff" + buf.getvalue()).encode("utf-8")
 
-    sort_spec = [(sort_by, direction)]
-    if sort_by != "order_id":
-        sort_spec.append(("_id", direction))
-
-    cursor = (
-        db[coll_name]
-        .find(base_filter, projection, max_time_ms=max_time_ms, batch_size=500)
-        .sort(sort_spec)
-        .limit(max_rows)
-    )
+    if sort_by == "risk_score":
+        (
+            selected_model,
+            target,
+            population_label,
+            evidence,
+            bundle_hash,
+            feature_version,
+            data_version,
+        ) = risk_lineage
+        matches_version = {
+            "$and": [
+                {"$eq": ["$risk_model_id", selected_model]},
+                {"$eq": ["$risk_bundle_hash", bundle_hash]},
+                {"$eq": ["$risk_feature_version", feature_version]},
+                {"$eq": ["$risk_data_version", data_version]},
+                {"$eq": ["$risk_target", target]},
+                {"$eq": ["$risk_population_label", population_label]},
+                {"$eq": ["$risk_evidence", evidence]},
+                {"$isNumber": "$risk_score"},
+            ]
+        }
+        pipeline: list[dict[str, Any]] = []
+        if base_filter:
+            pipeline.append({"$match": base_filter})
+        pipeline.extend(
+            [
+                {
+                    "$set": {
+                        "__risk_sort_score": {
+                            "$cond": [matches_version, "$risk_score", None]
+                        }
+                    }
+                },
+                {"$set": {"risk_score": "$__risk_sort_score"}},
+                {"$sort": {"__risk_sort_score": -1, "order_id": 1}},
+                {"$limit": max_rows},
+                {"$project": projection},
+            ]
+        )
+        cursor = await coll.aggregate(pipeline, maxTimeMS=max_time_ms, allowDiskUse=True)
+    else:
+        sort_spec = [(sort_by, direction)]
+        if sort_by != "order_id":
+            sort_spec.append(("_id", direction))
+        cursor = (
+            coll.find(base_filter, projection, max_time_ms=max_time_ms, batch_size=500)
+            .sort(sort_spec)
+            .limit(max_rows)
+        )
 
     chunk_lines: list[dict[str, Any]] = []
     async for doc in cursor:

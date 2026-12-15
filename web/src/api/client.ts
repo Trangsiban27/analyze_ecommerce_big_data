@@ -9,6 +9,7 @@ import type {
   HealthResponse,
   MongoOverviewResponse,
   OrderDetailResponse,
+  OrderRiskModelsResponse,
   OrdersFacetsResponse,
   OrdersListResponse,
   OverviewKPIResponse,
@@ -107,6 +108,9 @@ export const apiClient = {
 
   orders: (params: Record<string, unknown>) =>
     fetchJson<OrdersListResponse>(`/orders${buildQueryString(params)}`),
+
+  orderRiskModels: (source = 'auto') =>
+    fetchJson<OrderRiskModelsResponse>(`/orders/risk-models${buildQueryString({ source })}`),
 
   ordersFacets: (params: Record<string, unknown>) =>
     fetchJson<OrdersFacetsResponse>(`/orders/facets${buildQueryString(params)}`),

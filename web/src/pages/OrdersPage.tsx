@@ -43,6 +43,20 @@ const ORDERS_COLUMNS = columnHelper.columns([
       <span className="tabular-nums text-xs">{formatDateTime(info.getValue())}</span>
     ),
   }),
+  columnHelper.accessor('risk_score', {
+    header: 'Điểm rủi ro',
+    cell: (info) => {
+      const row = info.row.original
+      const score = info.getValue()
+      const hasLineage = Boolean(
+        row.risk_model_id && row.risk_bundle_hash && row.risk_feature_version && row.risk_data_version &&
+        row.risk_target && row.risk_population_label && row.risk_evidence,
+      )
+      return hasLineage && score !== null && score !== undefined
+        ? <span className="font-semibold tabular-nums" title={`${row.risk_model_id} · ${row.risk_bundle_hash} · ${row.risk_feature_version} · ${row.risk_data_version} · ${row.risk_population_label} · ${row.risk_evidence}`}>{(score * 100).toFixed(1)}%</span>
+        : <span className="text-[var(--text-muted)]">—</span>
+    },
+  }),
   columnHelper.accessor('customer_state', {
     header: 'Bang',
     cell: (info) => <span className="font-semibold">{info.getValue() ?? '—'}</span>,
@@ -130,6 +144,7 @@ const ORDERS_COLUMNS = columnHelper.columns([
 const SORTABLE_COLUMNS = new Set([
   'order_id',
   'purchase_timestamp',
+  'risk_score',
   'total_price',
   'total_freight',
   'max_distance_km',
@@ -150,6 +165,8 @@ export function OrdersPage() {
   const [multiSellerOnly, setMultiSellerOnly] = useState(false)
   const [sortBy, setSortBy] = useState('purchase_timestamp')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [riskModelId, setRiskModelId] = useState<string | undefined>()
+  const [riskBundleHash, setRiskBundleHash] = useState<string | undefined>()
 
   useEffect(() => {
     document.title = 'Khám phá đơn hàng | Olist Analytics'
@@ -178,22 +195,40 @@ export function OrdersPage() {
     ],
   )
 
-  const pagination = usePagination(JSON.stringify([filterParams, sortBy, sortDir]))
+  const pagination = usePagination(JSON.stringify([filterParams, sortBy, sortDir, riskModelId, riskBundleHash]))
   const { page, limit } = pagination
   const queryParams = useMemo(
     () => ({
       ...filterParams,
       sort_by: sortBy,
       sort_dir: sortDir,
+      risk_model_id: sortBy === 'risk_score' ? riskModelId : undefined,
+      risk_bundle_hash: sortBy === 'risk_score' ? riskBundleHash : undefined,
       page,
       limit,
     }),
-    [filterParams, sortBy, sortDir, page, limit],
+    [filterParams, sortBy, sortDir, riskModelId, riskBundleHash, page, limit],
+  )
+
+  const riskModelsQuery = useQuery({
+    queryKey: ['orders-risk-models', source],
+    queryFn: () => apiClient.orderRiskModels(source),
+    enabled: sortBy === 'risk_score',
+    staleTime: 60_000,
+  })
+  const selectableRiskModels = useMemo(
+    () => riskModelsQuery.data?.models.filter((model) => model.selectable) ?? [],
+    [riskModelsQuery.data],
   )
 
   const ordersQuery = useQuery({
-    queryKey: ['orders', queryParams],
+    queryKey: [
+      'orders',
+      queryParams,
+      sortBy === 'risk_score' ? riskModelsQuery.data?.source_data_version : undefined,
+    ],
     queryFn: () => apiClient.orders(queryParams),
+    enabled: sortBy !== 'risk_score' || Boolean(riskModelId && riskBundleHash),
   })
 
   const facetsQuery = useQuery({
@@ -201,8 +236,36 @@ export function OrdersPage() {
     queryFn: () => apiClient.ordersFacets(filterParams),
   })
 
+  useEffect(() => {
+    if (sortBy !== 'risk_score' || riskModelsQuery.isLoading || riskModelsQuery.isError) return
+    const selected = selectableRiskModels.find((model) => model.model_id === riskModelId)
+    if (selected?.bundle_hash) {
+      if (selected.bundle_hash !== riskBundleHash) setRiskBundleHash(selected.bundle_hash)
+      return
+    }
+    if (selectableRiskModels.length === 1 && selectableRiskModels[0].bundle_hash) {
+      setRiskModelId(selectableRiskModels[0].model_id)
+      setRiskBundleHash(selectableRiskModels[0].bundle_hash ?? undefined)
+      return
+    }
+    setRiskModelId(undefined)
+    setRiskBundleHash(undefined)
+  }, [riskBundleHash, riskModelId, riskModelsQuery.isError, riskModelsQuery.isLoading, selectableRiskModels, sortBy])
+
   const handleSort = (colId: string) => {
     if (!SORTABLE_COLUMNS.has(colId)) return
+    if (colId === 'risk_score') {
+      if (source !== 'auto' || sortBy !== colId) {
+        setSource('auto')
+        setSortBy(colId)
+        setSortDir('desc')
+        setRiskModelId(undefined)
+        setRiskBundleHash(undefined)
+      }
+      return
+    }
+    setRiskModelId(undefined)
+    setRiskBundleHash(undefined)
     if (sortBy === colId) {
       setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))
     } else {
@@ -229,6 +292,8 @@ export function OrdersPage() {
     setMultiSellerOnly(false)
     setSortBy('purchase_timestamp')
     setSortDir('desc')
+    setRiskModelId(undefined)
+    setRiskBundleHash(undefined)
   }
 
   const tableData = useMemo(
@@ -247,7 +312,13 @@ export function OrdersPage() {
     ...filterParams,
     sort_by: sortBy,
     sort_dir: sortDir,
+    risk_model_id: sortBy === 'risk_score' ? riskModelId : undefined,
+    risk_bundle_hash: sortBy === 'risk_score' ? riskBundleHash : undefined,
   })
+  const exportDisabled = sortBy === 'risk_score' && (!riskModelId || !riskBundleHash)
+  const riskRankingSummary = data?.risk_model_id && data.risk_model_id === riskModelId && data.risk_bundle_hash === riskBundleHash ? (
+    <>Xếp hạng giảm dần theo <strong>{data.risk_target}</strong> · {data.risk_population_label} · model <span className="font-mono">{data.risk_model_id}</span>. Bundle <span className="font-mono" title={data.risk_bundle_hash ?? undefined}>{data.risk_bundle_hash?.slice(0, 12)}</span> · feature {data.risk_feature_version} · model data {data.risk_data_version} · source data {data.risk_source_data_version} · {data.risk_evidence}. Mẫu số sau lọc: {formatNumber(data.risk_scored_matching ?? 0)} đơn có điểm / {formatNumber(data.total_matching ?? 0)} đơn đã review. Điểm thiếu lineage được xếp cuối; phiên bản được giữ cố định khi chuyển trang.</>
+  ) : null
 
   return (
     <div className="space-y-5">
@@ -256,7 +327,9 @@ export function OrdersPage() {
         <a
           href={exportUrl}
           download="olist_orders_export.csv"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-sm font-medium text-[var(--accent-text)] no-underline min-h-[40px]"
+          aria-disabled={exportDisabled}
+          onClick={(event) => { if (exportDisabled) event.preventDefault() }}
+          className={`inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-sm font-medium text-[var(--accent-text)] no-underline min-h-[40px] ${exportDisabled ? 'pointer-events-none opacity-50' : ''}`}
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           <span>Xuất CSV</span>
@@ -306,7 +379,15 @@ export function OrdersPage() {
               <select
                 id="order-source"
                 value={source}
-                onChange={(e) => setSource(e.target.value)}
+                onChange={(e) => {
+                  setSource(e.target.value)
+                  setRiskModelId(undefined)
+                  setRiskBundleHash(undefined)
+                  if (sortBy === 'risk_score') {
+                    setSortBy('purchase_timestamp')
+                    setSortDir('desc')
+                  }
+                }}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               >
                 <option value="auto">{formatSourceLabel('auto')}</option>
@@ -462,6 +543,38 @@ export function OrdersPage() {
               : ''}
         </div>
       </div>
+
+      {ordersQuery.isError && (
+        <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+          Không tải được danh sách: {ordersQuery.error instanceof Error ? ordersQuery.error.message : 'Vui lòng thử lại.'}
+        </div>
+      )}
+
+      {sortBy === 'risk_score' && (
+        <div role="status" className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-4 py-3 text-xs text-[var(--text-muted)] space-y-2">
+          {riskModelsQuery.isLoading
+            ? 'Đang nạp các phiên bản mô hình có thể xếp hạng…'
+            : riskModelsQuery.isError
+              ? `Không tải được lineage mô hình: ${riskModelsQuery.error instanceof Error ? riskModelsQuery.error.message : 'Vui lòng thử lại.'}`
+              : selectableRiskModels.length === 0
+                ? 'Chưa có risk_score với bundle, feature, data và nhãn nhất quán trong orders_view. Hãy dựng lại orders_view từ bundle có metadata đầy đủ.'
+                : selectableRiskModels.length > 1
+                  ? <div className="space-y-1">
+                    <label className="flex flex-wrap items-center gap-2">Chọn phiên bản để xếp hạng
+                      <select value={riskModelId ?? ''} onChange={(event) => {
+                        const selected = selectableRiskModels.find((model) => model.model_id === event.target.value)
+                        setRiskModelId(selected?.model_id)
+                        setRiskBundleHash(selected?.bundle_hash ?? undefined)
+                      }} className="rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-2 py-1">
+                        <option value="" disabled>Chọn model</option>
+                        {selectableRiskModels.map((model) => <option key={model.model_id} value={model.model_id}>{model.model_id} · {model.target} · {model.evidence} · {formatNumber(model.scored_count)} điểm</option>)}
+                      </select>
+                    </label>
+                    {riskModelId && (riskRankingSummary ?? (ordersQuery.isError ? 'Không tải được danh sách xếp hạng.' : 'Đang nạp danh sách theo phiên bản đã chọn…'))}
+                  </div>
+                  : riskRankingSummary ?? (ordersQuery.isError ? 'Không tải được danh sách xếp hạng.' : 'Đang nạp danh sách theo phiên bản đã chọn…')}
+        </div>
+      )}
 
       <div
         tabIndex={0}
