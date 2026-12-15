@@ -390,7 +390,9 @@ function OrderRisk({ orderId }: { orderId: string }) {
         Đây là kết quả kiểm tra kỹ thuật từ bundle development, không phải dự báo đã được nghiệm thu. Chỉ dùng với dữ liệu mô phỏng.
       </div>}
       {assessment.reason_code && <p className="m-0 text-sm">{riskReasons[assessment.reason_code] ?? 'Chưa có kết quả chấm điểm.'}</p>}
+      {assessment.attempt_count !== null && <p className="m-0 text-sm">Lần thử chấm điểm: {assessment.attempt_count}/3</p>}
       {assessment.next_retry_at && <p className="m-0 text-sm">Đang chờ thử lại.</p>}
+      {assessment.assessed_at && <p className="m-0 text-sm">Cập nhật assessment: {formatDateTime(assessment.assessed_at)}</p>}
       {assessment.calibrated_score !== null && <dl className="m-0 grid gap-3 sm:grid-cols-2">
         <div><dt>Điểm thử nghiệm</dt><dd className="m-0 font-semibold">{riskScore(assessment.calibrated_score)}</dd></div>
         <div><dt>Ngưỡng mô hình</dt><dd className="m-0">{riskScore(assessment.threshold)}</dd></div>
@@ -439,12 +441,14 @@ export function CommerceRiskPage() {
     </label>
     {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
       : result.data.items.length ? (
-        <AdminTable title="Kết quả chấm điểm đơn Commerce" fields={['Mã đơn', 'Trạng thái', 'Điểm thử nghiệm', 'Dữ liệu tại', 'Lý do']}>
+        <AdminTable title="Kết quả chấm điểm đơn Commerce" fields={['Mã đơn', 'Trạng thái', 'Điểm thử nghiệm', 'Dữ liệu tại', 'Lần thử', 'Cập nhật assessment', 'Lý do']}>
           {result.data.items.map((item) => <tr key={item.order_id}>
             <th scope="row" className="px-4 py-3"><Link to={`/commerce-orders/${item.order_id}`}>{item.order_id}</Link></th>
             <td className="px-4 py-3"><RiskStatus assessment={item} /></td>
             <td className="px-4 py-3 tabular-nums">{riskScore(item.calibrated_score)}</td>
             <td className="whitespace-nowrap px-4 py-3">{formatDateTime(item.as_of)}</td>
+            <td className="px-4 py-3 tabular-nums">{item.attempt_count === null ? '—' : `${item.attempt_count}/3`}</td>
+            <td className="whitespace-nowrap px-4 py-3">{formatDateTime(item.assessed_at)}</td>
             <td className="px-4 py-3">{item.reason_code ? riskReasons[item.reason_code] ?? 'Chưa có kết quả' : '—'}</td>
           </tr>)}
         </AdminTable>

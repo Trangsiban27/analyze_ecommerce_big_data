@@ -62,6 +62,7 @@ class RiskAssessment(BaseModel):
     input_kind: Literal["COMMERCE_DEMO", "SIMULATED_INPUT"] = "COMMERCE_DEMO"
     as_of: datetime | None = None
     assessed_at: datetime | None = None
+    attempt_count: int | None = Field(default=None, ge=1, le=MAX_ATTEMPTS)
     next_retry_at: datetime | None = None
     feature_version: str | None = None
     reason_code: str | None = None
@@ -223,7 +224,7 @@ def work_one():
     feature_version = payload.get("snapshot_version")
     record = RiskAssessment(
         order_id=event["order_id"], event_id=event["event_id"], as_of=parse_as_of(payload),
-        assessed_at=now(), next_retry_at=next_attempt,
+        assessed_at=now(), attempt_count=attempts, next_retry_at=next_attempt,
         feature_version=feature_version if isinstance(feature_version, str) else None,
         input_kind="SIMULATED_INPUT" if payload.get("input_kind") == "SIMULATED_INPUT" else "COMMERCE_DEMO",
         **result.model_dump(),

@@ -41,6 +41,7 @@ export interface CommerceRisk {
   input_kind: 'COMMERCE_DEMO' | 'SIMULATED_INPUT'
   as_of: string | null
   assessed_at: string | null
+  attempt_count: number | null
   next_retry_at: string | null
   feature_version: string | null
   reason_code: string | null
