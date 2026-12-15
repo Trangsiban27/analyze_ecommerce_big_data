@@ -1,0 +1,54 @@
+# Commerce operations runbook
+
+Run this project as a local sandbox. It does not configure a live payment provider or establish production readiness.
+
+## Start the local Commerce stack
+
+From the repository root, create local credentials and start the services:
+
+```bash
+python3 scripts/configure_commerce.py
+docker compose --env-file .env.commerce -f compose.commerce.yml up -d --build
+docker compose --env-file .env.commerce -f compose.commerce.yml --profile tools run --rm seed
+```
+
+Open `http://127.0.0.1:8088/shop/` for the storefront and `http://127.0.0.1:8088/admin/` for Admin. The gateway binds to loopback. To stop the services while retaining MongoDB data, run:
+
+```bash
+docker compose --env-file .env.commerce -f compose.commerce.yml down
+```
+
+## Configure a risk bundle
+
+The local example bundle is a technical fixture. Do not describe its assessments as evaluated model results. For a separately reviewed bundle, keep the four bundle files outside the repository and set these values in the ignored `.env.commerce` file:
+
+```dotenv
+COMMERCE_RISK_BUNDLE_HOST_DIR=/absolute/path/to/reviewed-bundle
+COMMERCE_RISK_BUNDLE_DIR=/app/commerce-risk-bundle
+COMMERCE_RISK_BUNDLE_SHA256=<digest-from-artifact_digest>
+COMMERCE_RISK_SIMULATED_INPUT=false
+```
+
+The Compose bind mount is read-only. The bundle must contain `metadata.json`, `model.json`, `preprocess.json` and `threshold.json`; the configured digest must match all four files. For `EVALUATED_V6`, metadata also needs the protocol manifest hash. Keep `COMMERCE_RISK_SIMULATED_INPUT=true` only for an isolated technical-fixture demo; that setting marks new orders as simulated and those records are excluded from approved drift cohorts.
+
+Apply a bundle or code configuration change by recreating the affected services:
+
+```bash
+docker compose --env-file .env.commerce -f compose.commerce.yml up -d --no-deps --build analytics-api order web
+```
+
+In Admin, open **Giám sát Commerce** and inspect **Bundle đang cấu hình**. `CONFIGURED` means the bundle hash and metadata loaded successfully. `INVALID` means the configured path, digest or artifacts did not validate. `NOT_CONFIGURED` means no bundle was set. `UNAVAILABLE` means the monitor could not read status from Analytics API. The displayed evidence type and hash identify the loaded bundle; neither is an E17 release pass by itself. Existing risk assessments are immutable historical results and are not rescored by changing the bundle.
+
+## Roll back a bundle change
+
+Restore the previously approved values for `COMMERCE_RISK_BUNDLE_HOST_DIR`, `COMMERCE_RISK_BUNDLE_DIR` and `COMMERCE_RISK_BUNDLE_SHA256` in `.env.commerce`, then recreate Analytics API and the Order service:
+
+```bash
+docker compose --env-file .env.commerce -f compose.commerce.yml up -d --no-deps analytics-api order
+```
+
+New `OrderPlaced` events use the restored bundle. Previously stored assessments keep their original model ID, evidence type and hash for audit. A bundle rollback does not change order, payment, inventory or assessment records.
+
+## Commerce batch monitoring
+
+Run the PySpark aggregate job and its R summary using the documented [Commerce batch commands](../README.md#pyspark-batch-analytics-cho-commerce). Leave the drift input allowlist and approval reference empty until the source is approved. Simulated inputs are always excluded, and an absent or undersized eligible cohort must remain `NOT_EVALUABLE_YET`.

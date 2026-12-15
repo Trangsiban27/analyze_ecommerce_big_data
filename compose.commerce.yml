@@ -225,6 +225,10 @@ services:
       - ./features:/app/features:ro
       - ./04_ml:/app/04_ml:ro
       - ./artifacts/v6/research/g2-serving-parity-fixture-v1/technical_fixture_bundle:/app/technical_fixture_bundle:ro
+      - type: bind
+        source: ${COMMERCE_RISK_BUNDLE_HOST_DIR:-./artifacts/v6/research/g2-serving-parity-fixture-v1/technical_fixture_bundle}
+        target: /app/commerce-risk-bundle
+        read_only: true
       - ./03_r_analysis:/app/03_r_analysis:ro
       - ./artifacts/v6/commerce-batch:/app/commerce-batch:ro
       - ./spark-events:/app/spark-events:ro
