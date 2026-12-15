@@ -206,7 +206,7 @@ services:
     image: olist-commerce-analytics-api:${APP_VERSION:-week1}
     build: ./api
     environment:
-      MONGO_URI: ${ANALYTICS_MONGO_URI:-mongodb://analytics_service:${ANALYTICS_DB_PASSWORD}@mongo:27017/olist?replicaSet=commerce}
+      MONGO_URI: ${ANALYTICS_MONGO_URI:?Run scripts/configure_olist_mongo.py}
       MONGO_DATABASE: olist
       CACHE_MODE: memory
       PROFILE_REPORT_PATH: /app/profile_report.csv

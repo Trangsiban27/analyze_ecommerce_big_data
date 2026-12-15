@@ -913,7 +913,7 @@ Review V2 ghi nhận 4/5 đơn mẫu lệch ID prediction–SHAP. Review V3 xác
 1. Không còn mismatch `model_id` trong tập parity và truy xuất chi tiết.
 2. Batch score và `/predict` trả cùng kết quả cho vector giống nhau.
 3. W2 dùng `sort_by=risk_score&sort_dir=desc`, xác minh thứ tự điểm qua các trang theo §5.7.3. W3 trả score và SHAP cùng bundle.
-4. T14: API đã qua fixture bằng Mongo principal role `read`; cấu hình Compose hiện tại vẫn không bật auth/chưa dùng account đó nên chưa được tính là deployment PASS. Nếu không triển khai principal này thì phải ghi rõ giới hạn thay vì tuyên bố API đang dùng account read-only.
+4. T14: API fixture đã kiểm tra detail/scoring và write-denial code 13; local deployment bật Mongo authentication, hai Analytics API báo `mongo_authenticated=true`/`mongo_read_only_principal=true`, principal role `read` bị từ chối insert code 13 ([biên bản T14](../artifacts/v6/research/g2-t14-readonly-mongo-v1/report.md)).
 5. Artifact cũ `M0_random` vẫn được đánh dấu `LEGACY_RUN`, không trộn với `Y_main M1 temporal` V6.
 
 ---
@@ -1434,7 +1434,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 | Nhóm nghiệm thu | Điều kiện PASS | Trạng thái hiện tại |
 |---|---|---|
 | MongoDB raw & indexing | T01, schema validator, số bản ghi, truy vấn mẫu & explain | `PENDING_V6` |
-| API Mongo read-only | T14: detail/scoring dùng principal không có quyền ghi | `PARTIAL_V6`; HTTP detail và Mongo write-denial code 13 đã xác nhận trên isolated auth fixture. Compose nay nhận `MONGO_URI`/`MONGO_DATABASE` override nhưng mặc định vẫn không bật auth hoặc tạo read-only principal, nên chưa phải deployment PASS ([T14 report](../artifacts/v6/research/g2-t14-readonly-mongo-v1/report.md)) |
+| API Mongo read-only | T14: detail/scoring dùng principal không có quyền ghi | `PASS_V6` trên local deployment; cả Olist API và Commerce Analytics API dùng principal Mongo role `read`; HTTP health xác nhận quyền, insert sentinel bị từ chối code 13 ([T14 report](../artifacts/v6/research/g2-t14-readonly-mongo-v1/report.md)) |
 | PySpark ETL & JOIN | T03/T25, Q1–Q7 có đầu ra đối soát | `PARTIAL_V6`; E9 source CSV và JOIN đã đối soát, ETL MongoDB/Spark chưa đo |
 | R statistics | E8, sessionInfo, effect size và CI theo cohort V6 | `MEASURED_RETROSPECTIVE`; E8, test `partially_exposed`, formal protocol `draft` |
 | XGBoost & baseline | E1/E2/E5/E7/E14, metric thật, prediction per-order | `PARTIAL_V6`; E1/E2/E5/E7/E14 đã đo hồi cứu; E5 có đủ 5 model nhưng test `partially_exposed` và formal protocol `draft` |

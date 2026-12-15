@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.env
 .DS_Store
 dataset/
 mongo_data/

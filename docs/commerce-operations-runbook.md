@@ -7,10 +7,14 @@ Run this project as a local sandbox. It does not configure a live payment provid
 From the repository root, create local credentials and start the services:
 
 ```bash
-python3 scripts/configure_commerce.py
+.venv/bin/python scripts/configure_commerce.py
+.venv/bin/python scripts/configure_olist_mongo.py
+docker compose up -d mongodb
 docker compose --env-file .env.commerce -f compose.commerce.yml up -d --build
 docker compose --env-file .env.commerce -f compose.commerce.yml --profile tools run --rm seed
 ```
+
+The Commerce Analytics API reads the shared historical Olist database through the `analytics_service` principal with Mongo role `read`. `configure_olist_mongo.py` writes its authenticated URI to the ignored `.env.commerce`; do not replace it with an unauthenticated URI.
 
 Open `http://127.0.0.1:8088/shop/` for the storefront and `http://127.0.0.1:8088/admin/` for Admin. The gateway binds to loopback. To stop the services while retaining MongoDB data, run:
 

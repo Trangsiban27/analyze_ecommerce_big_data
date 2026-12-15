@@ -7,7 +7,9 @@ Môi trường commerce có gateway và hai frontend độc lập. Mở [Olist S
 Mở Docker Desktop và chạy các lệnh sau từ thư mục gốc.
 
 ```bash
-python3 scripts/configure_commerce.py
+.venv/bin/python scripts/configure_commerce.py
+.venv/bin/python scripts/configure_olist_mongo.py
+docker compose up -d mongodb
 docker compose --env-file .env.commerce -f compose.commerce.yml up -d --build
 docker compose --env-file .env.commerce -f compose.commerce.yml --profile tools run --rm seed
 docker compose --env-file .env.commerce -f compose.commerce.yml run --rm --no-deps --build catalog-mapreduce
@@ -27,7 +29,7 @@ Có thể mở trang đăng nhập bằng `localhost` hoặc `127.0.0.1` trên c
 | User | `ana.paula@olist.demo` | `COMMERCE_USER_PASSWORD` |
 | Admin | `admin.ops@olist.demo` | `COMMERCE_ADMIN_PASSWORD` |
 
-Admin Commerce có danh sách sản phẩm, khách hàng và đơn hàng. Các trang phân tích Olist sử dụng Analytics API cũ qua gateway có kiểm tra quyền Admin. Để kết nối dữ liệu lịch sử đã nạp từ môi trường analytics, đặt `ANALYTICS_MONGO_URI` trong `.env.commerce` tới địa chỉ MongoDB mà container truy cập được. Với Docker Desktop, ví dụ `mongodb://host.docker.internal:27017/olist` khi MongoDB cũ dùng cổng mặc định của mục 4.
+Admin Commerce có danh sách sản phẩm, khách hàng và đơn hàng. Các trang phân tích Olist sử dụng Analytics API cũ qua gateway có kiểm tra quyền Admin. Chạy `.venv/bin/python scripts/configure_olist_mongo.py` sau `configure_commerce.py`; script provision principal `analytics_service` chỉ có role `read` trên Mongo Olist và ghi URI đã xác thực vào `.env.commerce`.
 
 Các lệnh sau xem trạng thái và xuất lại OpenAPI từ các service đang chạy.
 
@@ -286,9 +288,13 @@ Khi chạy một script từ thư mục gốc, thêm `02_spark/` vào `PYTHONPAT
 PYTHONPATH=02_spark .venv/bin/python path/to/job.py
 ```
 
+Các script local đọc Mongo dùng `MONGO_URI` từ `.env` sau khi nạp file. Những lệnh ghi collection phải đặt `MONGO_URI="$MONGO_ADMIN_URI"`; API luôn dùng principal chỉ đọc.
+
 `02_spark/spark_session.py` cũng có lệnh đọc `olist.orders` và in schema. Khi MongoDB đang chạy, gọi:
 
 ```bash
+.venv/bin/python scripts/configure_olist_mongo.py
+set -a; source .env; set +a
 .venv/bin/python 02_spark/spark_session.py
 ```
 
@@ -297,13 +303,16 @@ Spark Connector được khai báo trong Spark session và sẽ tải package Ma
 ## 4. Khởi động MongoDB bằng Docker Compose
 
 ```bash
-docker compose up -d
+.venv/bin/python scripts/configure_olist_mongo.py
+docker compose up -d mongodb
 docker compose ps
 ```
 
-Compose mở MongoDB tại `127.0.0.1:27017`, không bật xác thực và chỉ bind vào loopback máy local.
+MongoDB bind tại `127.0.0.1:27017`, bật authentication và giữ dữ liệu trong named volume `olist_mongo_data`. Trên volume Olist hiện có, script tạo `olist_root` và `analytics_service` trước khi Compose recreate Mongo với authentication; volume dữ liệu không bị xóa. Trên volume mới, Mongo init script tạo root và principal analytics ngay lần khởi động đầu.
 
-Analytics API nhận URI và tên database qua `MONGO_URI`/`MONGO_DATABASE`; có thể đặt trong môi trường shell hoặc file `.env` của Compose để kết nối tới Mongo deployment đã bật authentication và cấp principal role `read` trên database cần phục vụ. Ví dụ cấu hình URI phải do môi trường cung cấp, không đưa mật khẩu thật vào repository. Mặc định local ở trên vẫn không bật auth và không tạo read-only user; hỗ trợ biến môi trường không đồng nghĩa T14 deployment đã PASS. Trước khi đổi một database hiện có sang authentication, cần tạo/quản lý user và lên kế hoạch chuyển đổi volume riêng.
+Với volume cũ, hãy để container Mongo hiện tại chạy trong lúc gọi `configure_olist_mongo.py`; script từ chối tạo credentials mới nếu volume đã tồn tại nhưng Mongo đang dừng. Sau khi script provision xong mới chạy Compose để bật auth.
+
+Compose API và Commerce Analytics API dùng principal `analytics_service`, chỉ có role `read` trên `olist`. `/health` trả riêng `mongo_authenticated` và `mongo_read_only_principal`. Mật khẩu nằm trong `.env` và `.env.commerce` (đều bị ignore), không commit vào repository. Có thể đặt `MONGO_API_URI` trong `.env` để đổi URI của API container; URI này cũng phải dùng principal chỉ đọc. `MONGO_ADMIN_URI` trong `.env` chỉ dùng cho tác vụ ingest/quản trị cần quyền ghi.
 
 ## 5. Tạo báo cáo profiling
 
@@ -338,10 +347,11 @@ Lưu ý: kiểm tra tọa độ đang dùng bounding box, chưa xác định đi
 ## 6. Nạp dữ liệu vào MongoDB
 
 ```bash
-.venv/bin/python 01_ingest/load_to_mongo.py
+set -a; source .env; set +a
+.venv/bin/python 01_ingest/load_to_mongo.py --mongo-uri "$MONGO_ADMIN_URI"
 ```
 
-Mặc định, loader dùng URI `mongodb://127.0.0.1:27017` và database `olist`. Nó tạo bốn collection:
+Loader dùng admin URI cho thao tác ghi và database `olist`. Nó tạo bốn collection:
 
 - `orders`: đơn hàng cùng customer, items, payments, reviews và timestamps.
 - `products`: sản phẩm cùng tên danh mục tiếng Bồ Đào Nha và tiếng Anh.
@@ -353,7 +363,8 @@ Loader ghi theo batch 5.000 document, tạo index và kiểm tra **99.441 đơn*
 Để nạp lại, thêm `--replace`. Lệnh này xóa bốn collection mục tiêu trong database `olist` trước khi nạp dữ liệu mới:
 
 ```bash
-.venv/bin/python 01_ingest/load_to_mongo.py --replace
+set -a; source .env; set +a
+.venv/bin/python 01_ingest/load_to_mongo.py --mongo-uri "$MONGO_ADMIN_URI" --replace
 ```
 
 ## 7. Xem database trong MongoDB Compass
@@ -362,9 +373,7 @@ Loader ghi theo batch 5.000 document, tạo index và kiểm tra **99.441 đơn*
 2. Chọn **New Connection**.
 3. Nhập URI:
 
-   ```text
-   mongodb://127.0.0.1:27017
-   ```
+   Nhập URI `MONGO_URI` từ file `.env` local; tài khoản `analytics_service` chỉ có quyền đọc database `olist`.
 
 4. Chọn **Connect**.
 5. Trong danh sách database, mở **`olist`** rồi chọn `orders`, `products`, `sellers` hoặc `geo_zip`.
@@ -373,10 +382,11 @@ Nếu `olist` chưa xuất hiện, hãy xác nhận container đang chạy bằn
 
 ## 8. Chạy các truy vấn aggregation mẫu
 
-File `01_ingest/aggregation_examples.js` có 7 pipeline aggregation. Từ thư mục gốc dự án, chạy:
+File `01_ingest/aggregation_examples.js` có 7 pipeline aggregation. Nạp URI read-only từ `.env` rồi chạy:
 
 ```bash
-docker compose exec -T mongodb mongosh --quiet --file /dev/stdin < 01_ingest/aggregation_examples.js
+set -a; source .env; set +a
+mongosh "$MONGO_URI" --quiet --file 01_ingest/aggregation_examples.js
 ```
 
 Các truy vấn gồm số đơn theo trạng thái, xu hướng đơn theo tháng, danh mục và seller có doanh thu cao, thời gian giao hàng theo bang, phân bố review và ZIP gần São Paulo.
@@ -384,6 +394,8 @@ Các truy vấn gồm số đơn theo trạng thái, xu hướng đơn theo thá
 ## 9. Mở giao diện Streamlit
 
 ```bash
+.venv/bin/python scripts/configure_olist_mongo.py
+set -a; source .env; set +a
 .venv/bin/streamlit run 05_app/app.py
 ```
 
@@ -394,7 +406,8 @@ Mở địa chỉ local được in ra trong terminal (mặc định `http://loc
 Khi MongoDB đang chạy và đã có các collection `orders`, `products`, `sellers`, `geo_zip`, chạy:
 
 ```bash
-.venv/bin/python 02_spark/features.py --orders-collection orders
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/features.py --orders-collection orders
 ```
 
 Script chỉ lấy đơn `delivered`, nối thông tin sản phẩm, người bán và vị trí ZIP, rồi tạo một dòng đặc trưng cho mỗi đơn. Kết quả được ghi ra:
@@ -405,7 +418,8 @@ Script chỉ lấy đơn `delivered`, nối thông tin sản phẩm, người b�
 Có thể chọn collection nguồn khác, ví dụ bản đã sửa dữ liệu:
 
 ```bash
-.venv/bin/python 02_spark/features.py --orders-collection clean_orders
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/features.py --orders-collection clean_orders
 ```
 
 Tên collection MongoDB mặc định gắn với nguồn: `order_features_orders` hoặc `order_features_clean_orders`, nên chạy bản Repaired không ghi đè bản Raw. Parquet cũng được lưu theo tên nguồn để hai bản cùng tồn tại. Có thể đổi thư mục Parquet hoặc tên collection đích bằng `--output-dir` và `--output-collection`.
@@ -419,7 +433,8 @@ Trong Streamlit, mở trang **Đặc trưng đơn hàng** để xem KPI, lọc t
 Sau khi đã tạo `olist.order_features_orders` (hoặc collection tương ứng cho nguồn Repaired), chạy:
 
 ```bash
-.venv/bin/python 02_spark/queries.py --source orders
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/queries.py --source orders
 ```
 
 Tham số `--source` chọn collection đặc trưng cần phân tích. Script đọc `order_features_<source>`, tạo temp view `order_features`, chạy bảy truy vấn SQL và thay thế các collection kết quả:
@@ -453,6 +468,7 @@ docker compose down
 1. Khởi động MongoDB và Redis:
 
 ```bash
+.venv/bin/python scripts/configure_olist_mongo.py
 docker compose up -d mongodb redis
 ```
 
@@ -461,6 +477,7 @@ docker compose up -d mongodb redis
 2. Chạy FastAPI (`http://127.0.0.1:8000`, tài liệu OpenAPI tại `/docs`):
 
 ```bash
+set -a; source .env; set +a
 REDIS_URL=redis://127.0.0.1:6380/0 PYTHONPATH=api .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
@@ -473,6 +490,7 @@ npm --prefix web run dev
 ### Chạy toàn bộ bằng Docker Compose (`http://127.0.0.1:8080`)
 
 ```bash
+.venv/bin/python scripts/configure_olist_mongo.py
 docker compose up -d --build
 ```
 
@@ -483,20 +501,23 @@ FastAPI hỗ trợ `CACHE_MODE=redis|memory|off` (mặc định `redis` trong Do
 1. Sửa dữ liệu cấp Tier R1 và tạo bảng đặc trưng `clean_orders`:
 
 ```bash
-.venv/bin/python 02_spark/repair.py
-.venv/bin/python 02_spark/features.py --orders-collection clean_orders
-.venv/bin/python 02_spark/queries.py --source clean_orders
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/repair.py
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/features.py --orders-collection clean_orders
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/queries.py --source clean_orders
 ```
 
 2. Tạo chia tập phân tầng & theo thời gian (`splits.parquet` + `olist.splits`):
 
 ```bash
-.venv/bin/python 04_ml/make_splits.py
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 04_ml/make_splits.py
 ```
 
 3. Phân tích thống kê bằng R (`03_r_analysis/`):
 
 ```bash
+set -a; source .env; set +a
 .venv/bin/python 03_r_analysis/export_for_r.py
 Rscript 03_r_analysis/descriptive.R
 Rscript 03_r_analysis/hypothesis_tests.R
@@ -507,7 +528,8 @@ Rscript 03_r_analysis/model_comparison.R
 4. Tiền tính toán 4 MongoDB read models kèm xác suất rủi ro từ mô hình Scenario A `M0` clean (`orders_view`, `route_matrix`, `agg_sellers`, `geo_grid`) và chỉ mục ESR:
 
 ```bash
-.venv/bin/python 02_spark/precompute_views.py --write-mongo
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/precompute_views.py --write-mongo
 ```
 
 ## 14. Huấn luyện ML, XAI SHAP & Thực nghiệm Tuần 5–7 (`04_ml/`, `mapreduce/`)
@@ -521,20 +543,23 @@ Rscript 03_r_analysis/model_comparison.R
 2. Tính SHAP toàn cục bằng Spark `mapInPandas` + kiểm chứng XAI E11 (`H6`, `H7`):
 
 ```bash
-.venv/bin/python 02_spark/shap_batch.py --write-mongo
-.venv/bin/python 04_ml/explain_eval.py --write-mongo
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/shap_batch.py --write-mongo
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 04_ml/explain_eval.py --write-mongo
 ```
 
 3. Chạy 4 tác vụ MapReduce (`J1–J4`) và benchmark E12 (`H8`):
 
 ```bash
-.venv/bin/python mapreduce/benchmark.py --scales 1,2,5 --workers 1,2,4 --write-mongo
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python mapreduce/benchmark.py --scales 1,2,5 --workers 1,2,4 --write-mongo
 ```
 
 4. Chạy bộ thí nghiệm Tuần 7 (`E3` Ablation 5 nhóm, `E4` Rò rỉ dữ liệu có chủ đích, `E6` Nhãn `M1` & đối chiếu 3 tầng tài liệu, `E7` Quét ngưỡng & hiệu chỉnh Platt/Isotonic):
 
 ```bash
-.venv/bin/python 04_ml/run_week7_experiments.py --write-mongo
+set -a; source .env; set +a
+MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 04_ml/run_week7_experiments.py --write-mongo
 ```
 
 ## 15. Benchmark Hệ thống E10 & E13 (`benchmarks/`)

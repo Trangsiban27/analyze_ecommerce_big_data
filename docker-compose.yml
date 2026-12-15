@@ -1,11 +1,17 @@
 services:
   mongodb:
     image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: olist_root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Run scripts/configure_olist_mongo.py}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}
+      MONGO_INITDB_DATABASE: olist
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - olist_mongo_data:/data/db
       - olist_mongo_config:/data/configdb
+      - ./infra/mongo/10-analytics-user.js:/docker-entrypoint-initdb.d/10-analytics-user.js:ro
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
@@ -32,8 +38,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      MONGO_URI: "${MONGO_URI:-mongodb://mongodb:27017}"
-      MONGO_DATABASE: "${MONGO_DATABASE:-olist}"
+      MONGO_URI: "${MONGO_API_URI:-mongodb://analytics_service:${ANALYTICS_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}@mongodb:27017/olist?authSource=olist}"
+      MONGO_DATABASE: olist
       REDIS_URL: redis://redis:6379/0
       DATA_VERSION: "1"
       PROFILE_REPORT_PATH: /app/profile_report.csv

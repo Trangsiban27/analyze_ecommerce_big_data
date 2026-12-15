@@ -1,7 +1,7 @@
 # G2 / T14 — kiểm chứng API bằng Mongo principal chỉ đọc
 
 **Ngày:** 2026-12-15 (Asia/Ho_Chi_Minh)  
-**Loại bằng chứng:** `TECHNICAL_FIXTURE` và kiểm tra cấu hình deployment
+**Loại bằng chứng:** `TECHNICAL_FIXTURE` và `LOCAL_DEPLOYMENT`
 
 ## Thiết lập
 
@@ -14,17 +14,19 @@
 - `GET /health`: HTTP 200, Mongo `connected`, `read_only=true`.
 - `GET /orders/T14-001?source=orders`: HTTP 200; prediction và SHAP được tạo từ serving bundle và khớp cả bốn trường `model_id`, `bundle_hash`, `feature_version`, `data_version`.
 - Thử `insert_one` vào database fixture bằng chính app credential bị Mongo từ chối với mã lỗi authorization **13**; không có document được ghi.
+- Trên Mongo Olist local có authentication: `connectionStatus` của `analytics_service` chỉ trả role `read` trên `olist`; insert sentinel bị từ chối với mã **13**, không ghi document.
+- Cả Olist API và Commerce Analytics API trả `/health` HTTP 200 với `mongo_authenticated=true`, `mongo_read_only_principal=true`; Olist API đọc `/system/mongo-overview` thành công và trả 36 collection, `orders=99.441`.
 
 ## Dọn fixture
 
 Đã xóa API/Mongo container tạm và database fixture. Kiểm tra sau cleanup: `olist.orders_view` production vẫn có **96.470** đơn.
 
-## Giới hạn
+## Cấu hình deployment
 
-Đây là bằng chứng T14 trên cấu hình fixture có Mongo auth và user read-only. Kiểm tra deployment hiện tại ngày 2026-12-15 cho thấy:
+- `scripts/configure_olist_mongo.py` provision tài khoản `olist_root` và `analytics_service` trên volume Olist hiện có; Compose bật Mongo authentication mà không xóa named volume.
+- Root Olist API dùng URI nội bộ tới service Mongo. Commerce Analytics API dùng URI `host.docker.internal` đã xác thực tới cùng dataset lịch sử.
+- `/health` tách trạng thái bề mặt API `read_only` khỏi principal Mongo qua hai trường `mongo_authenticated` và `mongo_read_only_principal`.
 
-- Analytics API đang dùng `host.docker.internal` và URI không có username/password. `connectionStatus` trả về không có authenticated user hoặc role; vì thế Mongo legacy chứa dữ liệu Olist hiện chưa áp dụng principal read-only.
-- MongoDB riêng của Commerce đã bật authentication và có `olist.analytics_service` với role `read` trên database `olist`, nhưng database đó hiện không có collection Olist. Chưa thể chuyển API sang instance này mà vẫn phục vụ dữ liệu lịch sử.
-- Health API trước đây chỉ báo trạng thái kết nối, không cho biết Mongo principal đã xác thực hay chỉ có quyền đọc. Bản cập nhật T14 bổ sung `mongo_authenticated` và `mongo_read_only_principal`; hai trường này mô tả quyền hiệu lực của kết nối API, độc lập với `read_only` vốn mô tả bề mặt API không có handler ghi Mongo.
+Commerce Mongo vẫn tách biệt khỏi Olist lịch sử; API không trỏ vào database Olist rỗng của instance đó.
 
-Do đó T14 deployment vẫn là `PARTIAL_V6`; không ghi nhận PASS cho hệ thống đang chạy. Cần provision user chỉ đọc trên Mongo legacy có dữ liệu, chuyển URI Analytics sang user đó, rồi kiểm tra health và write-denial trên môi trường deployment. W2 keyset pagination được kiểm tra riêng trong [fixture T22](../g2-w2-fixture-http-v1/report.md).
+T14 đạt `PASS_V6` cho Mongo read-only và truy vấn API trên cấu hình local hiện tại. Bundle/model release parity vẫn là phạm vi nghiệm thu khác. W2 keyset pagination được kiểm tra riêng trong [fixture T22](../g2-w2-fixture-http-v1/report.md).
