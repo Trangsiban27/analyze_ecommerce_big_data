@@ -30,7 +30,7 @@ COMMERCE_SOURCE = "commerce_demo"
 REFERENCE_FEATURES = {
     "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
 }
-DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-range-v1.json"
+DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v1.json"
 
 EVENT_SCHEMA = StructType([
     StructField("event_id", StringType(), True),
@@ -196,11 +196,14 @@ def load_reference_baseline() -> tuple[dict, Path]:
     path = Path(os.environ.get("COMMERCE_REFERENCE_BASELINE_PATH", DEFAULT_REFERENCE_BASELINE))
     baseline = json.loads(path.read_text(encoding="utf-8"))
     ranges = baseline.get("numeric_min_max")
+    distributions = baseline.get("numeric_distributions")
     if (
-        baseline.get("reference_id") != "G0_H60_TRAIN_S_A_RANGE_V1"
+        baseline.get("reference_id") != "G0_H60_TRAIN_S_A_DISTRIBUTION_V1"
         or baseline.get("status") != "DRAFT_REFERENCE"
         or not isinstance(ranges, dict)
         or set(ranges) != REFERENCE_FEATURES
+        or not isinstance(distributions, dict)
+        or set(distributions) != REFERENCE_FEATURES
     ):
         raise ValueError("Commerce range reference is missing, invalid, or has an unexpected feature contract")
     for feature, bounds in ranges.items():
@@ -210,6 +213,17 @@ def load_reference_baseline() -> tuple[dict, Path]:
             raise ValueError(f"Non-numeric min/max reference bounds for {feature}")
         if bounds["min"] > bounds["max"]:
             raise ValueError(f"Invalid min/max reference order for {feature}")
+        distribution = distributions[feature]
+        if not isinstance(distribution, dict):
+            raise ValueError(f"Invalid reference distribution for {feature}")
+        bins = distribution.get("bins")
+        if (
+            distribution.get("n") != baseline.get("n_reference")
+            or not isinstance(bins, list)
+            or not bins
+            or sum(int(item.get("count", 0)) for item in bins) != baseline["n_reference"]
+        ):
+            raise ValueError(f"Invalid reference distribution counts for {feature}")
     return baseline, path
 
 
@@ -362,7 +376,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
                 )).alias("outside_reference_range_orders"),
             )
             .withColumn("reference_baseline", F.lit(reference_baseline["reference_id"]))
-            .withColumn("drift_status", F.lit("RANGE_CHECK_ONLY_NOT_PSI_SMD"))
+            .withColumn("drift_status", F.lit("REFERENCE_READY_PSI_GATED_BY_PROTOCOL"))
             .orderBy("placed_month", "input_kind")
         )
         write_csv(feature_coverage_by_month, run_dir / "feature_coverage_by_month")

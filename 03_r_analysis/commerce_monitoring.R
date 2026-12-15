@@ -83,7 +83,7 @@ feature_coverage$coverage_interpretation <- ifelse(
   "DESCRIPTIVE_ONLY",
   "NO_DENOMINATOR"
 )
-feature_coverage$drift_status <- "RANGE_CHECK_ONLY_NOT_PSI_SMD"
+feature_coverage$drift_status <- "REFERENCE_READY_PSI_GATED_BY_PROTOCOL"
 write.csv(feature_coverage, file.path(run_dir, "commerce_feature_coverage_by_month.csv"),
           row.names = FALSE, na = "")
 

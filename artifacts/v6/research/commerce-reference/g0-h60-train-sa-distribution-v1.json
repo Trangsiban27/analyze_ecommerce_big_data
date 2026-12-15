@@ -1,0 +1,515 @@
+{
+  "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V1",
+  "status": "DRAFT_REFERENCE",
+  "source": "G0 development A_core H60 train S_A; membership and feature artifacts hash-verified",
+  "n_reference": 14096,
+  "feature_contract_status": "draft",
+  "feature_contract": [
+    "purchase_month",
+    "purchase_weekday",
+    "customer_state",
+    "customer_zip_prefix",
+    "item_count",
+    "seller_count",
+    "total_price",
+    "total_freight"
+  ],
+  "distribution_method": {
+    "requested_numeric_bins": 10,
+    "quantile_method": "numpy.quantile method=linear; cut points placed only between distinct adjacent observed values",
+    "interval_convention": "lower_exclusive, upper_inclusive; null outer bound means unbounded",
+    "labels_or_predictions_read": false
+  },
+  "numeric_distributions": {
+    "purchase_month": {
+      "n": 14096,
+      "min": 1.0,
+      "max": 12.0,
+      "cut_points": [
+        2.5,
+        3.5,
+        4.5,
+        5.5,
+        6.5
+      ],
+      "bins": [
+        {
+          "lower_exclusive": null,
+          "upper_inclusive": 2.5,
+          "count": 2354,
+          "proportion": 0.1669977298524404
+        },
+        {
+          "lower_exclusive": 2.5,
+          "upper_inclusive": 3.5,
+          "count": 2486,
+          "proportion": 0.17636208853575483
+        },
+        {
+          "lower_exclusive": 3.5,
+          "upper_inclusive": 4.5,
+          "count": 2261,
+          "proportion": 0.16040011350737798
+        },
+        {
+          "lower_exclusive": 4.5,
+          "upper_inclusive": 5.5,
+          "count": 3484,
+          "proportion": 0.24716231555051077
+        },
+        {
+          "lower_exclusive": 5.5,
+          "upper_inclusive": 6.5,
+          "count": 3086,
+          "proportion": 0.21892735527809307
+        },
+        {
+          "lower_exclusive": 6.5,
+          "upper_inclusive": null,
+          "count": 425,
+          "proportion": 0.03015039727582293
+        }
+      ]
+    },
+    "purchase_weekday": {
+      "n": 14096,
+      "min": 0.0,
+      "max": 6.0,
+      "cut_points": [
+        0.5,
+        1.5,
+        2.5,
+        3.5,
+        4.5,
+        5.5
+      ],
+      "bins": [
+        {
+          "lower_exclusive": null,
+          "upper_inclusive": 0.5,
+          "count": 2244,
+          "proportion": 0.15919409761634506
+        },
+        {
+          "lower_exclusive": 0.5,
+          "upper_inclusive": 1.5,
+          "count": 2212,
+          "proportion": 0.1569239500567537
+        },
+        {
+          "lower_exclusive": 1.5,
+          "upper_inclusive": 2.5,
+          "count": 2164,
+          "proportion": 0.15351872871736663
+        },
+        {
+          "lower_exclusive": 2.5,
+          "upper_inclusive": 3.5,
+          "count": 2149,
+          "proportion": 0.15245459704880818
+        },
+        {
+          "lower_exclusive": 3.5,
+          "upper_inclusive": 4.5,
+          "count": 1927,
+          "proportion": 0.13670544835414303
+        },
+        {
+          "lower_exclusive": 4.5,
+          "upper_inclusive": 5.5,
+          "count": 1589,
+          "proportion": 0.11272701475595914
+        },
+        {
+          "lower_exclusive": 5.5,
+          "upper_inclusive": null,
+          "count": 1811,
+          "proportion": 0.1284761634506243
+        }
+      ]
+    },
+    "item_count": {
+      "n": 14096,
+      "min": 1.0,
+      "max": 15.0,
+      "cut_points": [
+        1.5
+      ],
+      "bins": [
+        {
+          "lower_exclusive": null,
+          "upper_inclusive": 1.5,
+          "count": 12739,
+          "proportion": 0.9037315550510783
+        },
+        {
+          "lower_exclusive": 1.5,
+          "upper_inclusive": null,
+          "count": 1357,
+          "proportion": 0.09626844494892169
+        }
+      ]
+    },
+    "seller_count": {
+      "n": 14096,
+      "min": 1.0,
+      "max": 3.0,
+      "cut_points": [
+        1.5
+      ],
+      "bins": [
+        {
+          "lower_exclusive": null,
+          "upper_inclusive": 1.5,
+          "count": 13996,
+          "proportion": 0.992905788876277
+        },
+        {
+          "lower_exclusive": 1.5,
+          "upper_inclusive": null,
+          "count": 100,
+          "proportion": 0.007094211123723042
+        }
+      ]
+    },
+    "total_price": {
+      "n": 14096,
+      "min": 2.9,
+      "max": 6735.0,
+      "cut_points": [
+        23.939999999999998,
+        35.985,
+        49.91,
+        64.94,
+        84.92,
+        99.995,
+        129.965,
+        179.05,
+        279.94
+      ],
+      "bins": [
+        {
+          "lower_exclusive": null,
+          "upper_inclusive": 23.939999999999998,
+          "count": 1429,
+          "proportion": 0.10137627695800228
+        },
+        {
+          "lower_exclusive": 23.939999999999998,
+          "upper_inclusive": 35.985,
+          "count": 1394,
+          "proportion": 0.0988933030646992
+        },
+        {
+          "lower_exclusive": 35.985,
+          "upper_inclusive": 49.91,
+          "count": 1518,
+          "proportion": 0.10769012485811577
+        },
+        {
+          "lower_exclusive": 49.91,
+          "upper_inclusive": 64.94,
+          "count": 1330,
+          "proportion": 0.09435300794551646
+        },
+        {
+          "lower_exclusive": 64.94,
+          "upper_inclusive": 84.92,
+          "count": 1396,
+          "proportion": 0.09903518728717367
+        },
+        {
+          "lower_exclusive": 84.92,
+          "upper_inclusive": 99.995,
+          "count": 1457,
+          "proportion": 0.10336265607264472
+        },
+        {
+          "lower_exclusive": 99.995,
+          "upper_inclusive": 129.965,
+          "count": 1343,
+          "proportion": 0.09527525539160045
+        },
+        {
+          "lower_exclusive": 129.965,
+          "upper_inclusive": 179.05,
+          "count": 1426,
+          "proportion": 0.10116345062429058
+        },
+        {
+          "lower_exclusive": 179.05,
+          "upper_inclusive": 279.94,
+          "count": 1404,
+          "proportion": 0.09960272417707151
+        },
+        {
+          "lower_exclusive": 279.94,
+          "upper_inclusive": null,
+          "count": 1399,
+          "proportion": 0.09924801362088535
+        }
+      ]
+    },
+    "total_freight": {
+      "n": 14096,
+      "min": 7.78,
+      "max": 1002.29,
+      "cut_points": [
+        10.965,
+        13.135000000000002,
+        14.524999999999999,
+        15.565000000000001,
+        16.634999999999998,
+        17.994999999999997,
+        21.015,
+        26.064999999999998,
+        35.59
+      ],
+      "bins": [
+        {
+          "lower_exclusive": null,
+          "upper_inclusive": 10.965,
+          "count": 1428,
+          "proportion": 0.10130533484676504
+        },
+        {
+          "lower_exclusive": 10.965,
+          "upper_inclusive": 13.135000000000002,
+          "count": 1395,
+          "proportion": 0.09896424517593644
+        },
+        {
+          "lower_exclusive": 13.135000000000002,
+          "upper_inclusive": 14.524999999999999,
+          "count": 1477,
+          "proportion": 0.10478149829738934
+        },
+        {
+          "lower_exclusive": 14.524999999999999,
+          "upper_inclusive": 15.565000000000001,
+          "count": 1440,
+          "proportion": 0.1021566401816118
+        },
+        {
+          "lower_exclusive": 15.565000000000001,
+          "upper_inclusive": 16.634999999999998,
+          "count": 1310,
+          "proportion": 0.09293416572077184
+        },
+        {
+          "lower_exclusive": 16.634999999999998,
+          "upper_inclusive": 17.994999999999997,
+          "count": 1408,
+          "proportion": 0.09988649262202043
+        },
+        {
+          "lower_exclusive": 17.994999999999997,
+          "upper_inclusive": 21.015,
+          "count": 1411,
+          "proportion": 0.10009931895573213
+        },
+        {
+          "lower_exclusive": 21.015,
+          "upper_inclusive": 26.064999999999998,
+          "count": 1408,
+          "proportion": 0.09988649262202043
+        },
+        {
+          "lower_exclusive": 26.064999999999998,
+          "upper_inclusive": 35.59,
+          "count": 1414,
+          "proportion": 0.10031214528944381
+        },
+        {
+          "lower_exclusive": 35.59,
+          "upper_inclusive": null,
+          "count": 1405,
+          "proportion": 0.09967366628830875
+        }
+      ]
+    }
+  },
+  "numeric_min_max": {
+    "purchase_month": {
+      "min": 1.0,
+      "max": 12.0
+    },
+    "purchase_weekday": {
+      "min": 0.0,
+      "max": 6.0
+    },
+    "item_count": {
+      "min": 1.0,
+      "max": 15.0
+    },
+    "seller_count": {
+      "min": 1.0,
+      "max": 3.0
+    },
+    "total_price": {
+      "min": 2.9,
+      "max": 6735.0
+    },
+    "total_freight": {
+      "min": 7.78,
+      "max": 1002.29
+    }
+  },
+  "categorical_distributions": {
+    "customer_state": {
+      "n": 14096,
+      "levels": [
+        {
+          "value": "AC",
+          "count": 24,
+          "proportion": 0.00170261066969353
+        },
+        {
+          "value": "AL",
+          "count": 79,
+          "proportion": 0.005604426787741203
+        },
+        {
+          "value": "AM",
+          "count": 35,
+          "proportion": 0.0024829738933030646
+        },
+        {
+          "value": "AP",
+          "count": 10,
+          "proportion": 0.0007094211123723042
+        },
+        {
+          "value": "BA",
+          "count": 461,
+          "proportion": 0.032704313280363224
+        },
+        {
+          "value": "CE",
+          "count": 198,
+          "proportion": 0.014046538024971623
+        },
+        {
+          "value": "DF",
+          "count": 257,
+          "proportion": 0.01823212258796822
+        },
+        {
+          "value": "ES",
+          "count": 301,
+          "proportion": 0.021353575482406358
+        },
+        {
+          "value": "GO",
+          "count": 288,
+          "proportion": 0.02043132803632236
+        },
+        {
+          "value": "MA",
+          "count": 109,
+          "proportion": 0.0077326901248581156
+        },
+        {
+          "value": "MG",
+          "count": 1754,
+          "proportion": 0.12443246311010216
+        },
+        {
+          "value": "MS",
+          "count": 97,
+          "proportion": 0.0068813847900113505
+        },
+        {
+          "value": "MT",
+          "count": 129,
+          "proportion": 0.009151532349602724
+        },
+        {
+          "value": "PA",
+          "count": 176,
+          "proportion": 0.012485811577752554
+        },
+        {
+          "value": "PB",
+          "count": 89,
+          "proportion": 0.006313847900113507
+        },
+        {
+          "value": "PE",
+          "count": 210,
+          "proportion": 0.014897843359818388
+        },
+        {
+          "value": "PI",
+          "count": 77,
+          "proportion": 0.005462542565266742
+        },
+        {
+          "value": "PR",
+          "count": 796,
+          "proportion": 0.05646992054483541
+        },
+        {
+          "value": "RJ",
+          "count": 1899,
+          "proportion": 0.13471906923950056
+        },
+        {
+          "value": "RN",
+          "count": 70,
+          "proportion": 0.004965947786606129
+        },
+        {
+          "value": "RO",
+          "count": 51,
+          "proportion": 0.0036180476730987513
+        },
+        {
+          "value": "RR",
+          "count": 11,
+          "proportion": 0.0007803632236095346
+        },
+        {
+          "value": "RS",
+          "count": 866,
+          "proportion": 0.061435868331441545
+        },
+        {
+          "value": "SC",
+          "count": 543,
+          "proportion": 0.038521566401816115
+        },
+        {
+          "value": "SE",
+          "count": 69,
+          "proportion": 0.004895005675368899
+        },
+        {
+          "value": "SP",
+          "count": 5444,
+          "proportion": 0.3862088535754824
+        },
+        {
+          "value": "TO",
+          "count": 53,
+          "proportion": 0.003759931895573212
+        }
+      ]
+    }
+  },
+  "excluded_features": {
+    "customer_zip_prefix": "Raw ZIP-prefix reference values are excluded to avoid persisting a high-cardinality geographic identifier.",
+    "est_days": "Sensitivity-only in the G0 feature contract; excluded from A_core reference distributions."
+  },
+  "source_artifact_sha256": {
+    "protocol_manifest": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "feature_contract": "657d9a6b81bd5bffa3edef0912fecd53183c44d3ae63d82e9cc3b900cf428e02",
+    "development_a_core": "25f250f83e06413e2c72665bc858b6852f02688abd9b6120aa15c5978ecf0182",
+    "development_membership": "3f87e8c1c7711e1bd58f53fd987bc5685a2c4d570aec2135bbaaf839faaeaa57"
+  },
+  "limitations": [
+    "The G0 feature contract is draft; this reference is not a release gate.",
+    "Commerce drift metrics remain uncomputed until cohort eligibility, minimum sample size, and zero-bin handling are locked in a protocol.",
+    "Distribution comparisons do not establish predictive validity or imply a model failure."
+  ]
+}

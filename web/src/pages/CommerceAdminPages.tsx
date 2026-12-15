@@ -618,7 +618,7 @@ export function CommerceMonitoringPage() {
                     <td className="px-4 py-3 tabular-nums">{row.invalid_delivery_estimate ?? '—'}</td>
                   </tr>)}
                 </AdminTable>
-                <Alert tone="info">Đây là độ phủ và kiểm tra min–max mô tả theo baseline {batchResult.data.feature_coverage_by_month[0]?.reference_baseline}. PSI/SMD chưa tính vì baseline chỉ có min–max, chưa có histogram/phân phối; mẫu fixture nhỏ không dùng để kết luận drift.</Alert>
+                <Alert tone="info">Baseline {batchResult.data.feature_coverage_by_month[0]?.reference_baseline} đã có phân phối G0. PSI/SMD chưa tính trên fixture nhỏ; protocol chưa khóa cỡ mẫu tối thiểu và cách xử lý bin rỗng.</Alert>
               </>}
               {batchResult.data.score_operations_by_month.length > 0 && <AdminTable title="Độ phủ assessment và độ trễ từ lúc đặt hàng"
                 fields={['Tháng / nguồn', 'Đã đặt', 'Đã assessment', 'Có điểm', 'Unavailable', 'Mẫu latency', 'Trung bình (giây)', 'P50', 'P90']}>
