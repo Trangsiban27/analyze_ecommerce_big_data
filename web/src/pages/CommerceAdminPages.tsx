@@ -446,6 +446,18 @@ function formatAge(seconds: number | null, emptyLabel = 'Không có event đang 
   return minutes < 60 ? `${minutes} phút` : `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`
 }
 
+const webhookRejectionLabels: Record<string, string> = {
+  INVALID_WEBHOOK_SIGNATURE: 'Chữ ký không hợp lệ',
+  WEBHOOK_EXPIRED: 'Webhook quá thời hạn',
+  WEBHOOK_EVENT_CONFLICT: 'Mã event bị dùng lại với nội dung khác',
+  PAYMENT_NOT_FOUND: 'Không tìm thấy payment intent',
+  PAYMENT_AMOUNT_CONFLICT: 'Số tiền không khớp',
+  PAYMENT_PROVIDER_CONFLICT: 'Transaction/kết quả không khớp',
+  PAYMENT_ALREADY_FINAL: 'Payment đã có kết quả cuối',
+  INVALID_WEBHOOK: 'Dữ liệu webhook không hợp lệ',
+  WEBHOOK_TOO_LARGE: 'Body vượt kích thước cho phép',
+}
+
 export function CommerceMonitoringPage() {
   const result = useQuery({
     queryKey: ['commerce-monitoring'],
@@ -481,6 +493,19 @@ export function CommerceMonitoringPage() {
     </div>
     {data.payment_webhook_monitoring_status === 'UNAVAILABLE' &&
       <Alert tone="warning">Chưa đọc được số liệu từ chối webhook; dấu “—” không có nghĩa là 0.</Alert>}
+    {data.payment_webhook_monitoring_status === 'AVAILABLE' && <section className="surface-card space-y-3 p-4">
+      <h2 className="m-0 text-lg font-bold">Webhook thanh toán bị từ chối gần đây</h2>
+      {data.recent_payment_webhook_rejections.length ? <AdminTable title="Các webhook thanh toán bị từ chối gần đây"
+        fields={['Thời gian', 'Lý do', 'Kích thước body', 'Correlation ID']}>
+        {data.recent_payment_webhook_rejections.map((event) => <tr key={`${event.correlation_id}-${event.occurred_at}`}>
+          <td className="whitespace-nowrap px-4 py-3">{formatDateTime(event.occurred_at)}</td>
+          <td className="px-4 py-3">{webhookRejectionLabels[event.reason_code] ?? event.reason_code}</td>
+          <td className="px-4 py-3 tabular-nums">{event.body_size_bytes.toLocaleString('vi-VN')} byte</td>
+          <td className="break-all px-4 py-3 font-mono text-xs">{event.correlation_id}</td>
+        </tr>)}
+      </AdminTable> : <p className="m-0 text-sm text-[var(--text-muted)]">Không có webhook bị từ chối trong 24 giờ qua.</p>}
+      <p className="m-0 text-xs text-[var(--text-muted)]">Payload và chữ ký không được lưu hoặc hiển thị.</p>
+    </section>}
     {data.stuck_risk_events > 0 && <Alert tone="warning">Có {data.stuck_risk_events} event đã chạm giới hạn retry nhưng vẫn còn trong queue. Cần đối soát worker/outbox.</Alert>}
     <div className="grid gap-4 xl:grid-cols-2">
       <section className="surface-card space-y-3 p-4">

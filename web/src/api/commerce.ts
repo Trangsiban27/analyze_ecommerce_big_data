@@ -84,6 +84,12 @@ export interface CommerceMonitoring {
   due_order_work_count: number
   oldest_pending_order_age_seconds: number | null
   rejected_payment_webhooks_24h: number | null
+  recent_payment_webhook_rejections: Array<{
+    occurred_at: string
+    correlation_id: string
+    reason_code: string
+    body_size_bytes: number
+  }>
   payment_webhook_monitoring_status: 'AVAILABLE' | 'UNAVAILABLE'
   matured_commerce_orders: number
   review_labels_eligible_in_horizon: number

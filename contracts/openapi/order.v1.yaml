@@ -1227,6 +1227,7 @@ components:
       - due_order_work_count
       - oldest_pending_order_age_seconds
       - rejected_payment_webhooks_24h
+      - recent_payment_webhook_rejections
       - payment_webhook_monitoring_status
       - matured_commerce_orders
       - review_labels_eligible_in_horizon
@@ -1283,6 +1284,11 @@ components:
           type: [integer, 'null']
         rejected_payment_webhooks_24h:
           type: [integer, 'null']
+        recent_payment_webhook_rejections:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/PaymentWebhookRejection'
         payment_webhook_monitoring_status:
           type: string
           enum: [AVAILABLE, UNAVAILABLE]
@@ -1295,6 +1301,21 @@ components:
         online_quality_status:
           type: string
           const: NOT_EVALUABLE_YET
+    PaymentWebhookRejection:
+      type: object
+      required: [occurred_at, correlation_id, reason_code, body_size_bytes]
+      properties:
+        occurred_at:
+          type: string
+          format: date-time
+        correlation_id:
+          type: string
+          format: uuid
+        reason_code:
+          type: string
+        body_size_bytes:
+          type: integer
+          minimum: 0
     OrderSummary:
       properties:
         order_id:

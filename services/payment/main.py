@@ -69,9 +69,17 @@ class PaymentEventSummary(BaseModel):
     correlation_id: UUID
 
 
+class WebhookSecurityEventSummary(BaseModel):
+    occurred_at: datetime
+    correlation_id: UUID
+    reason_code: str
+    body_size_bytes: int
+
+
 class WebhookSecurityMonitoring(BaseModel):
     rejected_attempts_24h: int
     latest_rejection_at: datetime | None
+    recent_rejections: list[WebhookSecurityEventSummary]
 
 
 WEBHOOK_TOLERANCE_SECONDS = 300
@@ -111,11 +119,13 @@ def payment_events(order_id: UUID):
 def webhook_security_monitoring():
     since = now() - timedelta(hours=24)
     collection = database().webhook_security_events
-    latest = collection.find_one({"occurred_at": {"$gte": since}}, {"occurred_at": 1},
-                                 sort=[("occurred_at", -1)])
+    recent = list(collection.find({"occurred_at": {"$gte": since}}, {
+        "_id": 0, "occurred_at": 1, "correlation_id": 1, "reason_code": 1, "body_size_bytes": 1,
+    }).sort([("occurred_at", -1), ("_id", -1)]).limit(10))
     return {
         "rejected_attempts_24h": collection.count_documents({"occurred_at": {"$gte": since}}),
-        "latest_rejection_at": latest.get("occurred_at") if latest else None,
+        "latest_rejection_at": recent[0]["occurred_at"] if recent else None,
+        "recent_rejections": recent,
     }
 
 

@@ -83,6 +83,13 @@ class RiskPage(BaseModel):
     total_matching: int
 
 
+class PaymentWebhookRejection(BaseModel):
+    occurred_at: datetime
+    correlation_id: UUID
+    reason_code: str
+    body_size_bytes: int
+
+
 class CommerceMonitoring(BaseModel):
     as_of: datetime
     horizon_days: int
@@ -103,6 +110,7 @@ class CommerceMonitoring(BaseModel):
     due_order_work_count: int
     oldest_pending_order_age_seconds: int | None
     rejected_payment_webhooks_24h: int | None
+    recent_payment_webhook_rejections: list[PaymentWebhookRejection]
     payment_webhook_monitoring_status: Literal["AVAILABLE", "UNAVAILABLE"]
     matured_commerce_orders: int
     review_labels_eligible_in_horizon: int
@@ -269,12 +277,14 @@ def commerce_monitoring(request: Request):
         oldest_pending_order_age = max(0, int((timestamp - updated_at).total_seconds()))
 
     rejected_payment_webhooks_24h = None
+    recent_payment_webhook_rejections = []
     payment_webhook_monitoring_status = "AVAILABLE"
     try:
         webhook_monitoring = service_request(
             "payment", "GET", "/internal/payments/webhooks/security-monitoring", request.state.correlation_id,
         )
         rejected_payment_webhooks_24h = webhook_monitoring["rejected_attempts_24h"]
+        recent_payment_webhook_rejections = webhook_monitoring["recent_rejections"]
     except ApiError as exc:
         payment_webhook_monitoring_status = "UNAVAILABLE"
         logger.warning("Payment webhook monitoring unavailable correlation_id=%s status=%s",
@@ -313,6 +323,7 @@ def commerce_monitoring(request: Request):
         "due_order_work_count": due_order_work_count,
         "oldest_pending_order_age_seconds": oldest_pending_order_age,
         "rejected_payment_webhooks_24h": rejected_payment_webhooks_24h,
+        "recent_payment_webhook_rejections": recent_payment_webhook_rejections,
         "payment_webhook_monitoring_status": payment_webhook_monitoring_status,
         "matured_commerce_orders": matured_count,
         "review_labels_eligible_in_horizon": eligible_count,

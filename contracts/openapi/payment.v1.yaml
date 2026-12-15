@@ -411,7 +411,7 @@ components:
           enum: [PENDING, SUCCEEDED, FAILED, REFUNDED]
     WebhookSecurityMonitoring:
       type: object
-      required: [rejected_attempts_24h, latest_rejection_at]
+      required: [rejected_attempts_24h, latest_rejection_at, recent_rejections]
       properties:
         rejected_attempts_24h:
           type: integer
@@ -421,6 +421,26 @@ components:
           - type: string
             format: date-time
           - type: 'null'
+        recent_rejections:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/WebhookSecurityEventSummary'
+    WebhookSecurityEventSummary:
+      type: object
+      required: [occurred_at, correlation_id, reason_code, body_size_bytes]
+      properties:
+        occurred_at:
+          type: string
+          format: date-time
+        correlation_id:
+          type: string
+          format: uuid
+        reason_code:
+          type: string
+        body_size_bytes:
+          type: integer
+          minimum: 0
     ValidationError:
       properties:
         loc:
