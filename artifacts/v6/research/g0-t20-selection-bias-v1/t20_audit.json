@@ -1,0 +1,81 @@
+{
+  "audit_id": "v6-t20-selection-bias-coverage-v1",
+  "status": "PASS_WITH_DOCUMENTED_SCOPE",
+  "created_at_local_date": "2026-12-15",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "source_runs": {
+    "e8": "v6-e1-retrospective-h60-r1",
+    "e9": "v6-e9-retrospective-h60-r1"
+  },
+  "H_days": 60,
+  "scenarios": {
+    "primary": {
+      "n_all": 25844,
+      "n_matured": 13868,
+      "n_right_censored": 11976,
+      "n_delivered_in_h": 13643,
+      "n_S_A": 13558,
+      "n_missing_review_in_h": 85,
+      "n_delivered_after_h_observed": 11,
+      "n_archived_delivery_after_cutoff": 5,
+      "n_not_delivered_in_h_evidence": 16,
+      "n_delivery_unknown_at_eval": 214,
+      "n_missing_or_invalid_delivery_time": 209,
+      "n_S_B": 13246,
+      "n_review_in_h_any_delivery": 13767,
+      "n_review_after_h_any_delivery": 21,
+      "n_low_review_after_h": 2,
+      "coverage_of_matured": 0.9776463801557542,
+      "coverage_of_all": 0.5246091936232782,
+      "n_null_label_outside_S_A": 12286,
+      "partition_sum_matches_n_all": true,
+      "delivered_in_h_splits_into_labeled_and_missing_review": true,
+      "confirmed_not_delivered_in_h_is_observed_after_h_plus_archived_after_cutoff": true
+    },
+    "cutoff_minus_7_days": {
+      "n_all": 25844,
+      "n_matured": 12499,
+      "n_right_censored": 13345,
+      "n_delivered_in_h": 12297,
+      "n_S_A": 12219,
+      "n_missing_review_in_h": 78,
+      "n_delivered_after_h_observed": 9,
+      "n_archived_delivery_after_cutoff": 6,
+      "n_not_delivered_in_h_evidence": 15,
+      "n_delivery_unknown_at_eval": 193,
+      "n_missing_or_invalid_delivery_time": 187,
+      "n_S_B": 11918,
+      "n_review_in_h_any_delivery": 12407,
+      "n_review_after_h_any_delivery": 18,
+      "n_low_review_after_h": 2,
+      "coverage_of_matured": 0.9775982078566285,
+      "coverage_of_all": 0.47279832843213127,
+      "n_null_label_outside_S_A": 13625,
+      "partition_sum_matches_n_all": true,
+      "delivered_in_h_splits_into_labeled_and_missing_review": true,
+      "confirmed_not_delivered_in_h_is_observed_after_h_plus_archived_after_cutoff": true
+    }
+  },
+  "code_hash_limitations": {
+    "e8_python_runner": [
+      "04_ml/run_v6_e8.py"
+    ],
+    "e8_r_selection_audit_hash_matches": true,
+    "e9_pipeline_code_hashes_match": true,
+    "interpretation": "E8 frozen outputs and E9 independent source reconstruction were hash-verified; E8's current Python runner differs from the code hash stored by its historical run, so this is an artifact audit, not a byte-identical E8 rerun."
+  },
+  "test_independence_status": "partially_exposed",
+  "formal_protocol_lock_status": "draft",
+  "checks": {
+    "e8_e9_artifact_source_and_upstream_hashes_match": true,
+    "e9_partition_and_label_null_invariants_pass": true,
+    "e8_groups_reconcile_from_all_25844_test_orders": true,
+    "matured_delivery_review_groups_reconcile": true,
+    "all_missing_label_groups_keep_label_null": true,
+    "e8_and_e9_cutoff_counts_reconcile": true
+  },
+  "environment": {
+    "python": "3.14.5",
+    "pandas": "3.1.1"
+  }
+}
