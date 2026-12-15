@@ -47,7 +47,7 @@ Order lấy giá và phiên bản giá từ Catalog, lập báo giá có hạn 1
 
 ### PySpark batch analytics cho Commerce
 
-Job batch đọc metadata từ outbox Order/Payment và trạng thái risk assessment bằng tài khoản chỉ có quyền `find` trên ba collection được allowlist. Job xuất event theo ngày, funnel tháng, coverage snapshot feature, độ phủ/latency đặt→assessment, thời gian giao→review và độ trưởng thành nhãn H=60; chỉ phát hành tổng hợp, không xuất mã đơn, định danh khách, địa chỉ, ZIP, điểm từng đơn hay payload. Snapshot được so với baseline G0 H60 train S_A có histogram đã pin hash; dashboard hiện chỉ báo OOD min–max. PSI/SMD vẫn gated vì cohort mới có 10 đơn fixture, protocol chưa khóa cỡ mẫu tối thiểu và xử lý bin rỗng. Trang quản trị **Giám sát Commerce** đọc batch gần nhất ở dạng aggregate-only, kèm `run_id` và thời gian chạy. Nguồn hiện đọc một partition cho mỗi collection; chưa đo scale-out. Kết quả mỗi lần chạy được ghi vào thư mục con riêng trong `artifacts/v6/commerce-batch/`. Việc chạy batch không tự tạo bằng chứng E19 và không tính AP/Brier online.
+Job batch đọc metadata từ outbox Order/Payment và trạng thái risk assessment bằng tài khoản chỉ có quyền `find` trên ba collection được allowlist. Job xuất event theo ngày, funnel tháng, coverage snapshot feature, độ phủ/latency đặt→assessment, thời gian giao→review và độ trưởng thành nhãn H=60; chỉ phát hành tổng hợp, không xuất mã đơn, định danh khách, địa chỉ, ZIP, điểm từng đơn hay payload. Snapshot được so với baseline G0 H60 train S_A có histogram đã pin hash; dashboard hiện chỉ báo OOD min–max. Protocol drift mô tả đã định nghĩa ngưỡng vận hành 500 snapshot A_core hoàn chỉnh mỗi tháng/nguồn và hiệu chỉnh bin rỗng; PSI/SMD chưa được triển khai, fixture mô phỏng 10 đơn không đủ điều kiện. Trang quản trị **Giám sát Commerce** đọc batch gần nhất ở dạng aggregate-only, kèm `run_id` và thời gian chạy. Nguồn hiện đọc một partition cho mỗi collection; chưa đo scale-out. Kết quả mỗi lần chạy được ghi vào thư mục con riêng trong `artifacts/v6/commerce-batch/`. Việc chạy batch không tự tạo bằng chứng E19 và không tính AP/Brier online.
 
 ```bash
 python3 scripts/configure_commerce.py
@@ -57,7 +57,7 @@ Rscript 03_r_analysis/commerce_monitoring.R artifacts/v6/commerce-batch/<run_id>
 
 Thay `<run_id>` bằng thư mục do lệnh batch in ra. R ghi funnel rate mô tả với tử số/mẫu số, `r_sessionInfo.txt` và trạng thái `NOT_EVALUABLE_YET`; chỉ cập nhật kết luận chất lượng online sau khi có cohort nhãn đủ điều kiện và protocol E19.
 
-Baseline G0 H60 train S_A có thể tái tạo từ artifact đã hash-verify bằng `.venv/bin/python 04_ml/run_v6_commerce_reference_distribution.py`. Artifact không chứa ZIP-prefix hay dữ liệu từng đơn.
+Baseline G0 H60 train S_A có thể tái tạo từ artifact đã hash-verify bằng `.venv/bin/python 04_ml/run_v6_commerce_reference_distribution.py`. Artifact không chứa ZIP-prefix hay dữ liệu từng đơn. Điều kiện và estimator PSI/SMD được ghi tại [E19 Commerce drift protocol v1](artifacts/v6/research/e19-commerce-drift-protocol-v1.md); đây là protocol mô tả, không phải ngưỡng phát hành.
 
 Chạy smoke test checkout trên một project Compose riêng. Script tạo khách và đơn thử, đồng thời dùng hết một SKU seed có đúng một đơn vị tồn kho khi kiểm thử giao hàng và review.
 

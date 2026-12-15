@@ -13,7 +13,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_G0 = ROOT / "artifacts/v6/research/g0-development-probe"
-DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v1.json"
+DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v2.json"
 NUMERIC_FEATURES = (
     "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
 )
@@ -21,6 +21,7 @@ CATEGORICAL_FEATURES = ("customer_state",)
 CORE_FEATURES = ("purchase_month", "purchase_weekday", "customer_state", "customer_zip_prefix",
                  "item_count", "seller_count", "total_price", "total_freight")
 REFERENCE_BINS = 10
+STATE_MIN_REFERENCE_SHARE = 0.02
 
 
 def sha256(path: Path) -> str:
@@ -68,6 +69,8 @@ def numeric_distribution(values: pd.Series) -> dict:
         "n": int(numeric.size),
         "min": float(numeric.min()),
         "max": float(numeric.max()),
+        "mean": float(np.mean(numeric)),
+        "sample_stddev": float(np.std(numeric, ddof=1)),
         "cut_points": cut_points,
         "bins": bins,
     }
@@ -104,12 +107,27 @@ def build(g0_dir: Path) -> dict:
     categorical = {}
     for name in CATEGORICAL_FEATURES:
         counts = reference[name].astype(str).value_counts().sort_index()
+        grouped_counts: dict[str, int] = {}
+        category_to_psi_group = {}
+        for value, count in counts.items():
+            group = value if count / counts.sum() >= STATE_MIN_REFERENCE_SHARE else "OTHER_REFERENCE"
+            category_to_psi_group[str(value)] = group
+            grouped_counts[group] = grouped_counts.get(group, 0) + int(count)
         categorical[name] = {
             "n": int(counts.sum()),
             "levels": [
                 {"value": str(value), "count": int(count), "proportion": float(count / counts.sum())}
                 for value, count in counts.items()
             ],
+            "psi_grouping": {
+                "minimum_reference_share": STATE_MIN_REFERENCE_SHARE,
+                "rare_level_group": "OTHER_REFERENCE",
+                "category_to_group": category_to_psi_group,
+                "groups": [
+                    {"value": str(value), "count": int(count), "proportion": float(count / counts.sum())}
+                    for value, count in sorted(grouped_counts.items())
+                ],
+            },
         }
     source_hashes = {
         "protocol_manifest": sha256(protocol_path),
@@ -118,7 +136,7 @@ def build(g0_dir: Path) -> dict:
         "development_membership": sha256(membership_path),
     }
     return {
-        "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V1",
+        "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V2",
         "status": "DRAFT_REFERENCE",
         "source": "G0 development A_core H60 train S_A; membership and feature artifacts hash-verified",
         "n_reference": int(len(reference)),
@@ -143,7 +161,7 @@ def build(g0_dir: Path) -> dict:
         "source_artifact_sha256": source_hashes,
         "limitations": [
             "The G0 feature contract is draft; this reference is not a release gate.",
-            "Commerce drift metrics remain uncomputed until cohort eligibility, minimum sample size, and zero-bin handling are locked in a protocol.",
+            "This reference artifact does not compute PSI or SMD; the E19 descriptive drift protocol defines eligibility and bin smoothing, but is not a model release gate.",
             "Distribution comparisons do not establish predictive validity or imply a model failure.",
         ],
     }

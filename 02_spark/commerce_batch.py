@@ -30,7 +30,7 @@ COMMERCE_SOURCE = "commerce_demo"
 REFERENCE_FEATURES = {
     "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
 }
-DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v1.json"
+DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v2.json"
 
 EVENT_SCHEMA = StructType([
     StructField("event_id", StringType(), True),
@@ -198,7 +198,7 @@ def load_reference_baseline() -> tuple[dict, Path]:
     ranges = baseline.get("numeric_min_max")
     distributions = baseline.get("numeric_distributions")
     if (
-        baseline.get("reference_id") != "G0_H60_TRAIN_S_A_DISTRIBUTION_V1"
+        baseline.get("reference_id") != "G0_H60_TRAIN_S_A_DISTRIBUTION_V2"
         or baseline.get("status") != "DRAFT_REFERENCE"
         or not isinstance(ranges, dict)
         or set(ranges) != REFERENCE_FEATURES
