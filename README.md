@@ -52,9 +52,10 @@ Job batch đọc metadata từ `outbox_events` của Order và Payment bằng t�
 ```bash
 python3 scripts/configure_commerce.py
 docker compose --env-file .env.commerce -f compose.commerce.yml --profile tools run --rm --build commerce-analytics-batch
+Rscript 03_r_analysis/commerce_monitoring.R artifacts/v6/commerce-batch/<run_id>
 ```
 
-`label_maturity.json` giữ `online_quality_status=NOT_EVALUABLE_YET`; chỉ cập nhật kết luận này sau khi có cohort nhãn đủ điều kiện và protocol E19.
+Thay `<run_id>` bằng thư mục do lệnh batch in ra. R ghi funnel rate mô tả với tử số/mẫu số, `r_sessionInfo.txt` và trạng thái `NOT_EVALUABLE_YET`; chỉ cập nhật kết luận chất lượng online sau khi có cohort nhãn đủ điều kiện và protocol E19.
 
 Chạy smoke test checkout trên một project Compose riêng. Script tạo khách và đơn thử, đồng thời dùng hết một SKU seed có đúng một đơn vị tồn kho khi kiểm thử giao hàng và review.
 

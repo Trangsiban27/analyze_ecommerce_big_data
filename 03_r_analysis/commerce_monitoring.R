@@ -1,0 +1,81 @@
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) != 1) {
+  stop("Usage: Rscript 03_r_analysis/commerce_monitoring.R <commerce-batch-run-dir>")
+}
+
+run_dir <- normalizePath(args[[1]], mustWork = TRUE)
+funnel_dir <- file.path(run_dir, "monthly_order_funnel")
+parts <- list.files(funnel_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
+if (length(parts) != 1) {
+  stop("Expected exactly one Spark CSV part in monthly_order_funnel")
+}
+
+funnel <- read.csv(parts[[1]], stringsAsFactors = FALSE, check.names = FALSE)
+required <- c(
+  "placed_month", "input_kind", "placed_orders", "confirmed_orders",
+  "payments_succeeded", "payments_failed", "payments_refunded",
+  "shipped_orders", "delivered_orders", "cancelled_orders", "reviewed_orders"
+)
+missing <- setdiff(required, names(funnel))
+if (length(missing) > 0) {
+  stop(paste("Missing expected Spark columns:", paste(missing, collapse = ", ")))
+}
+
+metrics <- data.frame(
+  metric = c("confirmed_per_placed", "payment_succeeded_per_placed",
+             "delivered_per_placed", "reviewed_per_placed"),
+  numerator = c("confirmed_orders", "payments_succeeded", "delivered_orders", "reviewed_orders"),
+  stringsAsFactors = FALSE
+)
+
+expand_rates <- function(data, period_name) {
+  rows <- lapply(seq_len(nrow(data)), function(index) {
+    denomin <- as.numeric(data$placed_orders[[index]])
+    do.call(rbind, lapply(seq_len(nrow(metrics)), function(metric_index) {
+      numerator <- as.numeric(data[[metrics$numerator[[metric_index]]]][[index]])
+      data.frame(
+        period = period_name(data[index, , drop = FALSE]),
+        input_kind = data$input_kind[[index]],
+        metric = metrics$metric[[metric_index]],
+        numerator = numerator,
+        denominator = denomin,
+        rate = if (is.finite(denomin) && denomin > 0) numerator / denomin else NA_real_,
+        interpretation = if (denomin > 0) "DESCRIPTIVE_PER_ORDER" else "NO_DENOMINATOR",
+        stringsAsFactors = FALSE
+      )
+    }))
+  })
+  if (length(rows) == 0) {
+    return(data.frame(period = character(), input_kind = character(), metric = character(),
+                      numerator = numeric(), denominator = numeric(), rate = numeric(),
+                      interpretation = character(), stringsAsFactors = FALSE))
+  }
+  do.call(rbind, rows)
+}
+
+monthly <- expand_rates(funnel, function(row) row$placed_month[[1]])
+write.csv(monthly, file.path(run_dir, "commerce_kpi_by_month.csv"), row.names = FALSE, na = "")
+
+if (nrow(funnel) > 0) {
+  grouped <- aggregate(
+    funnel[setdiff(required, c("placed_month", "input_kind"))],
+    by = list(input_kind = funnel$input_kind),
+    FUN = sum
+  )
+  by_input_kind <- expand_rates(grouped, function(row) "ALL_MONTHS")
+} else {
+  by_input_kind <- expand_rates(funnel, function(row) "ALL_MONTHS")
+}
+write.csv(by_input_kind, file.path(run_dir, "commerce_kpi_by_input_kind.csv"), row.names = FALSE, na = "")
+
+writeLines(c(
+  paste0("run_id=", basename(run_dir)),
+  "status=DESCRIPTIVE_ONLY",
+  "online_quality_status=NOT_EVALUABLE_YET",
+  "inference=NOT_PERFORMED",
+  "model_metrics=NOT_COMPUTED",
+  "denominator=placed_orders",
+  "independent_customer_clusters=UNAVAILABLE_IN_PRIVACY_MINIMIZED_INPUT"
+), file.path(run_dir, "r_report_status.txt"))
+capture.output(sessionInfo(), file = file.path(run_dir, "r_sessionInfo.txt"))
+cat("Commerce R KPI tables written to", run_dir, "\n")
