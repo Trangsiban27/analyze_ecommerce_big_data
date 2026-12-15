@@ -484,6 +484,7 @@ def test_predict_explain_and_experiments_with_synthetic_bundle(tmp_path: Path) -
     assert pred_body["model_loaded"] is True
     assert 0.0 <= pred_body["risk_score"] <= 1.0
     assert pred_body["raw_risk_score"] is not None and 0.0 <= pred_body["raw_risk_score"] <= 1.0
+    assert isinstance(pred_body["feature_version"], str) and pred_body["feature_version"]
     assert "Platt Scaling" in (pred_body["calibration_note"] or "")
     assert len(pred_body["shap_contributions"]) > 0
 
@@ -505,9 +506,13 @@ def test_predict_explain_and_experiments_with_synthetic_bundle(tmp_path: Path) -
     assert detail_resp.status_code == 200
     assert detail_resp.json()["prediction"]["source"] == "live_serving_model"
     assert len(detail_resp.json()["shap_explanation"]["contributions"]) > 0
+    detail_prediction = detail_resp.json()["prediction"]
+    detail_explanation = detail_resp.json()["shap_explanation"]
+    for lineage_field in ("model_id", "bundle_hash", "feature_version", "data_version"):
+        assert detail_prediction[lineage_field] == detail_explanation[lineage_field]
 
-    # When `predictions` collection contains multiple scenarios/models, /orders/{id} selects
-    # Scenario A & normalizes boolean `alert` from `y_pred` and `model_id` from `run_id`.
+    # When `predictions` contains multiple scenarios, detail selects active Scenario A and
+    # reuses stored score/SHAP only when their complete lineage matches.
     fake_db._colls["predictions"] = FakeCollection(
         [
             {
@@ -528,10 +533,26 @@ def test_predict_explain_and_experiments_with_synthetic_bundle(tmp_path: Path) -
                 "scenario": "A",
                 "target": "M0",
                 "variant": "clean",
+                "model_id": pred_body["model_id"],
+                "bundle_hash": pred_body["bundle_hash"],
+                "feature_version": pred_body["feature_version"],
+                "data_version": pred_body["data_version"],
                 "risk_score": 0.72,
                 "y_pred": 1,
                 "threshold": 0.35,
             },
+        ]
+    )
+    fake_db._colls["shap_values"] = FakeCollection(
+        [
+            {
+                "order_id": "api_ord_000",
+                "model_id": pred_body["model_id"],
+                "bundle_hash": pred_body["bundle_hash"],
+                "feature_version": pred_body["feature_version"],
+                "data_version": pred_body["data_version"],
+                "contributions": [],
+            }
         ]
     )
     app.state.cache = CacheService("", data_version="2")
@@ -540,7 +561,10 @@ def test_predict_explain_and_experiments_with_synthetic_bundle(tmp_path: Path) -
     pred_obj = detail_pred.json()["prediction"]
     assert pred_obj["scenario"] == "A"
     assert pred_obj["alert"] is True
-    assert pred_obj["model_id"] == "xgb_clean_M0_A_stratified_s42"
+    assert pred_obj["model_id"] == pred_body["model_id"]
+    detail_shap = detail_pred.json()["shap_explanation"]
+    for lineage_field in ("model_id", "bundle_hash", "feature_version", "data_version"):
+        assert pred_obj[lineage_field] == detail_shap[lineage_field]
 
 
 def test_week6_xai_validation_and_mapreduce_endpoints(tmp_path: Path) -> None:

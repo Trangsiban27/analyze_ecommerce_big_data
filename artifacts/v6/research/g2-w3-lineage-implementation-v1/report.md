@@ -16,4 +16,6 @@ Rà soát `get_order_detail` cho thấy checker cũ chỉ so `model_id`/`run_id`
 
 ## Trạng thái nghiệm thu
 
-Đây là hoàn thiện mã theo hợp đồng W3/T21. Chưa chạy test hoặc browser trong bước này; T21/T12 parity và browser UI vẫn cần log nghiệm thu trước khi đánh dấu PASS. [Checker lineage](../../../../api/app/services/orders_service.py) · [Bundle serving](../../../../api/app/ml/predictor.py) · [Order detail UI](../../../../web/src/pages/OrderDetailPage.tsx)
+Regression chạy ngày 2026-12-15 bằng `.venv/bin/python -m pytest -q api/tests/test_order_lineage.py api/tests/test_api.py::test_predict_explain_and_experiments_with_synthetic_bundle`: **12 passed** (1 cảnh báo deprecation từ Starlette/httpx). Test bao phủ mismatch/missing từng trường, alias lineage, fingerprint ổn định, `/predict` và detail synthetic xác nhận cặp score/SHAP cùng lineage; thiếu lineage khiến endpoint tính lại cả cặp.
+
+Đây là bằng chứng regression kỹ thuật với bundle synthetic, chưa phải parity trên bundle `EVALUATED_V6` hoặc kiểm tra persistence MongoDB. Không có browser runtime trong môi trường này. Vì vậy T21/T12 parity và browser UI vẫn cần log nghiệm thu trước khi đánh dấu PASS. [Checker lineage](../../../../api/app/services/orders_service.py) · [Bundle serving](../../../../api/app/ml/predictor.py) · [Order detail UI](../../../../web/src/pages/OrderDetailPage.tsx) · [Regression lineage](../../../../api/tests/test_order_lineage.py) · [Regression endpoint](../../../../api/tests/test_api.py)
