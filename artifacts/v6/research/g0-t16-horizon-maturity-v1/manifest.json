@@ -1,0 +1,16 @@
+{
+  "run_id": "v6-t16-horizon-maturity-r1",
+  "status": "PASS_SYNTHETIC_REGRESSION",
+  "protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "code_sha256": {
+    "04_ml/run_v6_t16_maturity_audit.py": "af6b821cd4adf71937a5066641adf052d44267df33cf720c37facab295693f42",
+    "04_ml/tests/test_v6_temporal_split.py": "9e93a758b05031db3af7472e9440895036678c53396a699164d84611988d1366",
+    "04_ml/preflight_v6.py": "3f307edddd3027df4c04592ba7a28c2612e960eef8787c9beb3daec8742e1b8f"
+  },
+  "v6_spec_sha256": "24780ae59caba52f5c1922b80d4f07afb873adb8851b6530a67a89c2b7461fbc",
+  "summary_sha256": "9c3e1155a478904a09fbaf3c0b5a5fd68192d5be0ea5cd8af587b1b08415a539",
+  "report_sha256": "0e2b8c0e7a3ae0c5ede04509400aae4a7893f8053b8631eeeaca60c8c93e8a10",
+  "research_only": true,
+  "uses_real_order_data": false
+}

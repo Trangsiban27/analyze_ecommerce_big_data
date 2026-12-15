@@ -8,7 +8,37 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from audit_v6 import DELIVERY, PURCHASE
-from preflight_v6 import DEVELOPMENT_SPLITS, temporal_preflight
+from preflight_v6 import DEVELOPMENT_SPLITS, development_membership, temporal_preflight
+
+
+def test_same_order_matures_at_later_eval_and_is_eligible_at_exact_h_boundary():
+    purchase = pd.Timestamp("2018-06-01 12:00:00")
+    horizon = 10
+    order = pd.DataFrame({
+        "order_id": ["same-order"],
+        PURCHASE: [purchase],
+        DELIVERY: [purchase + pd.Timedelta(days=2)],
+        "label_available_at": [purchase + pd.Timedelta(days=5)],
+        "label_main": pd.Series([1], dtype="Int8"),
+        "label_sens": pd.Series([1], dtype="Int8"),
+    })
+
+    earlier = development_membership(
+        order, "val_tune", purchase + pd.Timedelta(days=horizon - 1), horizon,
+    ).iloc[0]
+    exact_boundary = development_membership(
+        order, "val_tune", purchase + pd.Timedelta(days=horizon), horizon,
+    ).iloc[0]
+
+    assert earlier["t_eval"] < earlier["followup_end"]
+    assert not bool(earlier["matured"])
+    assert earlier["disposition"] == "RIGHT_CENSORED"
+    assert pd.isna(earlier["label_main"])
+
+    assert exact_boundary["t_eval"] == exact_boundary["followup_end"]
+    assert bool(exact_boundary["matured"])
+    assert exact_boundary["disposition"] == "S_A"
+    assert exact_boundary["label_main"] == 1
 
 
 def test_temporal_splits_apply_each_eval_cutoff_and_keep_test_label_blind():

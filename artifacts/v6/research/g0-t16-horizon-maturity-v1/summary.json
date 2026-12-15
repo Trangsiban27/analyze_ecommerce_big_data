@@ -1,0 +1,18 @@
+{
+  "run_id": "v6-t16-horizon-maturity-r1",
+  "status": "PASS_SYNTHETIC_REGRESSION",
+  "test_file": "04_ml/tests/test_v6_temporal_split.py",
+  "test_cases": [
+    "same order is RIGHT_CENSORED when t_eval < purchase_time + H",
+    "same order becomes S_A at exact t_eval = purchase_time + H when delivery and label are within H",
+    "each temporal split uses its own evaluation cutoff and test labels remain blind"
+  ],
+  "horizon_days": 10,
+  "max_boundary_error_seconds": 0,
+  "pytest_summary": "2 passed in 0.50s",
+  "pytest_output": "..                                                                       [100%]\n2 passed in 0.50s",
+  "generated_at_utc": "2026-12-15T14:48:54.425356+00:00",
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "scope": "synthetic temporal boundary regression only"
+}
