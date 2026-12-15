@@ -154,6 +154,7 @@ services:
     environment:
       <<: *auth-settings
       MONGO_URI: mongodb://payment_service:${PAYMENT_DB_PASSWORD:?}@mongo:27017/commerce_payments?replicaSet=commerce
+      COMMERCE_PAYMENT_WEBHOOK_SECRET: ${COMMERCE_PAYMENT_WEBHOOK_SECRET:?Run scripts/configure_commerce.py}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
 
   seed:
@@ -232,6 +233,7 @@ services:
       - catalog
       - customer
       - order
+      - payment
       - analytics-api
       - web
       - web-user

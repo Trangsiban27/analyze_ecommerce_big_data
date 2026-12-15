@@ -1,9 +1,17 @@
 from contextlib import asynccontextmanager
-from typing import Literal
+from datetime import datetime
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import Depends, Request
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import Depends, Header, Request
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from commerce import ApiError, application, database, mongo, now, require_internal_auth, write_order_event
 
@@ -22,12 +30,41 @@ class PaymentResult(SandboxPayment):
     model_config = ConfigDict(extra="ignore")
     payment_id: str
     order_id: str
-    status: Literal["SUCCEEDED", "FAILED", "REFUNDED"]
+    status: Literal["PENDING", "SUCCEEDED", "FAILED", "REFUNDED"]
+    provider: Literal["sandbox"] = "sandbox"
+    sandbox: bool = True
+    provider_transaction_id: str | None = None
+    provider_event_id: str | None = None
+    webhook_received_at: datetime | None = None
+
+
+class ProviderWebhook(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider_event_id: Annotated[str, StringConstraints(min_length=1, max_length=128,
+                                                        pattern=r"^[A-Za-z0-9._:-]+$")]
+    order_id: UUID
+    status: Literal["SUCCEEDED", "FAILED"]
+    total_minor: int = Field(ge=0, strict=True)
+    currency: Literal["BRL"]
+    provider_transaction_id: Annotated[str, StringConstraints(min_length=1, max_length=128,
+                                                              pattern=r"^[A-Za-z0-9._:-]+$")]
+
+
+class WebhookReceipt(BaseModel):
+    received: bool = True
+    duplicate: bool
+    order_id: str
+    status: Literal["PENDING", "SUCCEEDED", "FAILED", "REFUNDED"]
+
+
+WEBHOOK_TOLERANCE_SECONDS = 300
+WEBHOOK_SIGNATURE_PATTERN = re.compile(r"^t=(\d{1,12}),v1=([a-f0-9]{64})$")
 
 
 @asynccontextmanager
 async def lifespan(_app):
     database().payments.create_index([("order_id", 1)], name="order_payment")
+    database().payment_webhook_events.create_index("provider_event_id", unique=True, name="provider_event_unique")
     yield
 
 
@@ -45,25 +82,142 @@ def payment_status(order_id: UUID):
 @app.put("/internal/payments/{order_id}", response_model=PaymentResult, dependencies=INTERNAL)
 def pay(order_id: UUID, payload: SandboxPayment, request: Request):
     db = database()
+    secret = webhook_secret()
     fields = payload.model_dump()
     order = str(order_id)
     succeeded = payload.method == "SANDBOX_SUCCESS"
+    outcome = "SUCCEEDED" if succeeded else "FAILED"
 
-    def write(session):
+    def create_intent(session):
         existing = db.payments.find_one({"_id": order}, session=session)
         if existing:
             if any(existing[key] != value for key, value in fields.items()):
                 raise ApiError(409, "PAYMENT_CONFLICT", "Thông tin thanh toán không khớp giao dịch đã ghi.")
             return existing
-        payment = {"_id": order, "order_id": order, **fields, "payment_id": str(uuid4()),
-                   "status": "SUCCEEDED" if succeeded else "FAILED", "updated_at": now()}
+        payment = {
+            "_id": order, "order_id": order, **fields, "payment_id": str(uuid4()),
+            "provider": "sandbox", "sandbox": True,
+            "provider_transaction_id": str(uuid4()), "provider_event_id": str(uuid4()),
+            "status": "PENDING", "updated_at": now(),
+        }
         db.payments.insert_one(payment, session=session)
-        write_order_event(db, session, "PaymentSucceeded" if succeeded else "PaymentFailed", order, 1,
-                          request.state.correlation_id, {"payment_id": payment["payment_id"], **fields})
         return payment
 
     with mongo().start_session() as session:
-        return session.with_transaction(write)
+        payment = session.with_transaction(create_intent)
+
+    # The local sandbox sends a signed callback through the same verification
+    # and idempotency path used by the provider-facing endpoint.
+    if payment["status"] == "PENDING":
+        event = ProviderWebhook(
+            provider_event_id=payment["provider_event_id"], order_id=order_id, status=outcome,
+            total_minor=payment["total_minor"], currency=payment["currency"],
+            provider_transaction_id=payment["provider_transaction_id"],
+        )
+        raw = canonical_webhook(event)
+        timestamp = int(time.time())
+        signature = sign_webhook(secret, timestamp, raw)
+        apply_webhook(raw, f"t={timestamp},v1={signature}", request.state.correlation_id)
+    return db.payments.find_one({"_id": order})
+
+
+def canonical_webhook(event: ProviderWebhook) -> bytes:
+    return json.dumps(event.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode()
+
+
+def webhook_secret() -> bytes:
+    secret = os.getenv("COMMERCE_PAYMENT_WEBHOOK_SECRET", "")
+    if len(secret) < 32:
+        raise ApiError(503, "WEBHOOK_NOT_CONFIGURED", "Webhook sandbox chưa được cấu hình.")
+    return secret.encode("utf-8")
+
+
+def sign_webhook(secret: bytes, timestamp: int, raw: bytes) -> str:
+    signed = str(timestamp).encode() + b"." + raw
+    return hmac.new(secret, signed, hashlib.sha256).hexdigest()
+
+
+def verify_webhook(raw: bytes, signature_header: str) -> None:
+    match = WEBHOOK_SIGNATURE_PATTERN.fullmatch(signature_header)
+    if not match:
+        raise ApiError(401, "INVALID_WEBHOOK_SIGNATURE", "Chữ ký webhook không hợp lệ.")
+    timestamp_text, supplied = match.groups()
+    timestamp = int(timestamp_text)
+    if abs(int(time.time()) - timestamp) > WEBHOOK_TOLERANCE_SECONDS:
+        raise ApiError(401, "WEBHOOK_EXPIRED", "Webhook đã quá thời hạn xử lý.")
+    expected = sign_webhook(webhook_secret(), timestamp, raw)
+    if not hmac.compare_digest(expected, supplied):
+        raise ApiError(401, "INVALID_WEBHOOK_SIGNATURE", "Chữ ký webhook không hợp lệ.")
+
+
+def apply_webhook(raw: bytes, signature_header: str, correlation_id: str) -> WebhookReceipt:
+    db = database()
+    verify_webhook(raw, signature_header)
+    try:
+        event = ProviderWebhook.model_validate_json(raw)
+    except ValidationError as exc:
+        raise ApiError(422, "INVALID_WEBHOOK", "Dữ liệu webhook không hợp lệ.") from exc
+    body_hash = hashlib.sha256(canonical_webhook(event)).hexdigest()
+    order = str(event.order_id)
+
+    def write(session):
+        prior = db.payment_webhook_events.find_one({"_id": event.provider_event_id}, session=session)
+        if prior:
+            if prior["payload_hash"] != body_hash:
+                raise ApiError(409, "WEBHOOK_EVENT_CONFLICT", "Mã sự kiện đã được dùng với nội dung khác.")
+            payment = db.payments.find_one({"_id": order}, session=session)
+            return WebhookReceipt(duplicate=True, order_id=order, status=payment["status"])
+
+        payment = db.payments.find_one({"_id": order}, session=session)
+        if not payment:
+            raise ApiError(404, "PAYMENT_NOT_FOUND", "Không tìm thấy giao dịch thanh toán.")
+        if payment["total_minor"] != event.total_minor or payment["currency"] != event.currency:
+            raise ApiError(409, "PAYMENT_AMOUNT_CONFLICT", "Số tiền webhook không khớp giao dịch.")
+        expected_status = "SUCCEEDED" if payment["method"] == "SANDBOX_SUCCESS" else "FAILED"
+        if event.status != expected_status or event.provider_transaction_id != payment["provider_transaction_id"]:
+            raise ApiError(409, "PAYMENT_PROVIDER_CONFLICT", "Kết quả webhook không khớp giao dịch sandbox.")
+        if payment["status"] != "PENDING":
+            raise ApiError(409, "PAYMENT_ALREADY_FINAL", "Giao dịch thanh toán đã có kết quả cuối.")
+
+        timestamp = now()
+        updated = db.payments.update_one(
+            {"_id": order, "status": "PENDING"},
+            {"$set": {"status": event.status, "provider_event_id": event.provider_event_id,
+                      "webhook_received_at": timestamp, "updated_at": timestamp}},
+            session=session,
+        )
+        if updated.matched_count != 1:
+            raise ApiError(409, "PAYMENT_ALREADY_FINAL", "Giao dịch thanh toán đã có kết quả cuối.")
+        db.payment_webhook_events.insert_one({
+            "_id": event.provider_event_id, "provider_event_id": event.provider_event_id,
+            "order_id": order, "payload_hash": body_hash, "status": event.status,
+            "received_at": timestamp, "correlation_id": correlation_id,
+        }, session=session)
+        fields = {"payment_id": payment["payment_id"], "provider_event_id": event.provider_event_id,
+                  "provider_transaction_id": event.provider_transaction_id,
+                  "total_minor": event.total_minor, "currency": event.currency}
+        write_order_event(db, session, "PaymentSucceeded" if event.status == "SUCCEEDED" else "PaymentFailed",
+                          order, 1, correlation_id, fields)
+        return WebhookReceipt(duplicate=False, order_id=order, status=event.status)
+
+    with mongo().start_session() as session:
+        try:
+            return session.with_transaction(write)
+        except Exception as exc:
+            # Concurrent duplicate deliveries can race on the unique provider event index.
+            prior = db.payment_webhook_events.find_one({"_id": event.provider_event_id})
+            if prior and prior.get("payload_hash") == body_hash:
+                payment = db.payments.find_one({"_id": order})
+                return WebhookReceipt(duplicate=True, order_id=order, status=payment["status"])
+            raise
+
+
+@app.post("/payments/webhooks/provider", response_model=WebhookReceipt)
+async def provider_webhook(request: Request, signature: str = Header(default="", alias="X-Sandbox-Signature")):
+    raw = await request.body()
+    if len(raw) > 16_384:
+        raise ApiError(413, "WEBHOOK_TOO_LARGE", "Webhook vượt quá kích thước cho phép.")
+    return await run_in_threadpool(apply_webhook, raw, signature, request.state.correlation_id)
 
 
 @app.post("/internal/payments/{order_id}/refund", response_model=PaymentResult, dependencies=INTERNAL)

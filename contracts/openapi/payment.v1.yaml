@@ -158,6 +158,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /payments/webhooks/provider:
+    post:
+      summary: Signed sandbox payment callback
+      operationId: provider_webhook_payments_webhooks_provider_post
+      parameters:
+      - name: X-Sandbox-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: '^t=\d{1,12},v1=[a-f0-9]{64}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderWebhook'
+      responses:
+        '200':
+          description: Webhook accepted or idempotently replayed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookReceipt'
+        '401':
+          description: Invalid signature or expired callback
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Payment state or replay conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   schemas:
     HTTPValidationError:
@@ -194,10 +230,27 @@ components:
         status:
           type: string
           enum:
+          - PENDING
           - SUCCEEDED
           - FAILED
           - REFUNDED
           title: Status
+        provider:
+          type: string
+          const: sandbox
+          default: sandbox
+        sandbox:
+          type: boolean
+          default: true
+        provider_transaction_id:
+          type: [string, 'null']
+        provider_event_id:
+          type: [string, 'null']
+        webhook_received_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
       type: object
       required:
       - total_minor
@@ -230,6 +283,53 @@ components:
       - currency
       - method
       title: SandboxPayment
+    ProviderWebhook:
+      type: object
+      additionalProperties: false
+      required:
+      - provider_event_id
+      - order_id
+      - status
+      - total_minor
+      - currency
+      - provider_transaction_id
+      properties:
+        provider_event_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+        order_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [SUCCEEDED, FAILED]
+        total_minor:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          const: BRL
+        provider_transaction_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+    WebhookReceipt:
+      type: object
+      required: [received, duplicate, order_id, status]
+      properties:
+        received:
+          type: boolean
+          const: true
+        duplicate:
+          type: boolean
+        order_id:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, SUCCEEDED, FAILED, REFUNDED]
     ValidationError:
       properties:
         loc:

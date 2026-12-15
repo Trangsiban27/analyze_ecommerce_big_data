@@ -1446,7 +1446,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 | Hạng mục | Đơn vị đo/điều kiện nghiệm thu | Trạng thái hiện tại |
 |---|---|---|
 | Customer→checkout→order | T29–T32 + Order persisted | `PARTIAL_V6`; 10 simulated checkouts confirmed; concurrency/idempotency acceptance remains unverified |
-| Sandbox payment & webhook | T33 + duplicate/replay/failure | `PARTIAL_V6`; 10 sandbox-success payments; failure/replay/webhook scenarios remain unverified |
+| Sandbox payment & webhook | T33 + duplicate/replay/failure | `PARTIAL_V6`; signed HMAC callback, five-minute timestamp window, amount/transaction matching, provider event deduplication and bounded gateway rate are implemented; negative/replay runtime acceptance remains unverified |
 | Fulfillment→review | T34–T35, đúng timestamp và ownership | `PARTIAL_V6`; Admin ship/deliver and owner review flows are implemented; storefront now shows receipt/history and a delivered-only review form; T34–T35/T42 runtime acceptance remains unverified |
 | Website full E2E | T42 + event/DB reconciliation | `PARTIAL_V6`; Admin order detail now exposes correlation ID and ordered outbox event IDs; full customer→payment→fulfillment→review runtime reconciliation remains unverified |
 | AI integration | T36–T37; fail-open, correct bundle and feature vector | `PARTIAL_V6`; 10 `OrderPlaced` events persisted as `EXPERIMENTAL` with score+SHAP using `TECHNICAL_FIXTURE`; scorer errors map to `UNAVAILABLE` with up to 3 attempts and backoff, but failure/retry/duplicate runtime cases and bundle `EVALUATED_V6` remain unverified ([E17 report](../artifacts/v6/research/e17-commerce-risk-fixture-v1/report.md)) |
@@ -2575,7 +2575,7 @@ Không buộc di chuyển thư mục nghiên cứu hiện có; sơ đồ trên l
 | `POST /api/user/checkout/quote` | customer | address_id | báo giá có hạn, phí giao, ETA và tổng tiền BRL |
 | `POST /api/user/orders` | customer | quote_id, payment_method, `Idempotency-Key` | order_id, giá snapshot và trạng thái xử lý; retry an toàn |
 | `GET/PUT /internal/payments/{order_id}`, `POST /internal/payments/{order_id}/refund` | Order Service | order_id; số tiền, BRL và phương thức mô phỏng khi PUT | tra cứu, tạo kết quả thanh toán hoặc hoàn tiền theo mã đơn |
-| `POST /payments/webhooks/provider` | PSP đã xác minh, endpoint dự kiến | signed event, provider_event_id | verify signature/replay, idempotent state update |
+| `POST /payments/webhooks/provider` | sandbox PSP | JSON event + `X-Sandbox-Signature: t=<unix>,v1=<HMAC-SHA256>` trên raw body | xác minh chữ ký và cửa sổ 5 phút, đối chiếu số tiền/transaction, khử trùng `provider_event_id`; runtime acceptance vẫn cần log T33 |
 | `GET /api/user/orders`, `GET /api/admin/orders` | customer/admin theo route | cursor, bộ lọc trạng thái cho Admin | khách xem đơn của mình, Admin theo RBAC |
 | `GET /api/user/orders/{order_id}`, `GET /api/admin/orders/{order_id}` | owner/admin theo route | order_id | chi tiết, lịch sử, thanh toán và giao hàng |
 | `GET /api/admin/orders/{order_id}/events` | Admin | order_id | event IDs, event time/type, aggregate version và correlation ID; không trả payload |
