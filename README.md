@@ -312,7 +312,7 @@ MongoDB bind tại `127.0.0.1:27017`, bật authentication và giữ dữ liệu
 
 Với volume cũ, hãy để container Mongo hiện tại chạy trong lúc gọi `configure_olist_mongo.py`; script từ chối tạo credentials mới nếu volume đã tồn tại nhưng Mongo đang dừng. Sau khi script provision xong mới chạy Compose để bật auth.
 
-Với raw collections đã nạp, `.venv/bin/python scripts/configure_olist_schema.py` audit schema ở chế độ chỉ đọc; thêm `--apply` để cài validator strict sau khi mọi document hiện tại khớp. Loader `01_ingest/load_to_mongo.py` tự tạo collection mới kèm validator và index.
+Với raw collections đã nạp, `.venv/bin/python scripts/configure_olist_schema.py` audit schema và khóa catalog ở chế độ chỉ đọc; thêm `--apply` để cài validator strict cùng unique index cho `product_id`/`seller_id` sau khi dữ liệu khớp. Loader `01_ingest/load_to_mongo.py` kiểm tra khóa CSV trước khi thay collection, rồi tạo collection mới kèm validator và index.
 
 Compose API và Commerce Analytics API dùng principal `analytics_service`, chỉ có role `read` trên `olist`. `/health` trả riêng `mongo_authenticated` và `mongo_read_only_principal`. Mật khẩu nằm trong `.env` và `.env.commerce` (đều bị ignore), không commit vào repository. Có thể đặt `MONGO_API_URI` trong `.env` để đổi URI của API container; URI này cũng phải dùng principal chỉ đọc. `MONGO_ADMIN_URI` trong `.env` chỉ dùng cho tác vụ ingest/quản trị cần quyền ghi.
 

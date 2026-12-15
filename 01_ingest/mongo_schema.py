@@ -175,6 +175,11 @@ RAW_VALIDATORS: dict[str, dict[str, Any]] = {
     },
 }
 
+UNIQUE_CATALOG_KEYS = {
+    "products": ("product_id", "product_id_unique"),
+    "sellers": ("seller_id", "seller_id_unique"),
+}
+
 
 def create_validated_collections(database: Any, names: tuple[str, ...]) -> None:
     """Create loader targets with strict validators before inserting raw rows."""
@@ -200,4 +205,14 @@ def apply_validators(database: Any, names: tuple[str, ...] | None = None) -> Non
             validator=RAW_VALIDATORS[name],
             validationLevel="strict",
             validationAction="error",
+        )
+
+
+def ensure_unique_catalog_key_indexes(database: Any) -> None:
+    """Enforce the source business keys in addition to each document's _id."""
+    for collection_name, (field_name, index_name) in UNIQUE_CATALOG_KEYS.items():
+        database[collection_name].create_index(
+            [(field_name, 1)],
+            unique=True,
+            name=index_name,
         )

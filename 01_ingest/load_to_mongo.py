@@ -17,7 +17,7 @@ from pymongo.collection import Collection
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mongo_schema import create_validated_collections
+from mongo_schema import create_validated_collections, ensure_unique_catalog_key_indexes
 
 DEFAULT_DATA_DIR = PROJECT_DIR / "dataset"
 DEFAULT_MONGO_URI = "mongodb://127.0.0.1:27017"
@@ -62,6 +62,28 @@ def as_date(value: str | None) -> datetime | None:
     if date.tzinfo is None:
         date = date.replace(tzinfo=timezone.utc)
     return date.astimezone(timezone.utc)
+
+
+def catalog_key_audit(path: Path, field_name: str) -> dict[str, int]:
+    """Count missing and repeated catalog keys before any target is replaced."""
+    counts: Counter[str] = Counter()
+    rows = missing_or_blank = 0
+    for row in csv_rows(path):
+        rows += 1
+        key = text(row.get(field_name))
+        if key is None:
+            missing_or_blank += 1
+        else:
+            counts[key] += 1
+    duplicate_groups = sum(count > 1 for count in counts.values())
+    duplicate_rows = sum(count - 1 for count in counts.values() if count > 1)
+    return {
+        "rows": rows,
+        "missing_or_blank": missing_or_blank,
+        "distinct_keys": len(counts),
+        "duplicate_groups": duplicate_groups,
+        "duplicate_rows": duplicate_rows,
+    }
 
 
 def insert_batches(
@@ -296,6 +318,7 @@ def create_indexes(database: Any) -> None:
     database.orders.create_index("reviews.review_id")
     database.products.create_index("category.name_en")
     database.products.create_index("category.name_pt")
+    ensure_unique_catalog_key_indexes(database)
     database.sellers.create_index([("state", 1), ("city", 1)])
     database.sellers.create_index("zip_code_prefix")
     database.geo_zip.create_index([("location", "2dsphere")])
@@ -317,6 +340,25 @@ def main() -> None:
     args = parser.parse_args()
     if not args.data_dir.is_dir():
         parser.error(f"Không tìm thấy thư mục dữ liệu: {args.data_dir}")
+
+    if not args.geolocation_raw_only:
+        key_audits = {
+            "products": catalog_key_audit(
+                args.data_dir / "olist_products_dataset.csv", "product_id"
+            ),
+            "sellers": catalog_key_audit(
+                args.data_dir / "olist_sellers_dataset.csv", "seller_id"
+            ),
+        }
+        for name, result in key_audits.items():
+            print(f"Khóa {name}: {result}")
+        if any(
+            result["missing_or_blank"] or result["duplicate_rows"]
+            for result in key_audits.values()
+        ):
+            raise SystemExit(
+                "Có khóa catalog thiếu hoặc trùng; dừng trước khi thay collection MongoDB."
+            )
 
     target_collections = (RAW_GEO_COLLECTION,) if args.geolocation_raw_only else ALL_COLLECTION_NAMES
 

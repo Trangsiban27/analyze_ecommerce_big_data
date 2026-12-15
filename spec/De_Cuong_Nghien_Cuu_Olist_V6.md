@@ -1433,7 +1433,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 
 | Nhóm nghiệm thu | Điều kiện PASS | Trạng thái hiện tại |
 |---|---|---|
-| MongoDB raw & indexing | T01, schema validator, số bản ghi, truy vấn mẫu & explain | `PASS_V6` local deployment; 9 CSV đã đối soát, 5 raw collections có strict JSON Schema (1.154.665/1.154.665 document khớp), insert sai bị chặn code 121; 2 query plan dùng index không có blocking sort ([T01 report](../artifacts/v6/research/g0-t01-mongo-raw-v1/report.md)) |
+| MongoDB raw & indexing | T01/T02, schema validator, số bản ghi, khóa danh mục, truy vấn mẫu & explain | `PASS_V6` local deployment; 9 CSV đã đối soát, 5 raw collections strict JSON Schema (1.154.665/1.154.665 khớp); `product_id`/`seller_id` không thiếu/trùng và đã có unique index; insert lỗi bị chặn code 121/11000 ([T01](../artifacts/v6/research/g0-t01-mongo-raw-v1/report.md), [T02](../artifacts/v6/research/g0-t02-catalog-keys-v1/report.md)) |
 | API Mongo read-only | T14: detail/scoring dùng principal không có quyền ghi | `PASS_V6` trên local deployment; cả Olist API và Commerce Analytics API dùng principal Mongo role `read`; HTTP health xác nhận quyền, insert sentinel bị từ chối code 13 ([T14 report](../artifacts/v6/research/g2-t14-readonly-mongo-v1/report.md)) |
 | PySpark ETL & JOIN | T03/T25, Q1–Q7 có đầu ra đối soát | `PARTIAL_V6`; E9 source CSV và JOIN đã đối soát, ETL MongoDB/Spark chưa đo |
 | R statistics | E8, sessionInfo, effect size và CI theo cohort V6 | `MEASURED_RETROSPECTIVE`; E8, test `partially_exposed`, formal protocol `draft` |

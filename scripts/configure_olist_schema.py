@@ -1,4 +1,4 @@
-"""Audit or install JSON Schema validators on existing Olist raw collections."""
+"""Audit or install Olist raw validators and catalog-key unique indexes."""
 
 from __future__ import annotations
 
@@ -12,7 +12,12 @@ from pymongo import MongoClient
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "01_ingest"))
-from mongo_schema import RAW_VALIDATORS, apply_validators
+from mongo_schema import (
+    RAW_VALIDATORS,
+    UNIQUE_CATALOG_KEYS,
+    apply_validators,
+    ensure_unique_catalog_key_indexes,
+)
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -29,7 +34,7 @@ def main() -> None:
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="Install strict validators after confirming every existing document matches.",
+        help="Install strict validators and unique catalog-key indexes after the audit passes.",
     )
     args = parser.parse_args()
 
@@ -47,18 +52,46 @@ def main() -> None:
         valid = database[name].count_documents(validator)
         audit[name] = {"total": total, "valid": valid, "invalid": total - valid}
 
-    print(json.dumps(audit, indent=2, sort_keys=True))
+    key_audit: dict[str, dict[str, int]] = {}
+    for collection_name, (field_name, _) in UNIQUE_CATALOG_KEYS.items():
+        collection = database[collection_name]
+        missing = collection.count_documents(
+            {"$or": [{field_name: {"$exists": False}}, {field_name: None}, {field_name: ""}]}
+        )
+        duplicate_groups = list(
+            collection.aggregate(
+                [
+                    {"$match": {field_name: {"$type": "string", "$ne": ""}}},
+                    {"$group": {"_id": f"${field_name}", "n": {"$sum": 1}}},
+                    {"$match": {"n": {"$gt": 1}}},
+                ]
+            )
+        )
+        key_audit[collection_name] = {
+            "missing_or_blank": missing,
+            "duplicate_groups": len(duplicate_groups),
+            "duplicate_rows": sum(item["n"] - 1 for item in duplicate_groups),
+        }
+
+    print(json.dumps({"schema": audit, "catalog_keys": key_audit}, indent=2, sort_keys=True))
     if any(counts["invalid"] for counts in audit.values()):
         client.close()
         raise SystemExit("Validators were not changed: existing documents need review.")
+    if any(
+        counts["missing_or_blank"] or counts["duplicate_rows"]
+        for counts in key_audit.values()
+    ):
+        client.close()
+        raise SystemExit("Unique indexes were not changed: catalog keys are missing or repeated.")
     if not args.apply:
         client.close()
-        print("Audit only; rerun with --apply to attach strict validators.")
+        print("Audit only; rerun with --apply to install strict validators and unique indexes.")
         return
 
     apply_validators(database)
+    ensure_unique_catalog_key_indexes(database)
     client.close()
-    print("Installed validationLevel=strict, validationAction=error on Olist raw collections.")
+    print("Installed strict validators and unique product_id/seller_id indexes.")
 
 
 if __name__ == "__main__":
