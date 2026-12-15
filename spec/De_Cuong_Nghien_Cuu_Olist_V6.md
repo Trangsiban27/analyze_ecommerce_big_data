@@ -1106,7 +1106,7 @@ Các điểm vào legacy và cách chỉ định đích riêng ở Phụ lục B
 | **T25** | Empty/null item and payment arrays | `explode_outer` không đếm placeholder thành item/payment; `order_item_id` hợp lệ được đếm đúng và phát hiện trùng |
 | **T26** | H feasibility preflight | Tính số mature/labeled/positive theo từng `t_eval`; từ chối khóa khi còn `TBD` hoặc validation không đủ hai lớp |
 | **T27** | Selection audit by delivery status | Từ `n_all` phân nhóm rời nhau, có `DELIVERED_AFTER_H`, missing review, unknown delivery; tổng nhóm bằng `n_all` |
-| **T28** | Model release gate | Không chuyển trạng thái `SERVING_PARITY_PASS` nếu T11/T12/T21/T22 thiếu log; manifest và artifact hash khớp |
+| **T28** | Model release gate | Không chấp nhận `EVALUATED_V6` nếu protocol chưa `locked_for_test`, T11/T12/T21/T22 thiếu log PASS đã băm, manifest hash hoặc artifact hash lệch; không chuyển `SERVING_PARITY_PASS` khi thiếu bất kỳ gate nào |
 
 ### 6.2.0. Kiểm thử mở rộng V6: T29–T42 — Commerce giao dịch và AI
 
@@ -1438,7 +1438,8 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 | R statistics | E8, sessionInfo, effect size và CI theo cohort V6 | `MEASURED_RETROSPECTIVE`; E8, test `partially_exposed`, formal protocol `draft` |
 | XGBoost & baseline | E1/E2/E5/E7/E14, metric thật, prediction per-order | `PARTIAL_V6`; E1/E2/E5/E7/E14 đã đo hồi cứu; E5 có đủ 5 model nhưng test `partially_exposed` và formal protocol `draft` |
 | Horizon & nhãn | E15 audit lựa chọn H trên development, first/last và test-exposure sensitivity | `MEASURED_RETROSPECTIVE`; H=60 khớp rule G1, phần sensitivity hồi cứu; test `partially_exposed`, formal protocol `draft` |
-| Model lineage | T11/T12/T21/T28 có log parity và đúng hash | `PARTIAL_V6`; W3 regression 14/14 pass; HTTP + Mongo technical fixture xác nhận persisted pair, mismatch recompute và `data_version` metadata trên G1 `DEVELOPMENT_ONLY`. Chưa có parity T11/T12/T21/T28 trên bundle release; browser/runtime acceptance pending ([implementation](../artifacts/v6/research/g2-w3-lineage-implementation-v1/report.md), [G1 fixture](../artifacts/v6/research/g2-w3-g1-http-v1/report.md)) |
+| Model lineage | T11/T12/T21 có log parity và đúng hash | `PARTIAL_V6`; W3 regression 14/14 pass; HTTP + Mongo technical fixture xác nhận persisted pair, mismatch recompute và `data_version` metadata trên G1 `DEVELOPMENT_ONLY`. Chưa có parity T11/T12/T21 trên bundle release; browser/runtime acceptance pending ([implementation](../artifacts/v6/research/g2-w3-lineage-implementation-v1/report.md), [G1 fixture](../artifacts/v6/research/g2-w3-g1-http-v1/report.md)) |
+| Model release gate | T28: protocol, artifact hash và log T11/T12/T21/T22 phải đạt trước khi nhận bundle | `PARTIAL_V6`; Commerce loader fail-closed trên protocol chưa khóa, gate thiếu/FAIL, path traversal và protocol/release/artifact/evidence hash sai; regression synthetic 11/11 pass. Chưa có bundle `EVALUATED_V6` để xác nhận release manifest thật ([T28 report](../artifacts/v6/research/g2-release-gate-v1/report.md)) |
 | Risk ranking | T22: sort đúng trên ít nhất hai trang | `PASS_TECHNICAL_FIXTURE`; HTTP fixture 4 trang xác nhận sort, tie, null/sai lineage cuối, filter/cursor và mẫu số; unit regression cursor 2/2 pass ([fixture report](../artifacts/v6/research/g2-w2-fixture-http-v1/report.md), [test](../api/tests/test_risk_cursor.py)). Browser UI chưa kiểm tra. |
 | Prototype W1–W4 | Demo nguồn V6, ghi mẫu số và bundle | `PENDING_V6` |
 | E10-lite | Cùng task, output parity và thời gian đo | `MEASURED_V6_DEVELOPMENT`; Spark/pandas parity 0 sai lệch, 3 lần đo/engine; local `local[2]`, không có Mongo connector |

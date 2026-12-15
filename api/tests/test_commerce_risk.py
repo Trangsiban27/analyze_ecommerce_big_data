@@ -1,6 +1,7 @@
 """Exercise the private V6 contract with an explicitly synthetic XGBoost bundle."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
 import sys
 
@@ -55,6 +56,67 @@ def write_bundle(path: Path) -> str:
     return artifact_digest({name: (path / name).read_bytes() for name in ARTIFACTS})
 
 
+def write_evaluated_bundle(path: Path, tamper: str | None = None) -> str:
+    write_bundle(path)
+    metadata_path = path / "metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata["evidence"] = "EVALUATED_V6"
+
+    protocol = {"protocol_lock_status": "locked_for_test", "test_independence_status": "partially_exposed"}
+    if tamper == "unlocked_protocol":
+        protocol["protocol_lock_status"] = "draft"
+    protocol_bytes = json.dumps(protocol, sort_keys=True, separators=(",", ":")).encode()
+    (path / "protocol_manifest.json").write_bytes(protocol_bytes)
+    protocol_hash = sha256(protocol_bytes).hexdigest()
+    metadata["protocol_manifest_sha256"] = protocol_hash
+
+    gates = {}
+    for gate in ("T11", "T12", "T21", "T22"):
+        evidence_path = path / "evidence" / f"{gate}.log"
+        evidence_path.parent.mkdir(parents=True, exist_ok=True)
+        evidence_path.write_text(f"{gate}: PASS\n", encoding="utf-8")
+        gates[gate] = {
+            "status": "PASS",
+            "path": f"evidence/{gate}.log",
+            "sha256": sha256(evidence_path.read_bytes()).hexdigest(),
+        }
+    if tamper == "missing_gate":
+        gates.pop("T22")
+    elif tamper == "failed_gate":
+        gates["T21"]["status"] = "FAIL"
+    elif tamper == "bad_path":
+        gates["T21"]["path"] = "../outside.log"
+
+    manifest = {
+        "model_id": MODEL_ID,
+        "protocol_manifest_sha256": protocol_hash,
+        "artifacts_sha256": {
+            name: sha256((path / name).read_bytes()).hexdigest()
+            for name in ("model.json", "preprocess.json", "threshold.json")
+        },
+        "gates": gates,
+    }
+    manifest_bytes = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    (path / "release_manifest.json").write_bytes(manifest_bytes)
+    metadata["release_manifest_sha256"] = sha256(manifest_bytes).hexdigest()
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+
+    if tamper == "artifact_hash":
+        with (path / "model.json").open("ab") as model:
+            model.write(b"tampered")
+    elif tamper == "evidence_hash":
+        with (path / "evidence/T12.log").open("a", encoding="utf-8") as evidence:
+            evidence.write("tampered\n")
+    elif tamper == "protocol_hash":
+        with (path / "protocol_manifest.json").open("a", encoding="utf-8") as manifest_file:
+            manifest_file.write(" ")
+    elif tamper == "release_manifest_hash":
+        with (path / "release_manifest.json").open("a", encoding="utf-8") as manifest_file:
+            manifest_file.write(" ")
+
+    return artifact_digest({name: (path / name).read_bytes() for name in ARTIFACTS})
+
+
 SNAPSHOT = {
     "snapshot_version": "A_CORE_CHECKOUT_V1", "source_system": "commerce_demo", "input_kind": "SIMULATED_INPUT",
     "placed_at": "2025-11-14T01:30:00Z", "occurred_at": "2025-11-14T01:30:00.001Z",
@@ -86,7 +148,7 @@ def test_score_fixture_matches_booster_and_calibration(tmp_path):
     for fields, reason in (
         ({"input_kind": "COMMERCE_DEMO"}, "SIMULATED_INPUT_REQUIRED"),
         ({"currency": "VND"}, "OOD_CURRENCY"),
-        ({"customer_state": "RJ"}, "OOD_GEO"),
+        ({"customer_state": "XX"}, "OOD_GEO"),
         ({"item_count": 25}, "OOD_FEATURE_RANGE"),
         ({"placed_at": "2025-11-14T01:31:00Z"}, "INVALID_SNAPSHOT"),
     ):
@@ -109,3 +171,42 @@ def test_default_and_wrong_digest_return_no_score(tmp_path):
         assert client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS).json() == {
             "status": "UNAVAILABLE", "reason_code": reason,
         }
+
+
+def test_evaluated_bundle_requires_locked_protocol_and_hashed_t11_t12_t21_t22_evidence(tmp_path):
+    expected = write_evaluated_bundle(tmp_path)
+    client = TestClient(create_app(Settings(
+        commerce_service_token=HEADERS["X-Service-Token"],
+        commerce_risk_bundle_dir=tmp_path,
+        commerce_risk_bundle_sha256=expected,
+    )))
+
+    status = client.get("/internal/commerce-risk/status", headers=HEADERS)
+    assert status.status_code == 200
+    assert status.json()["status"] == "CONFIGURED"
+    assert status.json()["evidence"] == "EVALUATED_V6"
+
+    response = client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS)
+    assert response.status_code == 200
+    assert response.json()["evidence"] == "EVALUATED_V6"
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    (
+        "unlocked_protocol", "missing_gate", "failed_gate", "bad_path",
+        "artifact_hash", "evidence_hash", "protocol_hash", "release_manifest_hash",
+    ),
+)
+def test_evaluated_bundle_with_invalid_release_gate_fails_closed(tmp_path, tamper):
+    expected = write_evaluated_bundle(tmp_path, tamper=tamper)
+    client = TestClient(create_app(Settings(
+        commerce_service_token=HEADERS["X-Service-Token"],
+        commerce_risk_bundle_dir=tmp_path,
+        commerce_risk_bundle_sha256=expected,
+    )))
+
+    assert client.get("/internal/commerce-risk/status", headers=HEADERS).json()["status"] == "INVALID"
+    assert client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS).json() == {
+        "status": "UNAVAILABLE", "reason_code": "BUNDLE_MISMATCH",
+    }

@@ -18,6 +18,8 @@ from app.ml.predictor import _build_bundle_from_dicts, score_transformed_row
 
 CONTRACT = "A_CORE_CHECKOUT_V1"
 ARTIFACTS = ("metadata.json", "model.json", "preprocess.json", "threshold.json")
+RELEASE_ARTIFACTS = ("model.json", "preprocess.json", "threshold.json")
+REQUIRED_RELEASE_GATES = ("T11", "T12", "T21", "T22")
 NUMERIC = {"purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price",
            "total_freight", "freight_ratio", "est_days"}
 CATEGORICAL = {"customer_state", "customer_zip_prefix"}
@@ -50,6 +52,7 @@ class BundleMetadata(BaseModel):
     target: Literal["Y_main"]
     evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"]
     protocol_manifest_sha256: Digest | None = None
+    release_manifest_sha256: Digest | None = None
     data_version: str = Field(min_length=1, max_length=120)
     commerce_ranges: dict[str, tuple[float, float]]
 
@@ -59,6 +62,56 @@ def artifact_digest(blobs: dict[str, bytes]) -> str:
     return sha256(json.dumps(hashes, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
 
 
+def _validate_evaluated_release(path: Path, release: BundleMetadata, blobs: dict[str, bytes]) -> None:
+    """Require locked protocol and hashed T11/T12/T21/T22 evidence for release bundles."""
+    if not release.protocol_manifest_sha256 or not release.release_manifest_sha256:
+        raise ValueError("Evaluated bundle requires protocol and release manifests.")
+
+    protocol_path = path / "protocol_manifest.json"
+    release_path = path / "release_manifest.json"
+    protocol_bytes = protocol_path.read_bytes()
+    release_bytes = release_path.read_bytes()
+    if sha256(protocol_bytes).hexdigest() != release.protocol_manifest_sha256:
+        raise ValueError("Protocol manifest hash mismatch.")
+    if sha256(release_bytes).hexdigest() != release.release_manifest_sha256:
+        raise ValueError("Release manifest hash mismatch.")
+
+    protocol = json.loads(protocol_bytes)
+    if protocol.get("protocol_lock_status") != "locked_for_test":
+        raise ValueError("Evaluated bundle requires a locked protocol.")
+
+    manifest = json.loads(release_bytes)
+    if (manifest.get("model_id") != release.model_id
+            or manifest.get("protocol_manifest_sha256") != release.protocol_manifest_sha256):
+        raise ValueError("Release manifest lineage mismatch.")
+    expected_artifacts = {
+        name: sha256(blobs[name]).hexdigest()
+        for name in RELEASE_ARTIFACTS
+    }
+    if manifest.get("artifacts_sha256") != expected_artifacts:
+        raise ValueError("Release artifact hashes mismatch.")
+
+    gates = manifest.get("gates")
+    if not isinstance(gates, dict):
+        raise ValueError("Release gate evidence is missing.")
+    root = path.resolve()
+    for gate in REQUIRED_RELEASE_GATES:
+        evidence = gates.get(gate)
+        if not isinstance(evidence, dict) or evidence.get("status") != "PASS":
+            raise ValueError(f"Release gate {gate} is not PASS.")
+        relative = Path(str(evidence.get("path", "")))
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise ValueError(f"Release gate {gate} has an invalid evidence path.")
+        evidence_path = (path / relative).resolve()
+        if not evidence_path.is_relative_to(root):
+            raise ValueError(f"Release gate {gate} evidence escapes bundle directory.")
+        expected_hash = evidence.get("sha256")
+        if not isinstance(expected_hash, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_hash):
+            raise ValueError(f"Release gate {gate} evidence hash is invalid.")
+        if sha256(evidence_path.read_bytes()).hexdigest() != expected_hash:
+            raise ValueError(f"Release gate {gate} evidence hash mismatch.")
+
+
 @lru_cache(maxsize=2)
 def load_risk_bundle(path: Path, expected: str):
     blobs = {name: (path / name).read_bytes() for name in ARTIFACTS}
@@ -66,8 +119,8 @@ def load_risk_bundle(path: Path, expected: str):
         raise ValueError("Bundle hash mismatch.")
     metadata = json.loads(blobs["metadata.json"])
     release = BundleMetadata.model_validate(metadata)
-    if release.evidence == "EVALUATED_V6" and not release.protocol_manifest_sha256:
-        raise ValueError("Evaluated bundle requires protocol lineage.")
+    if release.evidence == "EVALUATED_V6":
+        _validate_evaluated_release(path, release, blobs)
     preprocess = json.loads(blobs["preprocess.json"])
     threshold = json.loads(blobs["threshold.json"])
     numeric = preprocess["scenario_a_numeric_features"]
