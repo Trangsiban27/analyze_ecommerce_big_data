@@ -79,11 +79,11 @@ Khóa giao thức và ghi nhận mức độ độc lập là hai quyết địn
 
 ## §0.3. Trạng thái chuẩn bị khóa V6: quyết định nào đã chốt, quyết định nào chưa có bằng chứng
 
-**Điểm phân biệt bắt buộc:** *đã định nghĩa quy tắc* không đồng nghĩa *đã khóa giá trị cụ thể*; *đã viết test* không đồng nghĩa *test PASS*. Tất cả trạng thái kế thừa từ V5, vốn trích báo cáo V4/V3; không phải kết quả chạy lại repository trong lần biên soạn V6.
+**Điểm phân biệt bắt buộc:** *đã định nghĩa quy tắc* không đồng nghĩa *đã khóa giá trị cụ thể*; *đã viết test* không đồng nghĩa *test PASS*. Bảng dưới ghi trạng thái baseline khi lập V6; các kiểm chứng repository cập nhật sau đó được ghi ở §6.2.2 và trong từng báo cáo T.
 
 | Khâu | Quyết định về phương pháp | Trạng thái V6 | Bằng chứng cần để chuyển sang PASS/LOCKED |
 |---|---|---|---|
-| Định nghĩa nhãn | Phản hồi hợp lệ đầu tiên, `Y_main: 1–2 vs 3–5` | Method defined; chưa tái dựng cohort V6 | `canonical_labels.parquet`, test T04/T05, log số nhãn đổi |
+| Định nghĩa nhãn | Phản hồi hợp lệ đầu tiên, `Y_main: 1–2 vs 3–5` | Cohort H60 hồi cứu đã có; T04/T05 mapping PASS; formal protocol còn `draft` | E1/E9 artifacts, regression T04/T05; freeze packet để chuyển sang `locked_for_test` |
 | H và thời gian | H cố định, đủ tuổi H trước mỗi lần fit/tune/calibrate/eval | **TBD** | `horizon_selection_report.md`, ngày cắt, mẫu số, positive count |
 | Split | Train → tune → calibration → test theo ngày mua | **TBD** | `split_manifest.json`, danh sách order hash, embargo, timezone |
 | Test independence | Audit toàn bộ legacy run; không tự nhận untouched | **UNKNOWN/EXPOSURE RISK** | Bảng overlap và lịch sử quyết định; classification có lý do |
@@ -2255,7 +2255,8 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 | Có kết quả `MEASURED_V6` dưới protocol khóa chưa? | Chưa; có kết quả hồi cứu `MEASURED_RETROSPECTIVE` và E10-lite development | Metrics, scores, CI, run_id; formal lock còn `draft` |
 | T03 PASS? | PASS cho source CSV JOIN; chưa bao gồm ETL MongoDB/Spark (T25) | [T03 report](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md) và E9 source audit |
 | T04 PASS? | PASS cho canonical review selection; regression cover tie, duplicate/shared ID và invalid response | [T04 report](../artifacts/v6/research/g0-t04-review-policy-v1/report.md) |
-| T05/T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
+| T05 PASS? | PASS: 3 sao là lớp 0 của `Y_main` và null trong `Y_sens` | [T05 report](../artifacts/v6/research/g0-t05-review-labels-v1/report.md) |
+| T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
 | MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
 | T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |
 | W1–W4 có dữ liệu V6 và ghi denominator? | PARTIAL: W1 runtime KPI có provenance/mẫu số; W4 HTTP harness trả 200 cho cặp E1/E8 cùng run/protocol/hash và UI ghi run/cohort/sample/metrics/CI. Artifact V1 không lưu timestamp; runner mới ghi UTC cho lần chạy hợp lệ tiếp theo, không replay test chỉ để lấp metadata. Browser/full Compose acceptance pending; protocol `draft`, test `partially_exposed`, bundle `DEVELOPMENT_ONLY`. | [W1 report](../artifacts/v6/research/g2-w1-kpi-provenance-v1/report.md), [W4 report](../artifacts/v6/research/g2-w4-research-panel-v1/report.md), [timestamp follow-up](../artifacts/v6/research/g2-w4-run-timestamp-v1/report.md); demo/log lineage và browser riêng cho W2/W3 |
