@@ -57,6 +57,14 @@ class WebhookReceipt(BaseModel):
     status: Literal["PENDING", "SUCCEEDED", "FAILED", "REFUNDED"]
 
 
+class PaymentEventSummary(BaseModel):
+    event_id: str
+    event_type: str
+    aggregate_version: int
+    occurred_at: datetime
+    correlation_id: UUID
+
+
 WEBHOOK_TOLERANCE_SECONDS = 300
 WEBHOOK_SIGNATURE_PATTERN = re.compile(r"^t=(\d{1,12}),v1=([a-f0-9]{64})$")
 
@@ -77,6 +85,15 @@ def payment_status(order_id: UUID):
     if not payment:
         raise ApiError(404, "PAYMENT_NOT_FOUND", "Chưa có giao dịch thanh toán.")
     return payment
+
+
+@app.get("/internal/payments/{order_id}/events", response_model=list[PaymentEventSummary], dependencies=INTERNAL)
+def payment_events(order_id: UUID):
+    rows = database().outbox_events.find({"order_id": str(order_id)}, {
+        "_id": 0, "event_id": 1, "event_type": 1, "aggregate_version": 1,
+        "occurred_at": 1, "correlation_id": 1,
+    }).sort([("occurred_at", 1), ("event_id", 1)]).limit(100)
+    return list(rows)
 
 
 @app.put("/internal/payments/{order_id}", response_model=PaymentResult, dependencies=INTERNAL)

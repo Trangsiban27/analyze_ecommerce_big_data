@@ -158,6 +158,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /internal/payments/{order_id}/events:
+    get:
+      summary: Payment event summaries for one order
+      operationId: payment_events_internal_payments__order_id__events_get
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: x-service-token
+        in: header
+        required: false
+        schema:
+          type: string
+          default: ''
+      responses:
+        '200':
+          description: Event metadata only; payloads are omitted
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentEventSummary'
+        '403':
+          description: Internal service authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /payments/webhooks/provider:
     post:
       summary: Signed sandbox payment callback
@@ -260,6 +292,29 @@ components:
       - order_id
       - status
       title: PaymentResult
+    PaymentEventSummary:
+      type: object
+      required:
+      - event_id
+      - event_type
+      - aggregate_version
+      - occurred_at
+      - correlation_id
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+        aggregate_version:
+          type: integer
+          minimum: 1
+        occurred_at:
+          type: string
+          format: date-time
+        correlation_id:
+          type: string
+          format: uuid
     SandboxPayment:
       properties:
         total_minor:

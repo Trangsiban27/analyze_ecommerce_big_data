@@ -432,14 +432,21 @@ def admin_details(order_id: UUID):
 
 
 @app.get("/api/admin/orders/{order_id}/events", response_model=list[OrderEventSummary], dependencies=[Depends(admin)])
-def admin_order_events(order_id: UUID):
+def admin_order_events(order_id: UUID, request: Request):
     key = str(order_id)
     find_order(order_id)
-    rows = database().outbox_events.find({"order_id": key}, {
+    rows = list(database().outbox_events.find({"order_id": key}, {
         "_id": 0, "event_id": 1, "event_type": 1, "aggregate_version": 1,
         "occurred_at": 1, "correlation_id": 1,
-    }).sort([("occurred_at", 1), ("event_id", 1)]).limit(100)
-    return list(rows)
+    }).sort([("occurred_at", 1), ("event_id", 1)]).limit(100))
+    payment_rows = service_request(
+        "payment", "GET", f"/internal/payments/{key}/events", request.state.correlation_id,
+    )
+    events = rows + payment_rows
+    events.sort(key=lambda event: (
+        datetime.fromisoformat(event["occurred_at"].replace("Z", "+00:00")), event["event_id"],
+    ))
+    return events[:100]
 
 
 @app.post("/api/admin/orders/{order_id}/{action}", response_model=AdminOrderDetail, dependencies=MUTATION)
