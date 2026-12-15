@@ -87,7 +87,7 @@ Khóa giao thức và ghi nhận mức độ độc lập là hai quyết địn
 | H và thời gian | H cố định, đủ tuổi H trước mỗi lần fit/tune/calibrate/eval | **TBD** | `horizon_selection_report.md`, ngày cắt, mẫu số, positive count |
 | Split | Train → tune → calibration → test theo ngày mua | **TBD** | `split_manifest.json`, danh sách order hash, embargo, timezone |
 | Test independence | Audit toàn bộ legacy run; không tự nhận untouched | **UNKNOWN/EXPOSURE RISK** | Bảng overlap và lịch sử quyết định; classification có lý do |
-| Feature-as-of | A_core, A_extended, B; forbidden feature allowlist | T06 PASS cho contract A/B và điều kiện B; chưa huấn luyện B, G1 bundle vẫn development-only | [T06 report](../artifacts/v6/research/g0-t06-feature-contract-v1/report.md); feature-contract regression và API bundle guard |
+| Feature-as-of | A_core, A_extended, B; forbidden feature allowlist | T06/T07 PASS cho contract và cặp B; cohort R_B hồi cứu, chưa phát hành B model; G1 bundle vẫn development-only | [T06](../artifacts/v6/research/g0-t06-feature-contract-v1/report.md), [T07](../artifacts/v6/research/g0-t07-scenario-b-timing-v1/report.md); feature-contract guard, timestamp regression và E8 matched set |
 | Chống nhân dòng | Aggregate từng nhánh trước JOIN | Đã định nghĩa; **chưa PASS V6** | Kiểm tra giá/ship/payment và mảng null/rỗng |
 | XGBoost/baselines | Cùng cohort/split và metric AP | **Chưa huấn luyện V6** | `run_id`, prediction per-order, CI, `MEASURED_V6` |
 | Phục vụ/SHAP | Cùng bundle, feature order, calibration | **Lỗi legacy đang mở** | T11/T12/T21/T22 + đối chiếu batch–API |
@@ -2257,6 +2257,7 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 | T04 PASS? | PASS cho canonical review selection; regression cover tie, duplicate/shared ID và invalid response | [T04 report](../artifacts/v6/research/g0-t04-review-policy-v1/report.md) |
 | T05 PASS? | PASS: 3 sao là lớp 0 của `Y_main` và null trong `Y_sens` | [T05 report](../artifacts/v6/research/g0-t05-review-labels-v1/report.md) |
 | T06 PASS? | PASS cho allowlist feature A/B và eligibility B; không đồng nghĩa đã huấn luyện/phát hành model B | [T06 report](../artifacts/v6/research/g0-t06-feature-contract-v1/report.md) |
+| T07 PASS? | PASS cho `t_A < t_B < label_available_at` và A/B matched order IDs trên E8; timestamp source timezone chưa xác minh | [T07 report](../artifacts/v6/research/g0-t07-scenario-b-timing-v1/report.md) |
 | T08/T16–T18/T25–T27 PASS? | NOT VERIFIED | log riêng từng test |
 | MongoDB+Spark queries và R V6 chạy được? | NOT VERIFIED | log & đầu ra truy xuất |
 | T11/T12/T21/T22/T28 PASS? | NOT VERIFIED | batch/API parity, SHAP additivity, sorted pagination |
