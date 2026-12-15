@@ -303,6 +303,8 @@ docker compose ps
 
 Compose mở MongoDB tại `127.0.0.1:27017`, không bật xác thực và chỉ bind vào loopback máy local.
 
+Analytics API nhận URI và tên database qua `MONGO_URI`/`MONGO_DATABASE`; có thể đặt trong môi trường shell hoặc file `.env` của Compose để kết nối tới Mongo deployment đã bật authentication và cấp principal role `read` trên database cần phục vụ. Ví dụ cấu hình URI phải do môi trường cung cấp, không đưa mật khẩu thật vào repository. Mặc định local ở trên vẫn không bật auth và không tạo read-only user; hỗ trợ biến môi trường không đồng nghĩa T14 deployment đã PASS. Trước khi đổi một database hiện có sang authentication, cần tạo/quản lý user và lên kế hoạch chuyển đổi volume riêng.
+
 ## 5. Tạo báo cáo profiling
 
 ```bash

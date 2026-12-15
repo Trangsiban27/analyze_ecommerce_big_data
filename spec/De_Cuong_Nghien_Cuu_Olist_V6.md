@@ -1434,7 +1434,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 | Nhóm nghiệm thu | Điều kiện PASS | Trạng thái hiện tại |
 |---|---|---|
 | MongoDB raw & indexing | T01, schema validator, số bản ghi, truy vấn mẫu & explain | `PENDING_V6` |
-| API Mongo read-only | T14: detail/scoring dùng principal không có quyền ghi | `PARTIAL_V6`; HTTP detail và Mongo write-denial code 13 đã xác nhận trên isolated auth fixture; Compose mặc định hiện chưa bật auth và chưa cấu hình read-only principal ([T14 report](../artifacts/v6/research/g2-t14-readonly-mongo-v1/report.md)) |
+| API Mongo read-only | T14: detail/scoring dùng principal không có quyền ghi | `PARTIAL_V6`; HTTP detail và Mongo write-denial code 13 đã xác nhận trên isolated auth fixture. Compose nay nhận `MONGO_URI`/`MONGO_DATABASE` override nhưng mặc định vẫn không bật auth hoặc tạo read-only principal, nên chưa phải deployment PASS ([T14 report](../artifacts/v6/research/g2-t14-readonly-mongo-v1/report.md)) |
 | PySpark ETL & JOIN | T03/T25, Q1–Q7 có đầu ra đối soát | `PARTIAL_V6`; E9 source CSV và JOIN đã đối soát, ETL MongoDB/Spark chưa đo |
 | R statistics | E8, sessionInfo, effect size và CI theo cohort V6 | `MEASURED_RETROSPECTIVE`; E8, test `partially_exposed`, formal protocol `draft` |
 | XGBoost & baseline | E1/E2/E5/E7/E14, metric thật, prediction per-order | `PARTIAL_V6`; E1/E2/E5/E7/E14 đã đo hồi cứu; E5 có đủ 5 model nhưng test `partially_exposed` và formal protocol `draft` |
