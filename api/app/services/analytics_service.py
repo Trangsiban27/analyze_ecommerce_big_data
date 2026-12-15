@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -134,6 +135,225 @@ async def fetch_experiments_overview(
             pass
 
     return res
+
+
+def _read_csv_rows(path: Path) -> list[dict[str, Any]]:
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as csv_file:
+            return list(csv.DictReader(csv_file))
+    except (OSError, csv.Error):
+        return []
+
+
+def _csv_value(value: str | None) -> Any:
+    if value is None or value == "":
+        return None
+    if value in {"True", "False"}:
+        return value == "True"
+    try:
+        number = float(value)
+    except ValueError:
+        return value
+    return int(number) if number.is_integer() else number
+
+
+def _typed_csv_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{key: _csv_value(value) for key, value in row.items()} for row in rows]
+
+
+def _sha256_matches(path: Path, expected: Any) -> bool:
+    if not isinstance(expected, str) or not expected:
+        return False
+    try:
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return False
+    return digest == expected
+
+
+def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
+    """Read the versioned E1/E8 retrospective artifacts for the W4 dashboard."""
+    e1_dir = research_dir / "e1-retrospective-h60-v1"
+    e8_dir = research_dir / "e8-retrospective-h60-v1"
+    protocol = _safe_load_json(e1_dir / "evaluation_protocol.json")
+    run = _safe_load_json(e1_dir / "results" / "retrospective_run.json")
+    e8_manifest = _safe_load_json(e8_dir / "e8_manifest.json")
+    metrics_raw = _read_csv_rows(e1_dir / "results" / "test_metrics.csv")
+    top_k_raw = _read_csv_rows(e1_dir / "results" / "top_k.csv")
+    coverage_raw = _read_csv_rows(e1_dir / "results" / "cohort_coverage.csv")
+    bootstrap_raw = _read_csv_rows(e1_dir / "results" / "paired_cluster_bootstrap.csv")
+    associations_raw = _read_csv_rows(e8_dir / "glm_associations.csv")
+    spearman_raw = _read_csv_rows(e8_dir / "spearman_associations.csv")
+    prevalence_raw = _read_csv_rows(e8_dir / "selection_prevalence.csv")
+
+    required = [protocol, run, e8_manifest, metrics_raw, top_k_raw, coverage_raw, bootstrap_raw]
+    if not all(required):
+        return {
+            "module": "v6_research",
+            "available": False,
+            "message": "Chưa có đủ artifact E1/E8 V6 để dựng bảng nghiên cứu.",
+            "items": [],
+            "cached": False,
+        }
+
+    protocol_sha = run.get("evaluation_protocol_sha256")
+    if (
+        not _sha256_matches(e1_dir / "evaluation_protocol.json", protocol_sha)
+        or e8_manifest.get("evaluation_run_id") != protocol.get("run_id")
+        or e8_manifest.get("evaluation_protocol_sha256") != protocol_sha
+        or run.get("test_independence_status") != protocol.get("test_independence_status")
+        or run.get("formal_protocol_lock_status") != protocol.get("formal_protocol_lock_status")
+    ):
+        return {
+            "module": "v6_research",
+            "available": False,
+            "message": "Lineage E1/E8 không khớp; không hiển thị để tránh ghép sai run hoặc protocol.",
+            "items": [],
+            "cached": False,
+        }
+
+    e1_hashes = run.get("artifact_sha256", {})
+    e8_hashes = e8_manifest.get("artifact_sha256", {})
+    checked_hashes = {
+        **{
+            f"E1/{name}": _sha256_matches(e1_dir / "results" / name, e1_hashes.get(name))
+            for name in ("cohort_coverage.csv", "test_metrics.csv", "top_k.csv", "paired_cluster_bootstrap.csv")
+        },
+        **{
+            f"E8/{name}": _sha256_matches(e8_dir / name, e8_hashes.get(name))
+            for name in ("glm_associations.csv", "spearman_associations.csv", "selection_prevalence.csv")
+        },
+    }
+    invalid_hashes = [name for name, valid in checked_hashes.items() if not valid]
+    if invalid_hashes:
+        return {
+            "module": "v6_research",
+            "available": False,
+            "message": f"Hash artifact không khớp manifest: {', '.join(invalid_hashes)}.",
+            "items": [],
+            "cached": False,
+        }
+
+    primary_metrics = {
+        row.get("model"): row
+        for row in metrics_raw
+        if row.get("scenario") == "primary" and row.get("model")
+    }
+    primary_top_k = {
+        row.get("model"): row
+        for row in top_k_raw
+        if row.get("scenario") == "primary"
+        and row.get("model")
+        and row.get("top_fraction") is not None
+        and abs(float(row["top_fraction"]) - 0.05) < 1e-9
+    }
+    metric_rows: list[dict[str, Any]] = []
+    model_ids = run.get("model_ids", {})
+    for model_name, raw_row in primary_metrics.items():
+        row = {key: _csv_value(value) for key, value in raw_row.items()}
+        top_row = primary_top_k.get(model_name, {})
+        metric_rows.append(
+            {
+                "model": model_name,
+                "model_id": model_ids.get(model_name),
+                "n_test": row.get("n_labeled"),
+                "n_positive": row.get("n_positive"),
+                "prevalence": row.get("prevalence"),
+                "ap_calibrated": row.get("ap_calibrated"),
+                "roc_auc": row.get("roc_auc"),
+                "precision_at_5pct": _csv_value(top_row.get("precision_at_k")),
+                "recall_at_5pct": _csv_value(top_row.get("recall_at_k")),
+                "top_k_count": _csv_value(top_row.get("k")),
+                "brier_calibrated": row.get("brier_calibrated"),
+                "threshold": row.get("threshold"),
+                "precision_low": row.get("precision_low"),
+                "recall_low": row.get("recall_low"),
+                "confusion_matrix": {
+                    "true_positive": row.get("true_positive"),
+                    "false_positive": row.get("false_positive"),
+                    "false_negative": row.get("false_negative"),
+                    "true_negative": row.get("true_negative"),
+                },
+            }
+        )
+
+    coverage_rows = _typed_csv_rows(coverage_raw)
+    primary_coverage = next((row for row in coverage_rows if row.get("scenario") == "primary"), {})
+    paired_ci = [
+        row
+        for row in _typed_csv_rows(bootstrap_raw)
+        if row.get("model_or_contrast") == "xgboost_minus_logistic"
+    ]
+    primary_r_rows = [
+        row
+        for row in _typed_csv_rows(associations_raw)
+        if row.get("scenario") == "primary"
+        and row.get("dataset_slice") == "test_S_A"
+        and row.get("term") in {"log2_price_plus_one", "log2_freight_plus_one", "item_count", "multi_seller"}
+    ]
+    primary_spearman = [
+        row
+        for row in _typed_csv_rows(spearman_raw)
+        if row.get("scenario") == "primary"
+    ]
+    primary_r_dates = [
+        row.get("created_on")
+        for row in [*_typed_csv_rows(prevalence_raw), *primary_r_rows, *primary_spearman]
+        if row.get("created_on")
+    ]
+
+    item = {
+        "kind": "v6_research_dashboard",
+        "run_id": protocol.get("run_id"),
+        "e8_evaluation_run_id": e8_manifest.get("evaluation_run_id"),
+        "evaluation_status": run.get("evaluation_status"),
+        "analysis_scope": protocol.get("scope"),
+        "formal_protocol_lock_status": protocol.get("formal_protocol_lock_status"),
+        "test_independence_status": protocol.get("test_independence_status"),
+        "input_hashes_verified": True,
+        "evaluation_protocol_sha256": run.get("evaluation_protocol_sha256"),
+        "bundle_sha256": run.get("xgb_bundle_sha256"),
+        "h_primary_days": protocol.get("H_primary_days"),
+        "split": "test",
+        "dataset_slice": "S_A",
+        "observation_end": protocol.get("scenarios", {}).get("primary"),
+        "label_policy": protocol.get("label_policy"),
+        "population": protocol.get("population"),
+        "created_on": max(primary_r_dates) if primary_r_dates else None,
+        "e1_run_timestamp": None,
+        "sample": primary_coverage,
+        "metrics": metric_rows,
+        "paired_ci": paired_ci,
+        "r_associations": primary_r_rows,
+        "r_spearman": primary_spearman,
+        "missing_r_artifacts": [
+            name
+            for name, rows in (
+                ("glm_associations.csv", associations_raw),
+                ("spearman_associations.csv", spearman_raw),
+                ("selection_prevalence.csv", prevalence_raw),
+            )
+            if not rows
+        ],
+        "artifact_paths": [
+            "artifacts/v6/research/e1-retrospective-h60-v1/evaluation_protocol.json",
+            "artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv",
+            "artifacts/v6/research/e1-retrospective-h60-v1/results/top_k.csv",
+            "artifacts/v6/research/e1-retrospective-h60-v1/results/paired_cluster_bootstrap.csv",
+            "artifacts/v6/research/e1-retrospective-h60-v1/report.md",
+            "artifacts/v6/research/e8-retrospective-h60-v1/e8_manifest.json",
+            "artifacts/v6/research/e8-retrospective-h60-v1/glm_associations.csv",
+            "artifacts/v6/research/e8-retrospective-h60-v1/spearman_associations.csv",
+            "artifacts/v6/research/e8-retrospective-h60-v1/report.md",
+        ],
+    }
+    return {
+        "module": "v6_research",
+        "available": True,
+        "message": "Đã nạp artifact E1/E8 V6; đây là kết quả hồi cứu, không phải nghiệm thu độc lập.",
+        "items": [item],
+        "cached": False,
+    }
 
 
 def _expand_shap_summary_json(raw_summary: dict[str, Any], raw_validation: dict[str, Any] | None) -> list[dict[str, Any]]:

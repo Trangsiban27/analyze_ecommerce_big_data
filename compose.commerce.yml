@@ -216,6 +216,7 @@ services:
       COMMERCE_RISK_BUNDLE_SHA256: ${COMMERCE_RISK_BUNDLE_SHA256:-}
       ML_OUTPUT_DIR: /app/04_ml/output
       R_TABLES_DIR: /app/03_r_analysis/tables
+      V6_RESEARCH_DIR: /app/v6-research
       COMMERCE_BATCH_OUTPUT_DIR: /app/commerce-batch
       SPARK_EVENTLOG_DIR: /app/spark-events
     extra_hosts:
@@ -230,6 +231,8 @@ services:
         target: /app/commerce-risk-bundle
         read_only: true
       - ./03_r_analysis:/app/03_r_analysis:ro
+      - ./artifacts/v6/research/e1-retrospective-h60-v1:/app/v6-research/e1-retrospective-h60-v1:ro
+      - ./artifacts/v6/research/e8-retrospective-h60-v1:/app/v6-research/e8-retrospective-h60-v1:ro
       - ./artifacts/v6/commerce-batch:/app/commerce-batch:ro
       - ./spark-events:/app/spark-events:ro
     depends_on:

@@ -7,6 +7,7 @@ import { EChartBox } from '../components/EChartBox'
 import { MapReduceTab } from '../components/MapReduceTab'
 import { PredictionDemoWorkbench } from '../components/PredictionDemoWorkbench'
 import { SystemBenchmarksTab } from '../components/SystemBenchmarksTab'
+import { V6ResearchPanel } from '../components/V6ResearchPanel'
 import { Week7ExperimentsTab } from '../components/Week7ExperimentsTab'
 import { XaiGlobalTab } from '../components/XaiGlobalTab'
 import { formatModelLabel } from '../lib/labels'
@@ -19,7 +20,7 @@ const SECTION_META: Record<
 > = {
   'ml-r': {
     title: 'So sánh mô hình học máy & Thống kê R',
-    subtitle: 'Đối chiếu kết quả mô hình (E1, E2, E5) cùng kiểm định thống kê R và DeLong (E8).',
+    subtitle: 'Artifact V6 E1/E8 có provenance riêng; các bảng legacy được trình bày tách biệt bên dưới.',
     docTitle: 'So sánh ML & R',
   },
   validation: {
@@ -47,6 +48,14 @@ const SECTION_META: Record<
     subtitle: 'Thử nghiệm chấm điểm rủi ro 1–2★ trước khi giao kèm phân rã SHAP.',
     docTitle: 'Demo dự đoán',
   },
+}
+
+function formatOptionalMetric(value: unknown, digits = 4): string {
+  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—'
+}
+
+function formatOptionalScientific(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? value.toExponential(2) : '—'
 }
 
 function resolveSection(raw: string | undefined): AnalyticsSection {
@@ -193,13 +202,15 @@ export function AnalyticsRoadmapPage() {
 
       {activeSection === 'ml-r' && (
         <div className="space-y-6">
+          <V6ResearchPanel />
+
           {experimentRuns.length > 0 && (
             <section aria-label="Bảng kết quả thực nghiệm ML" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-semibold m-0">So sánh mô hình học máy (E1, E2, E5)</h2>
+                  <h2 className="text-lg font-semibold m-0">Kết quả ML đã nạp từ `experiment_results`</h2>
                   <span className="text-xs text-[var(--text-muted)]">
-                    Đánh giá trên tập test · ngưỡng θ chọn trên tập validation
+                    {expQuery.data?.message ?? 'Nguồn legacy; xem riêng provenance từng run trong dữ liệu đầu vào.'}
                   </span>
                 </div>
 
@@ -257,22 +268,10 @@ export function AnalyticsRoadmapPage() {
                       </tr>
                     ) : (
                       filteredRuns.map((row) => {
-                        const isServingModel =
-                          String(row.model_name).toLowerCase() === 'xgb' &&
-                          row.scenario === 'A' &&
-                          row.variant === 'clean' &&
-                          row.split_mode === 'stratified'
                         return (
                           <tr key={String(row.run_id)}>
                             <th scope="row" className="font-semibold text-xs" title={String(row.run_id)}>
-                              <div className="flex flex-col items-start gap-0.5">
-                                <span>{formatModelLabel(row.model_name, row.model_family)}</span>
-                                {isServingModel && (
-                                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                    Mô hình chính
-                                  </span>
-                                )}
-                              </div>
+                              {formatModelLabel(row.model_name, row.model_family)}
                             </th>
                             <td>{String(row.scenario)}</td>
                             <td className="text-xs">
@@ -281,14 +280,14 @@ export function AnalyticsRoadmapPage() {
                             <td className="text-xs">
                               {row.variant === 'clean' ? 'Sạch' : 'Gốc'}
                             </td>
-                            <td className="tabular-nums font-semibold col-num">{Number(row.ap_low ?? 0).toFixed(4)}</td>
-                            <td className="tabular-nums col-num">{Number(row.f1_low ?? 0).toFixed(4)}</td>
-                            <td className="tabular-nums col-num">{Number(row.precision_low ?? 0).toFixed(4)}</td>
-                            <td className="tabular-nums col-num">{Number(row.recall_low ?? 0).toFixed(4)}</td>
-                            <td className="tabular-nums col-num">{Number(row.roc_auc ?? 0).toFixed(4)}</td>
-                            <td className="tabular-nums col-num">{Number(row.brier ?? 0).toFixed(4)}</td>
-                            <td className="tabular-nums col-num">{Number(row.threshold ?? 0.5).toFixed(3)}</td>
-                            <td className="tabular-nums col-num">{Number(row.n_test ?? 0).toLocaleString('vi-VN')}</td>
+                            <td className="tabular-nums font-semibold col-num">{formatOptionalMetric(row.ap_low)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.f1_low)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.precision_low)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.recall_low)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.roc_auc)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.brier)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.threshold, 3)}</td>
+                            <td className="tabular-nums col-num">{typeof row.n_test === 'number' ? row.n_test.toLocaleString('vi-VN') : '—'}</td>
                           </tr>
                         )
                       })
@@ -307,7 +306,10 @@ export function AnalyticsRoadmapPage() {
 
           {rSummary && (
             <section aria-label="Kết quả thống kê R" className="space-y-4">
-              <h2 className="text-lg font-semibold m-0">Kết quả phân tích thống kê R (E8 &amp; Kiểm định DeLong)</h2>
+              <div>
+                <h2 className="text-lg font-semibold m-0">Bảng R đã nạp từ `03_r_analysis/tables`</h2>
+                <p className="m-0 mt-1 text-xs text-[var(--text-muted)]">Nguồn legacy; kết quả E8 V6 và CI nằm riêng trong bảng nghiên cứu phía trên.</p>
+              </div>
 
               {rSummary.delong_comparison && rSummary.delong_comparison.length > 0 && (
                 <div className="space-y-2">
@@ -334,15 +336,15 @@ export function AnalyticsRoadmapPage() {
                           <tr key={String(row.comparison_id)}>
                             <th scope="row" className="font-mono text-xs">{String(row.comparison_id)}</th>
                             <td className="text-xs">{String(row.context)}</td>
-                            <td className="tabular-nums col-num">{Number(row.auc_a ?? 0).toFixed(4)}</td>
-                            <td className="tabular-nums col-num">{Number(row.auc_b ?? 0).toFixed(4)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.auc_a)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.auc_b)}</td>
                             <td className="tabular-nums font-semibold col-num">
-                              {Number(row.auc_diff ?? 0) >= 0 ? '+' : ''}
-                              {Number(row.auc_diff ?? 0).toFixed(4)}
+                              {typeof row.auc_diff === 'number' && row.auc_diff >= 0 ? '+' : ''}
+                              {formatOptionalMetric(row.auc_diff)}
                             </td>
-                            <td className="tabular-nums col-num">{Number(row.z_stat ?? 0).toFixed(2)}</td>
-                            <td className="tabular-nums text-xs col-num">{Number(row.p_value ?? 1).toExponential(2)}</td>
-                            <td className="tabular-nums text-xs col-num">{Number(row.p_value_holm ?? 1).toExponential(2)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.z_stat, 2)}</td>
+                            <td className="tabular-nums text-xs col-num">{formatOptionalScientific(row.p_value)}</td>
+                            <td className="tabular-nums text-xs col-num">{formatOptionalScientific(row.p_value_holm)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -377,17 +379,17 @@ export function AnalyticsRoadmapPage() {
                             <th scope="row" className="font-mono text-xs">{String(row.model_family)}</th>
                             <td className="font-mono text-xs">{String(row.target)}</td>
                             <td>{String(row.scenario)}</td>
-                            <td className="tabular-nums col-num">{Number(row.n_obs).toLocaleString('vi-VN')}</td>
-                            <td className="tabular-nums col-num">{Number(row.aic).toFixed(1)}</td>
-                            <td className="tabular-nums col-num">{Number(row.mcfadden_r2).toFixed(4)}</td>
+                            <td className="tabular-nums col-num">{typeof row.n_obs === 'number' ? row.n_obs.toLocaleString('vi-VN') : '—'}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.aic, 1)}</td>
+                            <td className="tabular-nums col-num">{formatOptionalMetric(row.mcfadden_r2)}</td>
                             <td className="tabular-nums col-num">
                               {row.roc_auc !== null && row.roc_auc !== undefined
-                                ? Number(row.roc_auc).toFixed(4)
+                                ? formatOptionalMetric(row.roc_auc)
                                 : '—'}
                             </td>
                             <td className="tabular-nums col-num">
                               {row.delta_aic_vs_A !== null && row.delta_aic_vs_A !== undefined
-                                ? Number(row.delta_aic_vs_A).toFixed(1)
+                                ? formatOptionalMetric(row.delta_aic_vs_A, 1)
                                 : '—'}
                             </td>
                           </tr>
@@ -418,11 +420,11 @@ export function AnalyticsRoadmapPage() {
                         {rSummary.top_odds_ratios_b.map((row) => (
                           <tr key={String(row.term)}>
                             <th scope="row" className="font-mono text-xs">{String(row.term)}</th>
-                            <td className="tabular-nums font-semibold col-num">{Number(row.odds_ratio).toFixed(3)}</td>
+                            <td className="tabular-nums font-semibold col-num">{formatOptionalMetric(row.odds_ratio, 3)}</td>
                             <td className="tabular-nums text-xs col-num">
-                              [{Number(row.or_ci_low_95).toFixed(3)}, {Number(row.or_ci_high_95).toFixed(3)}]
+                              [{formatOptionalMetric(row.or_ci_low_95, 3)}, {formatOptionalMetric(row.or_ci_high_95, 3)}]
                             </td>
-                            <td className="tabular-nums text-xs col-num">{Number(row.p_value).toExponential(2)}</td>
+                            <td className="tabular-nums text-xs col-num">{formatOptionalScientific(row.p_value)}</td>
                           </tr>
                         ))}
                       </tbody>

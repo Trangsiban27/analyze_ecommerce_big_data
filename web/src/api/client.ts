@@ -24,6 +24,7 @@ import type {
   SparkHistoryListResponse,
   SparkSQLBundleResponse,
   TimeseriesResponse,
+  V6ResearchResponse,
 } from '../types/api'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
@@ -141,6 +142,7 @@ export const apiClient = {
   qualityRepairLog: () => fetchJson<QualityRepairLogResponse>('/quality/repair-log'),
 
   rStats: () => fetchJson<ArtifactStatusResponse>('/stats/r'),
+  v6Research: () => fetchJson<V6ResearchResponse>('/research/v6'),
   experiments: () => fetchJson<ArtifactStatusResponse>('/experiments'),
   week7Experiments: () => fetchJson<ArtifactStatusResponse>('/experiments/week7'),
   pipelineBenchmarks: () => fetchJson<ArtifactStatusResponse>('/benchmarks/pipeline'),

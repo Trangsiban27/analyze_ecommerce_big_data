@@ -318,6 +318,65 @@ export interface ArtifactStatusResponse {
   cached: boolean;
 }
 
+export interface V6ResearchMetric {
+  model: string;
+  model_id: string | null;
+  n_test: number | null;
+  n_positive: number | null;
+  prevalence: number | null;
+  ap_calibrated: number | null;
+  roc_auc: number | null;
+  precision_at_5pct: number | null;
+  recall_at_5pct: number | null;
+  top_k_count: number | null;
+  brier_calibrated: number | null;
+  threshold: number | null;
+  precision_low: number | null;
+  recall_low: number | null;
+  confusion_matrix: {
+    true_positive: number | null;
+    false_positive: number | null;
+    false_negative: number | null;
+    true_negative: number | null;
+  };
+}
+
+export interface V6ResearchDashboardItem {
+  kind: 'v6_research_dashboard';
+  run_id: string;
+  e8_evaluation_run_id: string;
+  evaluation_status: string;
+  analysis_scope: string;
+  formal_protocol_lock_status: string;
+  test_independence_status: string;
+  input_hashes_verified: boolean;
+  evaluation_protocol_sha256: string;
+  bundle_sha256: string;
+  h_primary_days: number;
+  split: string;
+  dataset_slice: string;
+  observation_end: string;
+  label_policy: string;
+  population: string;
+  created_on: string | null;
+  e1_run_timestamp: string | null;
+  sample: Record<string, unknown>;
+  metrics: V6ResearchMetric[];
+  paired_ci: Array<Record<string, unknown>>;
+  r_associations: Array<Record<string, unknown>>;
+  r_spearman: Array<Record<string, unknown>>;
+  missing_r_artifacts: string[];
+  artifact_paths: string[];
+}
+
+export interface V6ResearchResponse {
+  module: string;
+  available: boolean;
+  message: string;
+  items: V6ResearchDashboardItem[];
+  cached: boolean;
+}
+
 export interface ShapContributionItem {
   feature: string;
   label?: string;

@@ -38,6 +38,9 @@ class Settings(BaseModel):
     r_tables_dir: Path = Path(
         os.getenv("R_TABLES_DIR", str(PROJECT_ROOT / "03_r_analysis" / "tables"))
     )
+    v6_research_dir: Path = Path(
+        os.getenv("V6_RESEARCH_DIR", str(PROJECT_ROOT / "artifacts" / "v6" / "research"))
+    )
     commerce_batch_output_dir: Path = Path(
         os.getenv("COMMERCE_BATCH_OUTPUT_DIR", str(PROJECT_ROOT / "artifacts" / "v6" / "commerce-batch"))
     )

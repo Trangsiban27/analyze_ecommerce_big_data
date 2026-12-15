@@ -18,6 +18,7 @@ from app.services.analytics_service import (
     fetch_experiments_overview,
     fetch_mapreduce_overview,
     fetch_pipeline_benchmarks,
+    fetch_v6_research_dashboard,
     fetch_week7_experiments,
     fetch_xai_global,
     fetch_xai_validation,
@@ -25,6 +26,14 @@ from app.services.analytics_service import (
 )
 
 router = APIRouter(tags=["analytics"])
+
+
+@router.get("/research/v6", response_model=ArtifactStatusResponse)
+def research_v6_dashboard(
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    """Return curated, read-only E1/E8 V6 artifacts for the research dashboard."""
+    return fetch_v6_research_dashboard(settings.v6_research_dir)
 
 
 @router.get("/experiments", response_model=ArtifactStatusResponse)
