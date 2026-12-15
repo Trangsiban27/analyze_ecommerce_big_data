@@ -373,3 +373,82 @@ export function CommerceRiskPage() {
     <PageControls pagination={pagination} total={result.data?.total_matching} />
   </section>
 }
+
+function formatAge(seconds: number | null) {
+  if (seconds === null) return 'Không có event đang chờ'
+  if (seconds < 60) return `${seconds} giây`
+  const minutes = Math.floor(seconds / 60)
+  return minutes < 60 ? `${minutes} phút` : `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`
+}
+
+export function CommerceMonitoringPage() {
+  const result = useQuery({
+    queryKey: ['commerce-monitoring'],
+    queryFn: commerceApi.adminMonitoring,
+    refetchInterval: 15_000,
+  })
+  const data = result.data
+
+  if (result.isPending) return <LoadingList />
+  if (result.isError || !data) return <CommerceError error={result.error} retry={() => result.refetch()} />
+
+  const metrics = [
+    ['Tổng số đơn', data.total_orders],
+    ['Đã phát sinh OrderPlaced', data.placed_orders],
+    ['Risk event đang chờ', data.pending_risk_events],
+    ['Event đã vào retry', data.retrying_risk_events],
+  ] as const
+
+  return <section className="space-y-4">
+    <div>
+      <h1 className="m-0 text-2xl font-bold">Giám sát Commerce</h1>
+      <p className="m-0 mt-1 text-sm text-[var(--text-muted)]">Cập nhật {formatDateTime(data.as_of)} · chỉ số vận hành, không phải đánh giá chất lượng mô hình.</p>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {metrics.map(([label, value]) => <article key={label} className="surface-card p-4">
+        <p className="m-0 text-sm text-[var(--text-muted)]">{label}</p>
+        <strong className="mt-2 block text-2xl tabular-nums">{value.toLocaleString('vi-VN')}</strong>
+      </article>)}
+    </div>
+    {data.stuck_risk_events > 0 && <Alert tone="warning">Có {data.stuck_risk_events} event đã chạm giới hạn retry nhưng vẫn còn trong queue. Cần đối soát worker/outbox.</Alert>}
+    <div className="grid gap-4 xl:grid-cols-2">
+      <section className="surface-card space-y-3 p-4">
+        <h2 className="m-0 text-lg font-bold">Tình trạng xử lý risk</h2>
+        <p className="m-0 text-sm text-[var(--text-muted)]">Event cũ nhất đang chờ: {formatAge(data.oldest_pending_age_seconds)}</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div><span className="block text-xs text-[var(--text-muted)]">Trạng thái assessment</span>
+            {Object.entries(data.risk_status_counts).map(([key, value]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{riskLabels[key as CommerceRisk['status']] ?? key}</span><strong>{value}</strong></p>)}
+          </div>
+          <div><span className="block text-xs text-[var(--text-muted)]">Đã chấm / OrderPlaced</span>
+            {Object.entries(data.placed_input_kind_counts).map(([key, total]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{key === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</span><strong>{data.experimental_by_input_kind_counts[key] ?? 0}/{total}</strong></p>)}
+          </div>
+          <div><span className="block text-xs text-[var(--text-muted)]">Nguồn assessment</span>
+            {Object.entries(data.risk_input_kind_counts).map(([key, value]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{key === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</span><strong>{value}</strong></p>)}
+          </div>
+        </div>
+        <div>
+          <span className="block text-xs text-[var(--text-muted)]">Bằng chứng model</span>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {Object.entries(data.risk_evidence_counts).map(([key, value]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{key === 'TECHNICAL_FIXTURE' ? 'Fixture kỹ thuật' : key === 'EVALUATED_V6' ? 'Đã đánh giá V6' : 'Không có điểm'}</span><strong>{value}</strong></p>)}
+          </div>
+        </div>
+      </section>
+      <section className="surface-card space-y-3 p-4">
+        <h2 className="m-0 text-lg font-bold">Trạng thái đơn</h2>
+        <div className="grid gap-x-6 sm:grid-cols-2">
+          {Object.entries(data.order_status_counts).map(([key, value]) => <p key={key} className="m-0 flex justify-between gap-4 border-b border-[var(--border-color)] py-2 text-sm"><span>{commerceOrderStatusLabels[key as keyof typeof commerceOrderStatusLabels] ?? key}</span><strong>{value}</strong></p>)}
+        </div>
+      </section>
+    </div>
+    <section className="surface-card space-y-3 p-4">
+      <h2 className="m-0 text-lg font-bold">Theo dõi độ trưởng thành nhãn</h2>
+      <p className="m-0 text-sm">Cửa sổ theo dõi: {data.horizon_days} ngày. Chỉ tính đơn COMMERCE_DEMO; đầu vào mô phỏng được tách riêng.</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><span className="block text-xs text-[var(--text-muted)]">Đơn đã đủ cửa sổ H</span><strong>{data.matured_commerce_orders}</strong></div>
+        <div><span className="block text-xs text-[var(--text-muted)]">Có giao và review hợp lệ trong H</span><strong>{data.review_labels_eligible_in_horizon}</strong></div>
+        <div><span className="block text-xs text-[var(--text-muted)]">Chưa đủ điều kiện nhãn</span><strong>{data.matured_commerce_orders_without_eligible_review}</strong></div>
+      </div>
+      <Alert tone="info">Chất lượng dự báo online: chưa đánh giá. Không tính AP/Brier từ đơn chưa đủ H hoặc thiếu review; các số trên chỉ mô tả độ trưởng thành và độ phủ nhãn.</Alert>
+    </section>
+  </section>
+}

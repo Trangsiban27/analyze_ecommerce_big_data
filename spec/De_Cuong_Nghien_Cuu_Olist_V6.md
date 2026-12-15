@@ -1453,6 +1453,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 | Admin risk view | T38–T39, no source mixing, safe ranking | `PARTIAL_V6`; Commerce assessments use a separate `risk_assessments` collection and list/detail API queries are constrained to `source_system=commerce_demo`; 10 assessments visible with lineage and SHAP; multi-page sort/pagination runtime acceptance remains unverified |
 | PII/security and audit | T40; no card/CVV, RBAC and tenant/customer isolation | `PARTIAL_V6`; role/ownership guards and sandbox-only payment fields are implemented; structured request logs now carry actor ID/role, and admin order transitions write transactional audit events; RBAC, PII, and audit acceptance remain unverified |
 | Compatibility Olist→Commerce | E18 coverage/OOD/feature mapping | `PARTIAL_V6`; descriptive 10-order fixture vs 14,096 G0 H60 train `S_A` features; no PSI/SMD or real-traffic conclusion ([E18-lite report](../artifacts/v6/research/e18-lite-commerce-fixture-v1/report.md)) |
+| Commerce monitoring | T41; queue/retry, score-input coverage, H maturity | `PARTIAL_V6`; Admin monitoring endpoint/page reports order and risk states, pending/retry age, input/evidence source counts, and 60-day review-label eligibility; online AP/Brier remains unreported and runtime reconciliation is pending |
 | Live prediction quality | E19 only if sufficient matured, labeled orders | `NOT_EVALUABLE_YET` |
 
 Khi báo cáo, bổ sung `run_id`, log, fixture size, error count và kết quả đo. Không biến `NOT_VERIFIED` thành PASS chỉ vì có trang web hoặc video giao dịch. Nhãn `MEASURED_V6` dành riêng metric nghiên cứu với protocol khóa; Commerce có trạng thái `COMMERCE_E2E_PASS` / `ONLINE_INFERENCE_TECHNICAL_PASS` riêng.
@@ -2580,6 +2581,7 @@ Không buộc di chuyển thư mục nghiên cứu hiện có; sơ đồ trên l
 | `POST /api/admin/orders/{order_id}/{action}` | Admin | `ship`, `deliver` hoặc `cancel` | chuyển trạng thái hợp lệ, hủy có hoàn tiền trước xuất hàng |
 | `POST /api/user/orders/{order_id}/reviews` | owner sau delivered | 1–5 sao và bình luận tùy chọn | review_id, review_answer_ts; từ chối khi chưa đủ điều kiện |
 | `GET /api/admin/risk-assessments`, `GET /api/admin/orders/{order_id}/risk` | Admin | status, page/limit hoặc order_id | Bộ chấm điểm và trạng thái của đơn Commerce, điểm giảm dần và giá trị null ở cuối danh sách |
+| `GET /api/admin/monitoring` | Admin | — | operational order/risk/outbox counts, retry lag and mature review-label coverage; no online prediction-quality metric |
 | `POST /internal/commerce-risk/score` | Order worker | snapshot `A_CORE_CHECKOUT_V1` | Điểm thử nghiệm hoặc lý do từ chối, chỉ từ bundle có SHA-256 đã cấu hình |
 | `GET /admin/experiments` | authorized researcher/admin | protocol/run filters | R/ML metrics rõ status `MEASURED_V6/LEGACY_RUN` |
 

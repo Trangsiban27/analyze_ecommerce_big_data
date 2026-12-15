@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import {
+  Activity,
   ChartNoAxesCombined,
   LogOut,
   Menu,
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { to: '/customers', label: 'Khách hàng', icon: UserCheck },
   { to: '/commerce-orders', label: 'Đơn Commerce', icon: PackageSearch },
   { to: '/commerce-risk', label: 'Rủi ro đơn Commerce', icon: ChartNoAxesCombined },
+  { to: '/commerce-monitoring', label: 'Giám sát Commerce', icon: Activity },
 ] as const
 
 export function AppShell({ children }: { children: ReactNode }) {

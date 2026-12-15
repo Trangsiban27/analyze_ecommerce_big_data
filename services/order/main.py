@@ -149,6 +149,7 @@ async def lifespan(_app):
     db.orders.create_index([("customer_id", 1), ("created_at", -1), ("_id", -1)], name="customer_created")
     db.orders.create_index([("status", 1), ("created_at", -1), ("_id", -1)], name="status_created")
     db.orders.create_index([("created_at", -1), ("_id", -1)], name="admin_created")
+    db.orders.create_index([("risk_input_kind", 1), ("placed_at", 1)], name="risk_input_maturity")
     db.orders.create_index("work_at")
     db.audit_events.create_index([("resource_id", 1), ("occurred_at", -1)], name="audit_resource_time")
     db.audit_events.create_index([("actor_id", 1), ("occurred_at", -1)], name="audit_actor_time")
@@ -341,6 +342,7 @@ def place_order(payload: CheckoutRequest, request: Request, idempotency_key: Ide
                                                     "shipping_minor", "total_minor", "estimated_delivery_at")}
         doc.update({"_id": order_id, "order_id": order_id, "customer_id": customer_id,
                     "correlation_id": request.state.correlation_id, "idempotency_key": idempotency_key,
+                    "risk_input_kind": "SIMULATED_INPUT" if os.getenv("COMMERCE_RISK_SIMULATED_INPUT") == "true" else "COMMERCE_DEMO",
                     "payment_method": payload.payment_method, "payment_status": "PENDING",
                     "status": "PENDING_RESERVATION", "version": 1, "created_at": timestamp,
                     "updated_at": timestamp, "work_at": timestamp, "attempts": 0,

@@ -64,6 +64,27 @@ export interface CommerceRisk {
   }> | null
 }
 
+export interface CommerceMonitoring {
+  as_of: string
+  horizon_days: number
+  total_orders: number
+  placed_orders: number
+  order_status_counts: Record<string, number>
+  placed_input_kind_counts: Record<string, number>
+  risk_status_counts: Record<string, number>
+  risk_input_kind_counts: Record<string, number>
+  experimental_by_input_kind_counts: Record<string, number>
+  risk_evidence_counts: Record<string, number>
+  pending_risk_events: number
+  retrying_risk_events: number
+  stuck_risk_events: number
+  oldest_pending_age_seconds: number | null
+  matured_commerce_orders: number
+  review_labels_eligible_in_horizon: number
+  matured_commerce_orders_without_eligible_review: number
+  online_quality_status: 'NOT_EVALUABLE_YET'
+}
+
 interface PriceFacet {
   price_band: string
   min_price_minor: number
@@ -226,6 +247,7 @@ export const commerceApi = {
   adminOrderRisk: (id: string) => commerceFetch<CommerceRisk>('/admin/orders/' + encodeURIComponent(id) + '/risk'),
   adminRisk: (page: number, limit: number, status: string) =>
     commerceFetch<{ items: CommerceRisk[]; total_matching: number }>('/admin/risk-assessments' + buildQueryString({ page, limit, status })),
+  adminMonitoring: () => commerceFetch<CommerceMonitoring>('/admin/monitoring'),
   fulfillment: (id: string, action: 'ship' | 'deliver' | 'cancel') => commerceFetch<CommerceOrderDetail>(
     '/admin/orders/' + encodeURIComponent(id) + '/' + action, { method: 'POST' },
   ),

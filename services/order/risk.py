@@ -83,6 +83,38 @@ class RiskPage(BaseModel):
     total_matching: int
 
 
+class CommerceMonitoring(BaseModel):
+    as_of: datetime
+    horizon_days: int
+    total_orders: int
+    placed_orders: int
+    order_status_counts: dict[str, int]
+    placed_input_kind_counts: dict[str, int]
+    risk_status_counts: dict[str, int]
+    risk_input_kind_counts: dict[str, int]
+    experimental_by_input_kind_counts: dict[str, int]
+    risk_evidence_counts: dict[str, int]
+    pending_risk_events: int
+    retrying_risk_events: int
+    stuck_risk_events: int
+    oldest_pending_age_seconds: int | None
+    matured_commerce_orders: int
+    review_labels_eligible_in_horizon: int
+    matured_commerce_orders_without_eligible_review: int
+    online_quality_status: Literal["NOT_EVALUABLE_YET"] = "NOT_EVALUABLE_YET"
+
+
+HORIZON_DAYS = 60
+
+
+def grouped_counts(collection, match: dict, expression: str | dict) -> dict[str, int]:
+    rows = collection.aggregate([
+        {"$match": match},
+        {"$group": {"_id": expression, "count": {"$sum": 1}}},
+    ])
+    return {str(row["_id"] if row["_id"] is not None else "UNSPECIFIED"): row["count"] for row in rows}
+
+
 def initialize(db):
     db.outbox_events.create_index([("event_type", 1), ("risk_done_at", 1), ("risk_next_at", 1), ("occurred_at", 1)])
     db.risk_assessments.create_index([("calibrated_score", -1), ("_id", 1)], name="risk_score_order")
@@ -171,6 +203,86 @@ def work_one():
     )
     save_result(db, event, record.model_dump(), next_attempt)
     return True
+
+
+@router.get("/monitoring", response_model=CommerceMonitoring)
+def commerce_monitoring():
+    db = database()
+    timestamp = now()
+    orders = db.orders
+    assessments = db.risk_assessments
+    order_status_counts = grouped_counts(orders, {}, "$status")
+    total_orders = orders.count_documents({})
+    placed_filter = {"placed_at": {"$exists": True, "$ne": None}}
+    placed_orders = orders.count_documents(placed_filter)
+
+    risk_facets = next(assessments.aggregate([
+        {"$match": {"source_system": COMMERCE_SOURCE}},
+        {"$facet": {
+            "statuses": [{"$group": {"_id": "$status", "count": {"$sum": 1}}}],
+            "input_kinds": [{"$group": {"_id": "$input_kind", "count": {"$sum": 1}}}],
+            "evidence": [{"$group": {"_id": {"$ifNull": ["$evidence", "NO_MODEL"]},
+                                        "count": {"$sum": 1}}}],
+        }},
+    ]), {})
+    counts = lambda rows: {str(row["_id"]): row["count"] for row in rows}
+
+    placed_input_rows = db.outbox_events.aggregate([
+        {"$match": {"event_type": "OrderPlaced", "payload.source_system": COMMERCE_SOURCE}},
+        {"$group": {"_id": {"order_id": "$order_id",
+                             "input_kind": {"$ifNull": ["$payload.input_kind", "COMMERCE_DEMO"]}}}},
+        {"$group": {"_id": "$_id.input_kind", "count": {"$sum": 1}}},
+    ])
+
+    pending_filter = {"event_type": "OrderPlaced", "risk_done_at": None,
+                      "payload.source_system": COMMERCE_SOURCE}
+    pending_events = db.outbox_events
+    pending_count = pending_events.count_documents(pending_filter)
+    retrying_count = pending_events.count_documents(pending_filter | {"risk_attempts": {"$gte": 2}})
+    stuck_count = pending_events.count_documents(pending_filter | {"risk_attempts": {"$gte": MAX_ATTEMPTS}})
+    oldest = pending_events.find_one(pending_filter, {"occurred_at": 1}, sort=[("occurred_at", 1)])
+    oldest_age = None
+    if oldest:
+        try:
+            occurred = oldest["occurred_at"]
+            occurred = occurred if isinstance(occurred, datetime) else datetime.fromisoformat(occurred)
+            oldest_age = max(0, int((timestamp - occurred).total_seconds()))
+        except (KeyError, TypeError, ValueError):
+            pass
+
+    cutoff = timestamp - timedelta(days=HORIZON_DAYS)
+    matured_filter = {"risk_input_kind": "COMMERCE_DEMO", "placed_at": {"$lte": cutoff}}
+    matured_count = orders.count_documents(matured_filter)
+    horizon_ms = HORIZON_DAYS * 24 * 60 * 60 * 1000
+    eligible_filter = matured_filter | {
+        "status": "DELIVERED",
+        "delivered_at": {"$exists": True, "$ne": None},
+        "review.review_answer_ts": {"$exists": True, "$ne": None},
+        "$expr": {"$and": [
+            {"$gte": ["$delivered_at", "$placed_at"]},
+            {"$lte": ["$delivered_at", {"$add": ["$placed_at", horizon_ms]}]},
+            {"$gte": ["$review.review_answer_ts", "$delivered_at"]},
+            {"$lte": ["$review.review_answer_ts", {"$add": ["$placed_at", horizon_ms]}]},
+        ]},
+    }
+    eligible_count = orders.count_documents(eligible_filter) if matured_count else 0
+    return {
+        "as_of": timestamp, "horizon_days": HORIZON_DAYS,
+        "total_orders": total_orders, "placed_orders": placed_orders,
+        "order_status_counts": order_status_counts,
+        "placed_input_kind_counts": counts(placed_input_rows),
+        "risk_status_counts": counts(risk_facets.get("statuses", [])),
+        "risk_input_kind_counts": counts(risk_facets.get("input_kinds", [])),
+        "experimental_by_input_kind_counts": grouped_counts(
+            assessments, {"source_system": COMMERCE_SOURCE, "status": "EXPERIMENTAL"}, "$input_kind"),
+        "risk_evidence_counts": counts(risk_facets.get("evidence", [])),
+        "pending_risk_events": pending_count, "retrying_risk_events": retrying_count,
+        "stuck_risk_events": stuck_count, "oldest_pending_age_seconds": oldest_age,
+        "matured_commerce_orders": matured_count,
+        "review_labels_eligible_in_horizon": eligible_count,
+        "matured_commerce_orders_without_eligible_review": matured_count - eligible_count,
+        "online_quality_status": "NOT_EVALUABLE_YET",
+    }
 
 
 @router.get("/risk-assessments", response_model=RiskPage)

@@ -6,7 +6,7 @@ import { RequireAdmin } from './components/RoleGuards'
 import { AuthProvider } from './context/AuthContext'
 import { AnalyticsRoadmapPage } from './pages/AnalyticsRoadmapPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { CommerceCustomersPage, CommerceOrderPage, CommerceOrdersPage, CommerceProductsPage, CommerceRiskPage } from './pages/CommerceAdminPages'
+import { CommerceCustomersPage, CommerceMonitoringPage, CommerceOrderPage, CommerceOrdersPage, CommerceProductsPage, CommerceRiskPage } from './pages/CommerceAdminPages'
 import { LoginPage } from './pages/LoginPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { OrdersPage } from './pages/OrdersPage'
@@ -36,6 +36,7 @@ function AdminRoutes() {
           {COMMERCE && <Route path="/commerce-orders" element={<CommerceOrdersPage />} />}
           {COMMERCE && <Route path="/commerce-orders/:orderId" element={<CommerceOrderPage />} />}
           {COMMERCE && <Route path="/commerce-risk" element={<CommerceRiskPage />} />}
+          {COMMERCE && <Route path="/commerce-monitoring" element={<CommerceMonitoringPage />} />}
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:orderId" element={<OrderDetailPage />} />
           <Route path="/spark-sql" element={<SparkSqlPage />} />
