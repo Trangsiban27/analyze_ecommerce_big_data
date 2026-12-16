@@ -954,7 +954,10 @@ export function LoginPage() {
                 Tài khoản demo local
               </h2>
               <p className="text-sm text-[var(--text-muted)] m-0">
-                Stack nghiên cứu chưa có dịch vụ khôi phục mật khẩu qua email. Hãy dùng mật khẩu trong biến <code>AUTH_DEMO_PASSWORD</code> của file <code>.env</code>.
+                Đăng nhập demo cần API bật <code>AUTH_DEMO_ENABLED</code>, chạy trong <code>development</code>
+                hoặc <code>test</code>, và có <code>AUTH_TOKEN_SECRET</code> dài ít nhất 32 byte. Mật khẩu lấy
+                từ <code>AUTH_DEMO_PASSWORD</code> trong <code>.env</code>. Stack này chưa có dịch vụ khôi
+                phục mật khẩu qua email.
               </p>
             </div>
 
