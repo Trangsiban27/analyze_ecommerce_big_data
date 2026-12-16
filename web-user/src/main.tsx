@@ -44,6 +44,7 @@ import { usePagination } from '../../web/src/hooks/usePagination'
 import { applyDocumentTheme, readStoredTheme } from '../../web/src/lib/auth'
 import { formatBRLMinor } from '../../web/src/lib/format'
 import { CartPage, RegisterPage, ShopCustomer, ShopOrderPage, ShopOrdersPage } from './CheckoutPages'
+import { StaffOnly, StaffWorkspace } from './StaffPages'
 import './styles.css'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 15_000 } } })
@@ -123,6 +124,8 @@ function Storefront() {
   const searchInputId = useId()
 
   const isCatalogRoute = location.pathname === '/'
+  const isStaffRoute = location.pathname === '/staff' || location.pathname.startsWith('/staff/')
+  const hasStaffRole = session.data?.user.role === 'STAFF' || session.data?.user.roles?.includes('STAFF') === true
   const urlQuery = isCatalogRoute ? (params.get('q') ?? '') : ''
   const [search, setSearch] = useState(urlQuery)
   const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery)
@@ -168,6 +171,16 @@ function Storefront() {
   }
 
   const isDark = theme === 'dark'
+
+  if (isStaffRoute) return (
+    <StaffOnly>
+      <Routes>
+        <Route path="staff" element={<StaffWorkspace />} />
+        <Route path="staff/:orderId" element={<StaffWorkspace />} />
+        <Route path="*" element={<Navigate to="/staff" replace />} />
+      </Routes>
+    </StaffOnly>
+  )
 
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -241,6 +254,7 @@ function Storefront() {
               <>
                 <Link to="/cart" className="sh-btn sh-btn-outline"><ShoppingBag className="size-4" aria-hidden="true" /> Giỏ hàng</Link>
                 <Link to="/orders" className="sh-btn sh-btn-outline">Đơn mua</Link>
+                {hasStaffRole && <Link to="/staff" className="sh-btn sh-btn-outline">Giao hàng</Link>}
                 <Link
                   to="/account"
                   className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)] no-underline min-h-[38px] hover:bg-[var(--bg-subtle)]"
