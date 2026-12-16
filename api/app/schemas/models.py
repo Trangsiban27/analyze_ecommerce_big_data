@@ -455,6 +455,7 @@ class SparkHistoryOverviewSummary(BaseModel):
 
 class SparkHistoryListResponse(BaseModel):
     available: bool
+    provenance_status: Literal["OPERATIONAL_UNSCOPED"]
     history_server: SparkHistoryServerInfo
     summary: SparkHistoryOverviewSummary
     applications: list[SparkApplicationSummary] = Field(default_factory=list)
@@ -463,6 +464,7 @@ class SparkHistoryListResponse(BaseModel):
 
 
 class SparkHistoryDetailResponse(BaseModel):
+    provenance_status: Literal["OPERATIONAL_UNSCOPED"]
     history_server: SparkHistoryServerInfo
     application: SparkApplicationDetail
     cached: bool = False

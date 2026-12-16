@@ -626,6 +626,7 @@ async def fetch_spark_history_list(
 
     return {
         "available": len(summaries) > 0,
+        "provenance_status": "OPERATIONAL_UNSCOPED",
         "history_server": server_info,
         "summary": overview_summary,
         "applications": summaries,
@@ -650,6 +651,7 @@ async def fetch_spark_history_detail(
     if match is None:
         return None
     return {
+        "provenance_status": "OPERATIONAL_UNSCOPED",
         "history_server": server_info,
         "application": match,
         "cached": False,

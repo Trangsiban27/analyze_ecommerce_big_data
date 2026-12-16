@@ -1,0 +1,81 @@
+{
+  "audit_id": "v6-spark-history-provenance-source-audit-v1",
+  "created_at_utc": "2026-12-16T18:55:48.335231+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static source-contract and Python AST review of Spark History list/detail responses and UI disclosure. No API, Event Log, History Server, database, test, build, or browser was run.",
+  "checks_passed": 10,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "List and detail responses identify shared Event Log telemetry as unscoped",
+      "file": "api/app/services/spark_history_service.py",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    },
+    {
+      "check": "Pydantic response schemas require the unscoped provenance label",
+      "file": "api/app/schemas/models.py",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    },
+    {
+      "check": "Both Spark routes remain protected by the Researcher read permission",
+      "file": "api/app/routers/spark_history.py",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    },
+    {
+      "check": "Spark History page displays the scope and cohort-evidence limitation",
+      "file": "web/src/pages/SparkHistoryPage.tsx",
+      "status": "PASS",
+      "required_fragment_count": 5,
+      "missing_fragments": []
+    },
+    {
+      "check": "TypeScript list/detail response types carry the provenance status",
+      "file": "web/src/types/api.ts",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    },
+    {
+      "check": "README and V6 specification distinguish operational telemetry from approved research data",
+      "file": "README.md",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    },
+    {
+      "check": "V6 spec records the same operational telemetry limitation",
+      "file": "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    }
+  ],
+  "syntax_checks": [
+    {
+      "file": "api/app/services/spark_history_service.py",
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "file": "api/app/schemas/models.py",
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "file": "api/app/routers/spark_history.py",
+      "status": "PASS",
+      "error": null
+    }
+  ],
+  "limitations": [
+    "The shared event-log directory is not bound to the approved Olist manifest or a per-project namespace.",
+    "Field filtering and the OPERATIONAL_UNSCOPED label do not prove that all app/stage names are free of sensitive text.",
+    "Gateway identity, event-log contents, History Server configuration, and browser display remain runtime-unverified."
+  ]
+}

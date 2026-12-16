@@ -1,0 +1,18 @@
+{
+  "audit_id": "v6-spark-history-provenance-source-audit-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "README.md": "9492b48aec068744ff73d0100e6e5a76f270d99f353839fe3c9dd4e6c3d6a9e1",
+    "api/app/routers/spark_history.py": "30227489b31c711978abc9facb427318c4e01cc41c681e8f632ad0d150057af5",
+    "api/app/schemas/models.py": "dc8ab560391cb40b4d991f0e36575d131d428957ab658a018be2881f4e779604",
+    "api/app/services/spark_history_service.py": "6a5f13dc11465a8a6533365002e946ac9adf649c0d0b868d664cd90914327021",
+    "scripts/audit_v6_spark_history_provenance.py": "4b3e8b3a13a771802765bcd9fc4842ae1b32449ce6ea7957113bb236e9ee5854",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "04953df6a85c918f00220e1429e3abbfe43a60ae79fc15dbd9609b6c17447c13",
+    "web/src/pages/SparkHistoryPage.tsx": "9216fd7a26e38bc0ce104468c82679bf0026d2a25788aef0038df24a83cbc393",
+    "web/src/types/api.ts": "34acb9aa13f847d8615c92dde48375a8eb5e013893fdb9a65977e4f756ffe4e9"
+  },
+  "artifact_sha256": {
+    "spark_history_provenance_audit.json": "900c489b743181ef430a23404d249a8a9d339ce6a5208164e4d0b96bf3564c4c",
+    "report.md": "528a894c497e0b13901bcafb71d919c3ac6f04ff1657c4b9039bef1c701da814"
+  }
+}

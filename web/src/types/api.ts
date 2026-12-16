@@ -561,6 +561,7 @@ export interface SparkHistoryOverviewSummary {
 
 export interface SparkHistoryListResponse {
   available: boolean;
+  provenance_status: 'OPERATIONAL_UNSCOPED';
   history_server: SparkHistoryServerInfo;
   summary: SparkHistoryOverviewSummary;
   applications: SparkApplicationSummary[];
@@ -569,6 +570,7 @@ export interface SparkHistoryListResponse {
 }
 
 export interface SparkHistoryDetailResponse {
+  provenance_status: 'OPERATIONAL_UNSCOPED';
   history_server: SparkHistoryServerInfo;
   application: SparkApplicationDetail;
   cached: boolean;

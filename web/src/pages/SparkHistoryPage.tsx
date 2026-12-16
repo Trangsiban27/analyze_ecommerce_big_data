@@ -238,6 +238,12 @@ export function SparkHistoryPage() {
         </div>
       </div>
 
+      {listQuery.data?.provenance_status === 'OPERATIONAL_UNSCOPED' && (
+        <p role="note" className="rounded-xl border border-amber-300 bg-amber-500/10 p-4 text-sm text-amber-900 dark:border-amber-800 dark:text-amber-200">
+          Đây là telemetry vận hành từ thư mục Event Log dùng chung, không gắn lineage hay namespace của nguồn Olist được duyệt. Không dùng số liệu này làm bằng chứng cohort nghiên cứu; SQL và physical plan chi tiết đã bị lược bỏ.
+        </p>
+      )}
+
       {historyServer && !historyServer.reachable && (
         <div className="surface-card px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-[var(--text-muted)]">
