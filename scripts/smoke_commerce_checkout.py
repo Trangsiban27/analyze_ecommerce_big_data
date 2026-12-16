@@ -226,7 +226,7 @@ def run_scenario(args, evidence):
     fixture_metadata = {
         "product_id": product_id,
         "sku": sku,
-        "currency": fixture_offer.get("currency"),
+        "currency": fixture_offer.get("currency", "BRL"),
         "price_minor": fixture_offer["price_minor"],
         "initial_available": fixture_offer["available"],
     }
