@@ -1,0 +1,13 @@
+{
+  "audit_id": "v6-t27-delivery-partition-audit-v1",
+  "status": "PASS_WITH_DOCUMENTED_SCOPE",
+  "e8_manifest_sha256": "07a8fc31e550bce445d8a437f6be686eb6ddd2892b152896e746178e8a22fb0c",
+  "e9_manifest_sha256": "ec0579a7738e1ffc4a1c0fe08c30f9469273fcc05889d23b641c8246c19a34fe",
+  "t20_manifest_sha256": "5866110c9cc321adfc05ee13502204b9e52556a3be3f7a85ff3eb4c01c255942",
+  "audit_code_sha256": "9f6f0fdf44922b83e0367195d9205c37e2dd1ad086b46602c764acb8e3852e24",
+  "artifact_sha256": {
+    "delivery_partition.csv": "fa7ffabf972e18d2c404b94048640f1850db851eb147d23d9655e0d729af087f",
+    "t27_audit.json": "7701d9b07321f4edf143eb1d33f93a2f8328b9faac37e109ad66ecd6140ddaae",
+    "report.md": "2a35c108f71063ec2bf28fd56b3ed1c004053f008fd86a988da146f3b7fafda0"
+  }
+}

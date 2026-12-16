@@ -1,0 +1,70 @@
+{
+  "audit_id": "v6-t27-delivery-partition-audit-v1",
+  "status": "PASS_WITH_DOCUMENTED_SCOPE",
+  "H_days": 60,
+  "source_runs": {
+    "e8": "v6-e1-retrospective-h60-r1",
+    "e9": "v6-e9-retrospective-h60-r1"
+  },
+  "scenarios": {
+    "primary": {
+      "n_all": 25844,
+      "n_matured": 13868,
+      "as_of_disposition_counts": {
+        "RIGHT_CENSORED": 11976,
+        "DELIVERY_UNOBSERVED_AT_EVAL": 214,
+        "DELIVERED_AFTER_H": 11,
+        "MISSING_REVIEW_IN_H": 85,
+        "S_A": 13558
+      },
+      "selection_group_counts": {
+        "RIGHT_CENSORED": 11976,
+        "DELIVERY_TIME_UNKNOWN": 209,
+        "NOT_DELIVERED_IN_H": 16,
+        "MISSING_REVIEW_IN_H": 85,
+        "S_A": 13558
+      },
+      "n_labeled_S_A": 13558,
+      "n_null_label_outside_S_A": 12286,
+      "partition_counts_sum_to_n_all": true,
+      "matches_E8_display_groups_and_E9_source_reconstruction": true
+    },
+    "cutoff_minus_7_days": {
+      "n_all": 25844,
+      "n_matured": 12499,
+      "as_of_disposition_counts": {
+        "RIGHT_CENSORED": 13345,
+        "DELIVERY_UNOBSERVED_AT_EVAL": 193,
+        "DELIVERED_AFTER_H": 9,
+        "MISSING_REVIEW_IN_H": 78,
+        "S_A": 12219
+      },
+      "selection_group_counts": {
+        "RIGHT_CENSORED": 13345,
+        "DELIVERY_TIME_UNKNOWN": 187,
+        "NOT_DELIVERED_IN_H": 15,
+        "MISSING_REVIEW_IN_H": 78,
+        "S_A": 12219
+      },
+      "n_labeled_S_A": 12219,
+      "n_null_label_outside_S_A": 13625,
+      "partition_counts_sum_to_n_all": true,
+      "matches_E8_display_groups_and_E9_source_reconstruction": true
+    }
+  },
+  "checks": {
+    "each_as_of_partition_sums_to_n_all": true,
+    "each_selection_group_partition_sums_to_n_all": true,
+    "groups_are_mutually_exclusive_by_record": true,
+    "labels_non_null_only_in_S_A": true,
+    "E8_groups_match_order_level_partition": true,
+    "E9_independent_source_counts_match": true,
+    "test_independence_status": "partially_exposed",
+    "formal_protocol_lock_status": "draft"
+  },
+  "limitations": [
+    "E8/E9 use retrospective H=60 test cohorts; this validates denominator arithmetic and group classification, not independent model evaluation.",
+    "Five archived delivery events after the evaluation cutoff belong to delivery-unknown as-of status while appearing in the separate evidence-based NOT_DELIVERED_IN_H group; do not add those two overlapping views together.",
+    "E8 frozen artifact audit remains subject to the historical Python runner hash drift recorded by T20."
+  ]
+}
