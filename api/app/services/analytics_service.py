@@ -455,7 +455,7 @@ def fetch_v6_research_dashboard(
 
 
 def _expand_shap_summary_json(raw_summary: dict[str, Any], raw_validation: dict[str, Any] | None) -> list[dict[str, Any]]:
-    meta_keys = ("model_id", "model_family", "shap_space", "scenario", "target", "variant", "n_test", "generated_at")
+    meta_keys = ("model_id", "model_family", "shap_space", "scenario", "target", "variant", "n_test", "generated_at", "source_lineage")
     common = {k: raw_summary.get(k) for k in meta_keys if k in raw_summary}
     docs: list[dict[str, Any]] = []
     if isinstance(raw_summary.get("global_importance"), list):
@@ -493,21 +493,38 @@ async def fetch_xai_global(
     db: AsyncDatabase,
     ml_output_dir: Path,
     max_time_ms: int = 10_000,
+    source_lineage: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Load `shap_summary` docs from MongoDB or fall back to local `shap_summary.json`."""
-    res = await fetch_collection_items(
-        db,
-        "shap_summary",
-        "xai",
-        "Chưa có tổng hợp SHAP trong `shap_summary` (chạy `02_spark/shap_batch.py`).",
-        limit=50,
-        max_time_ms=max_time_ms,
-    )
-    if res["available"]:
+    """Load only SHAP documents pinned to the currently approved source manifest."""
+    if not isinstance(source_lineage, dict) or not source_lineage:
+        return {
+            "module": "xai", "available": False,
+            "message": "Thiếu lineage nguồn đã duyệt cho SHAP.", "items": [],
+        }
+
+    lineage_filter = {f"source_lineage.{key}": value for key, value in source_lineage.items()}
+    items: list[dict[str, Any]] = []
+    if db is not None:
+        names = set(await db.list_collection_names())
+        if "shap_summary" in names:
+            async for doc in db["shap_summary"].find(
+                lineage_filter,
+                RESEARCH_MONGO_PROJECTIONS["shap_summary"],
+                max_time_ms=max_time_ms,
+            ).limit(50):
+                safe_doc = sanitize_research_document("shap_summary", serialize_bson(doc))
+                if safe_doc is not None:
+                    items.append(safe_doc)
+    if items:
+        res = {
+            "module": "xai", "available": True,
+            "message": f"Đã nạp {len(items)} tài liệu SHAP khớp source lineage đã duyệt.",
+            "items": items,
+        }
         has_val = any(it.get("doc_type") == "validation_e11" for it in res["items"])
         if not has_val:
             val_json = _safe_load_json(ml_output_dir / "xai_validation.json")
-            if isinstance(val_json, dict):
+            if isinstance(val_json, dict) and _matches_source_lineage(val_json, source_lineage):
                 safe_val = sanitize_research_document("shap_summary", val_json)
                 if safe_val is not None:
                     res["items"].append(safe_val)
@@ -515,7 +532,9 @@ async def fetch_xai_global(
 
     raw_sum = _safe_load_json(ml_output_dir / "shap_summary.json")
     raw_val = _safe_load_json(ml_output_dir / "xai_validation.json")
-    if isinstance(raw_sum, dict):
+    if isinstance(raw_sum, dict) and _matches_source_lineage(raw_sum, source_lineage):
+        if not isinstance(raw_val, dict) or not _matches_source_lineage(raw_val, source_lineage):
+            raw_val = None
         docs = [
             safe
             for doc in _expand_shap_summary_json(raw_sum, raw_val if isinstance(raw_val, dict) else None)
@@ -528,21 +547,39 @@ async def fetch_xai_global(
                 "message": f"Đã nạp {len(docs)} tài liệu tổng hợp SHAP từ `{ml_output_dir.name}/shap_summary.json`.",
                 "items": docs,
             }
-    return res
+    return {
+        "module": "xai", "available": False,
+        "message": "Chưa có SHAP artifact khớp source lineage đã duyệt; artifact legacy hoặc thiếu lineage bị ẩn.",
+        "items": [],
+    }
+
+
+def _matches_source_lineage(document: Any, source_lineage: dict[str, str]) -> bool:
+    if not isinstance(document, dict):
+        return False
+    lineage = document.get("source_lineage")
+    return isinstance(lineage, dict) and all(lineage.get(key) == value for key, value in source_lineage.items())
 
 
 async def fetch_xai_validation(
     db: AsyncDatabase,
     ml_output_dir: Path,
     max_time_ms: int = 10_000,
+    source_lineage: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Load E11 SHAP cross-validation document (`H6`, `H7`, grouped permutation importance)."""
     missing_msg = "Chưa có kết quả kiểm chứng XAI E11 (chạy `04_ml/explain_eval.py`)."
+    if not isinstance(source_lineage, dict) or not source_lineage:
+        return {"module": "xai_validation", "available": False,
+                "message": "Thiếu lineage nguồn đã duyệt cho SHAP E11.", "items": []}
     if db is not None:
         names = set(await db.list_collection_names())
         if "shap_summary" in names:
             doc = await db["shap_summary"].find_one(
-                {"doc_type": "validation_e11"},
+                {
+                    "doc_type": "validation_e11",
+                    **{f"source_lineage.{key}": value for key, value in source_lineage.items()},
+                },
                 RESEARCH_MONGO_PROJECTIONS["shap_summary"],
                 max_time_ms=max_time_ms,
             )
@@ -559,7 +596,7 @@ async def fetch_xai_validation(
                 }
 
     val_json = _safe_load_json(ml_output_dir / "xai_validation.json")
-    if isinstance(val_json, dict):
+    if isinstance(val_json, dict) and _matches_source_lineage(val_json, source_lineage):
         safe_val = sanitize_research_document("shap_summary", val_json)
         if safe_val is not None:
             return {
@@ -568,7 +605,11 @@ async def fetch_xai_validation(
                 "message": "Đã nạp kết quả kiểm chứng E11 từ `xai_validation.json`.",
                 "items": [safe_val],
             }
-    return {"module": "xai_validation", "available": False, "message": missing_msg, "items": []}
+    return {
+        "module": "xai_validation", "available": False,
+        "message": f"{missing_msg} Artifact phải khớp source lineage đã duyệt; legacy hoặc thiếu lineage bị ẩn.",
+        "items": [],
+    }
 
 
 async def fetch_mapreduce_overview(

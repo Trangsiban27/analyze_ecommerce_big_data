@@ -51,6 +51,7 @@ RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
         "additivity": 1,
         "features": 1,
         "feature_keys": 1,
+        **{f"source_lineage.{field}": 1 for field in SOURCE_LINEAGE_FIELDS},
         "groups.TP.count": 1,
         "groups.TP.share": 1,
         "groups.TP.mean_risk_score": 1,
@@ -321,6 +322,9 @@ def sanitize_xai_document(document: Any) -> dict[str, Any] | None:
         return None
 
     result = _pick(document, XAI_META_FIELDS)
+    lineage = _safe_lineage(document.get("source_lineage"))
+    if lineage:
+        result["source_lineage"] = lineage
     if doc_type == "global_importance":
         result.update(_pick(document, ("threshold", "base_value")))
         result["additivity"] = _pick(document.get("additivity"), ("verified", "max_raw_error"))

@@ -15,6 +15,7 @@ import importlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -59,6 +60,28 @@ FEATURE_LABELS_VI: dict[str, str] = {
     "delay_days": "Số ngày trễ hạn",
     "is_late": "Cờ giao trễ",
 }
+
+SOURCE_LINEAGE_FIELDS = (
+    "source_run_id", "source_data_version", "source_manifest_sha256",
+    "source_scope", "source_stage_status", "source_approval_status",
+)
+
+
+def _validated_source_lineage(value: Any) -> dict[str, str] | None:
+    if not isinstance(value, dict) or any(
+        not isinstance(value.get(field), str) or not value[field].strip()
+        for field in SOURCE_LINEAGE_FIELDS
+    ):
+        return None
+    lineage = {field: value[field] for field in SOURCE_LINEAGE_FIELDS}
+    if (
+        lineage["source_scope"] != "RAW_DATASET"
+        or lineage["source_stage_status"] not in {"RAW_READY", "REPAIRED"}
+        or lineage["source_approval_status"] != "APPROVED"
+        or re.fullmatch(r"[0-9a-fA-F]{64}", lineage["source_manifest_sha256"]) is None
+    ):
+        return None
+    return lineage
 
 RAW_MINIMAL_REQUIRED_A: tuple[str, ...] = (
     "customer_state",
@@ -197,6 +220,7 @@ def load_serializable_bundle_payload(
         "target": target,
         "variant": variant,
         "data_version": str(threshold_cfg.get("data_version", metadata.get("data_version", "1"))),
+        "source_lineage": _validated_source_lineage(metadata.get("source_lineage")),
     }
 
 
@@ -915,6 +939,9 @@ def _build_shap_summaries(
         "n_test": n_test,
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
+    source_lineage = _validated_source_lineage(bundle.get("source_lineage"))
+    if source_lineage is not None:
+        common_meta["source_lineage"] = source_lineage
 
     doc_global = {
         "doc_type": "global_importance",

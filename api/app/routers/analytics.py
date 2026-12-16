@@ -137,14 +137,24 @@ async def xai_global(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    source = await resolve_approved_source_context(db, "auto", require_feature=False)
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
     data, hit = await cache.get_or_set(
-        "xai_global_v2",
-        {},
+        "xai_global_v3",
+        {"source_generation": source["cache_identity"]},
         ttl_seconds=3_600,
         loader=lambda: fetch_xai_global(
             db,
             settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
+            source_lineage=source_lineage,
         ),
     )
     return {**data, "cached": hit}
@@ -157,14 +167,24 @@ async def xai_validation(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    source = await resolve_approved_source_context(db, "auto", require_feature=False)
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
     data, hit = await cache.get_or_set(
-        "xai_validation",
-        {},
+        "xai_validation_v2",
+        {"source_generation": source["cache_identity"]},
         ttl_seconds=3_600,
         loader=lambda: fetch_xai_validation(
             db,
             settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
+            source_lineage=source_lineage,
         ),
     )
     return {**data, "cached": hit}
