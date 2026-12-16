@@ -22,3 +22,7 @@ Enhance the existing smoke harness to capture the receipt/order ID and relevant 
 
 - Compared the script source with the T42 scenario and V6 evidence fields in `spec/De_Cuong_Nghien_Cuu_Olist_V6.md`.
 - No tests, build, service call, database access, or runtime request was performed.
+
+## Later source follow-up — 2026-12-17
+
+The harness evidence gaps above were addressed in source: it now captures correlation IDs, reconciles the final order's event/audit timelines, and writes an atomic run report with expected/actual fields, fixture scope/size, error count, and receipt/order/payment identifiers. This does not satisfy the audit's runtime acceptance action. The updated harness still must run against an isolated seeded Commerce stack and its persisted report be reconciled; T42 remains `NOT_VERIFIED`. See [T42 evidence harness follow-up](../g0-t42-smoke-evidence-v2/report.md).
