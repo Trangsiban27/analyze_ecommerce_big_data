@@ -1,6 +1,6 @@
 # T29 Research API identity-status guard
 
-**Date:** 2026-12-17  
+**Date:** 2026-12-17
 **Status:** Source guard added; Identity endpoint/session runtime remains `NOT_VERIFIED`.
 
 ## Finding
