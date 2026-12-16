@@ -31,6 +31,8 @@ def prepare(session, address_id, sku):
     assert cart["items"][0]["available"] >= 1
     assert cart["items"][0]["price_minor"] > 0
     quote, _ = smoke.api(session, "/api/user/checkout/quote", 201, method="POST", payload={"address_id": address_id})
+    assert quote["currency"] == "BRL"
+    assert quote["items_total_minor"] == sum(item["qty"] * item["price_minor"] for item in quote["items"])
     assert quote["total_minor"] == quote["items_total_minor"] + quote["shipping_minor"]
     return quote
 
@@ -51,6 +53,25 @@ def verify_catalog_cart_boundaries(guest, customer, product_id, sku):
     insufficient, _ = smoke.api(customer, f"/api/user/cart/items/{sku}", 409,
                                 method="PUT", payload={"qty": offer["available"] + 1})
     assert insufficient["error"]["code"] == "STOCK_UNAVAILABLE"
+
+
+def verify_client_cannot_reprice_checkout(session, quote):
+    error, _ = smoke.api(session, "/api/user/orders", 400, method="POST", payload={
+        "quote_id": quote["quote_id"], "payment_method": "SANDBOX_SUCCESS",
+        "items": [{"sku": quote["items"][0]["sku"], "qty": 1, "price_minor": 1}],
+        "items_total_minor": 1, "shipping_minor": 0, "total_minor": 1,
+    }, headers={"Idempotency-Key": f"tamper-{uuid4().hex}"})
+    assert error["error"]["code"] == "VALIDATION_ERROR"
+    cart, _ = smoke.api(session, "/api/user/cart")
+    assert cart["items"] and cart["items"][0]["sku"] == quote["items"][0]["sku"]
+
+
+def assert_order_matches_quote(order, quote):
+    assert order["currency"] == quote["currency"] == "BRL"
+    assert order["items_total_minor"] == quote["items_total_minor"]
+    assert order["shipping_minor"] == quote["shipping_minor"]
+    assert order["total_minor"] == quote["total_minor"]
+    assert sum(item["qty"] * item["price_minor"] for item in order["items"]) == quote["items_total_minor"]
 
 
 def place(session, quote, method="SANDBOX_SUCCESS", status=202, *, key=None):
@@ -105,8 +126,11 @@ def main():
     smoke.api(first, "/api/admin/orders", 403)
 
     carts = [(first, prepare(first, first_address, sku)), (second, prepare(second, second_address, sku))]
+    verify_client_cannot_reprice_checkout(first, carts[0][1])
     with ThreadPoolExecutor(max_workers=2) as pool:
         orders = list(pool.map(lambda pair: place(*pair), carts))
+    for (_, quote), order in zip(carts, orders):
+        assert_order_matches_quote(order, quote)
     finals = [await_state(session, order["order_id"], "CONFIRMED", "CANCELLED")
               for (session, _), order in zip(carts, orders)]
     assert sorted(order["status"] for order in finals) == ["CANCELLED", "CONFIRMED"]

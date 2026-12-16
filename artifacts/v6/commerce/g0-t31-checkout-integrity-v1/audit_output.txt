@@ -1,0 +1,10 @@
+checkout_request_rejects_client_price_fields: PASS
+quote_prices_items_and_shipping_on_server: PASS
+quote_bound_to_owner_cart_version_and_expiry: PASS
+order_persists_whitelisted_server_quote_snapshot: PASS
+payment_uses_persisted_order_amount: PASS
+smoke_test_rejects_repricing_and_reconciles_quote_order: PASS
+gateway_health_probe: NOT_AVAILABLE
+runtime_smoke: NOT_RUN
+fixture_size: 0
+scope: source and smoke-scenario inspection only; no HTTP acceptance claimed

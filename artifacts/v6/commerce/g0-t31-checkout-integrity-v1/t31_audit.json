@@ -1,0 +1,80 @@
+{
+  "audit_id": "v6-t31-checkout-integrity-audit-v1",
+  "spec_test_id": "T31",
+  "priority": "P0-C",
+  "status": "PARTIAL_V6",
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 6,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "checkout_request_rejects_client_price_fields",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "quote_prices_items_and_shipping_on_server",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "quote_bound_to_owner_cart_version_and_expiry",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "order_persists_whitelisted_server_quote_snapshot",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "payment_uses_persisted_order_amount",
+        "status": "PASS",
+        "file": "services/order/workflow.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "smoke_test_rejects_repricing_and_reconciles_quote_order",
+        "status": "PASS",
+        "file": "scripts/smoke_commerce_checkout.py",
+        "required_fragments": 6,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "scenarios_present": true,
+    "reason": "The local Commerce gateway is unavailable in this environment."
+  },
+  "covered_acceptance_conditions": {
+    "quote_uses_server_catalog_price": "IMPLEMENTED_SOURCE_REVIEWED",
+    "shipping_and_total_calculated_server_side": "IMPLEMENTED_SOURCE_REVIEWED",
+    "client_cannot_submit_price_or_total": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "order_matches_server_quote_snapshot": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "quote_bound_to_owner_and_cart_revision": "IMPLEMENTED_SOURCE_REVIEWED"
+  },
+  "fixture_size": 0,
+  "error_count": 0,
+  "limitations": [
+    "Source inspection and smoke-script coverage do not prove deployed transaction behavior.",
+    "Runtime price-tampering and quote-to-order reconciliation remain pending a running Commerce stack."
+  ]
+}
