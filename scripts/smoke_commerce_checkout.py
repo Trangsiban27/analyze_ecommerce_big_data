@@ -28,6 +28,7 @@ class RunEvidence:
         self.fixture_metadata = None
         self.order_id = None
         self.payment_id = None
+        self.final_order_status = None
         self.correlation_ids = {}
         self.events = []
         self.audit = []
@@ -78,6 +79,7 @@ class RunEvidence:
                 "order_id": self.order_id,
                 "receipt_id": self.order_id,
                 "payment_id": self.payment_id,
+                "final_order_status": self.final_order_status,
                 "event_types": sorted({row.get("event_type") for row in self.events}),
                 "audit_transitions": [list(item) for item in actual_transitions],
                 "correlation_ids": self.correlation_ids,
@@ -304,6 +306,7 @@ def run_scenario(args, evidence):
     delivered = admin_action(admin, shipment_id, "deliver", evidence=evidence,
                              trace_name="shipment_deliver")
     assert delivered["status"] == "DELIVERED" and delivered["delivered_at"]
+    evidence.final_order_status = delivered["status"]
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/ship", 409, method="POST")
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/cancel", 409, method="POST")
     fulfillment_audit, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}/audit")
