@@ -355,7 +355,9 @@ def quote(payload: QuoteRequest, request: Request, claims: dict = Depends(custom
         raise ApiError(409, "CART_EMPTY", "Giỏ hàng chưa có sản phẩm.")
     address = service_request("customer", "GET",
                               f"/internal/customers/{UUID(customer_id)}/addresses/{payload.address_id}",
-                              request.state.correlation_id, action="customer.address.read")
+                              request.state.correlation_id, action="customer.address.read",
+                              resource={"customer_id": str(UUID(customer_id)),
+                                        "address_id": str(payload.address_id)})
     offers = offers_for(items, request)
     snapshot = []
     for sku, qty in items.items():

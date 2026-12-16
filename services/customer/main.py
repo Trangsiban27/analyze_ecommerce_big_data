@@ -19,7 +19,7 @@ from commerce import (
     SESSION_COOKIE, ApiError, PageNumber, admin, application, customer, database, require_permission,
     apply_role_change, decode_cursor, encode_cursor, expected_origin, mongo, mutation_origin, normalize_account_roles,
     now, page_offset, principal, public,
-    read_session_token, require_service_auth, require_service_auth_from_issuers,
+    read_session_token, require_service_auth, require_service_auth_bound_to_path, require_service_auth_from_issuers,
     unauthenticated,
 )
 
@@ -375,7 +375,9 @@ def change_account_role(account_id: str, payload: RoleChange, request: Request,
 
 
 @app.get("/internal/customers/{customer_id}/addresses/{address_id}", response_model=Address,
-         dependencies=[Depends(require_service_auth("customer", "customer.address.read"))])
+         dependencies=[Depends(require_service_auth_bound_to_path(
+             "customer", "customer.address.read", "order", ("customer_id", "address_id")
+         ))])
 def checkout_address(customer_id: str, address_id: str):
     doc = database().addresses.find_one({"_id": address_id, "customer_id": customer_id})
     if not doc:

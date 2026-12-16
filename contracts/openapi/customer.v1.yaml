@@ -312,6 +312,7 @@ paths:
     get:
       summary: Checkout Address
       operationId: checkout_address_internal_customers__customer_id__addresses__address_id__get
+      description: Requires an Order customer.address.read token whose signed resource customer_id and address_id exactly match this path.
       parameters:
       - name: customer_id
         in: path

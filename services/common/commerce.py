@@ -288,15 +288,25 @@ def service_token_secret(audience: str, issuer: str = "order") -> bytes:
     return secret
 
 
-def issue_service_token(audience: str, scope: str, issuer: str = "order") -> str:
+def issue_service_token(audience: str, scope: str, issuer: str = "order",
+                        resource: dict[str, str] | None = None) -> str:
     if scope not in SERVICE_ISSUER_SCOPES.get(issuer, {}).get(audience, ()):
         raise ApiError(500, "SERVICE_SCOPE_INVALID", "Phạm vi gọi dịch vụ nội bộ không hợp lệ.")
+    if scope == "customer.address.read":
+        if (issuer != "order" or not isinstance(resource, dict)
+                or set(resource) != {"customer_id", "address_id"}
+                or any(not isinstance(value, str) or not value or len(value) > 100 for value in resource.values())):
+            raise ApiError(500, "SERVICE_RESOURCE_REQUIRED", "Thiếu phạm vi tài nguyên của token.")
+    elif resource is not None:
+        raise ApiError(500, "SERVICE_RESOURCE_INVALID", "Phạm vi tài nguyên không hợp lệ.")
     issued_at = int(time.time())
     claims = {
         "iss": issuer, "sub": issuer, "aud": audience, "scope": scope,
         "iat": issued_at, "exp": issued_at + SERVICE_TOKEN_TTL_SECONDS,
         "jti": str(uuid4()),
     }
+    if resource is not None:
+        claims["resource"] = dict(resource)
     body = b64url(json_bytes(claims))
     signature = hmac.digest(service_token_secret(audience, issuer), body.encode("ascii"), "sha256")
     return f"{body}.{b64url(signature)}"
@@ -333,8 +343,23 @@ def require_service_auth(audience: str, scope: str, issuer: str = "order"):
                     or not isinstance(claims.get("jti"), str)):
                 raise ValueError("Claims mismatch or token expired.")
             UUID(claims["jti"])
+            return claims
         except (ValueError, TypeError, UnicodeError, binascii.Error, json.JSONDecodeError):
             raise ApiError(403, "FORBIDDEN", "Token dịch vụ không hợp lệ hoặc hết hạn.")
+
+
+def require_service_auth_bound_to_path(audience: str, scope: str, issuer: str,
+                                       resource_fields: tuple[str, ...]):
+    scoped_guard = require_service_auth(audience, scope, issuer)
+
+    def guard(request: Request, x_service_token: str = Header(default="")):
+        claims = scoped_guard(x_service_token)
+        expected_resource = {field: str(request.path_params.get(field, "")) for field in resource_fields}
+        if claims.get("resource") != expected_resource:
+            raise ApiError(403, "FORBIDDEN", "Token dịch vụ không được cấp cho tài nguyên này.")
+        return claims
+
+    return guard
 
 
 def require_service_auth_from_issuers(audience: str, scope: str, issuers: tuple[str, ...]):
@@ -355,12 +380,12 @@ def require_service_auth_from_issuers(audience: str, scope: str, issuers: tuple[
 
 
 def service_request(service: str, method: str, path: str, correlation_id: str, *, payload=None,
-                    action: str | None = None):
+                    action: str | None = None, resource: dict[str, str] | None = None):
     url = os.environ[f"COMMERCE_{service.upper()}_INTERNAL_URL"]
     if service in SERVICE_SCOPES:
         if action not in SERVICE_ISSUER_SCOPES["order"].get(service, ()):
             raise ApiError(500, "SERVICE_SCOPE_REQUIRED", "Thiếu phạm vi gọi dịch vụ nội bộ.")
-        service_token = issue_service_token(service, action)
+        service_token = issue_service_token(service, action, resource=resource)
     else:
         raise ApiError(500, "SERVICE_SCOPE_INVALID", "Dịch vụ nội bộ chưa có phạm vi được cấp.")
     try:
