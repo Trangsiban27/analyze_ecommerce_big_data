@@ -72,6 +72,7 @@ SERVICE_RESOURCE_FIELDS = {
     ("catalog", "catalog.inventory.reservation.consume"): ("order_id",),
     ("catalog", "catalog.inventory.reservation.release"): ("order_id",),
     ("catalog", "catalog.inventory.reservation.restore"): ("order_id",),
+    ("risk", "risk.score.run"): ("body_sha256",),
 }
 SERVICE_TOKEN_TTL_SECONDS = 60
 
@@ -117,7 +118,7 @@ def json_bytes(value: Any) -> bytes:
 
 
 def service_resource_digest(value: Any) -> str:
-    return hashlib.sha256(json_bytes(value)).hexdigest()
+    return hashlib.sha256(json_bytes(jsonable_encoder(value))).hexdigest()
 
 
 def encode_cursor(value: dict) -> str:
@@ -419,11 +420,21 @@ def service_request(service: str, method: str, path: str, correlation_id: str, *
         service_token = issue_service_token(service, action, resource=resource)
     else:
         raise ApiError(500, "SERVICE_SCOPE_INVALID", "Dịch vụ nội bộ chưa có phạm vi được cấp.")
+    signed_body = None
+    if "body_sha256" in SERVICE_RESOURCE_FIELDS.get((service, action), ()):
+        signed_body = json_bytes(jsonable_encoder(payload))
+        if resource.get("body_sha256") != hashlib.sha256(signed_body).hexdigest():
+            raise ApiError(500, "SERVICE_RESOURCE_INVALID", "Digest tài nguyên của token không khớp nội dung gửi.")
     try:
-        response = session_client().request(method, url + path, json=payload, headers={
+        headers = {
             "X-Service-Token": service_token,
             "X-Correlation-Id": correlation_id,
-        })
+        }
+        if signed_body is not None:
+            headers["Content-Type"] = "application/json"
+            response = session_client().request(method, url + path, content=signed_body, headers=headers)
+        else:
+            response = session_client().request(method, url + path, json=payload, headers=headers)
         data = response.json()
         if response.is_success:
             return data

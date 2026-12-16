@@ -2,13 +2,14 @@
 
 import base64
 import binascii
+import hashlib
 import hmac
 import json
 import time
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Security
+from fastapi import APIRouter, Depends, HTTPException, Request, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
@@ -63,7 +64,8 @@ ScoreResponse = Annotated[ScoreAvailable | ScoreUnavailable, Field(discriminator
 
 
 def require_service_token(scope: str):
-    def guard(
+    async def guard(
+        request: Request,
         x_service_token: str | None = Security(service_token),
         settings: Settings = Depends(get_settings_dep),
     ) -> None:
@@ -84,6 +86,13 @@ def require_service_token(scope: str):
                 raise ValueError("Signature mismatch.")
             claims = json.loads(payload)
             issued_at, expires_at = claims.get("iat"), claims.get("exp")
+            resource_fields = {"body_sha256"} if scope == "risk.score.run" else set()
+            resource_claim = claims.get("resource")
+            if resource_fields:
+                if not isinstance(resource_claim, dict) or set(resource_claim) != resource_fields:
+                    raise ValueError("Missing or invalid request binding.")
+            elif resource_claim is not None:
+                raise ValueError("Unexpected request binding.")
             timestamp = int(time.time())
             if (not isinstance(claims, dict) or claims.get("iss") != "order" or claims.get("sub") != "order"
                     or claims.get("aud") != "risk" or claims.get("scope") != scope
@@ -93,6 +102,10 @@ def require_service_token(scope: str):
                     or expires_at - issued_at > 60 or not isinstance(claims.get("jti"), str)):
                 raise ValueError("Claims mismatch or token expired.")
             UUID(claims["jti"])
+            if resource_fields:
+                body = await request.body()
+                if resource_claim.get("body_sha256") != hashlib.sha256(body).hexdigest():
+                    raise ValueError("Request body does not match token binding.")
         except (ValueError, TypeError, AttributeError, UnicodeError, binascii.Error, json.JSONDecodeError):
             raise HTTPException(403, "This route requires a valid scoped service token.")
 

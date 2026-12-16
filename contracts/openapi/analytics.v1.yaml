@@ -11,7 +11,7 @@ paths:
       - commerce-risk
       summary: Score
       operationId: score_internal_commerce_risk_score_post
-      description: Requires an Order service token with audience risk and scope risk.score.run.
+      description: Requires an Order service token with audience risk and scope risk.score.run; its signed body_sha256 resource must equal the SHA-256 digest of the exact canonical JSON request body.
       requestBody:
         content:
           application/json:

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from pymongo import ReturnDocument
 
-from commerce import ApiError, database, mongo, now, require_permission, service_request
+from commerce import ApiError, database, mongo, now, require_permission, service_request, service_resource_digest
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_permission("risk.read_full"))],
                     tags=["commerce-risk"])
@@ -166,9 +166,10 @@ def evaluate(event: dict) -> ScoreResult:
     if event.get("schema_version") != 1 or not isinstance(event.get("payload"), dict):
         return ScoreResult(status="UNAVAILABLE", reason_code="INVALID_SNAPSHOT")
     try:
+        payload = {**event["payload"], "occurred_at": event["occurred_at"]}
         data = service_request("risk", "POST", "/internal/commerce-risk/score", event["correlation_id"],
-                               payload={**event["payload"], "occurred_at": event["occurred_at"]},
-                               action="risk.score.run")
+                               payload=payload, action="risk.score.run",
+                               resource={"body_sha256": service_resource_digest(payload)})
         result = ScoreResult.model_validate(data)
         if (result.status == "EXPERIMENTAL"
                 and result.feature_version != event["payload"].get("snapshot_version")):
