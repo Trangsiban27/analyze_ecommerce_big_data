@@ -11,7 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from run_v6_development import FeatureTransformer, fit_preprocess, top_k
-from v6_development_protocol import choose_horizon, timestamp_preflight
+from v6_development_protocol import choose_horizon, lock_readiness_issues, timestamp_preflight
 
 
 def test_choose_horizon_uses_all_development_splits_and_ignores_test():
@@ -27,6 +27,43 @@ def test_choose_horizon_uses_all_development_splits_and_ignores_test():
     assert chosen == 60 and [row["eligible"] for row in evidence] == [False, True, True]
     with pytest.raises(ValueError, match="duplicate"):
         choose_horizon(pd.DataFrame([*rows, rows[0]]))
+
+
+def test_protocol_lock_gate_rejects_tbd_and_validation_without_two_classes():
+    fields = {
+        "H_primary_days": 60,
+        "timezone_policy": "preserve_source_calendar_naive",
+        "boundaries_b0_to_b4": ["b0", "b1", "b2", "b3", "b4"],
+        "t_observation_end": "2018-09-01T23:59:59",
+        "feature_contract_hash": "feature-hash",
+        "split_manifest_hash": "split-hash",
+        "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+        "selection_metric": "AP_low",
+        "topK_primary": 0.05,
+        "calibration_policy": "Platt on val_calibrate",
+        "decision_threshold_rule": "top five percent",
+        "hyperparameter_budget": {"max_trials": 12},
+        "seed": 42,
+        "approved_at": "2026-12-16T00:00:00Z",
+        "approved_by": "reviewer",
+        "test_metrics_computed": False,
+    }
+    counts = pd.DataFrame([
+        {"horizon_days": 60, "split": split, "n_orders": 1000, "n_matured": 1000,
+         "n_labeled": 950, "n_positive": 600, "n_negative": 350}
+        for split in ("train", "val_tune", "val_calibrate")
+    ])
+    assert lock_readiness_issues(fields, counts) == []
+
+    unapproved = {**fields, "t_observation_end": "TBD"}
+    one_class = counts.copy()
+    one_class.loc[one_class["split"].eq("val_calibrate"), ["n_positive", "n_negative"]] = [950, 0]
+    blockers = lock_readiness_issues(unapproved, one_class)
+    assert "unresolved:t_observation_end" in blockers
+    assert "validation_or_development_class_gate_failed:val_calibrate" in blockers
+
+    incomplete = counts.loc[counts["split"].ne("val_tune")]
+    assert "development_split_counts_missing_or_duplicated" in lock_readiness_issues(fields, incomplete)
 
 
 def test_coverage_bound_uses_dates_even_if_rating_values_are_invalid(tmp_path):

@@ -1,0 +1,81 @@
+{
+  "audit_id": "v6-t26-horizon-gate-audit-v1",
+  "status": "PASS_WITH_OPEN_PROTOCOL",
+  "selected_development_horizon_days": 60,
+  "selection_rule": {
+    "shortest_feasible_horizon": true,
+    "minimum_labeled_share_of_matured": 0.9,
+    "minimum_positive_per_development_split": 500,
+    "requires_both_classes_per_development_split": true
+  },
+  "horizon_evidence": [
+    {
+      "horizon_days": 30,
+      "eligible": false,
+      "min_n_positive_on_development": 1552,
+      "min_labeled_share_of_matured": 0.8425122595247077
+    },
+    {
+      "horizon_days": 60,
+      "eligible": true,
+      "min_n_positive_on_development": 907,
+      "min_labeled_share_of_matured": 0.9317821258593337
+    },
+    {
+      "horizon_days": 90,
+      "eligible": false,
+      "min_n_positive_on_development": 448,
+      "min_labeled_share_of_matured": 0.9310229365477984
+    }
+  ],
+  "selected_horizon_split_counts": [
+    {
+      "split": "train",
+      "n_orders": 23297,
+      "n_matured": 15128,
+      "n_labeled": 14096,
+      "n_positive": 1563,
+      "n_negative": 12533
+    },
+    {
+      "split": "val_tune",
+      "n_orders": 22133,
+      "n_matured": 9027,
+      "n_labeled": 8613,
+      "n_positive": 907,
+      "n_negative": 7706
+    },
+    {
+      "split": "val_calibrate",
+      "n_orders": 28147,
+      "n_matured": 14274,
+      "n_labeled": 13625,
+      "n_positive": 2208,
+      "n_negative": 11417
+    }
+  ],
+  "development_rows_used_for_prepared_protocol": 36334,
+  "test_label_counts_blank": true,
+  "test_metrics_computed": false,
+  "test_independence_status": "partially_exposed",
+  "formal_protocol_lock_status": "draft",
+  "lock_readiness": {
+    "ready": false,
+    "blockers": [
+      "unresolved:approved_at",
+      "unresolved:approved_by",
+      "unresolved:calibration_policy",
+      "unresolved:decision_threshold_rule",
+      "unresolved:feature_contract_hash",
+      "unresolved:hyperparameter_budget",
+      "unresolved:seed",
+      "unresolved:selection_metric",
+      "unresolved:split_manifest_hash",
+      "unresolved:t_observation_end",
+      "unresolved:timezone_policy",
+      "unresolved:topK_primary"
+    ]
+  },
+  "failing_validation_gate_tested": true,
+  "focused_test_summary": "2 passed in 1.49s"
+}

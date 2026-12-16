@@ -1,0 +1,17 @@
+{
+  "ready_to_lock": false,
+  "blockers": [
+    "unresolved:approved_at",
+    "unresolved:approved_by",
+    "unresolved:calibration_policy",
+    "unresolved:decision_threshold_rule",
+    "unresolved:feature_contract_hash",
+    "unresolved:hyperparameter_budget",
+    "unresolved:seed",
+    "unresolved:selection_metric",
+    "unresolved:split_manifest_hash",
+    "unresolved:t_observation_end",
+    "unresolved:timezone_policy",
+    "unresolved:topK_primary"
+  ]
+}

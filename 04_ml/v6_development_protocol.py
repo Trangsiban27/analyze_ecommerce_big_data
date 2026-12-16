@@ -15,6 +15,12 @@ SOURCE_REFERENCES = {
     "publisher_dataset": "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce",
     "field_dictionary": "https://github.com/aduverger/olist/blob/master/data/README.md#olist_orders_dataset",
 }
+LOCK_REQUIRED_FIELDS = (
+    "H_primary_days", "timezone_policy", "boundaries_b0_to_b4", "t_observation_end",
+    "feature_contract_hash", "split_manifest_hash", "label_policy_version",
+    "selection_metric", "topK_primary", "calibration_policy", "decision_threshold_rule",
+    "hyperparameter_budget", "seed", "approved_at", "approved_by",
+)
 
 
 def verified_artifact(directory: Path, manifest: dict, name: str) -> Path:
@@ -42,6 +48,57 @@ def choose_horizon(feasibility: pd.DataFrame) -> tuple[int, list[dict]]:
     if not viable:
         raise ValueError("No development horizon satisfies the cohort rule.")
     return viable[0], evidence
+
+
+def lock_readiness_issues(protocol: dict, feasibility: pd.DataFrame) -> list[str]:
+    """Return fail-closed blockers before a development-selected protocol can be frozen."""
+    issues = []
+    unresolved_tokens = {"", "tbd", "null", "pending"}
+
+    def unresolved(value) -> bool:
+        if value is None:
+            return True
+        if isinstance(value, str):
+            return value.strip().lower() in unresolved_tokens
+        if isinstance(value, dict):
+            return not value or any(unresolved(item) for item in value.values())
+        if isinstance(value, (list, tuple)):
+            return not value or any(unresolved(item) for item in value)
+        return bool(pd.isna(value))
+
+    for field in LOCK_REQUIRED_FIELDS:
+        value = protocol.get(field)
+        if field not in protocol or unresolved(value):
+            issues.append(f"unresolved:{field}")
+    if protocol.get("test_metrics_computed") is not False:
+        issues.append("test_metrics_must_remain_uncomputed")
+
+    horizon = protocol.get("H_primary_days")
+    if unresolved(horizon):
+        return sorted(set(issues))
+    required = {"horizon_days", "split", "n_orders", "n_matured", "n_labeled", "n_positive", "n_negative"}
+    if not required.issubset(feasibility.columns):
+        issues.append("missing_feasibility_columns")
+        return sorted(set(issues))
+    rows = feasibility.loc[
+        feasibility["horizon_days"].eq(int(horizon)) & feasibility["split"].isin(DEVELOPMENT_SPLITS)
+    ].copy()
+    if rows["split"].duplicated().any() or set(rows["split"]) != set(DEVELOPMENT_SPLITS):
+        issues.append("development_split_counts_missing_or_duplicated")
+    for row in rows.itertuples(index=False):
+        counts = (row.n_orders, row.n_matured, row.n_labeled, row.n_positive, row.n_negative)
+        if any(pd.isna(value) for value in counts):
+            issues.append(f"missing_class_counts:{row.split}")
+            continue
+        if not (0 <= row.n_labeled <= row.n_matured <= row.n_orders):
+            issues.append(f"invalid_cohort_counts:{row.split}")
+        if row.n_positive + row.n_negative != row.n_labeled:
+            issues.append(f"label_counts_do_not_reconcile:{row.split}")
+        if row.n_positive < MIN_POSITIVE or row.n_negative <= 0:
+            issues.append(f"validation_or_development_class_gate_failed:{row.split}")
+        if row.n_matured <= 0 or row.n_labeled / row.n_matured < MIN_LABELED_SHARE:
+            issues.append(f"label_coverage_gate_failed:{row.split}")
+    return sorted(set(issues))
 
 
 def timestamp_preflight(source: Path, boundaries, horizon: int) -> tuple[pd.DataFrame, dict]:

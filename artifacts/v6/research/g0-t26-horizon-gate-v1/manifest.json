@@ -1,0 +1,18 @@
+{
+  "audit_id": "v6-t26-horizon-gate-audit-v1",
+  "status": "PASS_WITH_OPEN_PROTOCOL",
+  "source_g0_protocol_sha256": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+  "source_feasibility_sha256": "32f00b2cd77158e9885d3a7520018db465e3034223de615042f13230d15ffde4",
+  "code_sha256": {
+    "04_ml/v6_development_protocol.py": "b643e8e88f8703c4ecb69ae356c9a457104b1addbc0c52718c539a4eb51e9f14",
+    "04_ml/tests/test_v6_development.py": "63559b0357f83617ac624986661097a3ac1ef848ba9e79fa5d028245fe490665",
+    "04_ml/run_v6_t26_horizon_gate_audit.py": "9ef5853e763d17297d71e348fddb9a7880ce8df117c36653464266a952a3cafb"
+  },
+  "artifact_sha256": {
+    "horizon_feasibility.csv": "c7031f6251cc0e4300e1e979d4dd10c74c8c87496befb32c8ac65bedaf0fd7f3",
+    "lock_blockers.json": "7d70fad5056f2595e169f759d80b5e940d7cd022a2fa1586424ea0f8763e786d",
+    "t26_audit.json": "6759e540581f15a467b68d03976f5c3c50e28af178eb1a8129c1e94def959ea8",
+    "report.md": "bf3b7b21f6eb4c2b0084dfcfef407c1190b6cd63ae8876cfb2646f363353856d",
+    "test_output.txt": "1bd231c6d3e8a4c8142e6d8cad6b6ccc148ef7ce547847779a93e547f7da1d02"
+  }
+}
