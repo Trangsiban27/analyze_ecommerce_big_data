@@ -7,7 +7,7 @@
 
 - The checkout smoke harness records the response correlation IDs for creation of the final shipment order, Admin ship/deliver actions, and review submission.
 - It reads that order's Admin event and audit timelines, checks the expected order/payment/fulfillment/review events and fulfillment transitions, and verifies their correlation IDs match the traced requests.
-- The report's `actual` section also records the delivered state, successful payment ID/status, order currency/total, review ID, and final one-unit inventory count; the harness asserts these against the quote and expected flow.
+- The report's `actual` section also records the delivered state, successful payment ID/status, order and quote currency totals, review ID, and final one-unit inventory count; the harness asserts the values match the server quote and expected flow.
 - It writes an atomic `test_report_v6.json` under a unique run-ID directory with `test_id`, `run_id`, commit, environment, timestamps, duration, fixture SHA-256, `expected`, `actual` (including final order state), status, order/receipt/payment IDs, sanitized event/audit metadata, and any failure summary. Reports default to `artifacts/v6/commerce/t42-smoke-runs/` and can be redirected with `--report-dir`.
 - The fixture digest is reproducible from the included allowlisted `fixture_metadata` (`product_id`, `sku`, currency, price, and initial availability); it identifies the observed one-unit checkout fixture and does not claim a full database snapshot hash.
 - The harness requires explicit `--sku` and `--product-id` values and verifies the matching offer starts with exactly one available unit. It no longer selects an arbitrary one-unit product from the catalog; the successful flow consumes the dedicated fixture unit.
