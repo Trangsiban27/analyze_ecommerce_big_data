@@ -31,7 +31,7 @@ STOREFRONT_ROLE_ACCESS_SOURCE = ROOT / "web-user/src/roleAccess.ts"
 STOREFRONT_CHECKOUT_SOURCE = ROOT / "web-user/src/CheckoutPages.tsx"
 STOREFRONT_STAFF_SOURCE = ROOT / "web-user/src/StaffPages.tsx"
 T29_AUTH_AUDIT_SOURCE = ROOT / "scripts/run_v6_t29_auth_audit.py"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v14"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v15"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -472,7 +472,7 @@ def main() -> int:
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v14",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v15",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce routes declared in four service main.py files and the two APIRouter modules mounted by Catalog and Order; includes effective router prefixes and router-level dependencies; no service or database access.",
         "route_count": len(records),
