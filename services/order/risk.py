@@ -153,7 +153,8 @@ def grouped_counts(collection, match: dict, expression: str | dict) -> dict[str,
 
 
 def input_kind_expression(field: str) -> dict:
-    return {"$cond": [{"$in": [field, ["COMMERCE_DEMO", "SIMULATED_INPUT"]]}, field, "UNKNOWN"]}
+    value = {"$ifNull": [field, "UNKNOWN"]}
+    return {"$cond": [{"$in": [value, ["COMMERCE_DEMO", "SIMULATED_INPUT"]]}, value, "UNKNOWN"]}
 
 
 def initialize(db):
