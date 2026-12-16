@@ -126,6 +126,7 @@ def seed(folder: Path):
         "valid_skus": len(listings), "new_listings": added, "total_listings": db.catalog_listings.count_documents({}),
         "missing_product_ids": sorted(missing_products), "missing_seller_ids": sorted(missing_sellers),
         "smoke_sku": listings[0]["_id"] if listings else None,
+        "smoke_product_id": listings[0]["product_id"] if listings else None,
     }))
 
 

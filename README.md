@@ -70,8 +70,16 @@ Chạy smoke test checkout trên một project Compose riêng. Script tạo khá
 export COMMERCE_PORT=8090 COMMERCE_ORIGIN=http://127.0.0.1:8090
 docker compose --env-file .env.commerce -f compose.commerce.yml -p olist-v6-demo up -d --wait --build gateway payment redis-lock redis-catalog
 docker compose --env-file .env.commerce -f compose.commerce.yml -p olist-v6-demo --profile tools run --rm seed
-python3 scripts/smoke_commerce_checkout.py --port 8090
 ```
+
+Lệnh seed in JSON có `smoke_sku` và `smoke_product_id`; truyền đúng hai giá trị đó vào harness để nó chỉ dùng fixture một đơn vị được tạo riêng trong project Compose này:
+
+```bash
+python3 scripts/smoke_commerce_checkout.py --port 8090 \
+  --sku "<smoke_sku>" --product-id "<smoke_product_id>"
+```
+
+Harness ghi report tại `artifacts/v6/commerce/t42-smoke-runs/<run_id>/test_report_v6.json`. Smoke này tạo khách/đơn, tiêu thụ fixture SKU và cập nhật thanh toán, tồn kho, giao hàng, review; chỉ chạy với stack demo cô lập.
 
 Luồng chấm điểm trực tiếp dùng cùng quy tắc provenance: chỉ `COMMERCE_DEMO` và `SIMULATED_INPUT` được nhận diện; nguồn thiếu/lạ thành `UNKNOWN`, được hiển thị riêng và scorer trả `UNAVAILABLE/UNKNOWN_INPUT_KIND` trước inference. `UNKNOWN` không được tính vào mature/eligible review hoặc E19.
 
