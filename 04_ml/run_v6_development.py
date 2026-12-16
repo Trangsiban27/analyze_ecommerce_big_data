@@ -228,7 +228,8 @@ def result_tables(winners, frames, labels):
     return pd.DataFrame(rows), pd.concat(predictions, ignore_index=True), calibration
 
 
-def save_bundle(out, protocol_digest, parameters, booster, preprocess, calibration, train, cal_frame, matrix, raw):
+def save_bundle(out, protocol_digest, parameters, booster, preprocess, calibration, train, cal_frame, matrix, raw,
+                source_lineage):
     bundle = out / "xgb_bundle"
     bundle.mkdir()
     booster.save_model(bundle / "model.json")
@@ -238,6 +239,7 @@ def save_bundle(out, protocol_digest, parameters, booster, preprocess, calibrati
         "model_id": "v6_a_core_dev_" + protocol_digest[:12], "model_family": "xgboost", "scenario": "A",
         "feature_tier": "A_core", "feature_version": "A_CORE_CHECKOUT_V1", "target": "Y_main",
         "evidence": "DEVELOPMENT_ONLY", "data_version": "v6_g0_development", "protocol_manifest_sha256": protocol_digest,
+        "source_lineage": source_lineage,
         "time_policy": "preserve_source_calendar_naive", "hyperparameters": parameters,
         "commerce_ranges": {name: [float(train[name].min()), float(train[name].max())]
                             for name in preprocess["scenario_a_numeric_features"]},
@@ -263,6 +265,8 @@ def run(g0: Path, source: Path, out: Path):
     if out.exists():
         raise FileExistsError(f"Use a fresh output directory: {out}")
     data, weekly, protocol = prepare_development(g0, source)
+    if not protocol.get("source_lineage"):
+        raise ValueError("G0 has no approved source lineage; regenerate it from an approved source manifest.")
     out.mkdir(parents=True, exist_ok=False)
     protocol["model_selection"] = "AP_low on val_tune; first configuration wins exact ties"
     protocol["training_budget"] = {"logistic_weights": LR_WEIGHTS, "rf_depths": RF_DEPTHS,
@@ -297,9 +301,11 @@ def run(g0: Path, source: Path, out: Path):
     }})
     bundle = save_bundle(out, sha_file(out / "protocol_manifest.json"), winners["xgboost"]["parameters"],
                          winners["xgboost"]["estimator"], preprocess, calibration["xgboost"], frames["train"],
-                         frames["val_calibrate"], matrices["val_calibrate"], winners["xgboost"]["scores"]["val_calibrate"])
+                         frames["val_calibrate"], matrices["val_calibrate"], winners["xgboost"]["scores"]["val_calibrate"],
+                         protocol["source_lineage"])
     write_json(out / "development_run.json", {
         "scope": "DEVELOPMENT_ONLY", "test_metrics_computed": False, "bundle": bundle,
+        "source_lineage": protocol["source_lineage"],
         "n_orders_by_split": {split: len(frame) for split, frame in frames.items()},
         "artifact_sha256": {path.name: sha_file(path) for path in sorted(out.iterdir()) if path.is_file()},
     })

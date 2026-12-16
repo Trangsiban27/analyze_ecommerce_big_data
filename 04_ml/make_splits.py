@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,157 @@ DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parent / "output" / "splits.parqu
 DEFAULT_TEMPORAL_CUTOFF = "2018-08-01"
 DEFAULT_SEED = 42
 OLIST_SOURCE_LABELS = frozenset({"orders", "clean_orders"})
+FEATURE_LINEAGE_FIELDS = (
+    "source_run_id",
+    "data_version",
+    "source_manifest_sha256",
+    "feature_run_id",
+)
+
+
+def _feature_lineage(frame: pd.DataFrame, role: str, *, required: bool = False) -> dict[str, str] | None:
+    """Return one exact feature lineage, rejecting partial or mixed provenance."""
+    present = set(FEATURE_LINEAGE_FIELDS) & set(frame.columns)
+    if not present:
+        if required:
+            raise ValueError(f"{role} feature data is missing source and feature lineage columns.")
+        return None
+    if present != set(FEATURE_LINEAGE_FIELDS):
+        missing = sorted(set(FEATURE_LINEAGE_FIELDS) - present)
+        raise ValueError(f"{role} feature data is missing lineage columns: {missing}.")
+
+    lineage: dict[str, str] = {}
+    for column in FEATURE_LINEAGE_FIELDS:
+        values = frame[column]
+        normalized = values.astype("string").str.strip()
+        if values.isna().any() or normalized.eq("").any():
+            raise ValueError(f"{role} feature data has missing {column} lineage values.")
+        distinct = set(normalized.tolist())
+        if len(distinct) != 1:
+            raise ValueError(f"{role} feature data mixes {column} lineage values: {sorted(distinct)}.")
+        lineage[column] = next(iter(distinct))
+    return lineage
+
+
+def _sha256_artifact(path: Path) -> str:
+    """Hash a file or Parquet directory through a canonical per-file manifest."""
+    files = [path] if path.is_file() else sorted(item for item in path.rglob("*") if item.is_file())
+    if not files:
+        raise ValueError(f"Parquet artifact is missing or empty: {path}")
+    entries = []
+    for file_path in files:
+        relative = file_path.name if path.is_file() else file_path.relative_to(path).as_posix()
+        file_digest = hashlib.sha256()
+        with file_path.open("rb") as file:
+            for chunk in iter(lambda: file.read(1024 * 1024), b""):
+                file_digest.update(chunk)
+        entries.append({
+            "path": relative,
+            "size_bytes": file_path.stat().st_size,
+            "sha256": file_digest.hexdigest(),
+        })
+    manifest = json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(manifest.encode("utf-8")).hexdigest()
+
+
+def verify_registered_feature_outputs(
+    mongo_uri: str,
+    database_name: str,
+    source_lineage: dict[str, str],
+    expected_outputs: list[tuple[str, dict[str, str], int, str]],
+) -> None:
+    """Require each Parquet lineage to match the approved registry feature pointer."""
+    from pymongo import MongoClient
+    from pymongo.errors import PyMongoError
+
+    def reject(message: str) -> RuntimeError:
+        return RuntimeError(f"Split feature lineage check failed: {message}")
+
+    try:
+        with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
+            database = client[database_name]
+            pointer = database["source_manifest_registry"].find_one({"_id": "olist"})
+            if (
+                not isinstance(pointer, dict)
+                or pointer.get("status") != "READY"
+                or pointer.get("scope") != "RAW_DATASET"
+                or pointer.get("approval_status") != "APPROVED"
+                or pointer.get("stage_status") != source_lineage.get("source_stage_status")
+                or "writer_lock_owner" in pointer
+                or pointer.get("run_id") != source_lineage.get("source_run_id")
+                or pointer.get("data_version") != source_lineage.get("source_data_version")
+                or pointer.get("source_manifest_sha256") != source_lineage.get("source_manifest_sha256")
+            ):
+                raise reject("active source is no longer the approved, unlocked G0 source.")
+
+            manifest = database["source_manifests"].find_one({"_id": source_lineage["source_run_id"]})
+            if (
+                not isinstance(manifest, dict)
+                or manifest.get("build_status") != "READY"
+                or manifest.get("approval_status") != "APPROVED"
+                or manifest.get("source_manifest_sha256") != source_lineage["source_manifest_sha256"]
+                or manifest.get("data_version") != source_lineage["source_data_version"]
+            ):
+                raise reject("approved source-manifest candidate no longer matches G0.")
+
+            initial_records: dict[str, dict] = {}
+            for source_collection, lineage, row_count, parquet_sha256 in expected_outputs:
+                if any(
+                    lineage.get(field) != source_lineage.get(source_field)
+                    for field, source_field in (
+                        ("source_run_id", "source_run_id"),
+                        ("data_version", "source_data_version"),
+                        ("source_manifest_sha256", "source_manifest_sha256"),
+                    )
+                ):
+                    raise reject(f"{source_collection} Parquet does not match the approved source manifest.")
+                variant = "raw" if source_collection == "orders" else "clean"
+                output_collection = f"order_features_{source_collection}"
+                feature_outputs = pointer.get("feature_outputs")
+                record = feature_outputs.get(variant) if isinstance(feature_outputs, dict) else None
+                if (
+                    source_collection not in {"orders", "clean_orders"}
+                    or (variant == "clean" and pointer.get("stage_status") != "REPAIRED")
+                    or not isinstance(record, dict)
+                    or record.get("run_id") != source_lineage["source_run_id"]
+                    or record.get("data_version") != source_lineage["source_data_version"]
+                    or record.get("source_manifest_sha256") != source_lineage["source_manifest_sha256"]
+                    or record.get("feature_run_id") != lineage.get("feature_run_id")
+                    or record.get("source_collection") != source_collection
+                    or record.get("output_collection") != output_collection
+                    or type(record.get("row_count")) is not int
+                    or record["row_count"] != row_count
+                    or record.get("parquet_artifact_sha256") != parquet_sha256
+                    or not isinstance(record.get("feature_code_sha256"), str)
+                    or len(record["feature_code_sha256"]) != 64
+                ):
+                    raise reject(f"{source_collection} Parquet does not match its registered feature output.")
+                initial_records[variant] = record
+
+            pointer_after = database["source_manifest_registry"].find_one({"_id": "olist"})
+            manifest_after = database["source_manifests"].find_one({"_id": source_lineage["source_run_id"]})
+            after_feature_outputs = (
+                pointer_after.get("feature_outputs")
+                if isinstance(pointer_after, dict) and isinstance(pointer_after.get("feature_outputs"), dict)
+                else {}
+            )
+            if (
+                not isinstance(pointer_after, dict)
+                or any(pointer_after.get(field) != pointer.get(field) for field in (
+                    "status", "scope", "approval_status", "stage_status", "run_id", "data_version",
+                    "source_manifest_sha256", "writer_lock_owner",
+                ))
+                or any(
+                    after_feature_outputs.get(variant) != record
+                    for variant, record in initial_records.items()
+                )
+                or not isinstance(manifest_after, dict)
+                or manifest_after.get("approval_status") != "APPROVED"
+                or manifest_after.get("source_manifest_sha256") != source_lineage["source_manifest_sha256"]
+            ):
+                raise reject("source or feature pointer changed during verification.")
+    except PyMongoError as exc:
+        raise reject("MongoDB registry could not be verified with the configured account.") from exc
 
 
 def _validate_olist_source(
@@ -89,13 +241,17 @@ def read_split_source(
     include_purchase_timestamp: bool,
     role: str,
     expected_collection: str,
+    require_lineage: bool = False,
 ) -> pd.DataFrame:
     """Read split inputs with their Spark provenance column intact, then validate it."""
     columns = ["order_id", "review_score", "source_collection"]
+    if require_lineage:
+        columns.extend(FEATURE_LINEAGE_FIELDS)
     if include_purchase_timestamp:
         columns.append("purchase_timestamp")
     frame = pd.read_parquet(path, columns=columns)
     _validate_olist_source(frame, role, expected_collection=expected_collection)
+    _feature_lineage(frame, role, required=require_lineage)
     return frame
 
 
@@ -110,6 +266,7 @@ def build_splits(
     if source_label not in OLIST_SOURCE_LABELS:
         raise ValueError(f"Unsupported research source {source_label!r}; expected an Olist orders collection.")
     _validate_olist_source(primary_df, "Primary", expected_collection=source_label)
+    primary_lineage = _feature_lineage(primary_df, "Primary")
     required = {"order_id", "review_score", "purchase_timestamp"}
     missing = required - set(primary_df.columns)
     if missing:
@@ -128,6 +285,13 @@ def build_splits(
     if companion_df is not None:
         companion_source = "orders" if source_label == "clean_orders" else "clean_orders"
         _validate_olist_source(companion_df, "Companion", expected_collection=companion_source)
+        companion_lineage = _feature_lineage(companion_df, "Companion")
+        if (primary_lineage is None) != (companion_lineage is None):
+            raise ValueError("Primary and companion feature data must both carry complete lineage or neither.")
+        if primary_lineage is not None and companion_lineage is not None:
+            for field in ("source_run_id", "data_version", "source_manifest_sha256"):
+                if primary_lineage[field] != companion_lineage[field]:
+                    raise ValueError(f"Primary and companion feature data have mismatched {field} lineage.")
         comp = companion_df[["order_id", "review_score"]].copy()
         comp["order_id"] = comp["order_id"].astype(str)
         comp["review_score"] = pd.to_numeric(comp["review_score"], errors="coerce")
@@ -195,6 +359,15 @@ def build_splits(
             "seed": np.int64(seed),
         }
     )
+    if primary_lineage is not None:
+        out["source_run_id"] = primary_lineage["source_run_id"]
+        out["data_version"] = primary_lineage["data_version"]
+        out["source_manifest_sha256"] = primary_lineage["source_manifest_sha256"]
+        out["feature_run_id"] = primary_lineage["feature_run_id"]
+        out["primary_source_collection"] = source_label
+        if companion_df is not None:
+            out["companion_source_collection"] = "orders" if source_label == "clean_orders" else "clean_orders"
+            out["companion_feature_run_id"] = companion_lineage["feature_run_id"]
     return out
 
 
@@ -314,8 +487,13 @@ def main() -> None:
     )
     parser.add_argument(
         "--mongo-uri",
+        default=os.getenv("MONGO_ADMIN_URI", "mongodb://127.0.0.1:27017"),
+        help="MongoDB URI used only when --write-mongo is set.",
+    )
+    parser.add_argument(
+        "--source-mongo-uri",
         default=os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017"),
-        help="MongoDB URI when --write-mongo is set.",
+        help="Read-only MongoDB URI for approved source and feature lineage checks.",
     )
     parser.add_argument(
         "--mongo-db",
@@ -327,13 +505,21 @@ def main() -> None:
         default="splits",
         help="Target MongoDB collection (default: splits).",
     )
+    parser.add_argument(
+        "--source-run-id",
+        default=None,
+        help="Optionally require this exact approved active Olist source run.",
+    )
     args = parser.parse_args()
 
     source_name, primary_path, companion_path = resolve_source_parquets(
         args.spark_output_dir, source=args.source
     )
+    primary_hash = _sha256_artifact(primary_path)
+    companion_hash = _sha256_artifact(companion_path) if companion_path is not None and not args.no_intersect else None
     primary_df = read_split_source(
         primary_path, include_purchase_timestamp=True, role="Primary", expected_collection=source_name,
+        require_lineage=True,
     )
     companion_df = None
     if not args.no_intersect and companion_path is not None:
@@ -341,7 +527,37 @@ def main() -> None:
         companion_df = read_split_source(
             companion_path, include_purchase_timestamp=False, role="Companion",
             expected_collection=companion_source,
+            require_lineage=True,
         )
+
+    if _sha256_artifact(primary_path) != primary_hash or (
+        companion_hash is not None and _sha256_artifact(companion_path) != companion_hash
+    ):
+        raise RuntimeError("Feature Parquet changed while it was being read; no split output was written.")
+    primary_lineage = _feature_lineage(primary_df, "Primary", required=True)
+    from preflight_v6 import resolve_approved_source_lineage
+
+    source_lineage, _ = resolve_approved_source_lineage(
+        args.source_mongo_uri,
+        args.mongo_db,
+        expected_run_id=args.source_run_id or primary_lineage["source_run_id"],
+    )
+    expected_outputs = [(source_name, primary_lineage, len(primary_df), primary_hash)]
+    if companion_df is not None:
+        expected_outputs.append((
+            "orders" if source_name == "clean_orders" else "clean_orders",
+            _feature_lineage(companion_df, "Companion", required=True),
+            len(companion_df),
+            companion_hash,
+        ))
+    verify_registered_feature_outputs(args.source_mongo_uri, args.mongo_db, source_lineage, expected_outputs)
+    confirmed_lineage, _ = resolve_approved_source_lineage(
+        args.source_mongo_uri,
+        args.mongo_db,
+        expected_run_id=source_lineage["source_run_id"],
+    )
+    if confirmed_lineage != source_lineage:
+        raise RuntimeError("Approved source lineage changed during split preparation.")
 
     splits_df = build_splits(
         primary_df=primary_df,
@@ -358,6 +574,29 @@ def main() -> None:
     summary["primary_parquet"] = str(primary_path)
     summary["companion_parquet"] = str(companion_path) if companion_df is not None else None
     summary["output_parquet"] = str(args.output)
+    summary["artifact_sha256"] = {
+        "primary_feature_parquet": primary_hash,
+        "companion_feature_parquet": companion_hash if companion_df is not None else None,
+        "splits_parquet": _sha256_artifact(args.output),
+    }
+    if primary_lineage := _feature_lineage(splits_df, "Split output"):
+        summary["source_lineage"] = {
+            "source_run_id": primary_lineage["source_run_id"],
+            "data_version": primary_lineage["data_version"],
+            "source_manifest_sha256": primary_lineage["source_manifest_sha256"],
+            "source_scope": source_lineage["source_scope"],
+            "source_stage_status": source_lineage["source_stage_status"],
+            "source_approval_status": source_lineage["source_approval_status"],
+            "primary_feature_run_id": primary_lineage["feature_run_id"],
+            "primary_source_collection": source_name,
+            "companion_source_collection": (
+                "orders" if source_name == "clean_orders" else "clean_orders"
+            ) if companion_df is not None else None,
+            "companion_feature_run_id": (
+                str(splits_df["companion_feature_run_id"].iloc[0])
+                if "companion_feature_run_id" in splits_df.columns else None
+            ),
+        }
 
     summary_path = args.output.with_name("splits_summary.json")
     summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

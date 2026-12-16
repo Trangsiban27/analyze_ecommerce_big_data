@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,6 +35,27 @@ CLEAN_FEATURE_INPUTS = (
     "clean_geo_zip",
     "clean_geo_city",
 )
+
+
+def _parquet_artifact_sha256(path: Path) -> str:
+    """Hash a Parquet file or Spark output directory through a canonical file manifest."""
+    files = [path] if path.is_file() else sorted(item for item in path.rglob("*") if item.is_file())
+    if not files:
+        raise ValueError(f"Feature Parquet artifact is missing or empty: {path}")
+    entries = []
+    for file_path in files:
+        relative = file_path.name if path.is_file() else file_path.relative_to(path).as_posix()
+        file_digest = hashlib.sha256()
+        with file_path.open("rb") as file:
+            for chunk in iter(lambda: file.read(1024 * 1024), b""):
+                file_digest.update(chunk)
+        entries.append({
+            "path": relative,
+            "size_bytes": file_path.stat().st_size,
+            "sha256": file_digest.hexdigest(),
+        })
+    manifest = json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(manifest.encode("utf-8")).hexdigest()
 
 
 def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
@@ -215,6 +237,7 @@ def _publish_feature_ready(
     output_collection: str,
     row_count: int,
     parquet_path: Path,
+    parquet_artifact_sha256: str,
 ) -> None:
     output_record = {
         "run_id": context["source_run_id"],
@@ -226,6 +249,7 @@ def _publish_feature_ready(
         "row_count": row_count,
         "feature_code_sha256": context["feature_code_sha256"],
         "parquet_path": str(parquet_path),
+        "parquet_artifact_sha256": parquet_artifact_sha256,
         "ready_at": datetime.now(timezone.utc),
     }
     result = database[SOURCE_MANIFEST_REGISTRY].update_one(
@@ -875,12 +899,20 @@ def run_feature_extraction(
         ).count()
         if parquet_total != row_count or parquet_matching != parquet_total:
             raise RuntimeError("Feature Parquet output does not match the current source run and row count.")
+        parquet_artifact_sha256 = _parquet_artifact_sha256(parquet_path)
 
         database[output_collection].create_index(
             [("source_run_id", 1), ("data_version", 1), ("feature_run_id", 1)]
         )
         _verify_feature_output(database, output_collection, row_count, context)
-        _publish_feature_ready(database, context, output_collection, row_count, parquet_path)
+        _publish_feature_ready(
+            database,
+            context,
+            output_collection,
+            row_count,
+            parquet_path,
+            parquet_artifact_sha256,
+        )
         return parquet_path, row_count
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -104,10 +105,22 @@ def main() -> None:
     parser.add_argument("--development-end", required=True, type=pd.Timestamp,
                         help="Exclusive development cutoff, e.g. 2018-05-01. No metric or label beyond it is used.")
     parser.add_argument("--horizons", type=int, nargs="+", default=[30, 60, 90])
+    parser.add_argument("--mongo-uri", default=os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017"))
+    parser.add_argument("--mongo-db", default=os.getenv("MONGO_DATABASE", "olist"))
+    parser.add_argument("--source-run-id", default=None,
+                        help="Optionally require this exact approved active Olist source run.")
     parser.add_argument("--output-dir", type=Path, required=True, help="A fresh folder for the draft audit.")
     args = parser.parse_args()
     if pd.isna(args.development_end) or args.development_end.tz is not None or min(args.horizons) < 1:
         parser.error("Supply a source-local cutoff without a timezone and positive horizons.")
+    from preflight_v6 import resolve_approved_source_lineage, source_file_manifest
+
+    source_lineage, approved_files = resolve_approved_source_lineage(
+        args.mongo_uri, args.mongo_db, expected_run_id=args.source_run_id,
+    )
+    actual_files = source_file_manifest(args.data_dir)
+    if actual_files != approved_files:
+        raise ValueError("Local label-audit CSV bytes or record counts do not match the approved source manifest.")
     dev, counts = development_data(args.data_dir, args.development_end)
     targets = [args.data_dir / file for file in (ORDERS, REVIEWS)]
     sources = {}
@@ -115,14 +128,25 @@ def main() -> None:
         with target.open("rb") as handle:
             sources[target.name] = hashlib.file_digest(handle, "sha256").hexdigest()
 
+    if source_file_manifest(args.data_dir) != actual_files:
+        raise RuntimeError("Source CSV files changed while the label audit was running; no artifacts were published.")
+    final_lineage, final_files = resolve_approved_source_lineage(
+        args.mongo_uri, args.mongo_db, expected_run_id=source_lineage["source_run_id"],
+    )
+    if final_lineage != source_lineage or final_files != approved_files:
+        raise RuntimeError("Approved Olist source changed while the label audit was running; no artifacts were published.")
+
     args.output_dir.mkdir(parents=True, exist_ok=False)
+    dev["source_run_id"] = source_lineage["source_run_id"]
+    dev["data_version"] = source_lineage["source_data_version"]
+    dev["source_manifest_sha256"] = source_lineage["source_manifest_sha256"]
     dev.to_parquet(args.output_dir / "development_labels.parquet", index=False)
     profile_horizons(dev, args.development_end, sorted(set(args.horizons))).to_csv(
         args.output_dir / "development_horizons.csv", index=False,
     )
     report = {"protocol_lock_status": "draft", "development_end_exclusive": args.development_end.isoformat(),
               "timestamp_assumption": "source-local naive; timezone not locked",
-              "H_primary_days": None, "source_sha256": sources, **counts}
+              "H_primary_days": None, "source_sha256": sources, "source_lineage": source_lineage, **counts}
     (args.output_dir / "source_coverage_report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8",
     )

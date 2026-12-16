@@ -86,7 +86,7 @@ Fixture `TECHNICAL_FIXTURE` chỉ nhận đơn có dấu `SIMULATED_INPUT`. Vớ
 
 ### Audit Research V6
 
-Preflight G0 kiểm tra chín CSV, nhãn từ phản hồi hợp lệ đầu tiên, tính bảo toàn JOIN, đặc trưng `A_core` và số mẫu đủ H tại từng mốc development. R tổng hợp cơ cấu mẫu và độ phủ nhãn theo từng tập development. Với test đề xuất, công cụ đối chiếu mã đơn với các lần chạy legacy và chỉ dùng ngày mua để tính số đơn đủ thời gian theo dõi.
+Preflight G0 kiểm tra chín CSV, nhãn từ phản hồi hợp lệ đầu tiên, tính bảo toàn JOIN, đặc trưng `A_core` và số mẫu đủ H tại từng mốc development. Trước khi đọc dữ liệu, công cụ dùng tài khoản Mongo chỉ đọc để xác minh registry và manifest Olist cùng ở trạng thái `READY`/`APPROVED`, đối chiếu hash CSV với manifest, rồi ghi `source_run_id`, `data_version` và manifest hash vào G0. Công cụ kiểm tra lại CSV và registry trước khi xuất artifact. `--source-run-id` có thể dùng để ghim một run cụ thể. R tổng hợp cơ cấu mẫu và độ phủ nhãn theo từng tập development. Với test đề xuất, công cụ đối chiếu mã đơn với các lần chạy legacy và chỉ dùng ngày mua để tính số đơn đủ thời gian theo dõi. Registry hiện vẫn `PENDING_REVIEW`, nên G0 sẽ dừng trước khi xuất artifact cho đến khi snapshot được duyệt qua luồng có thẩm quyền.
 
 ```bash
 .venv/bin/python 04_ml/preflight_v6.py \
@@ -95,7 +95,7 @@ Preflight G0 kiểm tra chín CSV, nhãn từ phản hồi hợp lệ đầu ti�
   --output-dir /tmp/olist-v6-g0-dev-audit
 ```
 
-Các mốc trên dùng để khảo sát. Mốc kết thúc quan sát vẫn cần căn cứ về độ phủ nguồn. Thư mục [G0 development probe](artifacts/v6/research/g0-development-probe/) có bảng nhãn và membership development, bảng đặc trưng, ma trận nguồn, kết quả R, audit overlap và manifest `draft`. Nếu chỉ cần kiểm tra nhanh nhãn, dùng `04_ml/audit_v6.py --development-end 2018-05-01 --output-dir /tmp/olist-v6-label-audit`.
+Các mốc trên dùng để khảo sát. Mốc kết thúc quan sát vẫn cần căn cứ về độ phủ nguồn. Thư mục [G0 development probe](artifacts/v6/research/g0-development-probe/) có bảng nhãn và membership development, bảng đặc trưng, ma trận nguồn, kết quả R, audit overlap và manifest `draft`. Lệnh kiểm tra nhanh nhãn `04_ml/audit_v6.py --development-end 2018-05-01 --output-dir /tmp/olist-v6-label-audit` cũng xác minh manifest được duyệt và ghi lineage vào Parquet.
 
 ### Thực nghiệm A_core trên development
 
@@ -515,8 +515,10 @@ MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 02_spark/queries.py --source clean
 
 ```bash
 set -a; source .env; set +a
-MONGO_URI="$MONGO_ADMIN_URI" .venv/bin/python 04_ml/make_splits.py
+.venv/bin/python 04_ml/make_splits.py --write-mongo --mongo-uri "$MONGO_ADMIN_URI"
 ```
+
+Feature registry lưu content hash của Parquet file/directory khi extraction hoàn tất. Split CLI yêu cầu bốn trường lineage trên Parquet, khớp source manifest và feature pointer đã duyệt, row count và content hash; nếu ghép raw/clean, hai đầu vào phải cùng source manifest. CLI băm file/directory trước và sau khi đọc. Các trường nguồn và feature run được giữ trên từng hàng trong Parquet/Mongo, còn `splits_summary.json` ghi hash đầu vào/đầu ra.
 
 3. Phân tích thống kê bằng R (`03_r_analysis/`):
 

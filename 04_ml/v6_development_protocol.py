@@ -198,4 +198,25 @@ def prepare_development(g0: Path, source: Path):
         "predictors": feature_contract["predictors"], "label_policy_version": draft["label_policy_version"],
         "cohort_order_ids_sha256": {split: hash_ids(set(group["order_id"])) for split, group in frame.groupby("split")},
     }
+    source_lineage = draft.get("source_lineage")
+    if isinstance(source_lineage, dict):
+        required_lineage = {
+            "source_run_id", "source_data_version", "source_manifest_sha256",
+            "source_scope", "source_stage_status", "source_approval_status",
+        }
+        if (
+            not required_lineage.issubset(source_lineage)
+            or any(not isinstance(source_lineage[field], str) or not source_lineage[field]
+                   for field in required_lineage)
+            or source_lineage["source_scope"] != "RAW_DATASET"
+            or source_lineage["source_approval_status"] != "APPROVED"
+        ):
+            raise ValueError("G0 source lineage is incomplete or not approved.")
+        if len(source_lineage["source_manifest_sha256"]) != 64:
+            raise ValueError("G0 source manifest hash has an invalid length.")
+        try:
+            int(source_lineage["source_manifest_sha256"], 16)
+        except ValueError as exc:
+            raise ValueError("G0 source manifest hash is not hexadecimal.") from exc
+        protocol["source_lineage"] = source_lineage.copy()
     return frame, weekly, protocol

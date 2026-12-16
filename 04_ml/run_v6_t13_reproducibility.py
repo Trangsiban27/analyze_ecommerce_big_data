@@ -162,7 +162,7 @@ def run(preflight: Path, source: Path, output: Path, spark_image: str | None) ->
         if a["protocol"] != b["protocol"]:
             raise ValueError("T13 execution protocol differs between repeat runs.")
         for key in ("source_sha256", "ref_g0_protocol_sha256", "g0_split_manifest_sha256",
-                    "cohort_order_ids_sha256", "code_sha256", "seed", "predictors"):
+                    "source_lineage", "cohort_order_ids_sha256", "code_sha256", "seed", "predictors"):
             if a["protocol"].get(key) != b["protocol"].get(key):
                 raise ValueError(f"T13 input lineage differs between runs: {key}.")
 
@@ -189,6 +189,7 @@ def run(preflight: Path, source: Path, output: Path, spark_image: str | None) ->
             "seed": a["protocol"]["seed"],
             "split_counts": a["run"]["n_orders_by_split"],
             "source_sha256": a["protocol"]["source_sha256"],
+            "source_lineage": a["protocol"].get("source_lineage"),
             "split_manifest_sha256": a["protocol"]["g0_split_manifest_sha256"],
             "cohort_order_ids_sha256": a["protocol"]["cohort_order_ids_sha256"],
             "code_sha256": a["protocol"]["code_sha256"],
@@ -235,6 +236,7 @@ T13 xác nhận khả năng lặp lại của **runner hiện tại**, không ch
             "status": result["status"],
             "protocol_status": "draft",
             "test_independence_status": input_manifest.get("test_independence_status", "unknown"),
+            "source_lineage": input_manifest.get("source_lineage"),
             "input_sha256": {
                 "g0_protocol_manifest": sha_file(preflight / "protocol_manifest.json"),
                 "g0_split_manifest": sha_file(preflight / "split_manifest.json"),
