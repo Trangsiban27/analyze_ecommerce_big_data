@@ -37,6 +37,8 @@ CONTRACTS: tuple[tuple[str, Path, tuple[str, ...]], ...] = (
         (
             'DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"',
             'COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"',
+            '.config("spark.sql.session.timeZone", "UTC")',
+            'spark.conf.set("spark.sql.session.timeZone", "UTC")',
             'F.from_utc_timestamp("placed_at", COHORT_MONTH_TIMEZONE)',
             '.withColumn("placed_month", F.date_format("local_placed_at", "yyyy-MM"))',
             '.withColumn("purchase_month", F.month("local_placed_at"))',

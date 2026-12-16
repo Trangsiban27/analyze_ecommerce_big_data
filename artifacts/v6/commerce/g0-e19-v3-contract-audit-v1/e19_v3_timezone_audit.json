@@ -1,6 +1,6 @@
 {
   "audit_id": "v6-e19-v3-cohort-timezone-source-audit-v1",
-  "created_at_utc": "2026-12-16T18:41:38.287928+00:00",
+  "created_at_utc": "2026-12-16T18:42:59.709959+00:00",
   "status": "PASS_SOURCE_AUDIT",
   "protocol_version": "E19_COMMERCE_DRIFT_V3",
   "cohort_month_timezone": "America/Sao_Paulo",
@@ -19,7 +19,7 @@
       "check": "Spark derives cohort and purchase month from the same São Paulo timestamp",
       "file": "02_spark/commerce_batch.py",
       "status": "PASS",
-      "required_fragment_count": 7,
+      "required_fragment_count": 9,
       "missing_fragments": []
     },
     {
