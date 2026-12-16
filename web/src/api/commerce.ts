@@ -27,6 +27,31 @@ export interface AdminProductOptions {
   sellers: { seller_id: string; state: string }[]
 }
 
+export interface CommerceCatalogAudit {
+  audit_id: string
+  occurred_at: string
+  correlation_id: string
+  actor_id: string
+  actor_role: 'ADMIN'
+  action: 'catalog.product_created' | 'catalog.product_renamed' | 'catalog.offer_updated'
+  resource_type: 'product' | 'offer'
+  resource_id: string
+  product_id: string | null
+  sku: string | null
+  category_id: string | null
+  seller_id: string | null
+  name: string | null
+  previous_name: string | null
+  price_minor: number | null
+  previous_price_minor: number | null
+  on_hand: number | null
+  visible: boolean | null
+  previous_visible: boolean | null
+  price_version: number | null
+  previous_price_version: number | null
+  reason: string | null
+}
+
 export interface CommerceInventoryAudit {
   audit_id: string
   occurred_at: string
@@ -476,6 +501,9 @@ export const commerceApi = {
     visible: boolean; changed: boolean }>('/admin/products/offers/' + encodeURIComponent(sku), {
     method: 'PATCH', body: JSON.stringify(payload),
   }),
+  adminProductAudit: (productId: string) => commerceFetch<CommerceCatalogAudit[]>(
+    '/admin/products/' + encodeURIComponent(productId) + '/audit',
+  ),
   adjustInventory: (sku: string, payload: { expected_on_hand: number; delta: number; reason: string }) =>
     commerceFetch<{ sku: string; previous_on_hand: number; on_hand: number; reserved: number; available: number; version: number }>(
       '/admin/inventory/' + encodeURIComponent(sku), { method: 'PATCH', body: JSON.stringify(payload) },

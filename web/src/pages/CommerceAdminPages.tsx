@@ -3,7 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, CreditCard, MapPin, Package, ReceiptText } from 'lucide-react'
 import { ApiRequestError } from '../api/client'
-import { commerceApi, type AdminListing, type CommerceRisk } from '../api/commerce'
+import { commerceApi, type AdminListing, type CommerceCatalogAudit, type CommerceRisk } from '../api/commerce'
 import { CommerceError, LoadingList, PageControls } from '../components/CommerceList'
 import { usePagination } from '../hooks/usePagination'
 import { Alert } from '../components/ui/Alert'
@@ -63,10 +63,16 @@ export function CommerceProductsPage() {
     placeholderData: keepPreviousData,
   })
   const items = result.data?.items ?? []
+  const refreshCatalog = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['commerce-products'] }),
+      client.invalidateQueries({ queryKey: ['commerce-product-audit'] }),
+    ])
+  }
   return (
     <section className="space-y-4">
       <h1 className="m-0 text-2xl font-bold">Sản phẩm và tồn kho</h1>
-      <CreateProductForm onSuccess={() => client.invalidateQueries({ queryKey: ['commerce-products'] })} />
+      <CreateProductForm onSuccess={refreshCatalog} />
       {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
         : items.length === 0 ? <p>Chưa có sản phẩm trong danh mục.</p> :
           <AdminTable title="Danh sách sản phẩm và tồn kho" busy={result.isFetching}
@@ -75,7 +81,10 @@ export function CommerceProductsPage() {
               <th scope="row" className="sticky left-0 min-w-52 bg-[var(--bg-surface)] px-4 py-3">
                 <div>{item.name}</div>
                 {items.findIndex((candidate) => candidate.product_id === item.product_id) === index &&
-                  <ProductRenameForm item={item} onSuccess={() => client.invalidateQueries({ queryKey: ['commerce-products'] })} />}
+                  <>
+                    <ProductRenameForm item={item} onSuccess={refreshCatalog} />
+                    <CatalogAuditPanel productId={item.product_id} />
+                  </>}
               </th>
               <td className="px-4 py-3 font-mono text-xs">{item.sku}</td>
               <td className="px-4 py-3">{item.category_name}</td>
@@ -85,7 +94,7 @@ export function CommerceProductsPage() {
               <td className="px-4 py-3 tabular-nums">{item.on_hand} / {item.reserved} / {item.available}</td>
               <td className="min-w-80 space-y-3 px-4 py-3">
                 <OfferEditForm key={`${item.sku}-${item.price_version}-${item.visible}`} item={item}
-                               onSuccess={() => client.invalidateQueries({ queryKey: ['commerce-products'] })} />
+                               onSuccess={refreshCatalog} />
                 <InventoryAdjustmentForm item={item} onSuccess={async () => {
                   await Promise.all([
                     client.invalidateQueries({ queryKey: ['commerce-products'] }),
@@ -213,6 +222,69 @@ function ProductRenameForm({ item, onSuccess }: { item: AdminListing; onSuccess:
       </form>}
     </div>
   )
+}
+
+function CatalogAuditPanel({ productId }: { productId: string }) {
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  const audit = useQuery({
+    queryKey: ['commerce-product-audit', productId],
+    queryFn: () => commerceApi.adminProductAudit(productId),
+    enabled: open,
+  })
+  return (
+    <div className="mt-1">
+      <Button type="button" variant="ghost" size="sm" aria-expanded={open} aria-controls={open ? panelId : undefined}
+              onClick={() => setOpen((value) => !value)}>
+        {open ? 'Ẩn lịch sử thay đổi' : 'Xem lịch sử thay đổi'}
+      </Button>
+      {open && <div id={panelId} className="mt-2 max-w-96">
+        {audit.isPending ? <p className="m-0 text-xs text-[var(--text-muted)]">Đang tải lịch sử…</p>
+          : audit.isError ? <CommerceError error={audit.error} retry={() => audit.refetch()} />
+            : audit.data.length === 0 ? <p className="m-0 text-xs text-[var(--text-muted)]">Chưa có sự kiện tạo hoặc sửa sản phẩm.</p>
+              : <ol className="m-0 max-h-64 list-none space-y-2 overflow-auto p-0">
+                {audit.data.map((entry) => <li key={entry.audit_id} className="border-l-2 border-[var(--border-color)] pl-2 text-xs">
+                  <p className="m-0 font-semibold">{catalogAuditSummary(entry)}</p>
+                  <p className="m-0 text-[var(--text-muted)]">{formatDateTime(entry.occurred_at)} · {entry.actor_role} {entry.actor_id}</p>
+                  {entry.reason && <p className="m-0 break-words text-[var(--text-muted)]">Lý do: {entry.reason}</p>}
+                  <p className="m-0 break-all font-mono text-[10px] text-[var(--text-muted)]">Trace {entry.correlation_id}</p>
+                </li>)}
+              </ol>}
+      </div>}
+    </div>
+  )
+}
+
+function catalogAuditSummary(entry: CommerceCatalogAudit): string {
+  if (entry.action === 'catalog.product_created') {
+    const details = [
+      entry.name,
+      entry.sku ? `SKU ${entry.sku}` : null,
+      entry.category_id ? `Danh mục ${entry.category_id}` : null,
+      entry.seller_id ? `Seller ${entry.seller_id}` : null,
+      entry.price_minor != null ? `Giá ${formatBRLMinor(entry.price_minor)}` : null,
+      entry.on_hand != null ? `Tồn ban đầu ${entry.on_hand}` : null,
+      entry.visible != null ? `Hiển thị ${entry.visible ? 'bật' : 'tắt'}` : null,
+      entry.price_version != null ? `phiên bản giá ${entry.price_version}` : null,
+    ].filter(Boolean).join(' · ')
+    return `Tạo sản phẩm${details ? ` · ${details}` : ''}`
+  }
+  if (entry.action === 'catalog.product_renamed') {
+    return `Đổi tên: ${entry.previous_name ?? '—'} → ${entry.name ?? '—'}`
+  }
+
+  const changes = []
+  if (entry.previous_price_minor != null && entry.price_minor != null) {
+    changes.push(`Giá ${formatBRLMinor(entry.previous_price_minor)} → ${formatBRLMinor(entry.price_minor)}`)
+  }
+  if (entry.previous_visible != null && entry.visible != null) {
+    changes.push(`Hiển thị ${entry.previous_visible ? 'bật' : 'tắt'} → ${entry.visible ? 'bật' : 'tắt'}`)
+  }
+  if (entry.previous_price_version != null && entry.price_version != null) {
+    changes.push(`phiên bản ${entry.previous_price_version} → ${entry.price_version}`)
+  }
+  const sku = entry.sku ?? entry.resource_id
+  return `Cập nhật offer${sku ? ` ${sku}` : ''}${changes.length ? ` · ${changes.join(' · ')}` : ''}`
 }
 
 function OfferEditForm({ item, onSuccess }: { item: AdminListing; onSuccess: () => void }) {

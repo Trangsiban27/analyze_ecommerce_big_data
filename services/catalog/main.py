@@ -122,6 +122,31 @@ class InventoryAuditSummary(BaseModel):
     reason: str
 
 
+class CatalogAuditSummary(BaseModel):
+    audit_id: str
+    occurred_at: datetime
+    correlation_id: str
+    actor_id: str
+    actor_role: Literal["ADMIN"]
+    action: Literal["catalog.product_created", "catalog.product_renamed", "catalog.offer_updated"]
+    resource_type: Literal["product", "offer"]
+    resource_id: str
+    product_id: str | None = None
+    sku: str | None = None
+    category_id: str | None = None
+    seller_id: str | None = None
+    name: str | None = None
+    previous_name: str | None = None
+    price_minor: int | None = None
+    previous_price_minor: int | None = None
+    on_hand: int | None = None
+    visible: bool | None = None
+    previous_visible: bool | None = None
+    price_version: int | None = None
+    previous_price_version: int | None = None
+    reason: str | None = None
+
+
 class PriceFacet(BaseModel):
     price_band: PriceBand
     min_price_minor: int
@@ -500,7 +525,8 @@ def create_admin_product(payload: ProductCreate, request: Request,
             "actor_role": "ADMIN", "action": "catalog.product_created", "resource_type": "product",
             "resource_id": product_id, "sku": sku, "name": payload.name,
             "category_id": category["category_id"], "seller_id": seller["seller_id"],
-            "price_minor": payload.price_minor, "on_hand": payload.on_hand, "reason": payload.reason,
+            "price_minor": payload.price_minor, "price_version": 1, "visible": True,
+            "on_hand": payload.on_hand, "reason": payload.reason,
         }, session=session)
         return ({"product_id": product_id, "sku": sku, "name": payload.name,
                  "category_id": category["category_id"], "category_name": category["name"],
@@ -616,6 +642,39 @@ def update_admin_offer(sku: Sku, payload: OfferUpdate, request: Request,
     if revision_value is not None:
         publish_catalog_revision(revision_value)
     return result
+
+
+@app.get("/api/admin/products/{product_id}/audit", response_model=list[CatalogAuditSummary],
+         dependencies=[Depends(require_permission("catalog.manage")),
+                       Depends(require_permission("inventory.manage")),
+                       Depends(require_permission("audit.read"))])
+def catalog_product_audit(product_id: ProductId):
+    rows = database().catalog_audit_events.find(
+        {"$or": [
+            {"resource_type": "product", "resource_id": product_id},
+            {"resource_type": "offer", "product_id": product_id},
+        ]},
+        {"_id": 1, "occurred_at": 1, "correlation_id": 1, "actor_id": 1, "actor_role": 1,
+         "action": 1, "resource_type": 1, "resource_id": 1, "product_id": 1, "sku": 1,
+         "category_id": 1, "seller_id": 1, "name": 1, "previous_name": 1,
+         "price_minor": 1, "previous_price_minor": 1, "on_hand": 1,
+         "visible": 1, "previous_visible": 1, "price_version": 1,
+         "previous_price_version": 1, "reason": 1},
+    ).sort([("occurred_at", -1), ("_id", -1)]).limit(50)
+    return [{
+        "audit_id": str(row["_id"]), "occurred_at": row["occurred_at"],
+        "correlation_id": row["correlation_id"], "actor_id": row["actor_id"],
+        "actor_role": row["actor_role"], "action": row["action"],
+        "resource_type": row["resource_type"], "resource_id": row["resource_id"],
+        "product_id": row.get("product_id"), "sku": row.get("sku"),
+        "category_id": row.get("category_id"), "seller_id": row.get("seller_id"),
+        "name": row.get("name"), "previous_name": row.get("previous_name"),
+        "price_minor": row.get("price_minor"), "previous_price_minor": row.get("previous_price_minor"),
+        "on_hand": row.get("on_hand"),
+        "visible": row.get("visible"), "previous_visible": row.get("previous_visible"),
+        "price_version": row.get("price_version"),
+        "previous_price_version": row.get("previous_price_version"), "reason": row.get("reason"),
+    } for row in rows]
 
 
 @app.patch("/api/admin/inventory/{sku}", response_model=InventoryAdjustmentResult,

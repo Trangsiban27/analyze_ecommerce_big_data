@@ -2653,6 +2653,7 @@ Không buộc di chuyển thư mục nghiên cứu hiện có; sơ đồ trên l
 | `POST /api/admin/products` | Admin có `catalog.manage` + `inventory.manage` | tên, category, seller, giá BRL minor-unit, tồn đầu, lý do | tạo product/listing/offer/inventory nguyên tử; id/SKU do server sinh; ghi audit |
 | `PATCH /api/admin/products/{product_id}` | Admin có `catalog.manage` | tên kỳ vọng, tên mới, lý do | đổi tên product cùng denormalized listings/offers, kiểm tra optimistic name và revision cache; ghi audit |
 | `PATCH /api/admin/products/offers/{sku}` | Admin có `catalog.manage` | `expected_price_version`, giá/hiển thị, lý do | cập nhật riêng một seller offer; tăng `price_version` để quote cũ bị từ chối; ghi audit |
+| `GET /api/admin/products/{product_id}/audit` | Admin có `catalog.manage` + `inventory.manage` + `audit.read` | product_id | tối đa 50 sự kiện tạo/đổi tên product và cập nhật offer, gồm tồn khởi tạo |
 | `PATCH /api/admin/inventory/{sku}` | Admin có `inventory.manage` | `expected_on_hand`, `delta`, lý do | cập nhật nguyên tử có kiểm tra concurrency; không âm tồn/giảm dưới số đang giữ; audit append-only |
 | `GET /api/admin/inventory/{sku}/audit` | Admin có `inventory.manage` + `audit.read` | SKU | tối đa 50 điều chỉnh mới nhất; không cho sửa/xóa audit |
 | `POST /api/admin/orders/{order_id}/assignment` | Admin có `fulfillment.assignment.manage` | action `assign|revoke`, `staff_id`, `expires_at`, lý do | xác minh tài khoản STAFF active; assignment một nhân viên có hạn; transfer/revoke làm mất quyền nhân viên cũ ngay và ghi audit |
