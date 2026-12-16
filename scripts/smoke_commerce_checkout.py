@@ -367,8 +367,8 @@ def run_scenario(args, evidence):
         "initial_inventory_one_and_final_inventory_zero": (
             fixture_metadata["initial_available"] == 1 and evidence.final_available == 0
         ),
-        "required_events_present": sorted(required_events),
-        "audit_transitions_present": [list(item) for item in sorted(expected_audit_transitions)],
+        "required_events_present": sorted(required_events & event_types),
+        "audit_transitions_present": [list(item) for item in sorted(audit_transitions)],
         "event_correlations_match_traced_requests": True,
         "audit_correlations_match_traced_requests": True,
     }
