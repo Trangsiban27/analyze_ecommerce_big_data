@@ -545,22 +545,21 @@ async def fetch_xai_global(
     db: AsyncDatabase,
     ml_output_dir: Path,
     max_time_ms: int = 10_000,
-    source_lineage: dict[str, str] | None = None,
+    bundle_filter: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Load only SHAP documents pinned to the currently approved source manifest."""
-    if not isinstance(source_lineage, dict) or not source_lineage:
+    """Load SHAP summaries pinned to the active source and exact serving bundle."""
+    if not isinstance(bundle_filter, dict) or not bundle_filter:
         return {
             "module": "xai", "available": False,
-            "message": "Thiếu lineage nguồn đã duyệt cho SHAP.", "items": [],
+            "message": "Thiếu lineage nguồn và bundle serving đã duyệt cho SHAP.", "items": [],
         }
 
-    lineage_filter = {f"source_lineage.{key}": value for key, value in source_lineage.items()}
     items: list[dict[str, Any]] = []
     if db is not None:
         names = set(await db.list_collection_names())
         if "shap_summary" in names:
             async for doc in db["shap_summary"].find(
-                lineage_filter,
+                _mongo_artifact_filter(bundle_filter),
                 RESEARCH_MONGO_PROJECTIONS["shap_summary"],
                 max_time_ms=max_time_ms,
             ).limit(50):
@@ -576,7 +575,7 @@ async def fetch_xai_global(
         has_val = any(it.get("doc_type") == "validation_e11" for it in res["items"])
         if not has_val:
             val_json = _safe_load_json(ml_output_dir / "xai_validation.json")
-            if isinstance(val_json, dict) and _matches_source_lineage(val_json, source_lineage):
+            if _matches_artifact_filter(val_json, bundle_filter):
                 safe_val = sanitize_research_document("shap_summary", val_json)
                 if safe_val is not None:
                     res["items"].append(safe_val)
@@ -584,8 +583,8 @@ async def fetch_xai_global(
 
     raw_sum = _safe_load_json(ml_output_dir / "shap_summary.json")
     raw_val = _safe_load_json(ml_output_dir / "xai_validation.json")
-    if isinstance(raw_sum, dict) and _matches_source_lineage(raw_sum, source_lineage):
-        if not isinstance(raw_val, dict) or not _matches_source_lineage(raw_val, source_lineage):
+    if _matches_artifact_filter(raw_sum, bundle_filter):
+        if not _matches_artifact_filter(raw_val, bundle_filter):
             raw_val = None
         docs = [
             safe
@@ -596,12 +595,12 @@ async def fetch_xai_global(
             return {
                 "module": "xai",
                 "available": True,
-                "message": f"Đã nạp {len(docs)} tài liệu tổng hợp SHAP từ `{ml_output_dir.name}/shap_summary.json`.",
+                "message": f"Đã nạp {len(docs)} tài liệu SHAP khớp bundle từ `{ml_output_dir.name}/shap_summary.json`.",
                 "items": docs,
             }
     return {
         "module": "xai", "available": False,
-        "message": "Chưa có SHAP artifact khớp source lineage đã duyệt; artifact legacy hoặc thiếu lineage bị ẩn.",
+        "message": "Chưa có SHAP artifact khớp source, feature, repair và bundle đang duyệt; artifact legacy hoặc thiếu lineage bị ẩn.",
         "items": [],
     }
 
@@ -613,24 +612,39 @@ def _matches_source_lineage(document: Any, source_lineage: dict[str, str]) -> bo
     return isinstance(lineage, dict) and all(lineage.get(key) == value for key, value in source_lineage.items())
 
 
+def _matches_artifact_filter(document: Any, expected: dict[str, Any]) -> bool:
+    return isinstance(document, dict) and all(document.get(key) == value for key, value in expected.items())
+
+
+def _mongo_artifact_filter(expected: dict[str, Any]) -> dict[str, Any]:
+    """Use dotted predicates for nested metadata so matching ignores embedded key order."""
+    query: dict[str, Any] = {}
+    for key, value in expected.items():
+        if key in {"source_lineage", "feature_run_ids"} and isinstance(value, dict):
+            query.update({f"{key}.{field}": item for field, item in value.items()})
+        else:
+            query[key] = value
+    return query
+
+
 async def fetch_xai_validation(
     db: AsyncDatabase,
     ml_output_dir: Path,
     max_time_ms: int = 10_000,
-    source_lineage: dict[str, str] | None = None,
+    bundle_filter: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Load E11 SHAP cross-validation document (`H6`, `H7`, grouped permutation importance)."""
     missing_msg = "Chưa có kết quả kiểm chứng XAI E11 (chạy `04_ml/explain_eval.py`)."
-    if not isinstance(source_lineage, dict) or not source_lineage:
+    if not isinstance(bundle_filter, dict) or not bundle_filter:
         return {"module": "xai_validation", "available": False,
-                "message": "Thiếu lineage nguồn đã duyệt cho SHAP E11.", "items": []}
+                "message": "Thiếu lineage nguồn và bundle serving đã duyệt cho SHAP E11.", "items": []}
     if db is not None:
         names = set(await db.list_collection_names())
         if "shap_summary" in names:
             doc = await db["shap_summary"].find_one(
                 {
                     "doc_type": "validation_e11",
-                    **{f"source_lineage.{key}": value for key, value in source_lineage.items()},
+                    **_mongo_artifact_filter(bundle_filter),
                 },
                 RESEARCH_MONGO_PROJECTIONS["shap_summary"],
                 max_time_ms=max_time_ms,
@@ -648,7 +662,7 @@ async def fetch_xai_validation(
                 }
 
     val_json = _safe_load_json(ml_output_dir / "xai_validation.json")
-    if isinstance(val_json, dict) and _matches_source_lineage(val_json, source_lineage):
+    if _matches_artifact_filter(val_json, bundle_filter):
         safe_val = sanitize_research_document("shap_summary", val_json)
         if safe_val is not None:
             return {
@@ -659,7 +673,7 @@ async def fetch_xai_validation(
             }
     return {
         "module": "xai_validation", "available": False,
-        "message": f"{missing_msg} Artifact phải khớp source lineage đã duyệt; legacy hoặc thiếu lineage bị ẩn.",
+        "message": f"{missing_msg} Artifact phải khớp source, feature, repair và bundle đang duyệt; legacy hoặc thiếu lineage bị ẩn.",
         "items": [],
     }
 

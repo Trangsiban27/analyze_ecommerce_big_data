@@ -152,12 +152,64 @@ def _safe_spearman(x: Sequence[float], y: Sequence[float]) -> tuple[float, float
     return rho, pval
 
 
+def _bundle_artifact_filter(bundle: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Build the same exact identity predicate used by the research API for SHAP artifacts."""
+    lineage_fields = _shap_batch_mod._shap_lineage_fields(bundle)
+    if not lineage_fields:
+        return None
+    return {
+        **lineage_fields,
+        "model_id": bundle.get("model_id"),
+        "model_family": bundle.get("model_family"),
+    }
+
+
+def _assert_bundle_source_current(
+    bundle: Mapping[str, Any],
+    bundle_filter: Mapping[str, Any],
+    *,
+    mongo_uri: str,
+    mongo_db: str,
+    spark_output_dir: Path,
+    splits_path: Path,
+) -> dict[str, Any]:
+    """Verify a file-backed bundle against the current approved source and registered artifacts."""
+    from train_spark import _resolve_training_source_metadata
+
+    source_metadata = _resolve_training_source_metadata(
+        mongo_uri, mongo_db, spark_output_dir, splits_path
+    )
+    if (
+        source_metadata.get("source_lineage") != bundle_filter.get("source_lineage")
+        or source_metadata.get("feature_run_ids") != bundle_filter.get("feature_run_ids")
+        or source_metadata.get("feature_run_id") != bundle_filter.get("feature_run_id")
+        or source_metadata.get("repair_run_id") != bundle_filter.get("repair_run_id")
+        or source_metadata.get("splits_artifact_sha256") != bundle_filter.get("splits_artifact_sha256")
+        or str(bundle.get("data_version", "")) != str(source_metadata["source_lineage"].get("source_data_version", ""))
+    ):
+        raise RuntimeError("E11 serving bundle does not match the current approved source/feature/repair/split generation.")
+    return source_metadata
+
+
+def _load_reference_bundle(models_dir: Path) -> dict[str, Any]:
+    """Load the actually active bundle and require the E11 reference scope without overrides."""
+    bundle = _shap_batch_mod.load_serializable_bundle_payload(models_dir)
+    if (
+        bundle.get("scenario") != "A"
+        or bundle.get("target") != "M0"
+        or bundle.get("variant") != "clean"
+    ):
+        raise RuntimeError("E11 requires the active serving bundle to be Scenario A / M0 / clean.")
+    return bundle
+
+
 def load_global_shap_ranking(
     shap_summary_path: Path,
     *,
     models_dir: Path | None = None,
     test_df: pd.DataFrame | None = None,
     scenario: str = "A",
+    expected_bundle_filter: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, float], str]:
     """Load grouped `mean(|SHAP|)` from `shap_summary.json` (or fallback to active bundle)."""
     if shap_summary_path.is_file():
@@ -170,7 +222,24 @@ def load_global_shap_ranking(
                 if isinstance(doc, dict) and doc.get("doc_type") == "global_importance":
                     items = doc.get("features", [])
                     break
-        if items:
+        artifact_metadata: Mapping[str, Any] | None = None
+        if isinstance(raw, dict):
+            artifact_metadata = raw
+        elif isinstance(raw, list):
+            artifact_metadata = next(
+                (
+                    doc for doc in raw
+                    if isinstance(doc, dict) and doc.get("doc_type") == "global_importance"
+                ),
+                None,
+            )
+        if items and (
+            expected_bundle_filter is None
+            or (
+                isinstance(artifact_metadata, Mapping)
+                and all(artifact_metadata.get(key) == value for key, value in expected_bundle_filter.items())
+            )
+        ):
             ranking = {str(r["feature"]): float(r["mean_abs_shap"]) for r in items}
             return ranking, "shap_summary.json"
 
@@ -180,7 +249,9 @@ def load_global_shap_ranking(
         import io
         import joblib
 
-        bundle = _shap_batch_mod.load_serializable_bundle_payload(models_dir, scenario_override=scenario)
+        bundle = _load_reference_bundle(models_dir)
+        if expected_bundle_filter is not None and _bundle_artifact_filter(bundle) != dict(expected_bundle_filter):
+            raise RuntimeError("Active serving bundle changed while computing E11 SHAP ranking.")
         preprocess = bundle["preprocess"]
         feature_names = resolve_feature_names(preprocess, scenario=scenario)
         group_map = build_feature_group_map(preprocess, scenario=scenario)
@@ -392,6 +463,34 @@ def run_xai_evaluation(
     import shap
 
     t_start = time.perf_counter()
+    active_mongo_uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
+    active_mongo_db = mongo_db or os.getenv("MONGO_DATABASE", "olist")
+    has_data_overrides = feature_df_override is not None or splits_df_override is not None
+    if write_mongo and has_data_overrides:
+        raise ValueError("Refusing to publish E11 Mongo output from in-memory feature/split overrides.")
+
+    try:
+        reference_bundle = _load_reference_bundle(models_dir)
+    except FileNotFoundError:
+        if write_mongo:
+            raise
+        reference_bundle = {}
+    bundle_filter = (
+        None
+        if has_data_overrides
+        else _bundle_artifact_filter(reference_bundle)
+    )
+    if write_mongo and bundle_filter is None:
+        raise ValueError("Refusing to publish E11 Mongo output without complete serving-bundle/source lineage.")
+    if bundle_filter is not None:
+        _assert_bundle_source_current(
+            reference_bundle,
+            bundle_filter,
+            mongo_uri=active_mongo_uri,
+            mongo_db=active_mongo_db,
+            spark_output_dir=spark_output_dir,
+            splits_path=splits_path,
+        )
 
     # 1. Load Scenario A M0 clean dataset and apply train-fitted Tier R2 preprocessing
     train_df, val_df, test_df, ds_info = load_joined_dataset(
@@ -451,6 +550,7 @@ def run_xai_evaluation(
         models_dir=models_dir,
         test_df=test_df,
         scenario="A",
+        expected_bundle_filter=bundle_filter,
     )
 
     if r_or_a_override is not None:
@@ -653,6 +753,8 @@ def run_xai_evaluation(
         "target": "M0",
         "variant": "clean",
         "shap_source": shap_source,
+        "lineage_status": "BOUND_TO_ACTIVE_BUNDLE" if bundle_filter is not None else "UNVERIFIED",
+        **(dict(bundle_filter) if bundle_filter is not None else {}),
         "n_train": ds_info["n_train"],
         "n_val": ds_info["n_val"],
         "n_test": ds_info["n_test"],
@@ -677,6 +779,21 @@ def run_xai_evaluation(
         },
     }
 
+    if bundle_filter is not None:
+        # E11 can take hours; recheck source, features, repair, splits, and the active bundle
+        # immediately before publishing the artifact so a generation switch cannot be stamped stale.
+        current_bundle = _load_reference_bundle(models_dir)
+        if _bundle_artifact_filter(current_bundle) != bundle_filter:
+            raise RuntimeError("Active serving bundle changed during E11; refusing to publish stale validation.")
+        _assert_bundle_source_current(
+            current_bundle,
+            bundle_filter,
+            mongo_uri=active_mongo_uri,
+            mongo_db=active_mongo_db,
+            spark_output_dir=spark_output_dir,
+            splits_path=splits_path,
+        )
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
@@ -687,11 +804,21 @@ def run_xai_evaluation(
     if write_mongo:
         from pymongo import MongoClient
 
-        uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
-        db_name = mongo_db or os.getenv("MONGO_DATABASE", "olist")
-        with MongoClient(uri, serverSelectionTimeoutMS=5_000) as client:
+        # Repeat lineage validation at the Mongo write boundary, after the local JSON write.
+        current_bundle = _load_reference_bundle(models_dir)
+        if _bundle_artifact_filter(current_bundle) != bundle_filter:
+            raise RuntimeError("Active serving bundle changed before E11 Mongo publication.")
+        _assert_bundle_source_current(
+            current_bundle,
+            bundle_filter,
+            mongo_uri=active_mongo_uri,
+            mongo_db=active_mongo_db,
+            spark_output_dir=spark_output_dir,
+            splits_path=splits_path,
+        )
+        with MongoClient(active_mongo_uri, serverSelectionTimeoutMS=5_000) as client:
             client.admin.command("ping")
-            coll = client[db_name]["shap_summary"]
+            coll = client[active_mongo_db]["shap_summary"]
             coll.replace_one({"doc_type": "validation_e11"}, {**payload}, upsert=True)
             coll.create_index("doc_type", unique=True)
         mongo_written = True

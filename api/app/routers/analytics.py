@@ -11,7 +11,12 @@ from app.cache import CacheService
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
 from app.db import resolve_approved_source_context
-from app.ml.predictor import ServingBundle, load_serving_bundle, serving_bundle_matches_source
+from app.ml.predictor import (
+    ServingBundle,
+    load_serving_bundle,
+    serving_bundle_matches_source,
+    serving_bundle_shap_filter,
+)
 from app.schemas.models import ArtifactStatusResponse, PredictRequest, PredictResponse
 from app.services.analytics_service import (
     explain_single_order,
@@ -28,6 +33,27 @@ from app.services.analytics_service import (
 )
 
 router = APIRouter(tags=["analytics"])
+
+
+async def _active_shap_bundle_context(
+    db: AsyncDatabase,
+    settings: Settings,
+    request: Request,
+    bundle: ServingBundle | None,
+) -> tuple[ServingBundle | None, dict | None, dict | None]:
+    active_bundle = bundle
+    if active_bundle is None:
+        active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, settings.models_dir)
+        if active_bundle is not None:
+            request.app.state.serving_bundle = active_bundle
+    if active_bundle is None:
+        return None, None, None
+    variant = str(active_bundle.metadata.get("variant", "")).strip().lower()
+    source_name = "orders" if variant == "raw" else "clean_orders"
+    source = await resolve_approved_source_context(
+        db, source_name, require_feature=True, require_repaired=True
+    )
+    return active_bundle, source, serving_bundle_shap_filter(active_bundle, source)
 
 
 def _unavailable_prediction(message: str) -> dict[str, object]:
@@ -222,28 +248,35 @@ async def benchmarks_api_cache(
 @router.get("/xai/global", response_model=ArtifactStatusResponse,
             dependencies=[Depends(require_permission("research.read"))])
 async def xai_global(
+    request: Request,
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
+    bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
 ) -> dict:
-    source = await resolve_approved_source_context(db, "auto", require_feature=False)
-    source_lineage = {
-        "source_run_id": source["run_id"],
-        "source_data_version": source["data_version"],
-        "source_manifest_sha256": source["source_manifest_sha256"],
-        "source_scope": "RAW_DATASET",
-        "source_stage_status": source["stage_status"],
-        "source_approval_status": "APPROVED",
-    }
+    active_bundle, source, bundle_filter = await _active_shap_bundle_context(
+        db, settings, request, bundle
+    )
+    if active_bundle is None or source is None or bundle_filter is None:
+        return {
+            "module": "xai",
+            "available": False,
+            "message": "Chưa có model bundle SHAP khớp source/feature/repair generation đang được duyệt.",
+            "items": [],
+        }
     data, hit = await cache.get_or_set(
-        "xai_global_v3",
-        {"source_generation": source["cache_identity"]},
+        "xai_global_v4",
+        {
+            "source_generation": source["cache_identity"],
+            "bundle_hash": active_bundle.bundle_hash,
+            "feature_version": active_bundle.feature_version,
+        },
         ttl_seconds=3_600,
         loader=lambda: fetch_xai_global(
             db,
             settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
-            source_lineage=source_lineage,
+            bundle_filter=bundle_filter,
         ),
     )
     return {**data, "cached": hit}
@@ -252,28 +285,35 @@ async def xai_global(
 @router.get("/xai/validation", response_model=ArtifactStatusResponse,
             dependencies=[Depends(require_permission("research.read"))])
 async def xai_validation(
+    request: Request,
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
+    bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
 ) -> dict:
-    source = await resolve_approved_source_context(db, "auto", require_feature=False)
-    source_lineage = {
-        "source_run_id": source["run_id"],
-        "source_data_version": source["data_version"],
-        "source_manifest_sha256": source["source_manifest_sha256"],
-        "source_scope": "RAW_DATASET",
-        "source_stage_status": source["stage_status"],
-        "source_approval_status": "APPROVED",
-    }
+    active_bundle, source, bundle_filter = await _active_shap_bundle_context(
+        db, settings, request, bundle
+    )
+    if active_bundle is None or source is None or bundle_filter is None:
+        return {
+            "module": "xai_validation",
+            "available": False,
+            "message": "Chưa có model bundle SHAP khớp source/feature/repair generation đang được duyệt.",
+            "items": [],
+        }
     data, hit = await cache.get_or_set(
-        "xai_validation_v2",
-        {"source_generation": source["cache_identity"]},
+        "xai_validation_v3",
+        {
+            "source_generation": source["cache_identity"],
+            "bundle_hash": active_bundle.bundle_hash,
+            "feature_version": active_bundle.feature_version,
+        },
         ttl_seconds=3_600,
         loader=lambda: fetch_xai_validation(
             db,
             settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
-            source_lineage=source_lineage,
+            bundle_filter=bundle_filter,
         ),
     )
     return {**data, "cached": hit}
