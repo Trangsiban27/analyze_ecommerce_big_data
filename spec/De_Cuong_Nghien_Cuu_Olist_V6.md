@@ -1454,7 +1454,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 
 | Hạng mục | Đơn vị đo/điều kiện nghiệm thu | Trạng thái hiện tại |
 |---|---|---|
-| Customer→checkout→order | T29–T32 + Order persisted | `PARTIAL_V6`; 10 simulated checkouts confirmed; concurrency/idempotency acceptance remains unverified |
+| Customer→checkout→order | T29–T32 + Order persisted | `PARTIAL_V6`; 10 simulated checkouts confirmed. T29 source guards and smoke scenarios are present, but runtime acceptance was not verified in the latest audit because the local Commerce gateway was unavailable; concurrency/idempotency acceptance also remains unverified ([T29 audit](../artifacts/v6/commerce/g0-t29-auth-rbac-v1/report.md)). |
 | Sandbox payment & webhook | T33 + duplicate/replay/failure | `PARTIAL_V6`; signed HMAC callback, five-minute timestamp window, amount/transaction matching, provider event deduplication, pending-intent callback retry and bounded gateway rate are implemented; negative/replay runtime acceptance remains unverified |
 | Fulfillment→review | T34–T35, đúng timestamp và ownership | `PARTIAL_V6`; Admin ship/deliver and owner review flows are implemented; storefront now shows receipt/history and a delivered-only review form; T34–T35/T42 runtime acceptance remains unverified |
 | Website full E2E | T42 + event/DB reconciliation | `PARTIAL_V6`; Admin order detail merges metadata-only order/payment outbox events in time order, localizes event types, exposes each event correlation ID, and retains admin action correlation through async cancellation; full customer→payment→fulfillment→review runtime reconciliation remains unverified |

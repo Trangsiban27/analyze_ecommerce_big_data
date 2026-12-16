@@ -1,0 +1,87 @@
+{
+  "audit_id": "v6-t29-auth-rbac-audit-v1",
+  "spec_test_id": "T29",
+  "priority": "P0-C",
+  "status": "PARTIAL_V6",
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 7,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "registration_validation_and_unique_email",
+        "status": "PASS",
+        "file": "services/customer/main.py",
+        "required_fragments": 6,
+        "missing_fragments": []
+      },
+      {
+        "check": "login_and_server_side_session",
+        "status": "PASS",
+        "file": "services/customer/main.py",
+        "required_fragments": 8,
+        "missing_fragments": []
+      },
+      {
+        "check": "role_enforcement_and_logout_revocation",
+        "status": "PASS",
+        "file": "services/customer/main.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "shared_role_guards",
+        "status": "PASS",
+        "file": "services/common/commerce.py",
+        "required_fragments": 2,
+        "missing_fragments": []
+      },
+      {
+        "check": "order_list_and_detail_ownership",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "auth_smoke_login_rbac_logout",
+        "status": "PASS",
+        "file": "scripts/smoke_commerce.py",
+        "required_scenarios": 5,
+        "missing_scenarios": []
+      },
+      {
+        "check": "order_smoke_cross_customer_ownership",
+        "status": "PASS",
+        "file": "scripts/smoke_commerce_checkout.py",
+        "required_scenarios": 4,
+        "missing_scenarios": []
+      }
+    ]
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "smoke_scenarios_present": true,
+    "reason": "The local Commerce gateway is unavailable in this environment."
+  },
+  "covered_acceptance_conditions": {
+    "registration_and_password_hashing": "IMPLEMENTED_SOURCE_REVIEWED",
+    "login_and_revocable_http_only_session": "IMPLEMENTED_SOURCE_REVIEWED",
+    "customer_cannot_read_another_customers_order": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "admin_route_requires_admin_role": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "logout_invalidates_previous_session": "SMOKE_SCENARIO_PRESENT_NOT_RUN"
+  },
+  "limitations": [
+    "Source inspection and smoke-script coverage do not prove the deployed service behavior.",
+    "T29 runtime acceptance remains pending a running Commerce stack and its configured test data."
+  ],
+  "fixture_size": 0,
+  "error_count": 0
+}

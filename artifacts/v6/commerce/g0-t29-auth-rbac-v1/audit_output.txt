@@ -1,0 +1,10 @@
+registration_validation_and_unique_email: PASS
+login_and_server_side_session: PASS
+role_enforcement_and_logout_revocation: PASS
+shared_role_guards: PASS
+order_list_and_detail_ownership: PASS
+auth_smoke_login_rbac_logout: PASS
+order_smoke_cross_customer_ownership: PASS
+gateway_health_probe: NOT_AVAILABLE
+runtime_smoke: NOT_RUN
+scope: source and smoke-scenario inspection only; no HTTP acceptance claimed
