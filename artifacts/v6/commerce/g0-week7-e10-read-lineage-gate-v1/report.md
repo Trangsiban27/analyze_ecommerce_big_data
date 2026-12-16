@@ -17,6 +17,10 @@
 - No approved source snapshot, runtime Mongo privilege, experiment/benchmark run, test/build, or browser acceptance was verified in this phase.
 - Source lineage does not establish protocol-specific namespace approval or anonymity.
 
+## Follow-up
+
+The E10 producer dependency was addressed in [E10 producer lineage v1](../g0-e10-producer-lineage-v1/report.md). Its runner now reads the active clean-feature generation and writes matching metadata. Week 7 producer lineage remains open; historical E10 artifacts also remain hidden until regenerated.
+
 ## Changed areas
 
 `api/app/research_views.py`, `api/app/routers/analytics.py`, `api/app/services/analytics_service.py`, and V6 §5.9.

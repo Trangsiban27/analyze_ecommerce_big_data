@@ -30,7 +30,8 @@ from pyspark.sql import functions as F
 BENCH_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BENCH_DIR.parent
 SPARK_DIR = PROJECT_DIR / "02_spark"
-for _p in (str(SPARK_DIR), str(PROJECT_DIR)):
+ML_DIR = PROJECT_DIR / "04_ml"
+for _p in (str(SPARK_DIR), str(PROJECT_DIR), str(ML_DIR)):
     if _p in sys.path:
         sys.path.remove(_p)
     sys.path.insert(0, _p)
@@ -201,10 +202,94 @@ def run_p1_spark_aggregation(
     return len(rows), round(total_rev, 2), total_orders
 
 
+def _resolve_approved_e10_context(mongo_uri: str, database: str) -> dict[str, Any]:
+    """Resolve and validate the active Olist source, repair, and clean-feature runs."""
+    from preflight_v6 import resolve_approved_source_lineage
+
+    source_lineage, _ = resolve_approved_source_lineage(mongo_uri, database)
+    base_filter = {
+        "source_run_id": source_lineage["source_run_id"],
+        "data_version": source_lineage["source_data_version"],
+    }
+    feature_filter = {
+        **base_filter,
+        "source_manifest_sha256": source_lineage["source_manifest_sha256"],
+    }
+    with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
+        db = client[database]
+        pointer = db["source_manifest_registry"].find_one({"_id": "olist"})
+        outputs = pointer.get("feature_outputs") if isinstance(pointer, dict) else None
+        feature_record = outputs.get("clean") if isinstance(outputs, dict) else None
+        repair_counts = pointer.get("repair_output_collection_counts") if isinstance(pointer, dict) else None
+        repair_run_id = pointer.get("repair_run_id") if isinstance(pointer, dict) else None
+        if (
+            not isinstance(pointer, dict)
+            or pointer.get("status") != "READY"
+            or pointer.get("scope") != "RAW_DATASET"
+            or pointer.get("approval_status") != "APPROVED"
+            or pointer.get("stage_status") != "REPAIRED"
+            or "writer_lock_owner" in pointer
+            or pointer.get("run_id") != source_lineage["source_run_id"]
+            or pointer.get("data_version") != source_lineage["source_data_version"]
+            or pointer.get("source_manifest_sha256") != source_lineage["source_manifest_sha256"]
+            or not isinstance(repair_run_id, str)
+            or not repair_run_id
+            or not isinstance(repair_counts, dict)
+            or type(repair_counts.get("clean_orders")) is not int
+            or repair_counts["clean_orders"] <= 0
+            or not isinstance(feature_record, dict)
+            or feature_record.get("run_id") != source_lineage["source_run_id"]
+            or feature_record.get("data_version") != source_lineage["source_data_version"]
+            or feature_record.get("source_manifest_sha256") != source_lineage["source_manifest_sha256"]
+            or feature_record.get("source_collection") != "clean_orders"
+            or feature_record.get("output_collection") != "order_features_clean_orders"
+            or feature_record.get("repair_run_id") != repair_run_id
+            or not isinstance(feature_record.get("feature_run_id"), str)
+            or not feature_record.get("feature_run_id")
+            or type(feature_record.get("row_count")) is not int
+            or feature_record["row_count"] <= 0
+        ):
+            raise RuntimeError("Approved E10 source, repair, or feature lineage is incomplete.")
+
+        feature_filter["feature_run_id"] = feature_record["feature_run_id"]
+        collection = db["order_features_clean_orders"]
+        total = int(collection.count_documents({}))
+        matching = int(collection.count_documents(feature_filter))
+        if total != feature_record["row_count"] or matching != total:
+            raise RuntimeError("E10 feature rows do not match the active clean-feature generation.")
+
+        pointer_after = db["source_manifest_registry"].find_one({"_id": "olist"})
+        after_outputs = pointer_after.get("feature_outputs") if isinstance(pointer_after, dict) else None
+        feature_after = after_outputs.get("clean") if isinstance(after_outputs, dict) else None
+        if (
+            not isinstance(pointer_after, dict)
+            or pointer_after.get("run_id") != pointer.get("run_id")
+            or pointer_after.get("data_version") != pointer.get("data_version")
+            or pointer_after.get("source_manifest_sha256") != pointer.get("source_manifest_sha256")
+            or pointer_after.get("stage_status") != pointer.get("stage_status")
+            or pointer_after.get("repair_run_id") != repair_run_id
+            or feature_after != feature_record
+        ):
+            raise RuntimeError("Approved E10 source changed while resolving its feature input.")
+
+    confirmed_lineage, _ = resolve_approved_source_lineage(
+        mongo_uri, database, expected_run_id=source_lineage["source_run_id"]
+    )
+    if confirmed_lineage != source_lineage:
+        raise RuntimeError("Approved Olist source changed while resolving E10 inputs.")
+    return {
+        **source_lineage,
+        "feature_run_id": feature_record["feature_run_id"],
+        "repair_run_id": repair_run_id,
+        "feature_row_count": feature_record["row_count"],
+    }
+
+
 def _load_base_compact_docs(
     mongo_uri: str,
     database: str,
     source_collection: str,
+    source_context: dict[str, Any],
 ) -> list[dict[str, Any]]:
     projection = {
         "_id": 0,
@@ -216,8 +301,22 @@ def _load_base_compact_docs(
         "is_late": 1,
         "review_score": 1,
     }
+    query = {
+        "source_run_id": source_context["source_run_id"],
+        "data_version": source_context["source_data_version"],
+        "source_manifest_sha256": source_context["source_manifest_sha256"],
+        "feature_run_id": source_context["feature_run_id"],
+    }
     with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
-        return list(client[database][source_collection].find({}, projection, batch_size=25_000))
+        collection = client[database][source_collection]
+        total = int(collection.count_documents({}))
+        matching = int(collection.count_documents(query))
+        if total != source_context["feature_row_count"] or matching != total:
+            raise RuntimeError("E10 source rows changed after approved lineage resolution.")
+        docs = list(collection.find(query, projection, batch_size=25_000))
+    if len(docs) != source_context["feature_row_count"]:
+        raise RuntimeError("E10 input row count changed while reading the approved source.")
+    return docs
 
 
 def _stage_scaled_collection(
@@ -365,8 +464,14 @@ def run_e10_benchmarks(
             "source_collection": source_collection,
         }
 
+    if source_collection != "order_features_clean_orders":
+        raise ValueError("E10 only supports the registered clean feature collection.")
+
     t_start = time.perf_counter()
-    base_docs = _load_base_compact_docs(mongo_uri, database, source_collection)
+    source_context = _resolve_approved_e10_context(mongo_uri, database)
+    base_docs = _load_base_compact_docs(
+        mongo_uri, database, source_collection, source_context
+    )
     if not base_docs:
         raise RuntimeError(f"Source collection {database}.{source_collection} is empty.")
 
@@ -413,7 +518,26 @@ def run_e10_benchmarks(
             client[database][TEMP_BENCH_COLLECTION].drop()
 
     h5_summary = compute_h5_summary(runs)
+    confirmed_context = _resolve_approved_e10_context(mongo_uri, database)
+    if confirmed_context != source_context:
+        raise RuntimeError("Approved E10 source changed during the benchmark; outputs were not published.")
+    artifact_lineage = {
+        "source_lineage": {
+            key: source_context[key]
+            for key in (
+                "source_run_id",
+                "source_data_version",
+                "source_manifest_sha256",
+                "source_scope",
+                "source_stage_status",
+                "source_approval_status",
+            )
+        },
+        "feature_run_id": source_context["feature_run_id"],
+        "repair_run_id": source_context["repair_run_id"],
+    }
     payload = {
+        **artifact_lineage,
         "_id": "e10_pipeline_benchmarks",
         "experiment": "E10",
         "hypothesis": "H5",
@@ -431,6 +555,9 @@ def run_e10_benchmarks(
     output_path.write_text(json.dumps(disk_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     if write_mongo:
+        confirmed_context = _resolve_approved_e10_context(mongo_uri, database)
+        if confirmed_context != source_context:
+            raise RuntimeError("Approved E10 source changed before MongoDB publication.")
         with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
             client.admin.command("ping")
             client[database]["pipeline_benchmarks"].replace_one(
