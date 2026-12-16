@@ -6,7 +6,6 @@ import {
 } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { PageControls } from '../components/CommerceList'
 import {
@@ -23,17 +22,14 @@ const columnHelper = createColumnHelper<typeof features, OrderListItem>()
 const EMPTY_ORDERS: OrderListItem[] = []
 
 const ORDERS_COLUMNS = columnHelper.columns([
-  columnHelper.accessor('order_id', {
-    header: 'Mã đơn hàng',
+  columnHelper.accessor('order_ref', {
+    header: 'Mã tham chiếu nghiên cứu',
     cell: (info) => {
-      const oid = info.getValue()
+      const reference = info.getValue()
       return (
-        <Link
-          to={`/orders/${oid}`}
-          className="font-mono text-xs text-[var(--accent)] hover:underline"
-        >
-          {oid.slice(0, 12)}…
-        </Link>
+        <span className="font-mono text-xs" title={reference}>
+          {reference.slice(0, 16)}…
+        </span>
       )
     },
   }),
@@ -142,7 +138,6 @@ const ORDERS_COLUMNS = columnHelper.columns([
 ])
 
 const SORTABLE_COLUMNS = new Set([
-  'order_id',
   'purchase_timestamp',
   'risk_score',
   'total_price',
@@ -155,8 +150,6 @@ const SORTABLE_COLUMNS = new Set([
 
 export function OrdersPage() {
   const [source, setSource] = useState('auto')
-  const [searchInput, setSearchInput] = useState('')
-  const [searchTerm, setSearchTerm] = useState('')
   const [deliveryStatus, setDeliveryStatus] = useState('all')
   const [selectedScores, setSelectedScores] = useState<number[]>([])
   const [customerState, setCustomerState] = useState('')
@@ -175,7 +168,6 @@ export function OrdersPage() {
   const filterParams = useMemo(
     () => ({
       source,
-      q: searchTerm || undefined,
       delivery_status: deliveryStatus !== 'all' ? deliveryStatus : undefined,
       review_scores: selectedScores.length ? selectedScores.join(',') : undefined,
       customer_state: customerState || undefined,
@@ -185,7 +177,6 @@ export function OrdersPage() {
     }),
     [
       source,
-      searchTerm,
       deliveryStatus,
       selectedScores,
       customerState,
@@ -282,8 +273,6 @@ export function OrdersPage() {
 
   const resetAll = () => {
     setSource('auto')
-    setSearchInput('')
-    setSearchTerm('')
     setDeliveryStatus('all')
     setSelectedScores([])
     setCustomerState('')
@@ -336,42 +325,8 @@ export function OrdersPage() {
         </a>
       </div>
 
-      <search>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            setSearchTerm(searchInput.trim())
-          }}
-          className="surface-card p-4 space-y-4"
-          aria-label="Bộ lọc tìm kiếm đơn hàng"
-        >
+      <search className="surface-card p-4 space-y-4" aria-label="Bộ lọc đơn hàng">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-            <div className="flex flex-col gap-1 lg:col-span-2">
-              <label htmlFor="order-q" className="text-xs font-medium text-[var(--text-muted)]">
-                Mã đơn hàng
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="order-q"
-                  name="q"
-                  type="search"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Ví dụ: e481f51c..."
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  className="flex-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px] font-mono"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-text)] min-h-[40px] cursor-pointer border-0"
-                >
-                  Tìm
-                </button>
-              </div>
-            </div>
-
             <div className="flex flex-col gap-1">
               <label htmlFor="order-source" className="text-xs font-medium text-[var(--text-muted)]">
                 Nguồn dữ liệu
@@ -527,7 +482,6 @@ export function OrdersPage() {
               </button>
             </div>
           </div>
-        </form>
       </search>
 
       <div

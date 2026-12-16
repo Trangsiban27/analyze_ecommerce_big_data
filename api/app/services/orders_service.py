@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import csv
 import hashlib
 import io
@@ -11,11 +12,13 @@ from datetime import datetime, timezone
 from typing import Any, AsyncIterator
 
 import orjson
+from cryptography.fernet import Fernet, InvalidToken
 from pymongo import ASCENDING, DESCENDING
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.db import resolve_feature_collection, resolve_orders_collection, serialize_bson
 from app.ml.predictor import ServingBundle, predict_record_with_shap
+from app.pseudonym import order_reference, validate_pseudonym_config
 
 SORT_FIELDS: dict[str, str] = {
     "purchase_timestamp": "date",
@@ -26,7 +29,6 @@ SORT_FIELDS: dict[str, str] = {
     "delay_days": "int",
     "review_score": "int",
     "risk_score": "float",
-    "order_id": "str",
 }
 
 RISK_POPULATION_LABELS = {
@@ -34,6 +36,7 @@ RISK_POPULATION_LABELS = {
     "M1": "M1/Y_main · review 1–2 sao so với 3–5 sao",
     "Y_main": "Y_main · review 1–2 sao so với 3–5 sao",
 }
+CURSOR_TTL_SECONDS = 3_600
 
 ORDER_LIST_PROJECTION = {
     "_id": 1,
@@ -74,18 +77,52 @@ def encode_cursor(
     sort_value: Any,
     last_id: str,
     risk_version: dict[str, str] | None = None,
+    cursor_secret: str | None = None,
 ) -> str:
+    """Encode an order-list cursor; application list calls must provide the secret.
+
+    The no-secret branch preserves the legacy unit-level helper format only. The
+    list service rejects a missing pseudonym secret before it can issue a cursor.
+    """
     serialized_val = serialize_bson(sort_value)
     payload_data: dict[str, Any] = {"v": serialized_val, "id": last_id}
     if risk_version is not None:
         payload_data["risk_version"] = risk_version
     payload = orjson.dumps(payload_data)
+    if cursor_secret:
+        cipher = _cursor_cipher(cursor_secret)
+        return cipher.encrypt(payload).decode("ascii")
     return base64.urlsafe_b64encode(payload).decode("ascii")
 
 
-def decode_cursor(cursor: str, field_type: str) -> tuple[Any, str, dict[str, str] | None]:
-    raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
-    data = orjson.loads(raw)
+def _cursor_cipher(secret: str) -> Fernet:
+    if len(secret.encode("utf-8")) < 32:
+        raise ValueError("Cursor encryption is not configured with a strong secret.")
+    key_material = hashlib.sha256(
+        b"olist-research-order-cursor:v1\0" + secret.encode("utf-8")
+    ).digest()
+    return Fernet(base64.urlsafe_b64encode(key_material))
+
+
+def decode_cursor(
+    cursor: str,
+    field_type: str,
+    cursor_secret: str | None = None,
+) -> tuple[Any, str, dict[str, str] | None]:
+    """Decode a cursor; HTTP order-list callers always use the encrypted branch.
+
+    The no-secret branch exists only for legacy direct helper round-trips. Never
+    pass untrusted API cursors through it.
+    """
+    try:
+        raw = (
+            _cursor_cipher(cursor_secret).decrypt(cursor.encode("ascii"), ttl=CURSOR_TTL_SECONDS)
+            if cursor_secret
+            else base64.urlsafe_b64decode(cursor.encode("ascii"))
+        )
+        data = orjson.loads(raw)
+    except (InvalidToken, binascii.Error, UnicodeEncodeError, orjson.JSONDecodeError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError("Cursor không hợp lệ hoặc đã hết hiệu lực; hãy tải lại trang đầu.") from exc
     val = data.get("v")
     last_id = str(data["id"])
     risk_version = data.get("risk_version")
@@ -295,15 +332,16 @@ def build_keyset_condition(
     sort_dir: str,
     cursor_token: str | None,
     risk_version: dict[str, str] | None = None,
+    cursor_secret: str | None = None,
 ) -> dict[str, Any] | None:
     if not cursor_token:
         return None
     field_type = SORT_FIELDS[sort_by]
-    val, last_id, cursor_risk_version = decode_cursor(cursor_token, field_type)
+    val, last_id, cursor_risk_version = decode_cursor(cursor_token, field_type, cursor_secret)
     op = "$gt" if sort_dir == "asc" else "$lt"
 
-    if sort_by == "order_id":
-        return {"_id": {op: last_id}}
+    if risk_version is not None and sort_by != "risk_score" and cursor_risk_version != risk_version:
+        raise ValueError("Cursor không cùng nguồn, phiên bản hoặc bộ lọc; hãy tải lại trang đầu.")
 
     if sort_by == "risk_score":
         if sort_dir != "desc":
@@ -439,6 +477,8 @@ async def list_orders(
     risk_model_id: str | None = None,
     risk_bundle_hash: str | None = None,
     source_data_version: str = "1",
+    pseudonym_secret: str | None = None,
+    pseudonym_namespace: str | None = None,
     **filters: Any,
 ) -> dict[str, Any]:
     if sort_by not in SORT_FIELDS:
@@ -451,8 +491,13 @@ async def list_orders(
     offset = ((page_number or 1) - 1) * clamped_limit
 
     coll_name, resolved_source = await resolve_feature_collection(db, source)
+    if pseudonym_secret is None:
+        raise ValueError("Research order pseudonymization is required for this list.")
+    validate_pseudonym_config(pseudonym_secret, pseudonym_namespace or "")
     coll = db[coll_name]
 
+    if filters.get("q") and str(filters["q"]).strip():
+        raise ValueError("Tìm kiếm bằng mã đơn Olist gốc đã bị tắt trong danh sách giả danh.")
     base_filter = build_orders_filter(**filters)
     risk_model = risk_target = risk_population = risk_evidence = None
     risk_bundle = risk_feature = risk_data = None
@@ -488,7 +533,23 @@ async def list_orders(
                 ).hexdigest(),
             }
 
-    keyset = build_keyset_condition(sort_by, sort_dir_norm, cursor_token, risk_version)
+    filter_hash = hashlib.sha256(
+        orjson.dumps(serialize_bson(base_filter), option=orjson.OPT_SORT_KEYS)
+    ).hexdigest()
+    cursor_context = {
+        "source": resolved_source,
+        "pseudonym_namespace": str(pseudonym_namespace),
+        "source_data_version": str(source_data_version),
+        "sort_by": sort_by,
+        "sort_dir": sort_dir_norm,
+        "filter_hash": filter_hash,
+    }
+    if risk_version is not None:
+        cursor_context.update(risk_version)
+
+    keyset = build_keyset_condition(
+        sort_by, sort_dir_norm, cursor_token, cursor_context, pseudonym_secret
+    )
     if base_filter and keyset:
         query: dict[str, Any] = {"$and": [base_filter, keyset]}
     elif keyset:
@@ -576,8 +637,7 @@ async def list_orders(
             docs = await cursor.to_list(length=clamped_limit + 1)
         else:
             sort_spec = [(sort_by, direction)]
-            if sort_by not in {"order_id"}:
-                sort_spec.append(("_id", direction))
+            sort_spec.append(("_id", direction))
             docs = await (
                 coll.find(query, ORDER_LIST_PROJECTION, max_time_ms=max_time_ms)
                 .sort(sort_spec)
@@ -598,7 +658,7 @@ async def list_orders(
             else str(last_doc["_id"])
         )
         next_cursor = encode_cursor(
-            last_doc.get(sort_key), cursor_id, risk_version if sort_by == "risk_score" else None
+            last_doc.get(sort_key), cursor_id, cursor_context, pseudonym_secret
         )
 
     items = []
@@ -606,6 +666,15 @@ async def list_orders(
         serialized = serialize_bson(doc)
         serialized.pop("_id", None)
         serialized.pop("__risk_sort_score", None)
+        raw_order_id = serialized.pop("order_id", None)
+        if not isinstance(raw_order_id, str) or not raw_order_id:
+            raise ValueError("Order feature row is missing its Olist order identifier.")
+        serialized["order_ref"] = order_reference(
+            raw_order_id,
+            source=resolved_source,
+            namespace=str(pseudonym_namespace),
+            secret=pseudonym_secret,
+        )
         items.append(serialized)
 
     return {
@@ -835,8 +904,7 @@ async def stream_orders_csv(
         cursor = await coll.aggregate(pipeline, maxTimeMS=max_time_ms, allowDiskUse=True)
     else:
         sort_spec = [(sort_by, direction)]
-        if sort_by != "order_id":
-            sort_spec.append(("_id", direction))
+        sort_spec.append(("_id", direction))
         cursor = (
             coll.find(base_filter, projection, max_time_ms=max_time_ms, batch_size=500)
             .sort(sort_spec)

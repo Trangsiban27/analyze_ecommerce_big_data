@@ -19,6 +19,8 @@ class Settings(BaseModel):
     mongo_uri: str = os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
     mongo_database: str = os.getenv("MONGO_DATABASE", "olist")
     mongo_max_time_ms: int = int(os.getenv("MONGO_MAX_TIME_MS", "10000"))
+    research_pseudonym_secret: str = os.getenv("RESEARCH_PSEUDONYM_SECRET", "")
+    research_pseudonym_namespace: str = os.getenv("RESEARCH_PSEUDONYM_NAMESPACE", "")
     redis_url: str = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
     cache_mode: str = os.getenv("CACHE_MODE", "redis").strip().lower()
     cache_memory_max_items: int = int(os.getenv("CACHE_MEMORY_MAX_ITEMS", "512"))

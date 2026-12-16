@@ -41,7 +41,9 @@ services:
       MONGO_URI: "${MONGO_API_URI:-mongodb://analytics_service:${ANALYTICS_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}@mongodb:27017/olist?authSource=olist}"
       MONGO_DATABASE: olist
       REDIS_URL: redis://redis:6379/0
-      DATA_VERSION: "1"
+      DATA_VERSION: ${DATA_VERSION:-1}
+      RESEARCH_PSEUDONYM_SECRET: ${RESEARCH_PSEUDONYM_SECRET:?Run scripts/configure_olist_mongo.py}
+      RESEARCH_PSEUDONYM_NAMESPACE: ${RESEARCH_PSEUDONYM_NAMESPACE:-olist-v6}
       PROFILE_REPORT_PATH: /app/profile_report.csv
       MODELS_DIR: /app/04_ml/models
       ML_OUTPUT_DIR: /app/04_ml/output

@@ -10,6 +10,7 @@ from pymongo import ASCENDING, DESCENDING
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.db import resolve_orders_collection, serialize_bson
+from app.pseudonym import order_reference, validate_pseudonym_config
 
 SELLER_SORT_FIELDS = {
     "order_count",
@@ -301,9 +302,14 @@ async def get_seller_detail(
     db: AsyncDatabase,
     seller_id: str,
     source: str | None = None,
+    pseudonym_secret: str | None = None,
+    pseudonym_namespace: str | None = None,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any] | None:
     orders_coll = await resolve_orders_collection(db, source)
+    if pseudonym_secret is None:
+        raise ValueError("Research order pseudonymization is required for seller detail.")
+    validate_pseudonym_config(pseudonym_secret, pseudonym_namespace or "")
     seller_doc = await db["sellers"].find_one({"_id": seller_id}, max_time_ms=max_time_ms)
     if seller_doc is None:
         return None
@@ -367,6 +373,15 @@ async def get_seller_detail(
         if len(recent_orders) < 25:
             ser = serialize_bson(doc)
             ser["is_late"] = is_late
+            raw_order_id = ser.pop("order_id", None)
+            if not isinstance(raw_order_id, str) or not raw_order_id:
+                raise ValueError("Order row is missing its Olist order identifier.")
+            ser["order_ref"] = order_reference(
+                raw_order_id,
+                source=orders_coll,
+                namespace=str(pseudonym_namespace),
+                secret=pseudonym_secret,
+            )
             recent_orders.append(ser)
 
     top_categories: list[dict[str, Any]] = []

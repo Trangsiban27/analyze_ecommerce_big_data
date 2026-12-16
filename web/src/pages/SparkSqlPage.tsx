@@ -751,16 +751,12 @@ export function SparkSqlPage() {
               <ul className="m-0 list-none p-0 space-y-1.5 max-h-60 overflow-auto">
                 {sellerDetailQuery.data.recent_orders.map((o) => (
                   <li
-                    key={o.order_id}
+                    key={o.order_ref}
                     className="flex items-center justify-between rounded border border-[var(--border-color)] px-3 py-1.5 text-xs"
                   >
-                    <Link
-                      to={`/orders/${o.order_id}`}
-                      onClick={() => dialogRef.current?.close()}
-                      className="font-mono text-[var(--accent)]"
-                    >
-                      {o.order_id.slice(0, 14)}…
-                    </Link>
+                    <span className="font-mono" title={o.order_ref}>
+                      {o.order_ref.slice(0, 16)}…
+                    </span>
                     <span>{o.customer_state}</span>
                     <span className="tabular-nums">{formatBRL(o.total_price)}</span>
                   </li>

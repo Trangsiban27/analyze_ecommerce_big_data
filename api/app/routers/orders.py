@@ -13,6 +13,7 @@ from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
 from app.db import resolve_feature_collection
 from app.ml.predictor import ServingBundle, load_serving_bundle
+from app.pseudonym import pseudonym_key_id, validate_pseudonym_config
 from app.schemas.models import (
     OrderDetailResponse,
     OrdersFacetsResponse,
@@ -56,6 +57,28 @@ def _parse_scores(scores: str | None) -> list[int] | None:
     return out or None
 
 
+def _require_research_pseudonym_config(settings: Settings) -> str:
+    try:
+        validate_pseudonym_config(
+            settings.research_pseudonym_secret,
+            settings.research_pseudonym_namespace,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Danh sách nghiên cứu chưa được cấu hình bảo vệ mã tham chiếu.",
+        ) from exc
+    return f"{settings.research_pseudonym_namespace}:{settings.data_version}"
+
+
+def _reject_raw_order_id_search(q: str | None) -> None:
+    if q and q.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Tìm kiếm bằng mã đơn Olist gốc đã bị tắt; danh sách chỉ cung cấp mã tham chiếu giả danh.",
+        )
+
+
 @router.get("/facets", response_model=OrdersFacetsResponse)
 async def orders_facets(
     source: str | None = Query(default="auto"),
@@ -74,6 +97,7 @@ async def orders_facets(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    _reject_raw_order_id_search(q)
     parsed_scores = _parse_scores(review_scores)
     params = {
         "source": source,
@@ -150,6 +174,7 @@ async def orders_export_csv(
     db: AsyncDatabase = Depends(get_db_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> StreamingResponse:
+    _reject_raw_order_id_search(q)
     if sort_by not in SORT_FIELDS:
         raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
     if sort_by == "risk_score":
@@ -217,6 +242,8 @@ async def orders_list(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    _reject_raw_order_id_search(q)
+    pseudonym_namespace = _require_research_pseudonym_config(settings)
     if sort_by not in SORT_FIELDS:
         raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
     if page is not None and cursor:
@@ -273,6 +300,8 @@ async def orders_list(
         "risk_bundle_hash": risk_bundle_hash,
         "risk_lineage": risk_lineage_key,
         "source_data_version": settings.data_version,
+        "pseudonym_namespace": settings.research_pseudonym_namespace,
+        "pseudonym_key_id": pseudonym_key_id(settings.research_pseudonym_secret),
         "cursor": cursor,
         "limit": limit,
         "page": page,
@@ -293,6 +322,8 @@ async def orders_list(
                 risk_model_id=risk_model_id,
                 risk_bundle_hash=risk_bundle_hash,
                 source_data_version=settings.data_version,
+                pseudonym_secret=settings.research_pseudonym_secret,
+                pseudonym_namespace=pseudonym_namespace,
                 max_time_ms=settings.mongo_max_time_ms,
                 q=q,
                 delivery_status=delivery_status,

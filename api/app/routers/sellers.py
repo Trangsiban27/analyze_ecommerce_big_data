@@ -9,6 +9,7 @@ from app.authz import require_permission
 from app.cache import CacheService
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_settings_dep
+from app.pseudonym import pseudonym_key_id, validate_pseudonym_config
 from app.schemas.models import SellerDetailResponse, SellersListResponse
 from app.services.sellers_service import get_seller_detail, list_sellers
 
@@ -69,14 +70,33 @@ async def seller_detail(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    try:
+        validate_pseudonym_config(
+            settings.research_pseudonym_secret,
+            settings.research_pseudonym_namespace,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Danh sách nghiên cứu chưa được cấu hình bảo vệ mã tham chiếu.",
+        ) from exc
+    pseudonym_namespace = f"{settings.research_pseudonym_namespace}:{settings.data_version}"
     data, hit = await cache.get_or_set(
         "seller_detail",
-        {"seller_id": seller_id, "source": source},
+        {
+            "seller_id": seller_id,
+            "source": source,
+            "data_version": settings.data_version,
+            "pseudonym_namespace": settings.research_pseudonym_namespace,
+            "pseudonym_key_id": pseudonym_key_id(settings.research_pseudonym_secret),
+        },
         ttl_seconds=3_600,
         loader=lambda: get_seller_detail(
             db,
             seller_id=seller_id,
             source=source,
+            pseudonym_secret=settings.research_pseudonym_secret,
+            pseudonym_namespace=pseudonym_namespace,
             max_time_ms=settings.mongo_max_time_ms,
         ),
     )

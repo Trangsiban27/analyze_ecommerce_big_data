@@ -213,6 +213,9 @@ services:
       MONGO_URI: ${ANALYTICS_MONGO_URI:?Run scripts/configure_olist_mongo.py}
       MONGO_DATABASE: olist
       CACHE_MODE: memory
+      DATA_VERSION: ${DATA_VERSION:-1}
+      RESEARCH_PSEUDONYM_SECRET: ${RESEARCH_PSEUDONYM_SECRET:?Run scripts/configure_commerce.py}
+      RESEARCH_PSEUDONYM_NAMESPACE: ${RESEARCH_PSEUDONYM_NAMESPACE:-olist-v6}
       PROFILE_REPORT_PATH: /app/profile_report.csv
       MODELS_DIR: /app/04_ml/models
       COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?}

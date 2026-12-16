@@ -31,6 +31,8 @@ Có thể mở trang đăng nhập bằng `localhost` hoặc `127.0.0.1` trên c
 
 Admin Commerce có danh sách sản phẩm, khách hàng và đơn hàng. Các trang phân tích Olist sử dụng Analytics API cũ qua gateway có kiểm tra quyền Admin. Chạy `.venv/bin/python scripts/configure_olist_mongo.py` sau `configure_commerce.py`; script provision principal `analytics_service` chỉ có role `read` trên Mongo Olist và ghi URI đã xác thực vào `.env.commerce`.
 
+Analytics API cần `RESEARCH_PSEUDONYM_SECRET`, được tạo bởi hai script cấu hình trên. `RESEARCH_PSEUDONYM_NAMESPACE` cùng `DATA_VERSION` tạo phạm vi tham chiếu; hãy tăng `DATA_VERSION` khi thay snapshot Olist. Xoay secret sẽ đổi mã tham chiếu và làm cursor cũ hết hiệu lực.
+
 Các lệnh sau xem trạng thái và xuất lại OpenAPI từ các service đang chạy.
 
 ```bash

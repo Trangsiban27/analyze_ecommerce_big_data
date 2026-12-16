@@ -84,7 +84,7 @@ export interface SparkSQLBundleResponse {
 }
 
 export interface OrderListItem {
-  order_id: string;
+  order_ref: string;
   source_collection: string | null;
   order_status: string | null;
   customer_state: string | null;

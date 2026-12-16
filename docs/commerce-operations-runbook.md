@@ -16,6 +16,8 @@ docker compose --env-file .env.commerce -f compose.commerce.yml --profile tools 
 
 The Commerce Analytics API reads the shared historical Olist database through the `analytics_service` principal with Mongo role `read`. `configure_olist_mongo.py` writes its authenticated URI to the ignored `.env.commerce`; do not replace it with an unauthenticated URI.
 
+Both configuration scripts create a dedicated `RESEARCH_PSEUDONYM_SECRET`. Keep it persistent across restarts. The API scopes pseudonymous order references to `RESEARCH_PSEUDONYM_NAMESPACE`, `DATA_VERSION`, and the selected source; bump `DATA_VERSION` when changing the Olist snapshot. Rotating the secret changes references and invalidates existing order-list cursors.
+
 Open `http://127.0.0.1:8088/shop/` for the storefront and `http://127.0.0.1:8088/admin/` for Admin. The gateway binds to loopback. To stop the services while retaining MongoDB data, run:
 
 ```bash

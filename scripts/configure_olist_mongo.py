@@ -154,6 +154,9 @@ def main() -> None:
 
     root_password = current.get("MONGO_ROOT_PASSWORD") or secrets.token_urlsafe(32)
     analytics_password = current.get("ANALYTICS_DB_PASSWORD") or secrets.token_urlsafe(32)
+    research_pseudonym_secret = current.get("RESEARCH_PSEUDONYM_SECRET") or secrets.token_hex(32)
+    research_pseudonym_namespace = current.get("RESEARCH_PSEUDONYM_NAMESPACE") or "olist-v6"
+    data_version = current.get("DATA_VERSION") or "1"
     encoded_root = quote_plus(root_password)
     encoded_analytics = quote_plus(analytics_password)
     root_uri = (
@@ -171,6 +174,9 @@ def main() -> None:
             "MONGO_DATABASE": DATABASE,
             "MONGO_URI": host_uri,
             "MONGO_ADMIN_URI": root_uri,
+            "RESEARCH_PSEUDONYM_SECRET": research_pseudonym_secret,
+            "RESEARCH_PSEUDONYM_NAMESPACE": research_pseudonym_namespace,
+            "DATA_VERSION": data_version,
         },
     )
 
@@ -179,6 +185,12 @@ def main() -> None:
         commerce_values = read_env(COMMERCE_ENV_PATH)
         commerce_uri = host_uri.replace("127.0.0.1", "host.docker.internal")
         commerce_values["ANALYTICS_MONGO_URI"] = commerce_uri
+        if not commerce_values.get("RESEARCH_PSEUDONYM_SECRET"):
+            commerce_values["RESEARCH_PSEUDONYM_SECRET"] = secrets.token_hex(32)
+        if not commerce_values.get("RESEARCH_PSEUDONYM_NAMESPACE"):
+            commerce_values["RESEARCH_PSEUDONYM_NAMESPACE"] = "olist-v6"
+        if not commerce_values.get("DATA_VERSION"):
+            commerce_values["DATA_VERSION"] = data_version
         write_env(COMMERCE_ENV_PATH, commerce_values)
 
     if mode == "not_running":
