@@ -41,6 +41,13 @@ class RunEvidence:
 
     def write(self, commit):
         finished_at = datetime.now(timezone.utc)
+        expected_transitions = [["CONFIRMED", "SHIPPED"], ["SHIPPED", "DELIVERED"]]
+        actual_transitions = {
+            (row.get("from_status"), row.get("to_status"))
+            for row in self.audit
+            if row.get("from_status") is not None or row.get("to_status") is not None
+        }
+        actual_transitions = sorted(actual_transitions, key=lambda item: (item[0] or "", item[1] or ""))
         report = {
             "test_id": "T42",
             "run_id": self.run_id,
@@ -55,6 +62,25 @@ class RunEvidence:
             "duration_seconds": round(monotonic() - self.started_monotonic, 3),
             "fixture_sha256": self.fixture_sha256,
             "result": self.result,
+            "status": self.result,
+            "expected": {
+                "required_event_types": [
+                    "OrderCreated", "OrderPlaced", "OrderConfirmed", "OrderShipped",
+                    "OrderDelivered", "ReviewSubmitted",
+                ],
+                "audit_transitions": expected_transitions,
+                "all_event_and_audit_correlations_match_traced_requests": True,
+                "final_order_status": "DELIVERED",
+            },
+            "actual": {
+                "order_id": self.order_id,
+                "receipt_id": self.order_id,
+                "payment_id": self.payment_id,
+                "event_types": sorted({row.get("event_type") for row in self.events}),
+                "audit_transitions": [list(item) for item in actual_transitions],
+                "correlation_ids": self.correlation_ids,
+                "reconciliation": self.reconciliation,
+            },
             "order_id": self.order_id,
             "receipt_id": self.order_id,
             "payment_id": self.payment_id,
@@ -337,6 +363,9 @@ def main():
     try:
         run_scenario(args, evidence)
         evidence.result = "PASS"
+    except SystemExit as exc:
+        evidence.error = {"type": "SystemExit", "message": str(exc)[:500]}
+        raise
     except Exception as exc:
         evidence.error = {"type": type(exc).__name__, "message": str(exc)[:500]}
         raise

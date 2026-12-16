@@ -7,7 +7,7 @@
 
 - The checkout smoke harness records the response correlation IDs for creation of the final shipment order, Admin ship/deliver actions, and review submission.
 - It reads that order's Admin event and audit timelines, checks the expected order/payment/fulfillment/review events and fulfillment transitions, and verifies their correlation IDs match the traced requests.
-- It writes an atomic JSON run report with `test_id`, `run_id`, commit, environment, timestamps, duration, fixture SHA-256, result, order/receipt/payment IDs, sanitized event/audit metadata, and any failure summary. Reports default to `artifacts/v6/commerce/t42-smoke-runs/` and can be redirected with `--report-dir`.
+- It writes an atomic JSON run report with `test_id`, `run_id`, commit, environment, timestamps, duration, fixture SHA-256, `expected`, `actual`, status, order/receipt/payment IDs, sanitized event/audit metadata, and any failure summary. Reports default to `artifacts/v6/commerce/t42-smoke-runs/` and can be redirected with `--report-dir`.
 - `receipt_id` is recorded as the storefront receipt's `order_id`; the payment service's separate `payment_id` is recorded alongside it.
 
 ## Verification and limits
