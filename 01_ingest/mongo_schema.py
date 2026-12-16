@@ -86,6 +86,7 @@ RAW_VALIDATORS: dict[str, dict[str, Any]] = {
                     },
                 },
                 "data_version": {"bsonType": "string"},
+                "source_run_id": {"bsonType": "string"},
             },
         }
     },
@@ -111,6 +112,7 @@ RAW_VALIDATORS: dict[str, dict[str, Any]] = {
                 "height_cm": {"bsonType": INTEGER_OR_NULL},
                 "width_cm": {"bsonType": INTEGER_OR_NULL},
                 "data_version": {"bsonType": "string"},
+                "source_run_id": {"bsonType": "string"},
             },
         }
     },
@@ -125,6 +127,7 @@ RAW_VALIDATORS: dict[str, dict[str, Any]] = {
                 "city": {"bsonType": STRING_OR_NULL},
                 "state": {"bsonType": STRING_OR_NULL},
                 "data_version": {"bsonType": "string"},
+                "source_run_id": {"bsonType": "string"},
             },
         }
     },
@@ -155,6 +158,7 @@ RAW_VALIDATORS: dict[str, dict[str, Any]] = {
                 "city": {"bsonType": STRING_OR_NULL},
                 "state": {"bsonType": STRING_OR_NULL},
                 "data_version": {"bsonType": "string"},
+                "source_run_id": {"bsonType": "string"},
             },
         }
     },
@@ -170,6 +174,7 @@ RAW_VALIDATORS: dict[str, dict[str, Any]] = {
                 "city": {"bsonType": STRING_OR_NULL},
                 "state": {"bsonType": STRING_OR_NULL},
                 "data_version": {"bsonType": "string"},
+                "source_run_id": {"bsonType": "string"},
             },
         }
     },
