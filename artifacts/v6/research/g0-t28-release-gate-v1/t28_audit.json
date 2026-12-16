@@ -1,0 +1,30 @@
+{
+  "audit_id": "v6-t28-release-gate-audit-v1",
+  "status": "PARTIAL_V6",
+  "required_gates": [
+    "T11",
+    "T12",
+    "T21",
+    "T22"
+  ],
+  "focused_test_summary": "11 passed, 1 warning in 1.96s",
+  "test_output_sha256": "9b41a0e94f9beff0eca57b6a9cb75f6a76adc9c30251bea2a3731504e32285ed",
+  "synthetic_gate_behavior": "PASS",
+  "current_g1_bundle": {
+    "model_id": "v6_a_core_dev_4a498bda7d57",
+    "evidence": "DEVELOPMENT_ONLY",
+    "protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "test_metrics_computed": false,
+    "release_manifest_present": false,
+    "protocol_manifest_sha256": "4a498bda7d57ac5cde4fbae395c04ea2467c997cf2fd66d216c1b655e77adc4c",
+    "metadata_protocol_hash_matches": true
+  },
+  "serving_promotion_state": "EXPERIMENTAL_ONLY",
+  "evaluated_release_available": false,
+  "limitations": [
+    "The positive EVALUATED_V6 bundle is synthetic and only proves loader gate mechanics.",
+    "No real EVALUATED_V6 bundle/release manifest with T11/T12/T21/T22 evidence exists in the current G1 artifact.",
+    "T28 does not certify an independent test result; G1 remains development-only and test status is partially exposed."
+  ]
+}

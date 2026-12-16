@@ -1,0 +1,16 @@
+{
+  "audit_id": "v6-t28-release-gate-audit-v1",
+  "status": "PARTIAL_V6",
+  "audit_code_sha256": "4c32a76d3716838b3b456a491a020084871fef9b4f14855cf28f404f8799502a",
+  "code_sha256": {
+    "api/app/ml/commerce_risk.py": "e5bc39c0d949ea4b6c75ccbbd471a7b9893df35fcee8ca042454dd363ece0dba",
+    "api/tests/test_commerce_risk.py": "819058bba28be9ad71fb3adbc1c6bf08e7f70084f443d94b880141e19666eb87"
+  },
+  "g1_metadata_sha256": "9da76d56205b3cfbe0cb3f5e62d8a1aeaddb9aa0adfc20ded7ffe3a4e0dfa945",
+  "g1_protocol_sha256": "4a498bda7d57ac5cde4fbae395c04ea2467c997cf2fd66d216c1b655e77adc4c",
+  "artifact_sha256": {
+    "t28_audit.json": "e68bcb889bb48f3eddf50451d8bc18a84d25aab43428d560ddb107f05b3f1031",
+    "test_output.txt": "9b41a0e94f9beff0eca57b6a9cb75f6a76adc9c30251bea2a3731504e32285ed",
+    "report.md": "9a261fc36de866a9fb478f6c37930bffadbf96fac011f8ec63e06ea047328ecb"
+  }
+}
