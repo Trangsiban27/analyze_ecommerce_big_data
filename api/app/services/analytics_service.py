@@ -185,6 +185,7 @@ def _artifact_sort_key(path: Path, metadata: dict[str, Any]) -> tuple[bool, str,
 
 def _latest_complete_e1_e8_pair(
     research_dir: Path,
+    source_lineage: dict[str, str],
 ) -> tuple[Path, Path, dict[str, Any], dict[str, Any], dict[str, Any]] | None:
     e1_candidates: list[tuple[Path, dict[str, Any], dict[str, Any]]] = []
     for e1_dir in research_dir.glob("e1-retrospective-h60-*"):
@@ -192,7 +193,12 @@ def _latest_complete_e1_e8_pair(
             continue
         protocol = _safe_load_json(e1_dir / "evaluation_protocol.json")
         run = _safe_load_json(e1_dir / "results" / "retrospective_run.json")
-        if isinstance(protocol, dict) and isinstance(run, dict):
+        if (
+            isinstance(protocol, dict)
+            and isinstance(run, dict)
+            and protocol.get("source_lineage") == source_lineage
+            and run.get("source_lineage") == source_lineage
+        ):
             e1_candidates.append((e1_dir, protocol, run))
 
     e1_candidates.sort(key=lambda row: _artifact_sort_key(row[0], row[1] | row[2]), reverse=True)
@@ -206,6 +212,7 @@ def _latest_complete_e1_e8_pair(
                 isinstance(manifest, dict)
                 and manifest.get("evaluation_run_id") == protocol.get("run_id")
                 and manifest.get("evaluation_protocol_sha256") == run.get("evaluation_protocol_sha256")
+                and manifest.get("source_lineage") == source_lineage
             ):
                 matching_e8.append((e8_dir, manifest))
         matching_e8.sort(key=lambda row: _artifact_sort_key(row[0], row[1]), reverse=True)
@@ -215,14 +222,40 @@ def _latest_complete_e1_e8_pair(
     return None
 
 
-def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
-    """Read the newest complete, lineage-matched E1/E8 artifacts for W4."""
-    pair = _latest_complete_e1_e8_pair(research_dir)
+def fetch_v6_research_dashboard(
+    research_dir: Path,
+    source_lineage: dict[str, str],
+) -> dict[str, Any]:
+    """Read E1/E8 artifacts only when they match the approved source identity."""
+    required_lineage_fields = {
+        "source_run_id", "source_data_version", "source_manifest_sha256",
+        "source_scope", "source_stage_status", "source_approval_status",
+    }
+    if (
+        not isinstance(source_lineage, dict)
+        or not required_lineage_fields.issubset(source_lineage)
+        or any(
+            not isinstance(source_lineage.get(field), str) or not source_lineage[field].strip()
+            for field in required_lineage_fields
+        )
+        or source_lineage.get("source_scope") != "RAW_DATASET"
+        or source_lineage.get("source_stage_status") not in {"RAW_READY", "REPAIRED"}
+        or source_lineage.get("source_approval_status") != "APPROVED"
+        or re.fullmatch(r"[0-9a-fA-F]{64}", source_lineage.get("source_manifest_sha256", "")) is None
+    ):
+        return {
+            "module": "v6_research",
+            "available": False,
+            "message": "Nguồn Olist chưa được phê duyệt hoặc thiếu lineage hợp lệ.",
+            "items": [],
+            "cached": False,
+        }
+    pair = _latest_complete_e1_e8_pair(research_dir, source_lineage)
     if pair is None:
         return {
             "module": "v6_research",
             "available": False,
-            "message": "Chưa tìm thấy cặp artifact E1/E8 V6 khớp run và protocol.",
+            "message": "Chưa tìm thấy cặp E1/E8 V6 khớp lineage của nguồn Olist đã duyệt.",
             "items": [],
             "cached": False,
         }
@@ -363,6 +396,7 @@ def fetch_v6_research_dashboard(research_dir: Path) -> dict[str, Any]:
         "analysis_scope": protocol.get("scope"),
         "formal_protocol_lock_status": protocol.get("formal_protocol_lock_status"),
         "test_independence_status": protocol.get("test_independence_status"),
+        "source_lineage": source_lineage,
         "input_hashes_verified": True,
         "evaluation_protocol_sha256": run.get("evaluation_protocol_sha256"),
         "bundle_sha256": run.get("xgb_bundle_sha256"),

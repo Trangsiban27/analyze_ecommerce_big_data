@@ -32,11 +32,21 @@ router = APIRouter(tags=["analytics"])
 
 @router.get("/research/v6", response_model=ArtifactStatusResponse,
             dependencies=[Depends(require_permission("research.read"))])
-def research_v6_dashboard(
+async def research_v6_dashboard(
+    db: AsyncDatabase = Depends(get_db_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     """Return curated, read-only E1/E8 V6 artifacts for the research dashboard."""
-    return fetch_v6_research_dashboard(settings.v6_research_dir)
+    source = await resolve_approved_source_context(db, "auto", require_feature=False)
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
+    return fetch_v6_research_dashboard(settings.v6_research_dir, source_lineage)
 
 
 @router.get("/experiments", response_model=ArtifactStatusResponse,
