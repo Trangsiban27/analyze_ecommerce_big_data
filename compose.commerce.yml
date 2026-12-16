@@ -3,7 +3,6 @@ name: olist-commerce
 x-service: &service
   environment: &auth-settings
     COMMERCE_AUTH_INTERNAL_URL: http://customer:8000
-    COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
     APP_VERSION: ${APP_VERSION:-week1}
   depends_on:
     mongo-init:
@@ -107,6 +106,7 @@ services:
       dockerfile: services/catalog/Dockerfile
     environment:
       <<: *auth-settings
+      COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://catalog_service:${CATALOG_DB_PASSWORD:?}@mongo:27017/commerce_catalog?replicaSet=commerce
       REDIS_URL: redis://redis-catalog:6379/0
       CURSOR_SECRET: ${CURSOR_SECRET:?}
@@ -119,6 +119,7 @@ services:
       dockerfile: services/customer/Dockerfile
     environment:
       <<: *auth-settings
+      COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://customer_service:${CUSTOMER_DB_PASSWORD:?}@mongo:27017/commerce_customers?replicaSet=commerce
       CURSOR_SECRET: ${CURSOR_SECRET:?}
       COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
@@ -135,6 +136,8 @@ services:
       dockerfile: services/order/Dockerfile
     environment:
       <<: *auth-settings
+      COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
+      COMMERCE_ORDER_PAYMENT_TOKEN_SECRET: ${COMMERCE_ORDER_PAYMENT_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://order_service:${ORDER_DB_PASSWORD:?}@mongo:27017/commerce_orders?replicaSet=commerce
       COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
       COMMERCE_CUSTOMER_INTERNAL_URL: http://customer:8000
@@ -154,6 +157,7 @@ services:
       dockerfile: services/payment/Dockerfile
     environment:
       <<: *auth-settings
+      COMMERCE_ORDER_PAYMENT_TOKEN_SECRET: ${COMMERCE_ORDER_PAYMENT_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://payment_service:${PAYMENT_DB_PASSWORD:?}@mongo:27017/commerce_payments?replicaSet=commerce
       COMMERCE_PAYMENT_WEBHOOK_SECRET: ${COMMERCE_PAYMENT_WEBHOOK_SECRET:?Run scripts/configure_commerce.py}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092

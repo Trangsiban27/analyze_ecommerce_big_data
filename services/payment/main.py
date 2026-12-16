@@ -16,11 +16,16 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from pymongo.errors import PyMongoError
 from starlette.concurrency import run_in_threadpool
 
-from commerce import ApiError, application, database, mongo, now, require_internal_auth, write_order_event
+from commerce import (ApiError, application, database, mongo, now, require_service_auth,
+                      write_order_event)
 
 app = application("payment")
-INTERNAL = [Depends(require_internal_auth)]
 logger = logging.getLogger("uvicorn.error")
+PAYMENT_STATUS_READ = [Depends(require_service_auth("payment", "payment.status.read"))]
+PAYMENT_INTENT_WRITE = [Depends(require_service_auth("payment", "payment.intent.write"))]
+PAYMENT_REFUND = [Depends(require_service_auth("payment", "payment.refund"))]
+PAYMENT_EVENTS_READ = [Depends(require_service_auth("payment", "payment.events.read"))]
+PAYMENT_WEBHOOK_MONITOR_READ = [Depends(require_service_auth("payment", "payment.webhook_monitor.read"))]
 
 
 class SandboxPayment(BaseModel):
@@ -97,7 +102,7 @@ async def lifespan(_app):
 app.router.lifespan_context = lifespan
 
 
-@app.get("/internal/payments/{order_id}", response_model=PaymentResult, dependencies=INTERNAL)
+@app.get("/internal/payments/{order_id}", response_model=PaymentResult, dependencies=PAYMENT_STATUS_READ)
 def payment_status(order_id: UUID):
     payment = database().payments.find_one({"_id": str(order_id)})
     if not payment:
@@ -105,7 +110,7 @@ def payment_status(order_id: UUID):
     return payment
 
 
-@app.get("/internal/payments/{order_id}/events", response_model=list[PaymentEventSummary], dependencies=INTERNAL)
+@app.get("/internal/payments/{order_id}/events", response_model=list[PaymentEventSummary], dependencies=PAYMENT_EVENTS_READ)
 def payment_events(order_id: UUID):
     rows = database().outbox_events.find({"order_id": str(order_id)}, {
         "_id": 0, "event_id": 1, "event_type": 1, "aggregate_version": 1,
@@ -115,7 +120,7 @@ def payment_events(order_id: UUID):
 
 
 @app.get("/internal/payments/webhooks/security-monitoring", response_model=WebhookSecurityMonitoring,
-         dependencies=INTERNAL)
+         dependencies=PAYMENT_WEBHOOK_MONITOR_READ)
 def webhook_security_monitoring():
     since = now() - timedelta(hours=24)
     collection = database().webhook_security_events
@@ -129,7 +134,7 @@ def webhook_security_monitoring():
     }
 
 
-@app.put("/internal/payments/{order_id}", response_model=PaymentResult, dependencies=INTERNAL)
+@app.put("/internal/payments/{order_id}", response_model=PaymentResult, dependencies=PAYMENT_INTENT_WRITE)
 def pay(order_id: UUID, payload: SandboxPayment, request: Request):
     db = database()
     secret = webhook_secret()
@@ -286,7 +291,7 @@ async def provider_webhook(request: Request, signature: str = Header(default="",
         raise
 
 
-@app.post("/internal/payments/{order_id}/refund", response_model=PaymentResult, dependencies=INTERNAL)
+@app.post("/internal/payments/{order_id}/refund", response_model=PaymentResult, dependencies=PAYMENT_REFUND)
 def refund(order_id: UUID, request: Request):
     db = database()
     order = str(order_id)

@@ -304,6 +304,7 @@ def commerce_monitoring(request: Request):
     try:
         webhook_monitoring = service_request(
             "payment", "GET", "/internal/payments/webhooks/security-monitoring", request.state.correlation_id,
+            action="payment.webhook_monitor.read",
         )
         rejected_payment_webhooks_24h = webhook_monitoring["rejected_attempts_24h"]
         recent_payment_webhook_rejections = webhook_monitoring["recent_rejections"]

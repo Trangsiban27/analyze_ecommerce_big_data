@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -27,6 +28,11 @@ SESSION_COOKIE = "olist_commerce_session"
 session_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
 bearer_token = HTTPBearer(auto_error=False)
 PageNumber = Annotated[int | None, Query(ge=1, le=2_147_483_647)]
+PAYMENT_SERVICE_SCOPES = frozenset({
+    "payment.status.read", "payment.intent.write", "payment.refund",
+    "payment.events.read", "payment.webhook_monitor.read",
+})
+SERVICE_TOKEN_TTL_SECONDS = 60
 
 ROLE_PERMISSIONS = {
     "USER": frozenset({
@@ -231,11 +237,76 @@ def require_internal_auth(x_service_token: str = Header(default="")):
         raise ApiError(403, "FORBIDDEN", "Yêu cầu dịch vụ nội bộ không hợp lệ.")
 
 
-def service_request(service: str, method: str, path: str, correlation_id: str, *, payload=None):
+def order_payment_token_secret() -> bytes:
+    secret = os.environ.get("COMMERCE_ORDER_PAYMENT_TOKEN_SECRET", "").encode("utf-8")
+    if len(secret) < 32:
+        raise ApiError(503, "SERVICE_AUTH_UNAVAILABLE", "Định danh dịch vụ thanh toán chưa được cấu hình.")
+    return secret
+
+
+def issue_service_token(audience: str, scope: str) -> str:
+    if audience != "payment" or scope not in PAYMENT_SERVICE_SCOPES:
+        raise ApiError(500, "SERVICE_SCOPE_INVALID", "Phạm vi gọi dịch vụ nội bộ không hợp lệ.")
+    issued_at = int(time.time())
+    claims = {
+        "iss": "order", "sub": "order", "aud": audience, "scope": scope,
+        "iat": issued_at, "exp": issued_at + SERVICE_TOKEN_TTL_SECONDS,
+        "jti": str(uuid4()),
+    }
+    body = b64url(json_bytes(claims))
+    signature = hmac.digest(order_payment_token_secret(), body.encode("ascii"), "sha256")
+    return f"{body}.{b64url(signature)}"
+
+
+def require_service_auth(audience: str, scope: str):
+    if audience != "payment" or scope not in PAYMENT_SERVICE_SCOPES:
+        raise ValueError("Unsupported service audience or scope.")
+
+    def guard(x_service_token: str = Header(default="")):
+        try:
+            if not x_service_token or len(x_service_token) > 2048 or not x_service_token.isascii():
+                raise ValueError("Malformed token.")
+            body, supplied_signature = x_service_token.split(".", 1)
+            supplied = unb64url(supplied_signature)
+            payload = unb64url(body)
+            if b64url(supplied) != supplied_signature or b64url(payload) != body:
+                raise ValueError("Noncanonical token encoding.")
+            expected = hmac.digest(order_payment_token_secret(), body.encode("ascii"), "sha256")
+            if not hmac.compare_digest(expected, supplied):
+                raise ValueError("Signature mismatch.")
+            claims = json.loads(payload)
+            if not isinstance(claims, dict):
+                raise ValueError("Invalid token claims.")
+            issued_at, expires_at = claims.get("iat"), claims.get("exp")
+            timestamp = int(time.time())
+            if (not isinstance(claims, dict) or claims.get("iss") != "order" or claims.get("sub") != "order"
+                    or claims.get("aud") != audience or claims.get("scope") != scope
+                    or not isinstance(issued_at, int) or isinstance(issued_at, bool)
+                    or not isinstance(expires_at, int) or isinstance(expires_at, bool)
+                    or issued_at > timestamp + 5 or expires_at <= timestamp
+                    or expires_at <= issued_at
+                    or expires_at - issued_at > SERVICE_TOKEN_TTL_SECONDS
+                    or not isinstance(claims.get("jti"), str)):
+                raise ValueError("Claims mismatch or token expired.")
+            UUID(claims["jti"])
+        except (ValueError, TypeError, UnicodeError, binascii.Error, json.JSONDecodeError):
+            raise ApiError(403, "FORBIDDEN", "Token dịch vụ không hợp lệ hoặc hết hạn.")
+
+
+def service_request(service: str, method: str, path: str, correlation_id: str, *, payload=None,
+                    action: str | None = None):
     url = os.environ[f"COMMERCE_{service.upper()}_INTERNAL_URL"]
+    if service == "payment":
+        if action not in PAYMENT_SERVICE_SCOPES:
+            raise ApiError(500, "SERVICE_SCOPE_REQUIRED", "Thiếu phạm vi gọi Payment Service.")
+        service_token = issue_service_token("payment", action)
+    else:
+        if action is not None:
+            raise ApiError(500, "SERVICE_SCOPE_INVALID", "Phạm vi chỉ hỗ trợ cho Payment Service.")
+        service_token = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
     try:
         response = session_client().request(method, url + path, json=payload, headers={
-            "X-Service-Token": os.environ["COMMERCE_AUTH_INTERNAL_KEY"],
+            "X-Service-Token": service_token,
             "X-Correlation-Id": correlation_id,
         })
         data = response.json()

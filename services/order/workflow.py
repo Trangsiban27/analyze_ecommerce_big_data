@@ -112,8 +112,10 @@ def process_order(order):
     workflow_correlation_id = (order.get("cancel_correlation_id") or order["correlation_id"]
                                if state == "CANCELLATION_PENDING" else order["correlation_id"])
 
-    def call(service, method, path, payload=None):
-        return service_request(service, method, path, workflow_correlation_id, payload=payload)
+    def call(service, method, path, payload=None, action=None):
+        if action is None:
+            return service_request(service, method, path, workflow_correlation_id, payload=payload)
+        return service_request(service, method, path, workflow_correlation_id, payload=payload, action=action)
 
     if state == "PENDING_RESERVATION":
         items = [{key: line[key] for key in ("sku", "qty", "price_minor", "price_version")}
@@ -131,7 +133,7 @@ def process_order(order):
         return
 
     if state == "CANCELLATION_PENDING":
-        payment = call("payment", "POST", f"/internal/payments/{order_id}/refund")
+        payment = call("payment", "POST", f"/internal/payments/{order_id}/refund", action="payment.refund")
         if payment["status"] != "REFUNDED":
             raise ApiError(409, "PAYMENT_CONFLICT", "Cần đối soát hoàn tiền.")
         call("catalog", "POST", f"/internal/reservations/{order_id}/restore")
@@ -142,7 +144,7 @@ def process_order(order):
     payment_path = f"/internal/payments/{order_id}"
     payment = None
     try:
-        payment = call("payment", "GET", payment_path)
+        payment = call("payment", "GET", payment_path, action="payment.status.read")
     except ApiError as exc:
         if exc.code != "PAYMENT_NOT_FOUND":
             raise
@@ -151,7 +153,7 @@ def process_order(order):
         # before its signed callback committed. PUT reuses that intent/event ID.
         payment = call("payment", "PUT", payment_path, {
             "total_minor": order["total_minor"], "currency": order["currency"], "method": order["payment_method"],
-        })
+        }, action="payment.intent.write")
     if (payment["status"] not in ("SUCCEEDED", "FAILED")
             or payment["total_minor"] != order["total_minor"]
             or payment["currency"] != order["currency"]
