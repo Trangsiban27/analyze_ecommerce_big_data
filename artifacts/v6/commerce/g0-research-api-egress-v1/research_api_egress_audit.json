@@ -1,0 +1,71 @@
+{
+  "audit_id": "v6-research-api-egress-source-audit-v1",
+  "created_at_utc": "2026-12-16T19:02:44.986106+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static AST inventory and source-contract review of outbound HTTP clients in api/app. No request, DNS lookup, API, database, test, build, or browser was run.",
+  "httpx_client_inventory": {
+    "api/app/authz.py": 1,
+    "api/app/services/spark_history_service.py": 1
+  },
+  "expected_httpx_client_inventory": {
+    "api/app/authz.py": 1,
+    "api/app/services/spark_history_service.py": 1
+  },
+  "checks_passed": 8,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "Research API has only the reviewed pair of direct HTTPX client constructors",
+      "status": "PASS",
+      "expected": {
+        "api/app/authz.py": 1,
+        "api/app/services/spark_history_service.py": 1
+      },
+      "observed": {
+        "api/app/authz.py": 1,
+        "api/app/services/spark_history_service.py": 1
+      }
+    },
+    {
+      "check": "All discovered API files parse for the inventory scan",
+      "status": "PASS",
+      "syntax_errors": []
+    },
+    {
+      "check": "Identity bridge disables environment proxies and sends only to configured Customer base plus fixed path",
+      "status": "PASS",
+      "file": "api/app/authz.py"
+    },
+    {
+      "check": "Spark History probe disables environment proxies and requests a fixed list endpoint",
+      "status": "PASS",
+      "file": "api/app/services/spark_history_service.py"
+    },
+    {
+      "check": "History UI links are sanitized to HTTP(S) host/path without credentials, query, or fragment",
+      "status": "PASS",
+      "file": "api/app/services/spark_history_service.py"
+    },
+    {
+      "check": "Outbound bases come from explicit service configuration",
+      "status": "PASS",
+      "file": "api/app/config.py"
+    },
+    {
+      "check": "API route provides configured History Server addresses rather than request-selected targets",
+      "status": "PASS",
+      "file": "api/app/routers/spark_history.py"
+    },
+    {
+      "check": "V6 spec links this source inventory and retains runtime limitation",
+      "status": "PASS",
+      "file": "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"
+    }
+  ],
+  "limitations": [
+    "The inventory identifies direct calls named httpx.Client/AsyncClient; it is not a general Python or container firewall audit.",
+    "Configured base URLs are operator-controlled and are not host-allowlisted in application source.",
+    "trust_env=False disables ambient proxy configuration but does not restrict network destinations or DNS resolution.",
+    "Service-to-service network policy, DNS, TLS, and runtime destinations remain NOT_VERIFIED."
+  ]
+}
