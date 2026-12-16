@@ -13,6 +13,7 @@ import { Input } from '../components/ui/Input'
 import { Table, TableBody, TableHeader } from '../components/ui/Table'
 import { commerceOrderStatusLabels } from '../lib/labels'
 import { formatBRLMinor, formatDateTime } from '../lib/format'
+import type { AuthRole } from '../types/api'
 
 function AdminTable({ title, fields, children, busy }: {
   title: string
@@ -437,6 +438,7 @@ export function CommerceCustomersPage() {
                 </p>
                 <AccountRoleForm
                   accountId={item.customer_id}
+                  roles={item.roles}
                   identityAccountPresent={item.identity_account_present}
                 />
               </td>
@@ -447,8 +449,9 @@ export function CommerceCustomersPage() {
   )
 }
 
-function AccountRoleForm({ accountId, identityAccountPresent }: {
+function AccountRoleForm({ accountId, roles, identityAccountPresent }: {
   accountId: string
+  roles: AuthRole[]
   identityAccountPresent: boolean
 }) {
   const client = useQueryClient()
@@ -456,6 +459,8 @@ function AccountRoleForm({ accountId, identityAccountPresent }: {
   const [action, setAction] = useState<'grant' | 'revoke'>('grant')
   const [reason, setReason] = useState('')
   const [auditOpen, setAuditOpen] = useState(false)
+  const roleAssigned = roles.includes(role)
+  const changeWouldApply = action === 'grant' ? !roleAssigned : roleAssigned
   const audit = useQuery({
     queryKey: ['commerce-account-role-audit', accountId],
     queryFn: () => commerceApi.accountRoleAudit(accountId),
@@ -498,12 +503,15 @@ function AccountRoleForm({ accountId, identityAccountPresent }: {
         {role === 'RESEARCHER' && <p className="m-0 text-xs text-[var(--text-muted)]">
           Role này cho phép đọc/chạy trong scope Olist đã duyệt dùng chung cho mọi RESEARCHER; hiện chưa có grant riêng theo tài khoản hoặc protocol.
         </p>}
+        {identityAccountPresent && !changeWouldApply && <p className="m-0 text-xs text-[var(--text-muted)]">
+          {action === 'grant' ? `${role} đã được cấp.` : `${role} chưa được cấp.`} Không có thay đổi để lưu.
+        </p>}
         <label className="block text-xs font-semibold">
           Lý do (8–500 ký tự)
           <Input value={reason} onChange={(event) => setReason(event.target.value)} minLength={8} maxLength={500} required />
         </label>
         <Button type="submit" size="sm"
-          disabled={!identityAccountPresent || change.isPending || reason.trim().length < 8}>
+          disabled={!identityAccountPresent || !changeWouldApply || change.isPending || reason.trim().length < 8}>
           {change.isPending ? 'Đang lưu…' : `${action === 'grant' ? 'Cấp' : 'Thu hồi'} ${role}`}
         </Button>
         {change.isError && <p role="alert" className="m-0 text-xs text-rose-700">Không đổi được role. Kiểm tra quyền quản lý role, tài khoản và lý do.</p>}
