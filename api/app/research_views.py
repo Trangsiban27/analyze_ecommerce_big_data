@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 
@@ -49,7 +50,6 @@ RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
         "base_value": 1,
         "additivity": 1,
         "features": 1,
-        "points_per_feature": 1,
         "feature_keys": 1,
         "groups.TP.count": 1,
         "groups.TP.share": 1,
@@ -259,6 +259,58 @@ E11_SUMMARY_FIELDS = (
     "h7_xgb_mean_spearman_rho", "h7_xgb_passed", "h7_rf_vs_xgb_spearman_rho",
     "h7_rf_vs_xgb_passed", "perm_vs_shap_spearman_rho", "perm_vs_shap_top5_overlap",
 )
+SHAP_DEPENDENCE_MIN_GROUP_SIZE = 20
+SHAP_DEPENDENCE_MAX_GROUPS = 20
+SHAP_DEPENDENCE_FEATURE_LABELS = {
+    "item_count": "Số mặt hàng",
+    "seller_count": "Số người bán",
+    "total_price": "Tổng tiền hàng (BRL)",
+    "total_freight": "Tổng phí vận chuyển (BRL)",
+    "freight_ratio": "Tỷ lệ phí ship / giá hàng",
+    "max_distance_km": "Khoảng cách vận chuyển (km)",
+    "est_days": "Số ngày giao dự kiến",
+    "same_state_flag": "Giao cùng bang",
+    "max_installments": "Số kỳ trả góp tối đa",
+    "delivery_days": "Số ngày giao thực tế",
+    "delay_days": "Số ngày trễ hạn",
+    "is_late": "Cờ giao trễ",
+}
+
+
+def _aggregate_shap_dependence_points(value: Any) -> list[dict[str, float]]:
+    if not isinstance(value, list):
+        return []
+    numeric_rows: list[tuple[float, float]] = []
+    for row in value[:2_000]:
+        if not isinstance(row, dict):
+            continue
+        try:
+            x_value = float(row["x"])
+            shap_value = float(row["shap"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if math.isfinite(x_value) and math.isfinite(shap_value):
+            numeric_rows.append((x_value, shap_value))
+
+    if len(numeric_rows) < SHAP_DEPENDENCE_MIN_GROUP_SIZE:
+        return []
+    numeric_rows.sort(key=lambda row: row[0])
+    group_size = max(
+        SHAP_DEPENDENCE_MIN_GROUP_SIZE,
+        math.ceil(len(numeric_rows) / SHAP_DEPENDENCE_MAX_GROUPS),
+    )
+    aggregated: list[dict[str, float]] = []
+    for start in range(0, len(numeric_rows), group_size):
+        group = numeric_rows[start : start + group_size]
+        if len(group) < SHAP_DEPENDENCE_MIN_GROUP_SIZE:
+            continue
+        aggregated.append(
+            {
+                "x": round(sum(row[0] for row in group) / len(group), 2),
+                "shap": round(sum(row[1] for row in group) / len(group), 4),
+            }
+        )
+    return aggregated
 
 
 def sanitize_xai_document(document: Any) -> dict[str, Any] | None:
@@ -274,17 +326,26 @@ def sanitize_xai_document(document: Any) -> dict[str, Any] | None:
         result["additivity"] = _pick(document.get("additivity"), ("verified", "max_raw_error"))
         result["features"] = _pick_rows(document.get("features"), FEATURE_FIELDS)
     elif doc_type == "dependence":
-        result["points_per_feature"] = document.get("points_per_feature")
-        feature_keys = document.get("feature_keys")
-        if isinstance(feature_keys, list):
-            result["feature_keys"] = [key for key in feature_keys if isinstance(key, str)]
+        result["minimum_group_size"] = SHAP_DEPENDENCE_MIN_GROUP_SIZE
         features: dict[str, Any] = {}
         raw_features = document.get("features")
         if isinstance(raw_features, dict):
             for key, value in raw_features.items():
-                detail = _pick(value, ("feature", "label"))
-                detail["points"] = _pick_rows(value.get("points"), ("x", "shap", "y_true")) if isinstance(value, dict) else []
-                features[str(key)] = detail
+                if key not in SHAP_DEPENDENCE_FEATURE_LABELS or not isinstance(value, dict):
+                    continue
+                points = _aggregate_shap_dependence_points(value.get("points"))
+                if points:
+                    features[key] = {
+                        "feature": key,
+                        "label": SHAP_DEPENDENCE_FEATURE_LABELS[key],
+                        "group_count": len(points),
+                        "points": points,
+                    }
+        raw_feature_keys = document.get("feature_keys")
+        feature_order = raw_feature_keys if isinstance(raw_feature_keys, list) else list(features)
+        feature_keys = [key for key in feature_order if isinstance(key, str) and key in features]
+        result["feature_keys"] = feature_keys
+        result["max_groups_per_feature"] = SHAP_DEPENDENCE_MAX_GROUPS
         result["features"] = features
     elif doc_type == "outcome_groups":
         result["threshold"] = document.get("threshold")

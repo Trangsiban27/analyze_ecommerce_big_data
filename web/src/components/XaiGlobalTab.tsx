@@ -80,12 +80,7 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
 
   const dependenceOption = useMemo<EChartsOption>(() => {
     const points = ((depDetail?.points as JsonRec[] | undefined) ?? [])
-    const lowPts = points
-      .filter((p) => Number(p.y_true) === 1)
-      .map((p) => [Number(p.x), Number(p.shap)])
-    const okPts = points
-      .filter((p) => Number(p.y_true) === 0)
-      .map((p) => [Number(p.x), Number(p.shap)])
+    const groupedPoints = points.map((p) => [Number(p.x), Number(p.shap)])
 
     return {
       tooltip: {
@@ -94,10 +89,9 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
         formatter: (params: unknown) => {
           const p = params as { seriesName?: string; value?: [number, number] }
           const v = p.value ?? [0, 0]
-          return `${p.seriesName ?? ''}<br/>Giá trị: <b>${Number(v[0]).toFixed(2)}</b><br/>SHAP: <b>${Number(v[1]).toFixed(4)}</b>`
+          return `${p.seriesName ?? ''}<br/>Giá trị TB: <b>${Number(v[0]).toFixed(2)}</b><br/>SHAP TB: <b>${Number(v[1]).toFixed(4)}</b>`
         },
       },
-      legend: { top: 0, left: 'center' },
       grid: { left: 56, right: 24, top: 44, bottom: 44 },
       xAxis: {
         type: 'value',
@@ -107,22 +101,15 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
       },
       yAxis: {
         type: 'value',
-        name: 'SHAP (log-odds)',
+        name: 'SHAP trung bình (log-odds)',
       },
       series: [
         {
-          name: 'Đánh giá 4–5 sao',
+          name: 'Nhóm mẫu đã gộp',
           type: 'scatter',
-          symbolSize: 6,
-          itemStyle: { color: 'rgba(15, 118, 110, 0.55)' },
-          data: okPts,
-        },
-        {
-          name: 'Đánh giá 1–2 sao',
-          type: 'scatter',
-          symbolSize: 7,
-          itemStyle: { color: 'rgba(225, 29, 72, 0.72)' },
-          data: lowPts,
+          symbolSize: 8,
+          itemStyle: { color: 'rgba(15, 118, 110, 0.72)' },
+          data: groupedPoints,
         },
       ],
     }
@@ -219,7 +206,7 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
 
         {depKeys.length > 0 && (
           <EChartBox
-            title="Biểu đồ phụ thuộc SHAP"
+            title="Biểu đồ phụ thuộc SHAP (đã gộp nhóm)"
             headerRight={
               <select
                 aria-label="Chọn đặc trưng phụ thuộc SHAP"
@@ -237,7 +224,7 @@ export function XaiGlobalTab({ xaiData, validationData }: XaiGlobalTabProps) {
                 })}
               </select>
             }
-            caption={`Mẫu ${Number(depDoc?.points_per_feature ?? 0).toLocaleString('vi-VN')} đơn tập test, tô màu theo nhãn thực tế (1–2★ vs 4–5★).`}
+            caption={`${Number(depDetail?.group_count ?? 0)} nhóm gộp; mỗi nhóm có ít nhất ${Number(depDoc?.minimum_group_size ?? 0)} điểm mẫu. Không hiển thị nhãn outcome theo từng điểm.`}
             option={dependenceOption}
             height={365}
           />

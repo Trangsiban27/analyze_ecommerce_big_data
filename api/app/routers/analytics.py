@@ -138,7 +138,7 @@ async def xai_global(
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     data, hit = await cache.get_or_set(
-        "xai_global",
+        "xai_global_v2",
         {},
         ttl_seconds=3_600,
         loader=lambda: fetch_xai_global(
