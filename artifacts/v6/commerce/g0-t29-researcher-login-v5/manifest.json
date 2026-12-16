@@ -1,0 +1,20 @@
+{
+  "audit_id": "v6-t29-researcher-login-v5",
+  "status": "SOURCE_CHANGE_COMPLETE_RUNTIME_NOT_VERIFIED",
+  "source_sha256": {
+    "web/src/pages/ShopPortalPage.tsx": "c054fff903eebc53c8974cb2f9ea3313bc980c4070cad61dc27020b6c0e3c29a",
+    "web/src/pages/LoginPage.tsx": "442567f1dda04f971aa4e7b6033862841f808cb2e0e3a9560528ac25269898ad",
+    "web/src/components/RoleGuards.tsx": "34b340a659a2a67edfcb83f4ca41b6e1c52cd04eba66ef80b8a18a8bfaf761e2",
+    "web/src/App.tsx": "cfaf60dea932d05c046889001811c8c06a1d437378f37be19e9051d7bf7c51c7",
+    "scripts/audit_v6_commerce_service_rbac.py": "aae23450a2bbc3f1d94f80fa37830cc4d9bb4263b11a9b5dc373fc19b448f71c",
+    "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v9/commerce_service_rbac_audit.json": "90458ce0a7792f24ee8eeaa99c66f3a701ef432e5567394705c9067cd84c3d83",
+    "README.md": "c38428f1bc0770e8bf21800f7c89a8dc70500133516947b7728955caaf792b63",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "7f1ecdb3b53b0ca01182aefa19295fb6c56fb070cfd6f2415822750f169a5875"
+  },
+  "artifact_sha256": {
+    "report.md": "f9b2b57d05f0858d8d8baca4fb39fe105a7aed42d5ce8209c595dffe2fa936d1",
+    "commerce_service_rbac_audit.json": "90458ce0a7792f24ee8eeaa99c66f3a701ef432e5567394705c9067cd84c3d83",
+    "commerce_service_rbac_audit_report.md": "1181f114be60e08a38d1a29ddb51bfc1a275cc0f6cb2090d85c2fe9fa75ae8f8",
+    "commerce_service_rbac_audit_manifest.json": "93c1cbf0bc811b4719fbeeec6547deef6bbaa04d7d27ef2dfd989a0229abb623"
+  }
+}

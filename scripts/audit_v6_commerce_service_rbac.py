@@ -21,7 +21,8 @@ COMMON_SOURCE = ROOT / "services/common/commerce.py"
 LOGIN_PAGE_SOURCE = ROOT / "web/src/pages/LoginPage.tsx"
 APP_SOURCE = ROOT / "web/src/App.tsx"
 ROLE_GUARDS_SOURCE = ROOT / "web/src/components/RoleGuards.tsx"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v8"
+SHOP_PORTAL_SOURCE = ROOT / "web/src/pages/ShopPortalPage.tsx"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v9"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -330,6 +331,7 @@ def main() -> int:
     login_page_source = LOGIN_PAGE_SOURCE.read_text(encoding="utf-8")
     app_source = APP_SOURCE.read_text(encoding="utf-8")
     role_guards_source = ROLE_GUARDS_SOURCE.read_text(encoding="utf-8")
+    shop_portal_source = SHOP_PORTAL_SOURCE.read_text(encoding="utf-8")
     researcher_navigation_check = {
         "check": "Role-aware login/session navigation and frontend guards match multi-role RBAC",
         "status": "PASS" if (
@@ -350,12 +352,23 @@ def main() -> int:
     if researcher_navigation_check["status"] != "PASS":
         failures.append(f"Researcher portal navigation contract failed: {researcher_navigation_check['check']}")
 
+    shop_role_navigation_check = {
+        "check": "Shop portal navigation recognizes ADMIN and RESEARCHER in primary or additive roles",
+        "status": "PASS" if (
+            "session.user.role === 'ADMIN' || session.user.roles?.includes('ADMIN')" in shop_portal_source
+            and "session.user.role === 'RESEARCHER' || session.user.roles?.includes('RESEARCHER')" in shop_portal_source
+            and 'to="/research/analytics/ml-r"' in shop_portal_source
+        ) else "FAIL",
+    }
+    if shop_role_navigation_check["status"] != "PASS":
+        failures.append(f"Shop portal role navigation contract failed: {shop_role_navigation_check['check']}")
+
     if OUTPUT.exists():
         print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v8",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v9",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
         "route_count": len(records),
@@ -368,6 +381,7 @@ def main() -> int:
         "login_portal_contract_check": researcher_login_check,
         "identity_status_contract_checks": identity_status_checks,
         "researcher_navigation_contract_check": researcher_navigation_check,
+        "shop_role_navigation_contract_check": shop_role_navigation_check,
         "route_permissions_missing_from_role_bundles": sorted(used_permissions - assigned_permissions),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "failures": failures,
@@ -398,8 +412,9 @@ def main() -> int:
         "- Researcher login portal contract checked: 1",
         f"- Identity-status fail-closed contracts checked: {len(identity_status_checks)}",
         "- Researcher portal navigation contracts checked: 1",
+        "- Shop portal additive-role navigation contracts checked: 1",
         "",
-        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards accept the Admin role from the additive role list just as backend role checks do, while Researcher-only users can return to their permitted workspace. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards and Shop Portal navigation recognize additive ADMIN/RESEARCHER roles just as backend role checks do, while Researcher-only users can return to their permitted workspace. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
         "",
         "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
         "",
@@ -407,7 +422,7 @@ def main() -> int:
         "",
     ]
     (OUTPUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
-    sources = [*SERVICE_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE, Path(__file__)]
+    sources = [*SERVICE_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE, SHOP_PORTAL_SOURCE, Path(__file__)]
     (OUTPUT / "manifest.json").write_text(json.dumps({
         "audit_id": audit["audit_id"],
         "status": audit["status"],

@@ -226,12 +226,20 @@ export function ShopPortalPage() {
           <div className="flex items-center gap-2 shrink-0">
             {session ? (
               <div className="flex items-center gap-2">
-                {session.user.role === 'ADMIN' ? (
+                {session.user.role === 'ADMIN' || session.user.roles?.includes('ADMIN') ? (
                   <Link
                     to="/"
                     className="hidden sm:inline-flex items-center rounded-full border border-[var(--border-color)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] no-underline hover:opacity-90"
                   >
                     Trang Quản trị
+                  </Link>
+                ) : null}
+                {session.user.role === 'RESEARCHER' || session.user.roles?.includes('RESEARCHER') ? (
+                  <Link
+                    to="/research/analytics/ml-r"
+                    className="hidden sm:inline-flex items-center rounded-full border border-[var(--border-color)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] no-underline hover:opacity-90"
+                  >
+                    Không gian nghiên cứu
                   </Link>
                 ) : null}
                 <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold">
