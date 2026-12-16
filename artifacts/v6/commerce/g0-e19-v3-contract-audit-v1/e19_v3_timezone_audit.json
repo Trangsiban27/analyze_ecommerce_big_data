@@ -1,6 +1,6 @@
 {
   "audit_id": "v6-e19-v3-cohort-timezone-source-audit-v1",
-  "created_at_utc": "2026-12-16T18:43:42.773039+00:00",
+  "created_at_utc": "2026-12-16T18:44:45.963391+00:00",
   "status": "PASS_SOURCE_AUDIT",
   "protocol_version": "E19_COMMERCE_DRIFT_V3",
   "cohort_month_timezone": "America/Sao_Paulo",
@@ -54,7 +54,7 @@
       "check": "T41 runner skips historical batches before sending them to the v3 R consumer",
       "file": "scripts/run_v6_t41_monitoring_audit.py",
       "status": "PASS",
-      "required_fragment_count": 5,
+      "required_fragment_count": 6,
       "missing_fragments": []
     },
     {

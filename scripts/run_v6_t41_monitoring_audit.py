@@ -63,6 +63,8 @@ def legacy_batch_reason(run_dir: Path) -> str | None:
     """Do not feed a historical UTC/v1 batch to the E19 v3 R consumer."""
     try:
         manifest = json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            return "batch manifest is not a JSON object"
         drift = manifest.get("drift_protocol")
         if not isinstance(drift, dict):
             return "drift protocol metadata is absent"

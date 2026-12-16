@@ -101,6 +101,7 @@ CONTRACTS: tuple[tuple[str, Path, tuple[str, ...]], ...] = (
         (
             'DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"',
             'COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"',
+            'if not isinstance(manifest, dict):',
             'skip_reason = legacy_batch_reason(LATEST_BATCH)',
             '"summary": "SKIPPED_LEGACY_PROTOCOL"',
             '"audit_id": "v6-t41-monitoring-maturity-v3"',
