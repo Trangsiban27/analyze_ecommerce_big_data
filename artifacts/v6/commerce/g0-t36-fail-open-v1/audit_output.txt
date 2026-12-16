@@ -1,0 +1,12 @@
+checkout_persists_order_without_synchronous_scoring: PASS
+risk_worker_is_separate_from_order_payment_worker: PASS
+scorer_errors_map_to_unavailable_without_fake_scores: PASS
+risk_retry_is_bounded_and_terminal_result_is_saved: PASS
+duplicate_placed_event_does_not_overwrite_assessment: PASS
+focused_regression_covers_timeout_recovery_exhaustion_and_duplicate: PASS
+focused_regression: PASS (8 passed in 0.33s)
+order_payment_regression_suite: PASS (29 passed in 0.27s)
+fixture_sha256: ff1b3e15e034e592d78a1563707aed10d56d13c255d4e72c4333e5c6ed21795f
+gateway_health_probe: NOT_AVAILABLE
+runtime_commerce_e2e: NOT_RUN
+synthetic_fixture: one in-memory quote/order/outbox/assessment per case; no persistent DB rows
