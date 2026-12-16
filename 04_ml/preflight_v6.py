@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -18,6 +19,15 @@ import pandas as pd
 from audit_v6 import DELIVERY, ORDERS, PURCHASE, REVIEWS, ROOT, development_data, parse_columns
 from v6_core_data import CORE_FEATURES, CUSTOMERS, ITEMS, PAYMENTS, PRODUCTS, SELLERS, audit_core_data, feature_availability, require_unique
 from v6_exposure import audit_exposure, hash_ids, sha_file
+
+API_IMPORT_ROOT = str(ROOT / "api")
+if API_IMPORT_ROOT not in sys.path:
+    sys.path.insert(0, API_IMPORT_ROOT)
+
+from app.source_manifest_contract import (  # noqa: E402
+    SHA256_RE,
+    validate_source_manifest_pair,
+)
 
 SOURCE_FILES = (ORDERS, REVIEWS, CUSTOMERS, ITEMS, PAYMENTS, PRODUCTS, SELLERS,
                 "olist_geolocation_dataset.csv", "product_category_name_translation.csv")
@@ -34,10 +44,6 @@ SOURCE_TO_COLLECTION = {
     "olist_sellers_dataset.csv": ["sellers"],
     "olist_geolocation_dataset.csv": ["geo_zip", "geolocation_raw"],
 }
-SOURCE_MANIFEST_IDENTITY_FIELDS = (
-    "manifest_version", "dataset", "run_id", "scope", "data_version", "source_files",
-    "source_to_collection", "output_collections", "implementation_sha256",
-)
 
 
 def source_file_manifest(data_dir: Path) -> dict[str, dict[str, object]]:
@@ -95,13 +101,9 @@ def resolve_approved_source_lineage(
             if (
                 not isinstance(run_id, str) or not run_id
                 or not isinstance(data_version, str) or not data_version
-                or not isinstance(manifest_sha256, str) or len(manifest_sha256) != 64
+                or not isinstance(manifest_sha256, str) or not SHA256_RE.fullmatch(manifest_sha256)
             ):
                 raise reject("active registry lineage fields are incomplete.")
-            try:
-                int(manifest_sha256, 16)
-            except ValueError as exc:
-                raise reject("active source manifest hash is not hexadecimal.") from exc
             if expected_run_id is not None and run_id != expected_run_id:
                 raise reject("active source run does not match --source-run-id.")
 
@@ -135,28 +137,20 @@ def resolve_approved_source_lineage(
             ):
                 raise reject("active pointer and approved source-manifest candidate do not match.")
 
+            integrity_error = validate_source_manifest_pair(pointer, candidate, manifest_sha256)
+            if integrity_error:
+                raise reject(integrity_error)
+
             source_files = candidate["source_files"]
             for name, fingerprint in source_files.items():
                 if (
                     not isinstance(fingerprint, dict)
                     or not isinstance(fingerprint.get("sha256"), str)
-                    or len(fingerprint["sha256"]) != 64
+                    or not SHA256_RE.fullmatch(fingerprint["sha256"])
                     or type(fingerprint.get("records")) is not int
                     or fingerprint["records"] < 0
                 ):
                     raise reject(f"source file fingerprint is invalid for {name}.")
-                try:
-                    int(fingerprint["sha256"], 16)
-                except ValueError as exc:
-                    raise reject(f"source file hash is not hexadecimal for {name}.") from exc
-
-            identity = {field: candidate[field] for field in SOURCE_MANIFEST_IDENTITY_FIELDS}
-            digest_payload = {**identity, "output_collection_counts": counts}
-            computed_sha256 = hashlib.sha256(
-                json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-            ).hexdigest()
-            if computed_sha256 != manifest_sha256:
-                raise reject("approved source-manifest digest does not match its canonical contents.")
 
             collection_names = set(database.list_collection_names())
             if not RAW_SOURCE_COLLECTIONS.issubset(collection_names):
@@ -173,26 +167,11 @@ def resolve_approved_source_lineage(
 
             pointer_after = database["source_manifest_registry"].find_one({"_id": "olist"})
             candidate_after = database["source_manifests"].find_one({"_id": run_id})
-            candidate_after_sha256 = None
-            if isinstance(candidate_after, dict):
-                try:
-                    candidate_after_identity = {
-                        field: candidate_after[field] for field in SOURCE_MANIFEST_IDENTITY_FIELDS
-                    }
-                    candidate_after_payload = {
-                        **candidate_after_identity,
-                        "output_collection_counts": candidate_after["output_collection_counts"],
-                    }
-                    candidate_after_sha256 = hashlib.sha256(
-                        json.dumps(
-                            candidate_after_payload,
-                            sort_keys=True,
-                            separators=(",", ":"),
-                            ensure_ascii=False,
-                        ).encode("utf-8")
-                    ).hexdigest()
-                except (KeyError, TypeError, ValueError):
-                    candidate_after_sha256 = None
+            candidate_after_error = (
+                validate_source_manifest_pair(pointer_after, candidate_after, manifest_sha256)
+                if isinstance(pointer_after, dict) and isinstance(candidate_after, dict)
+                else "Registry hoặc manifest ứng viên không còn tồn tại."
+            )
             if (
                 activation_key(pointer_after) != activation_key(pointer)
                 or not isinstance(candidate_after, dict)
@@ -200,7 +179,7 @@ def resolve_approved_source_lineage(
                 or candidate_after.get("approval_status") != "APPROVED"
                 or candidate_after.get("source_manifest_sha256") != manifest_sha256
                 or candidate_after.get("build_status") != "READY"
-                or candidate_after_sha256 != manifest_sha256
+                or candidate_after_error is not None
             ):
                 raise reject("active registry or manifest changed during verification.")
     except PyMongoError as exc:
