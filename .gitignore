@@ -30,5 +30,6 @@ spark-events/*
 .env.commerce
 .commerce/
 artifacts/v6/commerce-batch/20*/
+artifacts/v6/commerce/t42-smoke-runs/
 web-user/dist/
 web-user/node_modules/

@@ -1,0 +1,15 @@
+{
+  "audit_id": "v6-t42-report-ignore-source-audit-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    ".gitignore": "529c91d8ac9ebfa0a8af6e5239a5aa1e55c85b3071578f0f1b45de3593364b2d",
+    "README.md": "a5dccc321b4adf044067540703df689f93d3e940aad514911ba4635ade0821f8",
+    "scripts/audit_v6_t42_report_ignore.py": "4acb1d6b9cd7ce8fa1d3af8bdbede98de5c0f33c5465db224995f02ac6263436",
+    "scripts/smoke_commerce_checkout.py": "befc9070399b24643e213656232ef2a651a8751ae38fae07a0f85a1ce7602f0d",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "936e916a7e6f6ad9c69093967a88cea881f6d341449837d0dd72615e01c8ee93"
+  },
+  "artifact_sha256": {
+    "t42_report_ignore_audit.json": "7c37a8c9d66f322a8f1fbc5662bcec66dab1c0720c83bfe3abe3cd9e60f599d3",
+    "report.md": "4c11bfc58da2841f88e3d0fc4f9983a7b75b54b3814cbc9dce2e6737e36c02c0"
+  }
+}

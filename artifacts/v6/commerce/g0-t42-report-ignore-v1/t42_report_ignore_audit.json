@@ -1,0 +1,43 @@
+{
+  "audit_id": "v6-t42-report-ignore-source-audit-v1",
+  "created_at_utc": "2026-12-16T19:04:09.702420+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static source review of the smoke report's default path and Git ignore rule. No Commerce smoke, service, test, build, or browser was run.",
+  "checks_passed": 4,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "Default T42 runtime evidence directory is ignored by Git",
+      "file": ".gitignore",
+      "status": "PASS",
+      "required_fragment_count": 1,
+      "missing_fragments": []
+    },
+    {
+      "check": "Harness writes unique run-ID reports under the ignored default directory",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    },
+    {
+      "check": "README identifies the default runtime report path",
+      "file": "README.md",
+      "status": "PASS",
+      "required_fragment_count": 1,
+      "missing_fragments": []
+    },
+    {
+      "check": "V6 specification links the output-ignore boundary",
+      "file": "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    }
+  ],
+  "limitations": [
+    "The ignore rule applies to the default report directory; an operator-supplied --report-dir may still modify the working tree.",
+    "A future Git configuration or nested ignore file can alter effective ignore behavior; verify it in the run environment.",
+    "This audit does not run or accept T42 runtime evidence."
+  ]
+}
