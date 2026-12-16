@@ -479,6 +479,9 @@ function AccountRoleForm({ accountId }: { accountId: string }) {
             </select>
           </label>
         </div>
+        {role === 'RESEARCHER' && <p className="m-0 text-xs text-[var(--text-muted)]">
+          Role này cho phép đọc/chạy trong scope Olist đã duyệt dùng chung cho mọi RESEARCHER; hiện chưa có grant riêng theo tài khoản hoặc protocol.
+        </p>}
         <label className="block text-xs font-semibold">
           Lý do (8–500 ký tự)
           <Input value={reason} onChange={(event) => setReason(event.target.value)} minLength={8} maxLength={500} required />
