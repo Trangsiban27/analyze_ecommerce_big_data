@@ -32,7 +32,7 @@ import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { useAuth } from '../hooks/useAuth'
-import type { PortalTarget } from '../types/api'
+import type { AuthUser, PortalTarget } from '../types/api'
 
 interface AlertState {
   title: string
@@ -43,22 +43,42 @@ interface AlertState {
 function resolveSafeRedirect(
   redirectParam: string | null,
   portal: PortalTarget,
+  user: AuthUser,
 ): string {
+  const isAdmin = user.role === 'ADMIN' || user.roles?.includes('ADMIN') === true
+  const isResearcher = user.role === 'RESEARCHER' || user.roles?.includes('RESEARCHER') === true
+  const researcherHome = COMMERCE
+    ? '/admin/research/analytics/ml-r'
+    : '/research/analytics/ml-r'
+
   if (COMMERCE) {
-    const home = portal === 'admin' ? '/admin/' : '/shop/'
-    if (!redirectParam?.startsWith(home) || redirectParam.includes('\\')) return home
+    const home = portal === 'admin'
+      ? (isResearcher && !isAdmin ? researcherHome : '/admin/')
+      : '/shop/'
+    if (portal === 'admin' && !isAdmin && !isResearcher) return home
+    if (!redirectParam?.startsWith(portal === 'admin' ? '/admin/' : '/shop/') || redirectParam.includes('\\')) return home
     const destination = new URL(redirectParam, window.location.origin)
-    if (!destination.pathname.startsWith(home) || destination.pathname === home + 'login') return home
+    if (!destination.pathname.startsWith(portal === 'admin' ? '/admin/' : '/shop/')) return home
+    const researchTarget = destination.pathname === '/admin/research'
+      || destination.pathname.startsWith('/admin/research/')
+    if (portal === 'admin' && (researchTarget ? !isResearcher : !isAdmin)) return home
+    if (destination.pathname.endsWith('/login')) return home
     return destination.pathname + destination.search + destination.hash
   }
+
+  const adminHome = isResearcher && !isAdmin ? researcherHome : '/'
   if (!redirectParam || !redirectParam.startsWith('/') || redirectParam.startsWith('//')) {
-    return portal === 'admin' ? '/' : '/shop'
+    return portal === 'admin' ? adminHome : '/shop'
   }
   if (redirectParam.startsWith('/login')) {
-    return portal === 'admin' ? '/' : '/shop'
+    return portal === 'admin' ? adminHome : '/shop'
   }
   if (portal === 'shop' && !redirectParam.startsWith('/shop')) {
     return '/shop'
+  }
+  const researchTarget = redirectParam === '/research' || redirectParam.startsWith('/research/')
+  if (portal === 'admin' && (researchTarget ? !isResearcher : !isAdmin)) {
+    return adminHome
   }
   return redirectParam
 }
@@ -233,13 +253,16 @@ export function LoginPage() {
     }
   }
 
-  const submitLogin = async (method: 'password' | 'demo', authenticate: () => Promise<{ portal: PortalTarget }>) => {
+  const submitLogin = async (
+    method: 'password' | 'demo',
+    authenticate: () => Promise<{ portal: PortalTarget; user: AuthUser }>,
+  ) => {
     if (submission) return
     setAlertState(null)
     setSubmission(method)
     try {
       const result = await authenticate()
-      const destination = resolveSafeRedirect(redirectTarget, result.portal)
+      const destination = resolveSafeRedirect(redirectTarget, result.portal, result.user)
       if (COMMERCE) window.location.replace(destination)
       else navigate(destination, { replace: true })
     } catch (err) {
@@ -489,7 +512,11 @@ export function LoginPage() {
             {session ? (
               <Link
                 reloadDocument={COMMERCE}
-                to={session.user.role === 'ADMIN' ? (COMMERCE ? '/admin/' : '/') : shopHref}
+                to={session.user.role === 'ADMIN' || session.user.roles?.includes('ADMIN')
+                  ? (COMMERCE ? '/admin/' : '/')
+                  : session.user.role === 'RESEARCHER' || session.user.roles?.includes('RESEARCHER')
+                    ? (COMMERCE ? '/admin/research/analytics/ml-r' : '/research/analytics/ml-r')
+                    : shopHref}
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] no-underline hover:opacity-90"
               >
                 <span>Tiếp tục với {session.user.name}</span>

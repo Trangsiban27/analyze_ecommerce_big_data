@@ -1,0 +1,16 @@
+{
+  "audit_id": "v6-t29-researcher-login-v2",
+  "status": "SOURCE_CHANGE_COMPLETE_RUNTIME_NOT_VERIFIED",
+  "source_sha256": {
+    "web/src/pages/LoginPage.tsx": "442567f1dda04f971aa4e7b6033862841f808cb2e0e3a9560528ac25269898ad",
+    "web/src/App.tsx": "cfaf60dea932d05c046889001811c8c06a1d437378f37be19e9051d7bf7c51c7",
+    "web/src/components/RoleGuards.tsx": "f7cc4a5689b62fa02bed2cba0c84382637eb7a915306afc161023c47675a9358",
+    "scripts/audit_v6_commerce_service_rbac.py": "9620ef7389f3d7548690d7f540f99b4be9d87eccef730cdb6d61fa3e02fa6869",
+    "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v6/commerce_service_rbac_audit.json": "9a09c4fc417945b830479d896fc3dead7201c484bcfc4f9a69413556f8f27330",
+    "README.md": "4611b5ca41ebff90cddeeab6b0f08b4b94693e71345d1d1761ea96a530ae633a",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "50b887c2ce096f864b1eb975607bc098c23f9c3d6cec6311cf2792aa29b3ffda"
+  },
+  "artifact_sha256": {
+    "report.md": "84ef7b3c3efd08adcf8d23de581146f0d1f5825b69800d6d202fbd33fd2d14f0"
+  }
+}
