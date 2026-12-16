@@ -107,8 +107,8 @@ class RunEvidence:
             "reconciliation": self.reconciliation,
             "error": self.error,
         }
-        self.report_dir.mkdir(parents=True, exist_ok=True)
-        report_path = self.report_dir / f"t42-{self.run_id}.json"
+        report_path = self.report_dir / self.run_id / "test_report_v6.json"
+        report_path.parent.mkdir(parents=True, exist_ok=True)
         temporary_path = report_path.with_suffix(".json.tmp")
         temporary_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         temporary_path.replace(report_path)
