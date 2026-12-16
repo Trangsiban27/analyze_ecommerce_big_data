@@ -136,7 +136,7 @@ async def resolve_approved_source_context(
     """
     selected = (source or "auto").strip().lower() or "auto"
     # Keep read-path integrity verification aligned with the reviewed source-manifest contract.
-    from app.services.source_manifest_service import SHA256_RE, validate_source_manifest_pair
+    from app.source_manifest_contract import SHA256_RE, validate_source_manifest_pair
 
     allowed = {"auto", "orders", "clean_orders", "repaired", "orders_view"}
     if selected not in allowed:
