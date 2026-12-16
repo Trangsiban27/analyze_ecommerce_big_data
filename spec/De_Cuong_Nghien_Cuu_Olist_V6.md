@@ -1016,6 +1016,38 @@ Analytics Compose mặc định kết nối MongoDB cục bộ qua URI không kh
 | Admin | catalog, inventory, fulfillment, báo cáo risk và log | sửa lịch sử payment/review bất biến không có audit trail |
 | Researcher/ML Operator | run offline ML, model registry, thống kê được cấp quyền | xem PII không cần thiết hoặc cập nhật order nghiệp vụ theo kết quả ML |
 
+### 5.9.1.1. Ma trận RBAC theo tài nguyên và phạm vi dữ liệu
+
+Ma trận dưới đây là hợp đồng quyền cho MVP. `USER` là mã tương thích hiện dùng trong Commerce API cho vai trò Customer; `VISITOR` là trạng thái chưa đăng nhập, không phải role claim. `STAFF`, `ADMIN` và `RESEARCHER` là role ứng dụng. Service identity là principal máy riêng, không đăng nhập bằng session của người dùng.
+
+| Tài nguyên/hành động | Visitor | `USER` / Customer | `STAFF` / Fulfillment | `ADMIN` | `RESEARCHER` / ML Operator |
+|---|---|---|---|---|---|
+| Catalog công khai | đọc sản phẩm đang hiển thị | đọc | đọc thông tin cần cho nhiệm vụ | quản lý sản phẩm/giá/tồn qua API có audit | không có quyền ghi Commerce |
+| Hồ sơ, địa chỉ, cart | — | đọc/ghi dữ liệu của chính mình | chỉ projection giao hàng của order đang được gán: tên người nhận, số liên hệ giao hàng, địa chỉ giao và chỉ dẫn giao hàng; không đọc hồ sơ khách, sổ địa chỉ hoặc cart | đọc/ghi theo nhiệm vụ quản trị; truy cập PII phải có lý do/audit | không đọc PII mặc định |
+| Checkout, order, review | — | tạo và xem đơn của mình; review sau khi đơn của mình giao | xem đơn được gán; chỉ cập nhật fulfillment action được cấp | xem hàng đợi và thực hiện chuyển trạng thái qua state machine | chỉ dữ liệu đã duyệt/khử định danh; không sửa order |
+| Payment, refund | — | khởi tạo sandbox và xem trạng thái payment của đơn mình; không đặt kết quả thanh toán | chỉ xem trạng thái cần cho fulfillment; không refund hoặc sửa payment | khởi tạo thao tác được policy cho phép qua Order workflow; không ghi trực tiếp payment hoặc sửa/xóa lịch sử payment/webhook | không đọc thông tin thanh toán định danh, không ghi payment |
+| Risk của Commerce | — | không xem score/SHAP của khách | chỉ xem `risk_status` và reason code đã duyệt của đơn được gán; không xem score chi tiết/SHAP | xem queue, score và audit theo mục đích vận hành | không truy cập risk cá nhân live; chỉ phân tích cohort đã duyệt, aggregate hoặc dữ liệu đã khử định danh |
+| Research API/experiments | — | — | — | chỉ khi được cấp thêm role `RESEARCHER` | `research.read`/`research.run` trong namespace được cấp; không ghi nghiệp vụ Commerce hoặc bỏ qua release gate |
+| Role và quyền tài khoản | — | — | — | cấp/thu hồi `STAFF` và `RESEARCHER` theo permission riêng; không tự cấp role/quyền cho chính mình | — |
+
+**Phạm vi hàng dữ liệu:** Customer được lọc bằng `customer_id == principal.sub` ngay trong truy vấn đọc/ghi, không đọc toàn bộ collection rồi lọc ở UI. Staff chỉ truy cập order có assignment đang hiệu lực cho chính `principal.sub`; nếu hỗ trợ assignment theo nhóm thì phải kiểm tra membership đang hiệu lực ở mỗi request. Assignment hết hạn, bị thu hồi hoặc được chuyển cho người/nhóm khác phải mất quyền ngay. Staff chỉ nhận projection giao hàng nêu trong ma trận, không truy vấn hồ sơ khách, sổ địa chỉ, cart hay lịch sử order ngoài nhiệm vụ. Admin có phạm vi Commerce tenant nhưng mọi mutation nghiệp vụ phải đi qua API/state machine và audit. Researcher chỉ đọc dataset/view được duyệt, theo allowlist field/source/purpose; view ở cấp từng order phải dùng ID giả danh và loại PII, không được cấp quyền đọc collection tài khoản, địa chỉ, credentials, raw detail hay export tùy ý chỉ vì có quyền chạy R/ML.
+
+**Quyền mặc định:** deny-by-default; mỗi route khai báo role/permission rõ ràng. Ẩn nút trên UI, CORS, bind loopback hoặc biết URL không phải kiểm soát authorization. Kiểm tra role và owner/assignment phải chạy tại server ở mọi request, gồm detail, export, bulk action, pagination/cursor và mutation. Admin không được cập nhật/xóa trực tiếp audit event, review đã ghi hoặc payment/webhook history; sửa sai phải dùng sự kiện bù có actor, lý do và correlation ID.
+
+**Role và permission bundle:** Một tài khoản có thể mang một hoặc nhiều role; quyền hiệu lực là hợp của các permission bundle được gán, sau đó vẫn áp dụng điều kiện owner, assignment, trạng thái và phạm vi dữ liệu. `USER`: `catalog.read_public`, `cart.read_own`, `cart.write_own`, `order.create_own`, `order.read_own`, `review.create_own_delivered`. `STAFF`: `order.read_assigned`, `fulfillment.transition_assigned`, `risk.read_assigned_summary`. `ADMIN`: `catalog.manage`, `inventory.manage`, `order.admin.read`, `fulfillment.admin.transition`, `risk.read_full`, `audit.read`, `identity.roles.manage`; bundle này không bao gồm `research.read`/`research.run`, muốn truy cập nghiên cứu phải được gán thêm role `RESEARCHER`. `RESEARCHER`: `research.read`, `research.run`, chỉ trong namespace và data view đã duyệt. `VISITOR` không có permission claim. Không role nào tự bỏ qua deny-by-default hoặc ràng buộc hàng dữ liệu.
+
+**Research API:** Bắt buộc kiểm tra `research.read` hoặc `research.run` trên toàn bộ route nghiên cứu, tối thiểu `/orders`, `/stats`, `/experiments`, `/xai/*`, `/predict`, `/explain/*`, `/quality/*`, `/spark/*`, `/mapreduce/*` và các route tương đương. Quyền `read` chỉ cho đọc metadata/kết quả và view được duyệt; quyền `run` chỉ cho chạy job trong namespace được cấp, không tự động cho phép raw order detail, download/export hoặc thay đổi cấu hình release. Baseline chỉ dùng snapshot Olist bất biến có `source_manifest`/`data_version` được duyệt, không đọc Commerce collections. Mỗi protocol phải chốt danh sách tên trường được phép và mục đích trước khi chạy; ID order trong view chi tiết phải là pseudonym chỉ có hiệu lực trong dataset đó, thời gian/địa lý chỉ ở độ phân giải cần cho protocol. Loại customer name/email/phone/address, credentials, payment identifiers và liên kết ngược tới danh tính. Raw detail và export bị từ chối mặc định; chỉ mở với permission riêng `research.order_detail` hoặc `research.export` sau review dữ liệu.
+
+**Service identity:** Order, Payment, Catalog, Customer, Analytics và risk worker dùng principal riêng. Internal endpoint chỉ nhận token cho đúng service/audience và action; credential có expiry/rotation/revoke, không dùng thay session người dùng hoặc dùng chung để cấp quyền rộng cho mọi service. MongoDB account chỉ là quyền máy-to-database: giới hạn database/collection/action cần thiết; analytics chỉ `find` collection allowlist. Không ánh xạ `ADMIN` của ứng dụng thành MongoDB root/readWrite.
+
+### 5.9.1.2. Cấp role và vòng đời phiên
+
+- Public registration luôn tạo `USER`/Customer. Request body không nhận role hoặc permission; tham số `portal=shop|admin` chỉ chọn giao diện đăng nhập, không cấp role.
+- `STAFF` và `RESEARCHER` chỉ được cấp/thu hồi bởi Admin có `identity.roles.manage`; API quản lý role không được cấp `ADMIN` và không cho actor tự cấp/thu hồi role hoặc permission của chính mình. `ADMIN` đầu tiên được tạo qua bootstrap bảo mật ngoài public registration/API thông thường và nhận `identity.roles.manage`; cấp thêm Admin cần quy trình bootstrap/ops có kiểm soát, không self-promotion.
+- Mỗi lần đổi role phải ghi actor, subject, role cũ/mới, lý do và thời điểm vào audit bất biến; thay đổi có hiệu lực ngay và phải revoke session/refresh token hiện hành của subject để request kế tiếp dùng quyền mới. Không chấp nhận cache quyền cũ không có giới hạn.
+- Service token phải có `issuer`, `subject`, `audience`, action/scope, expiry và cơ chế revoke/rotation; từ chối token sai audience, thiếu action, hết hạn hoặc đã revoke. Service principal không nhận permission bundle của người dùng.
+- Từng route có positive và negative authorization tests theo ma trận trên. Request thiếu identity, role lạ, role bị thu hồi, owner khác hoặc order không được assignment đều phải bị từ chối; API trả `401`, `403` hoặc `404` theo policy tiết lộ tài nguyên.
+
 **Website P0:** trang đăng ký/login, danh mục, chi tiết sản phẩm, cart, checkout, trang thanh toán thử nghiệm, lịch sử đơn, theo dõi giao hàng, tạo review; admin quản lý catalog/tồn kho, đơn, payment trạng thái, dashboard risk. Không triển khai marketplace đa người bán trước khi chứng minh vòng mua bán một cửa hàng đúng.
 
 ### 5.9.2. Transaction flow và điểm gọi AI
@@ -1115,7 +1147,7 @@ Các điểm vào legacy và cách chỉ định đích riêng ở Phụ lục B
 
 | ID | Thành phần | Điều kiện PASS (chưa chạy ở thời điểm biên soạn V6) | Ưu tiên |
 |---|---|---|---|
-| **T29** | Registration/Login/RBAC | khách A không đọc đơn khách B; admin route yêu cầu quyền; session/logout hoạt động | P0-C |
+| **T29** | Registration/Login/RBAC | theo ma trận §5.9.1.1: public registration luôn tạo `USER`; không nhận role từ payload/portal; kiểm thử permission bundle, tài khoản đa role và allow/deny từng nhóm; khách A không đọc/sửa đơn khách B; role thiếu/lạ/bị thu hồi bị deny; Admin không tự cấp `ADMIN`; thay role ghi audit và session cũ bị revoke ngay | P0-C |
 | **T30** | Product/Cart | catalog/stock/price hợp lệ; cart không nhận số lượng âm, hàng hết hoặc ID giả | P0-C |
 | **T31** | Checkout integrity | server tính lại tổng, snapshot giá/ship/currency; sửa giá client không làm sai order | P0-C |
 | **T32** | Concurrency & idempotency | 2 checkout cho tồn kho 1 không oversell; retry cùng key không tạo/trừ hai lần | P0-C |
@@ -1124,9 +1156,9 @@ Các điểm vào legacy và cách chỉ định đích riêng ở Phụ lục B
 | **T35** | Review eligibility | chỉ người mua đã giao được review, score 1–5, một/multiple review theo policy, timestamp đúng | P0-C |
 | **T36** | AI fail-open | inference timeout/crash vẫn không làm mất checkout; risk_status=UNAVAILABLE và có retry an toàn | P0-C |
 | **T37** | Feature/serving parity | `OrderPlaced` snapshot→A_core vector; cùng bundle, `model_id`, feature order và fallback OOD | P0-C |
-| **T38** | Admin risk isolation | lọc nguồn research/commerce; risk sort/tie/pagination; nhân viên chỉ thấy đơn hợp quyền | P0-C |
+| **T38** | Admin risk isolation | lọc nguồn research/commerce; risk sort/tie/pagination; Admin mới xem full queue; Staff chỉ thấy đơn đang được gán và projection giao hàng/risk summary cho phép; Staff không đọc profile/address book/cart, đơn chưa gán, đơn đã hết hạn/thu hồi/chuyển assignment hoặc SHAP/score chi tiết; nếu bật assignment theo nhóm thì kiểm tra membership active và inactive | P0-C |
 | **T39** | Research–Commerce data isolation | không nhập order live vào test Olist, không dùng nhãn sau mua để chấm tại checkout | P0-C |
-| **T40** | Security & audit | ownership/RBAC, secret redaction, không lưu card/CVV, log dữ liệu tối thiểu, webhook auth | P0-C |
+| **T40** | Security & audit | ownership/RBAC theo ma trận; role grant/revoke ghi audit và revoke session ngay; service token sai audience/action, hết hạn hoặc revoked bị deny; append-only payment/review/audit; secret redaction, không lưu card/CVV, log tối thiểu, webhook auth và quyền Mongo runtime | P0-C |
 | **T41** | Monitoring/maturity | đơn chưa đủ H hoặc chưa review giữ nhãn null; drift/coverage/score monitor không thành AP giả | P1-C |
 | **T42** | Full E2E | customer đăng ký→cart→order→sandbox pay→ship→deliver→review, theo dõi event/correlation ID/receipt cùng 1 đơn | P0-C |
 
@@ -1249,7 +1281,8 @@ Các bài báo P1–P5 làm cơ sở nghiên cứu **trên Olist**, còn website
 | Commerce | Checkout, payments, order status, review | `/checkout`, `/orders/*`, webhook, `/reviews` | T31–T35, T42 |
 | AI | A_core inference từ snapshot sau order commit | `/internal/risk/score` hoặc worker; `model_id` bắt buộc | T36–T37 |
 | Admin | order queue, inventory, risk alerts | `/admin/orders`, `/admin/risk-assessments` | T38, T40 |
-| Research | MongoDB/Spark/R, Q1–Q7, dashboard W1–W4 | Giữ API nghiên cứu và namespace V6 | T01–T28, E1–E15 |
+| Staff/Fulfillment | đơn được gán, xem shipment và cập nhật ship/deliver theo policy | `/api/staff/orders`, `/api/staff/orders/{id}/ship|deliver` hoặc route tương đương; check active assignment tại server | T29, T38, T40, T42 |
+| Research | MongoDB/Spark/R, Q1–Q7, dashboard W1–W4 | mọi route nghiên cứu (`/orders`, `/stats`, `/experiments`, `/xai/*`, `/predict`, `/explain/*`, `/quality/*`, `/spark/*`, `/mapreduce/*` hoặc tương đương) yêu cầu `research.read`/`research.run`; `ADMIN` cần được gán thêm role `RESEARCHER`; read scope theo dataset/view và allowlist đã duyệt, không có quyền ghi Commerce | T01–T28, E1–E15, T40 |
 
 **Không nhất thiết dùng đúng tên URL** nếu repo hiện có cấu trúc khác; Phụ lục L là hợp đồng hành vi để hiện thực/adapt API mà không phá compatibility. Các endpoint trong bảng là thiết kế, **không xác nhận đã tồn tại**.
 
@@ -1462,6 +1495,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 | Admin risk view | T38; Commerce-only queue, safe ranking and role checks | `PARTIAL_V6`; focused synthetic Admin API regressions verify Commerce-only source and denominator, status filter, score-descending with order-ID tie-break, null-score-last over four pages, detail hiding foreign-source assessment, and anonymous/USER denial with ADMIN access (4/4 pass). Separate `risk_assessments` collection and Commerce query guards are covered. Browser/full Compose runtime acceptance and customer ownership smoke remain unverified ([T38 audit](../artifacts/v6/commerce/g0-t38-risk-isolation-v1/report.md), [T29 audit](../artifacts/v6/commerce/g0-t29-auth-rbac-v1/report.md)). |
 | Research–Commerce data isolation | T39; no live Commerce orders in Olist cohorts/tests and no post-purchase outcomes at checkout | `PARTIAL_V6`; Spark research extraction allowlists Olist `orders`/`clean_orders`; split building rejects Commerce source labels and explicit non-Olist provenance, including companion data; G0 source-hash tampering is rejected. E18 and checkout API regressions reject post-purchase/payment/delivery outcomes, and a bundle containing `review_score` is unavailable. Compose/user-role source checks and focused synthetic tests pass; runtime DB/cohort reconciliation remains `NOT_VERIFIED` ([T39 audit](../artifacts/v6/commerce/g0-t39-research-commerce-isolation-v1/report.md)). |
 | PII/security and audit | T40; no card/CVV, RBAC and tenant/customer isolation | `PARTIAL_V6`; sandbox/payment schemas reject card/CVV, webhook HMAC/replay and minimal rejection audit are covered by focused regressions, request-log canaries show no PII/token/body/query leakage, and admin transition audit is transactional. Mongo bootstrap now assigns collection-scoped service roles that omit update/delete on audit and webhook event collections, and replaces broad legacy roles for existing order/payment principals. Legacy seeded API auth is limited to development/test and requires explicit opt-in plus configured secrets. Live Mongo authorization, Compose auth/session and customer ownership smoke remain `NOT_VERIFIED` ([T40 audit](../artifacts/v6/commerce/g0-t40-security-audit-v1/report.md)). |
+| RBAC matrix completeness | §5.9.1.1–5.9.1.2, T29/T38/T40 | `PARTIAL_V6` at reviewed code baseline `f4aa702`: Commerce app has `USER`/`ADMIN` checks and customer ownership tests, but no `STAFF`/`RESEARCHER` principal or assigned-order policy. Research route families (`/orders`, `/stats`, `/experiments`, `/xai/*`, `/predict`, `/explain/*`, `/quality/*`, `/spark/*`, `/mapreduce/*`) still need app-role/permission dependencies; loopback-only binding is not role authorization. Admin catalog/inventory mutation scope and privileged-role lifecycle also need route/test evidence. Internal service calls use a shared key without per-service audience/action scope. Catalog/Customer DB users still use database-scoped `readWrite`; Order/Payment collection-role enforcement remains runtime-unverified. Full RBAC acceptance remains `NOT_VERIFIED`; see [T29](../artifacts/v6/commerce/g0-t29-auth-rbac-v1/report.md), [T38](../artifacts/v6/commerce/g0-t38-risk-isolation-v1/report.md), and [T40](../artifacts/v6/commerce/g0-t40-security-audit-v1/report.md). |
 | Compatibility Olist→Commerce | E18 coverage/OOD/feature mapping | `PARTIAL_V6`; descriptive 10-order fixture vs 14,096 G0 H60 train `S_A` features; checkout supports multiple SKU lines/quantities and defines `item_count` by line count, but this fixture has no multi-line order; no PSI/SMD or real-traffic conclusion ([E18-lite report](../artifacts/v6/research/e18-lite-commerce-fixture-v1/report.md)) |
 | Commerce monitoring | T41; queue/retry, score-input coverage, H maturity | `PARTIAL_V6`; existing Admin monitoring reports order-worker pending/retry/due counts and oldest pending-state age, risk outbox retry age, last 10 rejected payment webhooks with reason/correlation metadata, input/evidence source counts, and 60-day review-label eligibility. Batch scoring coverage and maturity are now partitioned by `input_kind`; only valid mature 1–5 review labels from non-fixture `COMMERCE_DEMO` count as eligible. E19 provenance approval requires a structured reviewed JSON record and manifest hash. The API suppresses incomplete R tables; R monthly funnel includes payment failures/refunds, shipment, and cancellation. Focused API regressions and frontend build pass; Spark boundary test is present but skipped here because Java is unavailable. The local R rerun uses the existing 10-order simulated C4 snapshot, not a fresh Mongo extraction. Live Mongo/PySpark reconciliation remains `NOT_VERIFIED` ([T41 audit](../artifacts/v6/commerce/g0-t41-monitoring-maturity-v1/report.md)). The reference remains draft, all technical fixture evidence remains excluded, and no order in the local run is delivered/reviewed or H=60 mature. Online AP/Brier is unreported; E19 remains `NOT_EVALUABLE_YET`. See [C4 batch runtime report](../artifacts/v6/commerce-batch/c4-runtime-2026-12-15.md). |
 | Live prediction quality | E19 only if sufficient matured, labeled orders | `NOT_EVALUABLE_YET` |
@@ -2357,7 +2391,7 @@ flowchart TD
 
 | Module | MVP P0-C | Mở rộng P1-C | Không làm ở P0 |
 |---|---|---|---|
-| Identity | đăng ký, login/logout, thông tin người mua, admin/staff, ownership | email verification, password reset | SSO enterprise |
+| Identity | đăng ký, login/logout, Customer/Staff/Admin/Researcher roles, owner/assignment checks, role grant/revoke có audit | email verification, password reset | SSO enterprise |
 | Catalog | tìm kiếm, lọc, phân trang, ảnh, chi tiết sản phẩm, giá theo currency | review aggregation, gợi ý | multiple sellers |
 | Inventory | tồn kho, cập nhật quản trị, reservation/commit/release | multi-warehouse | đồng bộ ERP thực |
 | Cart | item/quantity, tính tổng ước lượng, persist theo user | guest cart merge | recommendation engine |
@@ -2377,7 +2411,7 @@ flowchart TD
 | `commerce.products` | `product_id`, `sku`, `title`, `price_minor`, `currency`, `status`, `category`, `images[]` | SKU unique; giá theo đơn vị nhỏ nhất |
 | `commerce.inventory` | `sku`, `available_qty`, `reserved_qty`, `version` | qty ≥ 0; update có điều kiện/transaction |
 | `commerce.carts` | `cart_id`, `user_id`, `items[]`, `updated_at` | một giỏ active theo policy, giới hạn số lượng |
-| `commerce.orders` | `order_id`, `user_id`, `items_snapshot[]`, `amounts`, `currency`, `state`, `order_ts`, `history[]`, `idempotency_key` | unique `(user_id,idempotency_key)`; snapshot bất biến theo version |
+| `commerce.orders` | `order_id`, `user_id`, `items_snapshot[]`, `amounts`, `currency`, `state`, `order_ts`, `history[]`, `idempotency_key`, `fulfillment_assignment{staff_id/team_id,assigned_by,assigned_at,expires_at,revoked_at,version}` | unique `(user_id,idempotency_key)`; snapshot bất biến theo version; assignment chỉ active trước `expires_at`, chưa bị revoke và khớp Staff/team membership hiện hành; index assignment/status để truy vấn scope Staff |
 | `commerce.payments` | `payment_id`, `order_id`, `provider`, `sandbox`, `provider_ref`, `status`, `amount_minor`, `currency`, `processed_events[]` | unique provider event/ref; không lưu thẻ |
 | `commerce.shipments` | `shipment_id`, `order_id`, `carrier`, `status`, `estimated_delivery_at`, `delivered_at` | thứ tự sự kiện; dữ liệu hậu nghiệm không xuất hiện tại A |
 | `commerce.reviews` | `review_id`, `order_id`, `user_id`, `score`, `review_answer_ts`, `comment` | kiểm tra quyền từ order đã giao, score 1..5 |
@@ -2386,6 +2420,8 @@ flowchart TD
 | `commerce.audit_events` | `event_id`, `actor_id`, `action`, `target_id`, `at`, `reason`, `correlation_id` | append-only; có retention và phân quyền |
 
 **Không gộp collection Commerce vào collection Olist `orders_raw`**. Có thể dùng MongoDB cùng instance cho demo, nhưng phải có namespace, user/role và backup khác nhau. Việc xuất dữ liệu để làm analytics chỉ chứa các trường được phép và có metadata `source_system=commerce`.
+
+Role ứng dụng (`USER`/Customer, `STAFF`, `ADMIN`, `RESEARCHER`) và MongoDB service roles là hai lớp khác nhau. Người dùng cuối truy cập MongoDB qua API; chỉ service identity mới nhận principal database với collection/action tối thiểu. Không dùng role `readWrite` của database làm thay thế cho kiểm tra quyền ở endpoint hoặc ownership/assignment ở từng order.
 
 ### K3.1. Ví dụ `Order` — chỉ là schema minh họa
 
@@ -2603,25 +2639,30 @@ Không buộc di chuyển thư mục nghiên cứu hiện có; sơ đồ trên l
 |---|---|---|---|
 | `POST /api/auth/register` | guest | email, password, tên | hồ sơ khách, không lộ hash/token trong log |
 | `POST /api/auth/login` | registered | credentials, portal | session có thời hạn, role hợp lệ |
+| `POST /api/admin/accounts/{account_id}/roles` | Admin có `identity.roles.manage`, subject khác actor | role đích, grant/revoke, lý do, thời hạn nếu có | chỉ cấp/thu hồi `STAFF`/`RESEARCHER`, không cấp `ADMIN`; ghi audit và revoke session/refresh token của subject ngay |
 | `GET /api/user/catalog/products` | public | bộ lọc, cursor | sản phẩm và tồn khả dụng, có giới hạn page size |
 | `GET /api/user/catalog/products/{product_id}` | public | product id | giá BRL và tồn khả dụng theo SKU |
 | `GET /api/user/cart`, `PUT/DELETE /api/user/cart/items/{sku}` | customer | SKU và số lượng khi cập nhật | giỏ hàng theo chủ sở hữu |
 | `POST /api/user/checkout/quote` | customer | address_id | báo giá có hạn, phí giao, ETA và tổng tiền BRL |
 | `POST /api/user/orders` | customer | quote_id, payment_method, `Idempotency-Key` | order_id, giá snapshot và trạng thái xử lý; retry an toàn |
-| `GET/PUT /internal/payments/{order_id}`, `POST /internal/payments/{order_id}/refund` | Order Service | order_id; số tiền, BRL và phương thức mô phỏng khi PUT | tra cứu, tạo kết quả thanh toán hoặc hoàn tiền theo mã đơn |
+| `POST/PATCH /api/admin/products`, `PATCH /api/admin/inventory/{sku}` | Admin có quyền catalog/inventory | product/SKU và thay đổi được phép | mutation qua nghiệp vụ có audit; không chấp nhận giá/tồn âm |
+| `GET /api/staff/orders`, `GET /api/staff/orders/{order_id}` | Staff có `order.read_assigned` | cursor, order_id | chỉ assignment đang hiệu lực; trả tên người nhận, liên hệ/địa chỉ/chỉ dẫn giao hàng của order, không trả hồ sơ khách/sổ địa chỉ/cart/lịch sử order |
+| `POST /api/staff/orders/{order_id}/{action}` | Staff/Fulfillment có assignment đang hiệu lực | order_id, action `ship` hoặc `deliver`, handoff evidence | chỉ chuyển trạng thái được cấp; ghi actor/assignment/audit; không cancel/refund |
+| `GET/PUT /internal/payments/{order_id}`, `POST /internal/payments/{order_id}/refund` | Order Service với service token đúng audience/scope | order_id; số tiền, BRL và phương thức mô phỏng khi PUT | tra cứu, tạo kết quả thanh toán hoặc hoàn tiền theo mã đơn; không gọi trực tiếp từ trình duyệt/customer |
 | `POST /payments/webhooks/provider` | sandbox PSP | JSON event + `X-Sandbox-Signature: t=<unix>,v1=<HMAC-SHA256>` trên raw body | xác minh chữ ký và cửa sổ 5 phút, đối chiếu số tiền/transaction, khử trùng `provider_event_id`; runtime acceptance vẫn cần log T33 |
 | `GET /internal/payments/webhooks/security-monitoring` | Order Service | service token | số lần webhook bị từ chối trong 24 giờ và tối đa 10 reason/correlation/body-size summaries; không đọc payload/chữ ký |
 | `GET /api/user/orders`, `GET /api/admin/orders` | customer/admin theo route | cursor, bộ lọc trạng thái cho Admin | khách xem đơn của mình, Admin theo RBAC |
 | `GET /api/user/orders/{order_id}`, `GET /api/admin/orders/{order_id}` | owner/admin theo route | order_id | chi tiết, lịch sử, thanh toán và giao hàng |
 | `GET /api/admin/orders/{order_id}/events` | Admin | order_id | event IDs, event time/type, aggregate version và correlation ID; không trả payload |
 | `GET /api/admin/orders/{order_id}/audit` | Admin | order_id | transition, actor ID/role, time và correlation ID; không trả địa chỉ hay payload đơn |
-| `GET /api/admin/orders/{order_id}/audit` | Admin | order_id | transition, actor ID/role, time và correlation ID; không trả địa chỉ hay payload đơn |
 | `POST /api/admin/orders/{order_id}/{action}` | Admin | `ship`, `deliver` hoặc `cancel` | chuyển trạng thái hợp lệ, hủy có hoàn tiền trước xuất hàng |
 | `POST /api/user/orders/{order_id}/reviews` | owner sau delivered | 1–5 sao và bình luận tùy chọn | review_id, review_answer_ts; từ chối khi chưa đủ điều kiện |
 | `GET /api/admin/risk-assessments`, `GET /api/admin/orders/{order_id}/risk` | Admin | status, page/limit hoặc order_id | Bộ chấm điểm và trạng thái của đơn Commerce, điểm giảm dần và giá trị null ở cuối danh sách |
+| `GET /api/staff/orders/{order_id}/risk-summary` | Staff có `risk.read_assigned_summary` và assignment đang hiệu lực | order_id | chỉ `risk_status`/reason code đã duyệt; không calibrated score, SHAP hay lịch sử risk ngoài nhiệm vụ |
 | `GET /api/admin/monitoring` | Admin | — | operational order/risk/outbox counts, retry lag and mature review-label coverage; no online prediction-quality metric |
-| `POST /internal/commerce-risk/score` | Order worker | snapshot `A_CORE_CHECKOUT_V1` | Điểm thử nghiệm hoặc lý do từ chối, chỉ từ bundle có SHA-256 đã cấu hình |
-| `GET /admin/experiments` | authorized researcher/admin | protocol/run filters | R/ML metrics rõ status `MEASURED_V6/LEGACY_RUN` |
+| `POST /internal/commerce-risk/score` | Risk worker có service identity/token đúng audience/scope | snapshot `A_CORE_CHECKOUT_V1` | Điểm thử nghiệm hoặc lý do từ chối, chỉ từ bundle có SHA-256 đã cấu hình |
+| `GET /orders`, `/stats`, `/experiments`, `/xai/*`, `/quality/*` | `research.read` (`RESEARCHER`; Admin phải được gán thêm role đó) | protocol/source/run filters | metadata, kết quả và Olist view giả danh theo allowlist; không raw PII/detail/export tùy ý |
+| `POST /predict`, `/explain/*`, `/spark/*`, `/mapreduce/*` và route chạy job tương đương | `research.run` trong namespace được cấp | protocol/run parameters đã validate | chỉ chạy job trên dataset/view được duyệt; không thay cấu hình release, ghi Commerce hoặc mở rộng data scope |
 
 **HTTP status:** Quy ước `400/422` input lỗi, `401` chưa xác thực, `403` không có quyền, `404` không tồn tại/không được phép tiết lộ, `409` conflict inventory/idempotency/state, `429` rate limit, `5xx` lỗi máy chủ. Trả cùng mã `correlation_id` trong log và phản hồi an toàn. Response không chứa dữ liệu nhạy cảm hoặc stack trace.
 
@@ -2706,7 +2747,7 @@ Trạng thái được kế thừa từ V5: `DESIGN_ONLY`, `FROZEN_PROTOCOL`, `M
 | `online_model_validation_status` | `UNVALIDATED` | E19 với data đủ H và kiểm định appropriate |
 | `payment_mode` | `SANDBOX_ONLY` | chuyển LIVE phải qua provider/security/legal readiness độc lập |
 | `inventory_integrity` | `NOT_VERIFIED` | concurrency, idempotency và payment-failure release PASS |
-| `security_status` | `NOT_VERIFIED` | RBAC, PII, webhook auth, secrets, logs, backup review |
+| `security_status` | `NOT_VERIFIED` | T29/T38/T40 theo matrix role/action/row scope; quyền nghiên cứu và service audience; PII, webhook auth, secrets, logs, backup review và Mongo privilege runtime |
 | `live_deployment_status` | `NOT_AUTHORIZED_BY_THIS_DOCUMENT` | external approvals cho payment, privacy và operations |
 
 **Release decision rule:** Nếu E16 PASS nhưng E17 FAIL, có thể demo website Commerce **không có risk score** hoặc hiện `UNAVAILABLE`. Nếu E17 PASS nhưng E16 FAIL, không được tuyên bố website bán hàng đã sẵn sàng. Nếu E19 chưa đủ dữ liệu, không được nói AI dự báo đúng trên người dùng thực. Nếu T33/T40 không PASS, không kết nối cổng thanh toán thật.
