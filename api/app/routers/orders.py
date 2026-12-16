@@ -8,6 +8,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 import anyio
 
 from app.cache import CacheService
+from app.authz import require_permission
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
 from app.db import resolve_feature_collection
@@ -27,7 +28,7 @@ from app.services.orders_service import (
     stream_orders_csv,
 )
 
-router = APIRouter(prefix="/orders", tags=["orders"])
+router = APIRouter(prefix="/orders", tags=["orders"], dependencies=[Depends(require_permission("research.read"))])
 
 
 def _order_detail_cache_params(order_id: str, source: str | None, bundle: ServingBundle | None) -> dict[str, str | None]:
@@ -127,7 +128,7 @@ async def orders_risk_models(
     }
 
 
-@router.get("/export")
+@router.get("/export", dependencies=[Depends(require_permission("research.export"))])
 async def orders_export_csv(
     source: str | None = Query(default="auto"),
     q: str | None = Query(default=None),
@@ -311,7 +312,8 @@ async def orders_list(
     return {**data, "cached": hit}
 
 
-@router.get("/{order_id}", response_model=OrderDetailResponse)
+@router.get("/{order_id}", response_model=OrderDetailResponse,
+            dependencies=[Depends(require_permission("research.order_detail"))])
 async def order_detail(
     order_id: str,
     request: Request,

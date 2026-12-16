@@ -36,6 +36,7 @@ _SEEDED_DIRECTORY: dict[str, dict[str, Any]] = {
         "email": "ana.paula@olist.demo",
         "name": "Ana Paula",
         "role": "USER",
+        "roles": ["USER"],
         "account_status": "ACTIVE",
         "customer_state": "SP",
     },
@@ -44,6 +45,7 @@ _SEEDED_DIRECTORY: dict[str, dict[str, Any]] = {
         "email": "carlos.silva@olist.demo",
         "name": "Carlos Silva",
         "role": "USER",
+        "roles": ["USER"],
         "account_status": "BLOCKED",
         "customer_state": "RJ",
     },
@@ -52,6 +54,8 @@ _SEEDED_DIRECTORY: dict[str, dict[str, Any]] = {
         "email": "admin.ops@olist.demo",
         "name": "Quản trị Vận hành Olist",
         "role": "ADMIN",
+        # The local API demo principal is explicitly provisioned as Admin + Researcher.
+        "roles": ["ADMIN", "RESEARCHER"],
         "account_status": "ACTIVE",
         "customer_state": "SP",
     },
@@ -108,6 +112,7 @@ def _sign_token(user: AuthUser, ttl_seconds: int, secret: str) -> str:
         "email": user.email,
         "name": user.name,
         "role": user.role,
+        "roles": user.roles or [user.role],
         "account_status": user.account_status,
         "customer_state": user.customer_state,
         "iat": now,
@@ -145,6 +150,7 @@ def verify_access_token(token: str, secret: str) -> AuthUser | None:
             email=str(payload["email"]),
             name=str(payload["name"]),
             role=payload["role"],
+            roles=payload.get("roles") or [payload["role"]],
             account_status=payload.get("account_status", "ACTIVE"),
             customer_state=payload.get("customer_state"),
         )
@@ -176,7 +182,8 @@ def _issue_portal_session(
             message="Đăng nhập demo chưa được cấu hình an toàn.",
             correlation_id=correlation_id,
         )
-    if portal == "admin" and user.role != "ADMIN":
+    required_role = "ADMIN" if portal == "admin" else "USER"
+    if required_role not in (user.roles or [user.role]):
         return error_envelope(
             status_code=403,
             code="FORBIDDEN",

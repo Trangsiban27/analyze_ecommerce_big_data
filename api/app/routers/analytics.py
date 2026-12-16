@@ -6,6 +6,7 @@ import anyio
 from fastapi import APIRouter, Depends, Request
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.authz import require_permission
 from app.cache import CacheService
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
@@ -28,7 +29,8 @@ from app.services.analytics_service import (
 router = APIRouter(tags=["analytics"])
 
 
-@router.get("/research/v6", response_model=ArtifactStatusResponse)
+@router.get("/research/v6", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 def research_v6_dashboard(
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
@@ -36,7 +38,8 @@ def research_v6_dashboard(
     return fetch_v6_research_dashboard(settings.v6_research_dir)
 
 
-@router.get("/experiments", response_model=ArtifactStatusResponse)
+@router.get("/experiments", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def experiments_list(
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
@@ -56,7 +59,8 @@ async def experiments_list(
     return {**data, "cached": hit}
 
 
-@router.get("/experiments/week7", response_model=ArtifactStatusResponse)
+@router.get("/experiments/week7", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def experiments_week7(
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
@@ -75,7 +79,8 @@ async def experiments_week7(
     return {**data, "cached": hit}
 
 
-@router.get("/benchmarks/pipeline", response_model=ArtifactStatusResponse)
+@router.get("/benchmarks/pipeline", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def benchmarks_pipeline(
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
@@ -94,7 +99,8 @@ async def benchmarks_pipeline(
     return {**data, "cached": hit}
 
 
-@router.get("/benchmarks/api-cache", response_model=ArtifactStatusResponse)
+@router.get("/benchmarks/api-cache", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def benchmarks_api_cache(
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
@@ -113,7 +119,8 @@ async def benchmarks_api_cache(
     return {**data, "cached": hit}
 
 
-@router.get("/xai/global", response_model=ArtifactStatusResponse)
+@router.get("/xai/global", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def xai_global(
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
@@ -132,7 +139,8 @@ async def xai_global(
     return {**data, "cached": hit}
 
 
-@router.get("/xai/validation", response_model=ArtifactStatusResponse)
+@router.get("/xai/validation", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def xai_validation(
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
@@ -151,7 +159,9 @@ async def xai_validation(
     return {**data, "cached": hit}
 
 
-@router.get("/explain/{order_id}", response_model=ArtifactStatusResponse)
+@router.get("/explain/{order_id}", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read")),
+                          Depends(require_permission("research.order_detail"))])
 async def explain_order_endpoint(
     order_id: str,
     request: Request,
@@ -192,7 +202,8 @@ async def explain_order_endpoint(
     return {**data, "cached": hit}
 
 
-@router.get("/mapreduce/results", response_model=ArtifactStatusResponse)
+@router.get("/mapreduce/results", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def mapreduce_results(
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
@@ -211,7 +222,8 @@ async def mapreduce_results(
     return {**data, "cached": hit}
 
 
-@router.post("/predict", response_model=PredictResponse)
+@router.post("/predict", response_model=PredictResponse,
+             dependencies=[Depends(require_permission("research.run"))])
 async def predict_endpoint(
     payload: PredictRequest,
     request: Request,

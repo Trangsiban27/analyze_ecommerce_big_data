@@ -301,6 +301,11 @@ def admin_session():
     return {"authorized": True}
 
 
+@app.get("/internal/auth/research", dependencies=[Depends(require_permission("research.read"))])
+def research_session():
+    return {"authorized": True}
+
+
 @app.post("/api/admin/accounts/{account_id}/roles", dependencies=[Depends(mutation_origin)])
 def change_account_role(account_id: str, payload: RoleChange, request: Request,
                         claims: dict = Depends(require_permission("identity.roles.manage"))):

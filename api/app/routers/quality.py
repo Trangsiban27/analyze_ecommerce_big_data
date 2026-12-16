@@ -6,12 +6,13 @@ from fastapi import APIRouter, Depends
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.cache import CacheService
+from app.authz import require_permission
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_settings_dep
 from app.schemas.models import QualityProfileResponse, QualityRepairLogResponse
 from app.services.quality_service import fetch_repair_log, read_profile_report
 
-router = APIRouter(prefix="/quality", tags=["quality"])
+router = APIRouter(prefix="/quality", tags=["quality"], dependencies=[Depends(require_permission("research.read"))])
 
 
 @router.get("/profile", response_model=QualityProfileResponse)

@@ -26,8 +26,10 @@ import type {
   TimeseriesResponse,
   V6ResearchResponse,
 } from '../types/api'
+import { readStoredSession } from '../lib/auth'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
+const COMMERCE = import.meta.env.VITE_COMMERCE === 'true'
 
 export class ApiRequestError extends Error {
   status: number
@@ -64,12 +66,15 @@ export function buildQueryString(params: Record<string, unknown>): string {
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers)
+  headers.set('Accept', 'application/json')
+  if (!COMMERCE && !headers.has('Authorization')) {
+    const session = readStoredSession()
+    if (session?.accessToken) headers.set('Authorization', `Bearer ${session.accessToken}`)
+  }
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers,
   })
   if (!res.ok) {
     const headerCorr = res.headers.get('X-Correlation-Id')

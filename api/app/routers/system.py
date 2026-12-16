@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.authz import require_permission
 from app.cache import CacheService
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_settings_dep
@@ -40,7 +41,8 @@ async def health(
     }
 
 
-@router.get("/system/cache-stats", response_model=CacheStatsResponse)
+@router.get("/system/cache-stats", response_model=CacheStatsResponse,
+            dependencies=[Depends(require_permission("order.admin.read"))])
 async def cache_stats(cache: CacheService = Depends(get_cache_dep)) -> dict:
     redis_ok = await cache.ping()
     return {
@@ -49,7 +51,8 @@ async def cache_stats(cache: CacheService = Depends(get_cache_dep)) -> dict:
     }
 
 
-@router.get("/system/mongo-overview", response_model=MongoOverviewResponse)
+@router.get("/system/mongo-overview", response_model=MongoOverviewResponse,
+            dependencies=[Depends(require_permission("order.admin.read"))])
 async def mongo_overview(
     db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),

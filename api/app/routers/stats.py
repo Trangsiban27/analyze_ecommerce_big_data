@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.cache import CacheService
+from app.authz import require_permission
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_settings_dep
 from app.schemas.models import (
@@ -24,7 +25,8 @@ from app.services.stats_service import (
 router = APIRouter(prefix="/stats", tags=["stats"])
 
 
-@router.get("/overview", response_model=OverviewKPIResponse)
+@router.get("/overview", response_model=OverviewKPIResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def stats_overview(
     source: str | None = Query(default="auto"),
     date_from: str | None = Query(default=None, alias="from"),
@@ -61,7 +63,8 @@ async def stats_overview(
     return {**data, "data_version": settings.data_version, "cached": hit}
 
 
-@router.get("/timeseries", response_model=TimeseriesResponse)
+@router.get("/timeseries", response_model=TimeseriesResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def stats_timeseries(
     source: str | None = Query(default="auto"),
     granularity: str = Query(default="month", pattern="^(day|week|month)$"),
@@ -99,7 +102,8 @@ async def stats_timeseries(
     return {**data, "cached": hit}
 
 
-@router.get("/spark-sql", response_model=SparkSQLBundleResponse)
+@router.get("/spark-sql", response_model=SparkSQLBundleResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def stats_spark_sql(
     source: str | None = Query(default=None),
     db: AsyncDatabase = Depends(get_db_dep),
@@ -117,14 +121,15 @@ async def stats_spark_sql(
     return {**data, "cached": hit}
 
 
-@router.get("/r", response_model=ArtifactStatusResponse)
+@router.get("/r", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
 async def stats_r_overview(
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     return {**list_r_outputs(settings.r_tables_dir), "cached": False}
 
 
-@router.get("/commerce-batch")
+@router.get("/commerce-batch", dependencies=[Depends(require_permission("order.admin.read"))])
 def stats_commerce_batch(
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:

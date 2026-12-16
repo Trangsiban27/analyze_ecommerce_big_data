@@ -212,6 +212,7 @@ services:
       PROFILE_REPORT_PATH: /app/profile_report.csv
       MODELS_DIR: /app/04_ml/models
       COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?}
+      COMMERCE_AUTH_INTERNAL_URL: http://customer:8000
       COMMERCE_RISK_BUNDLE_DIR: ${COMMERCE_RISK_BUNDLE_DIR:-}
       COMMERCE_RISK_BUNDLE_SHA256: ${COMMERCE_RISK_BUNDLE_SHA256:-}
       ML_OUTPUT_DIR: /app/04_ml/output
@@ -237,6 +238,8 @@ services:
     depends_on:
       mongo-init:
         condition: service_completed_successfully
+      customer:
+        condition: service_healthy
 
   web:
     image: olist-commerce-admin:${APP_VERSION:-week1}

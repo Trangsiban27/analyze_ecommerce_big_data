@@ -471,7 +471,7 @@ class SparkHistoryDetailResponse(BaseModel):
     cached: bool = False
 
 
-AuthRole = Literal["USER", "ADMIN"]
+AuthRole = Literal["USER", "STAFF", "ADMIN", "RESEARCHER"]
 PortalTarget = Literal["shop", "admin"]
 AccountStatus = Literal["ACTIVE", "BLOCKED"]
 
@@ -481,6 +481,7 @@ class AuthUser(BaseModel):
     email: str
     name: str
     role: AuthRole
+    roles: list[AuthRole] = Field(default_factory=list)
     account_status: AccountStatus = "ACTIVE"
     customer_state: str | None = None
 

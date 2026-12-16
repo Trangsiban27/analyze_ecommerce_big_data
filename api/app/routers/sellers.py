@@ -5,13 +5,14 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.authz import require_permission
 from app.cache import CacheService
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_settings_dep
 from app.schemas.models import SellerDetailResponse, SellersListResponse
 from app.services.sellers_service import get_seller_detail, list_sellers
 
-router = APIRouter(prefix="/sellers", tags=["sellers"])
+router = APIRouter(prefix="/sellers", tags=["sellers"], dependencies=[Depends(require_permission("research.read"))])
 
 
 @router.get("", response_model=SellersListResponse)

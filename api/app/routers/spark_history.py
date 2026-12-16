@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.authz import require_permission
 from app.config import Settings
 from app.deps import get_settings_dep
 from app.schemas.models import SparkHistoryDetailResponse, SparkHistoryListResponse
@@ -12,7 +13,7 @@ from app.services.spark_history_service import (
     fetch_spark_history_list,
 )
 
-router = APIRouter(prefix="/spark", tags=["spark-history"])
+router = APIRouter(prefix="/spark", tags=["spark-history"], dependencies=[Depends(require_permission("research.read"))])
 
 
 @router.get("/history", response_model=SparkHistoryListResponse)
