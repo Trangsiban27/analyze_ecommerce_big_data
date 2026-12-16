@@ -21,12 +21,23 @@ async def quality_profile(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    try:
+        report_stat = settings.profile_report_path.stat()
+        report_revision = {
+            "mtime_ns": report_stat.st_mtime_ns,
+            "ctime_ns": report_stat.st_ctime_ns,
+            "size_bytes": report_stat.st_size,
+            "inode": report_stat.st_ino,
+        }
+    except OSError:
+        report_revision = None
+
     async def _load() -> dict:
         return read_profile_report(settings.profile_report_path)
 
     data, hit = await cache.get_or_set(
         "quality_profile",
-        {"path": str(settings.profile_report_path)},
+        {"path": str(settings.profile_report_path), "report_revision": report_revision},
         ttl_seconds=86_400,
         loader=_load,
     )

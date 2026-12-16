@@ -1,0 +1,15 @@
+{
+  "audit_id": "v6-quality-profile-cache-freshness-source-audit-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "README.md": "a5dccc321b4adf044067540703df689f93d3e940aad514911ba4635ade0821f8",
+    "api/app/routers/quality.py": "91c8d39ffaa50141dac3346bff1e057ef4f83afc1c45ac92624ec28de7b8e9a2",
+    "api/app/services/quality_service.py": "e726ce86fe24e0f5f6be347b3b0f1f7354ee1999e78221d3a6565064739bd04b",
+    "scripts/audit_v6_quality_profile_cache_freshness.py": "dacb284189a4740ac9c35a970be2acf3a80822e3c81e750eea2de975da2c0067",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "5c7a2c223a04075974e423a9988dc9d13e8ef6b5cf8842089a928acda409965f"
+  },
+  "artifact_sha256": {
+    "quality_profile_cache_audit.json": "6bb12bad2143fad6e640e0e4719cba2943d71a2e86bab842726c468314f1dced",
+    "report.md": "624f9aa05de2040b1a365d1b10d5494c3f7991b72619640aacd18ab07fdbca7f"
+  }
+}

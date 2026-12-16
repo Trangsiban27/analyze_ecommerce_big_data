@@ -1,0 +1,48 @@
+{
+  "audit_id": "v6-quality-profile-cache-freshness-source-audit-v1",
+  "created_at_utc": "2026-12-16T19:00:35.735475+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static source-contract and Python AST review of the quality profile cache key. No profile generator, API, test, build, database, or browser was run.",
+  "checks_passed": 5,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "Cache identity changes when the configured profiling file is replaced or updated",
+      "file": "api/app/routers/quality.py",
+      "status": "PASS",
+      "required_fragment_count": 8,
+      "missing_fragments": []
+    },
+    {
+      "check": "Cache refresh does not promote the legacy profile to source-verified evidence",
+      "file": "api/app/services/quality_service.py",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    },
+    {
+      "check": "README describes same-path profile refresh behavior",
+      "file": "README.md",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    },
+    {
+      "check": "V6 specification records the cache revision fields and provenance limit",
+      "file": "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    }
+  ],
+  "syntax_check": {
+    "file": "api/app/routers/quality.py",
+    "status": "PASS",
+    "error": null
+  },
+  "limitations": [
+    "File stat metadata invalidates cached values for ordinary writes and replacements; it is not a cryptographic content digest.",
+    "The profile CSV remains LEGACY_UNVERIFIED because it carries no approved Olist source manifest.",
+    "The changed cache key was not observed against a running Redis or API process."
+  ]
+}
