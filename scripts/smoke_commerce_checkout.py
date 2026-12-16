@@ -353,7 +353,6 @@ def run_scenario(args, evidence):
         "event_correlations_match_traced_requests": True,
         "audit_correlations_match_traced_requests": True,
     }
-    print("PASS: checkout, last-SKU race, replay, payment failure, refund, ownership, fulfillment, review and event/audit reconciliation")
 
 
 def main():
