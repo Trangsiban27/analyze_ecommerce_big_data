@@ -22,7 +22,8 @@ LOGIN_PAGE_SOURCE = ROOT / "web/src/pages/LoginPage.tsx"
 APP_SOURCE = ROOT / "web/src/App.tsx"
 ROLE_GUARDS_SOURCE = ROOT / "web/src/components/RoleGuards.tsx"
 SHOP_PORTAL_SOURCE = ROOT / "web/src/pages/ShopPortalPage.tsx"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v9"
+COMMERCE_STOREFRONT_SOURCE = ROOT / "web-user/src/main.tsx"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v10"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -332,6 +333,7 @@ def main() -> int:
     app_source = APP_SOURCE.read_text(encoding="utf-8")
     role_guards_source = ROLE_GUARDS_SOURCE.read_text(encoding="utf-8")
     shop_portal_source = SHOP_PORTAL_SOURCE.read_text(encoding="utf-8")
+    commerce_storefront_source = COMMERCE_STOREFRONT_SOURCE.read_text(encoding="utf-8")
     researcher_navigation_check = {
         "check": "Role-aware login/session navigation and frontend guards match multi-role RBAC",
         "status": "PASS" if (
@@ -363,12 +365,29 @@ def main() -> int:
     if shop_role_navigation_check["status"] != "PASS":
         failures.append(f"Shop portal role navigation contract failed: {shop_role_navigation_check['check']}")
 
+    commerce_storefront_role_navigation_check = {
+        "check": "Commerce storefront preserves signed-in state and renders destinations from the full role set",
+        "status": "PASS" if (
+            "const sessionRoles = new Set([...(sessionUser?.roles ?? []), ...(sessionUser?.role ? [sessionUser.role] : [])])" in commerce_storefront_source
+            and "const hasUserRole = sessionRoles.has('USER')" in commerce_storefront_source
+            and "const hasStaffRole = sessionRoles.has('STAFF')" in commerce_storefront_source
+            and "const hasAdminRole = sessionRoles.has('ADMIN')" in commerce_storefront_source
+            and "const hasResearcherRole = sessionRoles.has('RESEARCHER')" in commerce_storefront_source
+            and "{sessionUser ? (" in commerce_storefront_source
+            and 'href="/admin/"' in commerce_storefront_source
+            and 'href="/admin/research/analytics/ml-r"' in commerce_storefront_source
+            and 'to="/staff"' in commerce_storefront_source
+        ) else "FAIL",
+    }
+    if commerce_storefront_role_navigation_check["status"] != "PASS":
+        failures.append(f"Commerce storefront role navigation contract failed: {commerce_storefront_role_navigation_check['check']}")
+
     if OUTPUT.exists():
         print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v9",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v10",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
         "route_count": len(records),
@@ -382,6 +401,7 @@ def main() -> int:
         "identity_status_contract_checks": identity_status_checks,
         "researcher_navigation_contract_check": researcher_navigation_check,
         "shop_role_navigation_contract_check": shop_role_navigation_check,
+        "commerce_storefront_role_navigation_contract_check": commerce_storefront_role_navigation_check,
         "route_permissions_missing_from_role_bundles": sorted(used_permissions - assigned_permissions),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "failures": failures,
@@ -413,8 +433,9 @@ def main() -> int:
         f"- Identity-status fail-closed contracts checked: {len(identity_status_checks)}",
         "- Researcher portal navigation contracts checked: 1",
         "- Shop portal additive-role navigation contracts checked: 1",
+        "- Deployed Commerce storefront full-role-set navigation contracts checked: 1",
         "",
-        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards and Shop Portal navigation recognize additive ADMIN/RESEARCHER roles just as backend role checks do, while Researcher-only users can return to their permitted workspace. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards, Shop Portal navigation, and the deployed Commerce storefront recognize the complete additive role set just as backend role checks do, while each signed-in role retains a visible session/logout state. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
         "",
         "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
         "",
@@ -422,7 +443,8 @@ def main() -> int:
         "",
     ]
     (OUTPUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
-    sources = [*SERVICE_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE, SHOP_PORTAL_SOURCE, Path(__file__)]
+    sources = [*SERVICE_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE,
+               SHOP_PORTAL_SOURCE, COMMERCE_STOREFRONT_SOURCE, Path(__file__)]
     (OUTPUT / "manifest.json").write_text(json.dumps({
         "audit_id": audit["audit_id"],
         "status": audit["status"],

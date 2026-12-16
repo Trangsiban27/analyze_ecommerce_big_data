@@ -125,7 +125,12 @@ function Storefront() {
 
   const isCatalogRoute = location.pathname === '/'
   const isStaffRoute = location.pathname === '/staff' || location.pathname.startsWith('/staff/')
-  const hasStaffRole = session.data?.user.role === 'STAFF' || session.data?.user.roles?.includes('STAFF') === true
+  const sessionUser = session.data?.user
+  const sessionRoles = new Set([...(sessionUser?.roles ?? []), ...(sessionUser?.role ? [sessionUser.role] : [])])
+  const hasUserRole = sessionRoles.has('USER')
+  const hasStaffRole = sessionRoles.has('STAFF')
+  const hasAdminRole = sessionRoles.has('ADMIN')
+  const hasResearcherRole = sessionRoles.has('RESEARCHER')
   const urlQuery = isCatalogRoute ? (params.get('q') ?? '') : ''
   const [search, setSearch] = useState(urlQuery)
   const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery)
@@ -238,7 +243,7 @@ function Storefront() {
             </form>
           </search>
 
-          <div className="order-2 sm:order-3 flex items-center gap-2 shrink-0">
+          <div className="order-2 sm:order-3 flex max-w-full flex-wrap items-center justify-end gap-2 shrink-0">
             <button
               type="button"
               aria-pressed={isDark}
@@ -250,20 +255,24 @@ function Storefront() {
               <span className="hidden md:inline">{isDark ? 'Sáng' : 'Tối'}</span>
             </button>
 
-            {session.data?.user.role === 'USER' ? (
+            {sessionUser ? (
               <>
-                <Link to="/cart" className="sh-btn sh-btn-outline"><ShoppingBag className="size-4" aria-hidden="true" /> Giỏ hàng</Link>
-                <Link to="/orders" className="sh-btn sh-btn-outline">Đơn mua</Link>
+                {hasUserRole && <Link to="/cart" className="sh-btn sh-btn-outline"><ShoppingBag className="size-4" aria-hidden="true" /> Giỏ hàng</Link>}
+                {hasUserRole && <Link to="/orders" className="sh-btn sh-btn-outline">Đơn mua</Link>}
                 {hasStaffRole && <Link to="/staff" className="sh-btn sh-btn-outline">Giao hàng</Link>}
-                <Link
-                  to="/account"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)] no-underline min-h-[38px] hover:bg-[var(--bg-subtle)]"
-                >
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold">
-                    {session.data.user.name.slice(0, 1).toUpperCase()}
-                  </span>
-                  <span>Hồ sơ</span>
-                </Link>
+                {hasAdminRole && <a href="/admin/" className="sh-btn sh-btn-outline no-underline">Quản trị</a>}
+                {hasResearcherRole && <a href="/admin/research/analytics/ml-r" className="sh-btn sh-btn-outline no-underline">Không gian nghiên cứu</a>}
+                {hasUserRole && (
+                  <Link
+                    to="/account"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)] no-underline min-h-[38px] hover:bg-[var(--bg-subtle)]"
+                  >
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] text-xs font-bold">
+                      {sessionUser.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span>Hồ sơ</span>
+                  </Link>
+                )}
                 <Button variant="ghost" size="sm" onClick={() => logoutAction.mutate()} isLoading={logoutAction.isPending}>
                   <LogOut className="size-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Đăng xuất</span>

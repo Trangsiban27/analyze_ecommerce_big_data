@@ -1,0 +1,22 @@
+{
+  "audit_id": "v6-t29-researcher-login-v6",
+  "status": "SOURCE_CHANGE_COMPLETE_RUNTIME_NOT_VERIFIED",
+  "source_sha256": {
+    "web-user/src/main.tsx": "d943979849916f56a88df71be3974364dca4b4c778603b2d026d87fd663db8bd",
+    "web-user/src/StaffPages.tsx": "4798137b6eda765e64f7d0bbb27f0ef827b2d3853d00050f1926d02a7cb4f5f3",
+    "web/src/pages/ShopPortalPage.tsx": "c054fff903eebc53c8974cb2f9ea3313bc980c4070cad61dc27020b6c0e3c29a",
+    "web/src/pages/LoginPage.tsx": "442567f1dda04f971aa4e7b6033862841f808cb2e0e3a9560528ac25269898ad",
+    "web/src/components/RoleGuards.tsx": "34b340a659a2a67edfcb83f4ca41b6e1c52cd04eba66ef80b8a18a8bfaf761e2",
+    "web/src/App.tsx": "cfaf60dea932d05c046889001811c8c06a1d437378f37be19e9051d7bf7c51c7",
+    "scripts/audit_v6_commerce_service_rbac.py": "825751a8cbe628e19fa25511eacb860eb18d3b759958ec20eefea80a4b2ce91d",
+    "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v10/commerce_service_rbac_audit.json": "4ee78193c30b6f45dea284df245ab76fba38778cedc931ae425f083ee2dd5a75",
+    "README.md": "aff4e4d38eb55e00564e82219b8bfd9f4375d42d52b86361a57431a3901a392a",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "513320de50f52599a4e14c47fe7715e114e45ce95aeb733e1d0322e3db2370fa"
+  },
+  "artifact_sha256": {
+    "report.md": "b7c88780e7b0ada500a034787f8256f86a5aaaa7fb64d070c9ec5629053b9aaa",
+    "commerce_service_rbac_audit.json": "4ee78193c30b6f45dea284df245ab76fba38778cedc931ae425f083ee2dd5a75",
+    "commerce_service_rbac_audit_report.md": "f0bd8c31d56b1db68ee63fa20514c8e9e8eed8bc8c141f9fadf041464272be34",
+    "commerce_service_rbac_audit_manifest.json": "3d46a7cba9ea8d7de7e0c915358e3ce13a686e28e69c3cdf2ba5b3028eef00f8"
+  }
+}

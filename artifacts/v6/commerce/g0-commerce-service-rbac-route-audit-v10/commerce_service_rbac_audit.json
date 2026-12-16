@@ -1,0 +1,702 @@
+{
+  "audit_id": "v6-commerce-service-rbac-route-audit-v10",
+  "created_at_utc": "2026-12-16T18:13:11.730894+00:00",
+  "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
+  "route_count": 55,
+  "guarded_route_count": 46,
+  "explicit_manual_policy_route_count": 9,
+  "unclassified_route_count": 0,
+  "required_guard_contract_count": 30,
+  "role_bundles": {
+    "ADMIN": [
+      "audit.read",
+      "catalog.manage",
+      "fulfillment.admin.transition",
+      "fulfillment.assignment.manage",
+      "identity.roles.manage",
+      "inventory.manage",
+      "order.admin.read",
+      "risk.read_full"
+    ],
+    "RESEARCHER": [
+      "research.read",
+      "research.run"
+    ],
+    "STAFF": [
+      "fulfillment.transition_assigned",
+      "order.read_assigned",
+      "risk.read_assigned_summary"
+    ],
+    "USER": [
+      "cart.read_own",
+      "cart.write_own",
+      "catalog.read_public",
+      "order.create_own",
+      "order.read_own",
+      "review.create_own_delivered"
+    ]
+  },
+  "role_contract_checks": [
+    {
+      "role": "USER",
+      "status": "PASS",
+      "missing_permissions": "",
+      "misplaced_permissions": "{}"
+    },
+    {
+      "role": "STAFF",
+      "status": "PASS",
+      "missing_permissions": "",
+      "misplaced_permissions": "{}"
+    },
+    {
+      "role": "ADMIN",
+      "status": "PASS",
+      "missing_permissions": "",
+      "misplaced_permissions": "{}"
+    },
+    {
+      "role": "RESEARCHER",
+      "status": "PASS",
+      "missing_permissions": "",
+      "misplaced_permissions": "{}"
+    }
+  ],
+  "login_portal_contract_check": {
+    "check": "admin portal permits ADMIN or RESEARCHER while shop stays USER-only",
+    "status": "PASS"
+  },
+  "identity_status_contract_checks": [
+    {
+      "check": "USER identity status is read without an ACTIVE fallback and unknown values fail closed",
+      "status": "PASS"
+    },
+    {
+      "check": "Staff eligibility denies missing or non-ACTIVE USER profile status",
+      "status": "PASS"
+    },
+    {
+      "check": "Staff service denies missing or non-ACTIVE identity status",
+      "status": "PASS"
+    }
+  ],
+  "researcher_navigation_contract_check": {
+    "check": "Role-aware login/session navigation and frontend guards match multi-role RBAC",
+    "status": "PASS"
+  },
+  "shop_role_navigation_contract_check": {
+    "check": "Shop portal navigation recognizes ADMIN and RESEARCHER in primary or additive roles",
+    "status": "PASS"
+  },
+  "commerce_storefront_role_navigation_contract_check": {
+    "check": "Commerce storefront preserves signed-in state and renders destinations from the full role set",
+    "status": "PASS"
+  },
+  "route_permissions_missing_from_role_bundles": [],
+  "status": "PASS_SOURCE_AUDIT",
+  "failures": [],
+  "routes": [
+    {
+      "service": "catalog",
+      "method": "PATCH",
+      "path": "/api/admin/inventory/{sku}",
+      "handler": "services/catalog/main.py:adjust_inventory",
+      "guards": [
+        "permission:inventory.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "catalog",
+      "method": "GET",
+      "path": "/api/admin/inventory/{sku}/audit",
+      "handler": "services/catalog/main.py:inventory_audit",
+      "guards": [
+        "permission:audit.read",
+        "permission:inventory.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "catalog",
+      "method": "GET",
+      "path": "/api/admin/products",
+      "handler": "services/catalog/main.py:admin_products",
+      "guards": [
+        "permission:catalog.manage",
+        "permission:inventory.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "catalog",
+      "method": "POST",
+      "path": "/api/admin/products",
+      "handler": "services/catalog/main.py:create_admin_product",
+      "guards": [
+        "permission:catalog.manage",
+        "permission:inventory.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "catalog",
+      "method": "PATCH",
+      "path": "/api/admin/products/offers/{sku}",
+      "handler": "services/catalog/main.py:update_admin_offer",
+      "guards": [
+        "permission:catalog.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "catalog",
+      "method": "GET",
+      "path": "/api/admin/products/options",
+      "handler": "services/catalog/main.py:admin_product_options",
+      "guards": [
+        "permission:catalog.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "catalog",
+      "method": "PATCH",
+      "path": "/api/admin/products/{product_id}",
+      "handler": "services/catalog/main.py:rename_admin_product",
+      "guards": [
+        "permission:catalog.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "catalog",
+      "method": "GET",
+      "path": "/api/admin/products/{product_id}/audit",
+      "handler": "services/catalog/main.py:catalog_product_audit",
+      "guards": [
+        "permission:audit.read",
+        "permission:catalog.manage",
+        "permission:inventory.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "catalog",
+      "method": "GET",
+      "path": "/api/user/catalog/categories",
+      "handler": "services/catalog/main.py:categories",
+      "guards": [],
+      "manual_policy": "PUBLIC_CATALOG_READ",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "service": "catalog",
+      "method": "GET",
+      "path": "/api/user/catalog/products",
+      "handler": "services/catalog/main.py:products",
+      "guards": [],
+      "manual_policy": "PUBLIC_CATALOG_READ",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "service": "catalog",
+      "method": "GET",
+      "path": "/api/user/catalog/products/{product_id}",
+      "handler": "services/catalog/main.py:detail",
+      "guards": [],
+      "manual_policy": "PUBLIC_CATALOG_READ",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "service": "customer",
+      "method": "POST",
+      "path": "/api/admin/accounts/{account_id}/roles",
+      "handler": "services/customer/main.py:change_account_role",
+      "guards": [
+        "permission:identity.roles.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/api/admin/accounts/{account_id}/roles/audit",
+      "handler": "services/customer/main.py:account_role_audit",
+      "guards": [
+        "permission:audit.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/api/admin/customers",
+      "handler": "services/customer/main.py:customers",
+      "guards": [
+        "session_role:ADMIN"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/api/auth/demo",
+      "handler": "services/customer/main.py:demo_login_availability",
+      "guards": [],
+      "manual_policy": "PUBLIC_DEMO_AVAILABILITY",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "service": "customer",
+      "method": "POST",
+      "path": "/api/auth/demo",
+      "handler": "services/customer/main.py:demo_login",
+      "guards": [],
+      "manual_policy": "LOCAL_DEMO_ORIGIN_GATED",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "service": "customer",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "handler": "services/customer/main.py:login",
+      "guards": [],
+      "manual_policy": "PUBLIC_CREDENTIAL_AUTHENTICATION",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "service": "customer",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "handler": "services/customer/main.py:logout",
+      "guards": [],
+      "manual_policy": "OPTIONAL_SESSION_REVOCATION",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "handler": "services/customer/main.py:auth_me",
+      "guards": [
+        "session:authenticated"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "POST",
+      "path": "/api/auth/register",
+      "handler": "services/customer/main.py:register",
+      "guards": [],
+      "manual_policy": "PUBLIC_CUSTOMER_REGISTRATION",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/api/user/me",
+      "handler": "services/customer/main.py:profile",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "PATCH",
+      "path": "/api/user/me",
+      "handler": "services/customer/main.py:update_profile",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/api/user/me/addresses",
+      "handler": "services/customer/main.py:addresses",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "POST",
+      "path": "/api/user/me/addresses",
+      "handler": "services/customer/main.py:create_address",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "DELETE",
+      "path": "/api/user/me/addresses/{ident}",
+      "handler": "services/customer/main.py:delete_address",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "PATCH",
+      "path": "/api/user/me/addresses/{ident}",
+      "handler": "services/customer/main.py:update_address",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/internal/auth/admin",
+      "handler": "services/customer/main.py:admin_session",
+      "guards": [
+        "session_role:ADMIN"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/internal/auth/research",
+      "handler": "services/customer/main.py:research_session",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/internal/auth/session",
+      "handler": "services/customer/main.py:internal_session",
+      "guards": [
+        "service_token:customer.session.resolve",
+        "session:authenticated"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/internal/auth/staff/{account_id}",
+      "handler": "services/customer/main.py:internal_staff",
+      "guards": [
+        "service_token:customer.staff.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "customer",
+      "method": "GET",
+      "path": "/internal/customers/{customer_id}/addresses/{address_id}",
+      "handler": "services/customer/main.py:checkout_address",
+      "guards": [
+        "service_token:customer.address.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/admin/orders",
+      "handler": "services/order/main.py:admin_orders",
+      "guards": [
+        "permission:order.admin.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/admin/orders/{order_id}",
+      "handler": "services/order/main.py:admin_details",
+      "guards": [
+        "permission:order.admin.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "POST",
+      "path": "/api/admin/orders/{order_id}/assignment",
+      "handler": "services/order/main.py:change_assignment",
+      "guards": [
+        "permission:fulfillment.assignment.manage"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/admin/orders/{order_id}/audit",
+      "handler": "services/order/main.py:admin_order_audit",
+      "guards": [
+        "permission:audit.read",
+        "permission:order.admin.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/admin/orders/{order_id}/events",
+      "handler": "services/order/main.py:admin_order_events",
+      "guards": [
+        "permission:audit.read",
+        "permission:order.admin.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "POST",
+      "path": "/api/admin/orders/{order_id}/{action}",
+      "handler": "services/order/main.py:fulfillment",
+      "guards": [
+        "permission:fulfillment.admin.transition"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/staff/orders",
+      "handler": "services/order/main.py:staff_orders",
+      "guards": [
+        "permission:order.read_assigned"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/staff/orders/{order_id}",
+      "handler": "services/order/main.py:staff_order_detail",
+      "guards": [
+        "permission:order.read_assigned"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/staff/orders/{order_id}/risk-summary",
+      "handler": "services/order/main.py:staff_order_risk_summary",
+      "guards": [
+        "permission:order.read_assigned",
+        "permission:risk.read_assigned_summary"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "POST",
+      "path": "/api/staff/orders/{order_id}/{action}",
+      "handler": "services/order/main.py:staff_fulfillment",
+      "guards": [
+        "permission:fulfillment.transition_assigned",
+        "permission:order.read_assigned"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/user/cart",
+      "handler": "services/order/main.py:cart",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "DELETE",
+      "path": "/api/user/cart/items/{sku}",
+      "handler": "services/order/main.py:remove_cart_item",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "PUT",
+      "path": "/api/user/cart/items/{sku}",
+      "handler": "services/order/main.py:set_cart_item",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "POST",
+      "path": "/api/user/checkout/quote",
+      "handler": "services/order/main.py:quote",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/user/orders",
+      "handler": "services/order/main.py:orders",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "POST",
+      "path": "/api/user/orders",
+      "handler": "services/order/main.py:place_order",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "GET",
+      "path": "/api/user/orders/{order_id}",
+      "handler": "services/order/main.py:order_details",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "order",
+      "method": "POST",
+      "path": "/api/user/orders/{order_id}/reviews",
+      "handler": "services/order/main.py:review_order",
+      "guards": [
+        "session_role:USER"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "payment",
+      "method": "GET",
+      "path": "/internal/payments/webhooks/security-monitoring",
+      "handler": "services/payment/main.py:webhook_security_monitoring",
+      "guards": [
+        "service_token:payment.webhook_monitor.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "payment",
+      "method": "GET",
+      "path": "/internal/payments/{order_id}",
+      "handler": "services/payment/main.py:payment_status",
+      "guards": [
+        "service_token:payment.status.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "payment",
+      "method": "PUT",
+      "path": "/internal/payments/{order_id}",
+      "handler": "services/payment/main.py:pay",
+      "guards": [
+        "service_token:payment.intent.write"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "payment",
+      "method": "GET",
+      "path": "/internal/payments/{order_id}/events",
+      "handler": "services/payment/main.py:payment_events",
+      "guards": [
+        "service_token:payment.events.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "payment",
+      "method": "POST",
+      "path": "/internal/payments/{order_id}/refund",
+      "handler": "services/payment/main.py:refund",
+      "guards": [
+        "service_token:payment.refund"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "service": "payment",
+      "method": "POST",
+      "path": "/payments/webhooks/provider",
+      "handler": "services/payment/main.py:provider_webhook",
+      "guards": [],
+      "manual_policy": "SIGNED_PROVIDER_WEBHOOK",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    }
+  ],
+  "limitations": [
+    "The inventory covers source-declared route dependencies; it does not prove identity, token, MongoDB, gateway, or browser behavior at runtime.",
+    "The explicit public/manual policy list needs review when route paths or semantics change.",
+    "Inherited /health/live and /health/ready handlers are defined by services/common/commerce.py and are public operational probes."
+  ]
+}
