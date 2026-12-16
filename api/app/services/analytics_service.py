@@ -1266,6 +1266,27 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
             row["outside_reference_range_orders"] = None
             row["reference_baseline"] = None
             row["drift_status"] = "REFERENCE_PROVENANCE_UNAVAILABLE"
+    else:
+        approved_kind_set = set(approved_kinds)
+        for row in feature_coverage:
+            if row.get("input_kind") not in approved_kind_set:
+                row["outside_reference_range_orders"] = None
+                row["reference_baseline"] = None
+                row["drift_status"] = (
+                    "EXCLUDED_SIMULATED"
+                    if row.get("input_kind") == "SIMULATED_INPUT"
+                    else "PROVENANCE_NOT_APPROVED"
+                )
+        for row in feature_drift:
+            if row.get("input_kind") not in approved_kind_set:
+                row["metric_status"] = (
+                    "EXCLUDED_SIMULATED"
+                    if row.get("input_kind") == "SIMULATED_INPUT"
+                    else "PROVENANCE_NOT_APPROVED"
+                )
+                row["eligibility_reason"] = row["metric_status"]
+                row["psi"] = None
+                row["smd"] = None
     safe_approved_kinds = approved_kinds if provenance_status == "APPROVED" and approved_kinds else []
     safe_approval = approval if provenance_status == "APPROVED" and isinstance(approval, dict) else None
     drift_protocol = {

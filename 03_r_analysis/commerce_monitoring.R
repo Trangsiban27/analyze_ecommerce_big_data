@@ -23,6 +23,20 @@ run_manifest <- tryCatch(
 )
 protocol_version <- run_manifest$drift_protocol$version
 cohort_month_timezone <- run_manifest$drift_protocol$cohort_month_timezone
+raw_approved_input_kinds <- run_manifest$drift_protocol$approved_input_kinds
+if (!is.list(raw_approved_input_kinds) || any(!vapply(
+  raw_approved_input_kinds,
+  function(item) is.character(item) && length(item) == 1,
+  logical(1)
+))) {
+  stop("Commerce drift manifest must declare approved input kinds as an array")
+}
+approved_input_kinds <- unlist(raw_approved_input_kinds, use.names = FALSE)
+if (length(approved_input_kinds) > 1 ||
+    anyNA(approved_input_kinds) ||
+    any(!approved_input_kinds %in% "COMMERCE_DEMO")) {
+  stop("Commerce drift manifest contains unsupported approved input kinds")
+}
 if (!identical(run_manifest$run_id, basename(run_dir)) ||
     !identical(protocol_version, "E19_COMMERCE_DRIFT_V3") ||
     !identical(cohort_month_timezone, "America/Sao_Paulo") ||
@@ -131,7 +145,15 @@ feature_coverage$coverage_interpretation <- ifelse(
   "DESCRIPTIVE_ONLY",
   "NO_DENOMINATOR"
 )
-feature_coverage$drift_status <- "REFERENCE_READY_PSI_GATED_BY_PROTOCOL"
+feature_coverage$drift_status <- ifelse(
+  feature_coverage$input_kind == "SIMULATED_INPUT",
+  "EXCLUDED_SIMULATED",
+  ifelse(
+    feature_coverage$input_kind %in% approved_input_kinds,
+    "REFERENCE_READY_PSI_GATED_BY_PROTOCOL",
+    "PROVENANCE_NOT_APPROVED"
+  )
+)
 write.csv(feature_coverage, file.path(run_dir, "commerce_feature_coverage_by_month.csv"),
           row.names = FALSE, na = "")
 
@@ -173,6 +195,17 @@ parse_bin_counts <- function(value) {
 feature_drift$psi <- NA_real_
 feature_drift$smd <- NA_real_
 feature_drift$smd_status <- ifelse(feature_drift$feature_type == "CATEGORICAL", "NOT_APPLICABLE", "NOT_COMPUTED")
+unapproved_drift_rows <- !(feature_drift$input_kind %in% approved_input_kinds)
+feature_drift$metric_status[unapproved_drift_rows] <- ifelse(
+  feature_drift$input_kind[unapproved_drift_rows] == "SIMULATED_INPUT",
+  "EXCLUDED_SIMULATED",
+  "PROVENANCE_NOT_APPROVED"
+)
+feature_drift$eligibility_reason[unapproved_drift_rows] <- ifelse(
+  feature_drift$input_kind[unapproved_drift_rows] == "SIMULATED_INPUT",
+  "SIMULATED_INPUT_EXCLUDED",
+  "PROVENANCE_NOT_APPROVED"
+)
 for (index in seq_len(nrow(feature_drift))) {
   status <- feature_drift$metric_status[[index]]
   if (status != "ELIGIBLE_FOR_CALCULATION") next
