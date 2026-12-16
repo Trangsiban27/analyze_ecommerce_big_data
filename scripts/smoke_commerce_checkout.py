@@ -29,6 +29,11 @@ class RunEvidence:
         self.order_id = None
         self.payment_id = None
         self.final_order_status = None
+        self.payment_status = None
+        self.order_currency = None
+        self.order_total_minor = None
+        self.final_available = None
+        self.review_id = None
         self.correlation_ids = {}
         self.events = []
         self.audit = []
@@ -74,12 +79,20 @@ class RunEvidence:
                 "audit_transitions": expected_transitions,
                 "all_event_and_audit_correlations_match_traced_requests": True,
                 "final_order_status": "DELIVERED",
+                "payment_status": "SUCCEEDED",
+                "review_present": True,
+                "inventory_available_after_flow": 0,
             },
             "actual": {
                 "order_id": self.order_id,
                 "receipt_id": self.order_id,
                 "payment_id": self.payment_id,
                 "final_order_status": self.final_order_status,
+                "payment_status": self.payment_status,
+                "currency": self.order_currency,
+                "total_minor": self.order_total_minor,
+                "inventory_available_after_flow": self.final_available,
+                "review_id": self.review_id,
                 "event_types": sorted({row.get("event_type") for row in self.events}),
                 "audit_transitions": [list(item) for item in actual_transitions],
                 "correlation_ids": self.correlation_ids,
@@ -292,13 +305,17 @@ def run_scenario(args, evidence):
     # The replay returns the same order while processing can continue in the worker.
     final_quote = prepare(first, first_address, sku)
     final_order = place(first, final_quote, evidence=evidence, action="shipment_order_create")
+    assert_order_matches_quote(final_order, final_quote)
     assert place(first, final_quote)["order_id"] == final_order["order_id"]
     shipment_id = final_order["order_id"]
     evidence.order_id = shipment_id
+    evidence.order_currency = final_order["currency"]
+    evidence.order_total_minor = final_order["total_minor"]
     await_state(first, shipment_id, "CONFIRMED")
     shipment_detail, _ = smoke.api(first, f"/api/user/orders/{shipment_id}")
     evidence.payment_id = shipment_detail.get("payment_id")
-    assert evidence.payment_id
+    evidence.payment_status = shipment_detail.get("payment_status")
+    assert evidence.payment_id and evidence.payment_status == "SUCCEEDED"
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/deliver", 409, method="POST")
     assert admin_action(admin, shipment_id, "ship", evidence=evidence,
                         trace_name="shipment_ship")["status"] == "SHIPPED"
@@ -317,10 +334,12 @@ def run_scenario(args, evidence):
     review, review_headers = smoke.api(first, review_path, method="POST", payload=payload)
     evidence.capture("shipment_review", review_headers)
     assert review.get("review_id")
+    evidence.review_id = review["review_id"]
     replay, _ = smoke.api(first, review_path, method="POST", payload=payload)
     assert review == replay
     smoke.api(first, review_path, 409, method="POST", payload={**payload, "score": 1})
-    assert available() == 0
+    evidence.final_available = available()
+    assert evidence.final_available == 0
     raw_events, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}/events")
     raw_audit, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}/audit")
     evidence.events = [{
@@ -348,6 +367,11 @@ def run_scenario(args, evidence):
     evidence.reconciliation = {
         "order_id_matches_receipt_id": evidence.order_id == shipment_id,
         "payment_id_present": bool(evidence.payment_id),
+        "payment_succeeded": evidence.payment_status == "SUCCEEDED",
+        "review_id_present": bool(evidence.review_id),
+        "initial_inventory_one_and_final_inventory_zero": (
+            fixture_metadata["initial_available"] == 1 and evidence.final_available == 0
+        ),
         "required_events_present": sorted(required_events),
         "audit_transitions_present": [list(item) for item in sorted(expected_audit_transitions)],
         "event_correlations_match_traced_requests": True,
