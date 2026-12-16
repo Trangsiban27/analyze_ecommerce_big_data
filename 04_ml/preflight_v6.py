@@ -380,7 +380,10 @@ def run(source: Path, output: Path, boundaries, observation_end, horizons, legac
     (output / "horizon_selection_report.md").write_text(report_text(feasibility, exposure_summary), encoding="utf-8")
     audit_code = tuple(Path(__file__).parent / name for name in (
         "audit_v6.py", "preflight_v6.py", "v6_core_data.py", "v6_exposure.py",
-    )) + (ROOT / "01_ingest" / "load_to_mongo.py",)
+    )) + (
+        ROOT / "01_ingest" / "load_to_mongo.py",
+        ROOT / "api" / "app" / "source_manifest_contract.py",
+    )
     if run_r:
         split_version = f"sha256:{sha_file(output / 'split_manifest.json')}"
         created_at_utc = datetime.now(timezone.utc).replace(microsecond=0).isoformat()

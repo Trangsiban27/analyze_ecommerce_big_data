@@ -6,7 +6,6 @@ import argparse
 import atexit
 import csv
 import hashlib
-import json
 import os
 import shutil
 import sys
@@ -23,7 +22,9 @@ from pymongo.collection import Collection
 from pymongo.errors import DuplicateKeyError
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_DIR / "api"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from app.source_manifest_contract import source_manifest_digest
 from mongo_schema import create_validated_collections, ensure_unique_catalog_key_indexes
 
 DEFAULT_DATA_DIR = PROJECT_DIR / "dataset"
@@ -132,13 +133,7 @@ def mark_source_manifest_ready(
     output_collection_counts: dict[str, int],
 ) -> str:
     """Finalize the candidate digest after all output checks have succeeded."""
-    digest_payload = {
-        **identity,
-        "output_collection_counts": output_collection_counts,
-    }
-    manifest_sha256 = hashlib.sha256(
-        json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    ).hexdigest()
+    manifest_sha256 = source_manifest_digest(identity, output_collection_counts)
     result = database[SOURCE_MANIFEST_COLLECTION].update_one(
         {"_id": manifest_id, "build_status": "BUILDING"},
         {
