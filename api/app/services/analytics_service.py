@@ -948,6 +948,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "run_id": None,
         "generated_at": None,
         "cohort_month_timezone": None,
+        "source_integrity": None,
         "online_quality_status": "NOT_EVALUABLE_YET",
         "risk_coverage": None,
         "label_maturity": None,
@@ -988,6 +989,21 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     drift = manifest.get("drift_protocol")
     drift = drift if isinstance(drift, dict) else {}
     cohort_month_timezone = manifest.get("cohort_month_timezone")
+    raw_source_integrity = manifest.get("source_integrity")
+    source_integrity = {
+        "invalid_source_system_placed_orders": _optional_number(
+            raw_source_integrity.get("invalid_source_system_placed_orders"), integer=True
+        ),
+        "ambiguous_order_snapshot_placed_orders": _optional_number(
+            raw_source_integrity.get("ambiguous_order_snapshot_placed_orders"), integer=True
+        ),
+        "invalid_placed_timestamp_orders": _optional_number(
+            raw_source_integrity.get("invalid_placed_timestamp_orders"), integer=True
+        ),
+        "unknown_input_kind_placed_orders": _optional_number(
+            raw_source_integrity.get("unknown_input_kind_placed_orders"), integer=True
+        ),
+    } if isinstance(raw_source_integrity, dict) else None
     current_cohort_protocol = (
         drift.get("version") == COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION
         and drift.get("cohort_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE
@@ -1278,6 +1294,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "run_id": run_dir.name,
         "generated_at": manifest.get("generated_at"),
         "cohort_month_timezone": cohort_month_timezone,
+        "source_integrity": source_integrity,
         "online_quality_status": "NOT_EVALUABLE_YET",
         "risk_coverage": risk_summary,
         "label_maturity": maturity_summary,

@@ -175,6 +175,12 @@ export interface CommerceBatchReport {
   run_id: string | null
   generated_at: string | null
   cohort_month_timezone: string | null
+  source_integrity: {
+    invalid_source_system_placed_orders: number | null
+    ambiguous_order_snapshot_placed_orders: number | null
+    invalid_placed_timestamp_orders: number | null
+    unknown_input_kind_placed_orders: number | null
+  } | null
   online_quality_status: 'NOT_EVALUABLE_YET'
   risk_coverage: {
     commerce_placed_orders: number | null

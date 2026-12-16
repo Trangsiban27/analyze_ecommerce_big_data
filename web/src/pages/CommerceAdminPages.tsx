@@ -46,6 +46,16 @@ const commerceBatchKpiLabels: Record<string, string> = {
   reviewed_per_placed: 'Có review / đặt',
 }
 
+const commerceInputKindLabels: Record<string, string> = {
+  COMMERCE_DEMO: 'Commerce',
+  SIMULATED_INPUT: 'Mô phỏng',
+  UNKNOWN: 'Không xác định',
+}
+
+function commerceInputKindLabel(inputKind: string) {
+  return commerceInputKindLabels[inputKind] ?? `Không xác định (${inputKind})`
+}
+
 const commerceDriftStatusLabels: Record<string, string> = {
   DESCRIPTIVE_ONLY: 'Mô tả · không phải ngưỡng phát hành',
   EXCLUDED_SIMULATED: 'Loại dữ liệu mô phỏng',
@@ -1067,21 +1077,27 @@ export function CommerceMonitoringPage() {
                   && batchResult.data.cohort_month_timezone === 'America/Sao_Paulo'
                   ? 'Run này chưa có bảng R. Hãy chạy bước R sau PySpark để cập nhật thống kê.'
                   : 'Run lịch sử chưa chốt múi giờ cohort theo E19 v3; cần chạy lại PySpark và R trước khi hiển thị bảng tháng. Kết quả cũ được giữ nguyên.'}</Alert>}
+              {!batchResult.data.source_integrity &&
+                <Alert tone="warning">Run lịch sử chưa có metadata đối soát identity nguồn; các kiểm tra source_system, snapshot và input_kind của phase này chưa được xác nhận.</Alert>}
               {batchResult.data.risk_coverage?.by_input_kind &&
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {batchResult.data.risk_coverage.by_input_kind.map((row) => <article key={row.input_kind} className="rounded-lg border border-[var(--border-color)] p-3">
-                    <p className="m-0 text-xs text-[var(--text-muted)]">Độ phủ scoring · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : row.input_kind}</p>
+                    <p className="m-0 text-xs text-[var(--text-muted)]">Độ phủ scoring · {commerceInputKindLabel(row.input_kind)}</p>
                     <strong className="mt-1 block text-xl tabular-nums">{row.experimental_scored_orders}/{row.commerce_placed_orders} đơn</strong>
                     <p className="m-0 mt-1 text-sm">Assessment: {row.assessed_orders} · Unavailable: {row.unavailable_orders}</p>
                     <p className="m-0 text-sm">Độ phủ: {row.score_coverage == null ? '—' : `${(row.score_coverage * 100).toFixed(1)}%`}</p>
                     <p className="m-0 mt-1 text-xs text-[var(--text-muted)]">Bằng chứng: {Object.entries(row.evidence_counts).map(([key, count]) => `${key} ${count}`).join(', ') || 'chưa có'}</p>
                   </article>)}
                 </div>}
+              {batchResult.data.source_integrity &&
+                <Alert tone="info">
+                  Đối soát nguồn: {batchResult.data.source_integrity.invalid_source_system_placed_orders ?? '—'} đơn có source_system thiếu, không hợp lệ hoặc mâu thuẫn, {batchResult.data.source_integrity.ambiguous_order_snapshot_placed_orders ?? '—'} đơn có snapshot đặt hàng mâu thuẫn và {batchResult.data.source_integrity.invalid_placed_timestamp_orders ?? '—'} đơn thiếu thời điểm đặt hợp lệ đã loại khỏi batch Commerce; {batchResult.data.source_integrity.unknown_input_kind_placed_orders ?? '—'} đơn input_kind thiếu, lạ hoặc mâu thuẫn được giữ trong nhóm “Không xác định” và không đủ điều kiện E19.
+                </Alert>}
               {batchResult.data.label_maturity?.by_input_kind &&
                 <AdminTable title="Độ trưởng thành nhãn theo nguồn (đã loại review từ fixture kỹ thuật)"
                   fields={['Nguồn', 'Đơn đã đặt', 'Đủ cửa sổ H', 'Nhãn review hợp lệ', 'Fixture bị loại', 'Đủ H nhưng chưa có nhãn eligible']}>
                   {batchResult.data.label_maturity.by_input_kind.map((row) => <tr key={row.input_kind}>
-                    <td className="whitespace-nowrap px-4 py-3">{row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : row.input_kind}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{commerceInputKindLabel(row.input_kind)}</td>
                     <td className="px-4 py-3 tabular-nums">{row.commerce_placed_orders}</td>
                     <td className="px-4 py-3 tabular-nums">{row.matured_orders}</td>
                     <td className="px-4 py-3 tabular-nums">{row.eligible_review_labels}</td>
@@ -1089,11 +1105,13 @@ export function CommerceMonitoringPage() {
                     <td className="px-4 py-3 tabular-nums">{row.matured_without_eligible_review}</td>
                   </tr>)}
                 </AdminTable>}
+              {batchResult.data.label_maturity?.by_input_kind?.some((row) => row.input_kind === 'UNKNOWN') &&
+                <Alert tone="info">Với nguồn “Không xác định”, cột “Đủ H nhưng chưa có nhãn eligible” cũng gồm review không thể gán provenance; không diễn giải số này như số đơn chưa có review.</Alert>}
               {batchResult.data.feature_coverage_by_month.length > 0 && <>
                 <AdminTable title="Độ phủ snapshot feature theo tháng"
                   fields={['Tháng / nguồn', 'Snapshot đủ trường', 'Ngoài dải G0 min–max', 'Mã ZIP hợp lệ', 'State ngoài miền', 'Tiền tệ ngoài miền', 'ETA không hợp lệ']}>
                   {batchResult.data.feature_coverage_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}`}>
-                    <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {commerceInputKindLabel(row.input_kind)}</td>
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                       {row.complete_core_snapshots ?? '—'}/{row.placed_orders ?? '—'}
                       {row.complete_snapshot_rate == null ? '' : ` (${(row.complete_snapshot_rate * 100).toFixed(1)}%)`}
@@ -1116,7 +1134,7 @@ export function CommerceMonitoringPage() {
                 <AdminTable title="Feature drift theo tháng (PSI / SMD)"
                   fields={['Tháng / nguồn', 'Feature', 'n cohort / G0', 'PSI', 'SMD có dấu', 'Trạng thái']}>
                   {batchResult.data.feature_drift_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}-${row.feature}`}>
-                    <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {commerceInputKindLabel(row.input_kind)}</td>
                     <td className="whitespace-nowrap px-4 py-3">{row.feature}</td>
                     <td className="px-4 py-3 tabular-nums">{row.n_cohort ?? '—'} / {row.n_reference?.toLocaleString('vi-VN') ?? '—'}</td>
                     <td className="px-4 py-3 tabular-nums">{row.psi == null ? '—' : row.psi.toFixed(4)}</td>
@@ -1133,7 +1151,7 @@ export function CommerceMonitoringPage() {
               {batchResult.data.score_operations_by_month.length > 0 && <AdminTable title="Độ phủ assessment và độ trễ từ lúc đặt hàng"
                 fields={['Tháng / nguồn', 'Đã đặt', 'Đã assessment', 'Có điểm', 'Unavailable', 'Mẫu latency', 'Trung bình (giây)', 'P50', 'P90']}>
                 {batchResult.data.score_operations_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}`}>
-                  <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {commerceInputKindLabel(row.input_kind)}</td>
                   <td className="px-4 py-3 tabular-nums">{row.placed_orders ?? '—'}</td>
                   <td className="px-4 py-3 tabular-nums">{row.assessed_orders ?? '—'}</td>
                   <td className="px-4 py-3 tabular-nums">{row.scored_orders ?? '—'}</td>
@@ -1148,7 +1166,7 @@ export function CommerceMonitoringPage() {
                 fields={['Tháng', 'Nguồn', 'Chỉ số', 'Tử số / mẫu số', 'Tỷ lệ']}>
                 {batchResult.data.monthly_kpis.map((row) => <tr key={`${row.period}-${row.input_kind}-${row.metric}`}>
                   <td className="whitespace-nowrap px-4 py-3">{row.period}</td>
-                  <td className="px-4 py-3">{row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                  <td className="px-4 py-3">{commerceInputKindLabel(row.input_kind)}</td>
                   <td className="whitespace-nowrap px-4 py-3">{commerceBatchKpiLabels[row.metric] ?? row.metric}</td>
                   <td className="whitespace-nowrap px-4 py-3 tabular-nums">{row.numerator ?? '—'} / {row.denominator ?? '—'}</td>
                   <td className="px-4 py-3 tabular-nums">{row.rate == null ? '—' : `${(row.rate * 100).toFixed(1)}%`}</td>
@@ -1157,7 +1175,7 @@ export function CommerceMonitoringPage() {
               {batchResult.data.review_delay_by_month.length > 0 && <AdminTable title="Thời gian từ giao hàng đến review theo tháng"
                 fields={['Tháng / nguồn', 'Review hợp lệ', 'Có review trong H', 'Trung bình (ngày)', 'Trung vị', 'P90']}>
                 {batchResult.data.review_delay_by_month.map((row) => <tr key={`${row.placed_month}-${row.input_kind}`}>
-                  <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{row.placed_month} · {commerceInputKindLabel(row.input_kind)}</td>
                   <td className="px-4 py-3 tabular-nums">{row.valid_review_delay_orders ?? '—'}</td>
                   <td className="px-4 py-3 tabular-nums">{row.reviews_within_horizon ?? '—'}</td>
                   <td className="px-4 py-3 tabular-nums">{row.mean_review_delay_days == null ? '—' : row.mean_review_delay_days.toFixed(2)}</td>

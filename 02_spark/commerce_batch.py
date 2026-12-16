@@ -28,6 +28,7 @@ ORDER_EVENT_TYPES = (
 )
 PAYMENT_EVENT_TYPES = ("PaymentSucceeded", "PaymentFailed", "PaymentRefunded")
 COMMERCE_SOURCE = "commerce_demo"
+COMMERCE_INPUT_KINDS = ("COMMERCE_DEMO", "SIMULATED_INPUT")
 REFERENCE_FEATURES = {
     "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
 }
@@ -57,6 +58,11 @@ EVENT_SCHEMA = StructType([
     StructField("has_valid_zip_prefix", BooleanType(), True),
     StructField("estimated_delivery_at", StringType(), True),
 ])
+ORDER_PLACED_SNAPSHOT_FIELDS = (
+    "source_system", "occurred_at", "placed_at", "currency", "items_total_minor", "shipping_minor",
+    "item_count", "seller_count", "customer_state", "has_valid_zip_prefix",
+    "estimated_delivery_at",
+)
 RISK_SCHEMA = StructType([
     StructField("order_id", StringType(), True),
     StructField("status", StringType(), True),
@@ -144,9 +150,12 @@ def read_risk_assessments(spark: SparkSession, uri: str) -> DataFrame:
 def order_snapshot(events: DataFrame, horizon_days: int) -> DataFrame:
     """Collapse events to one temporary row per placed Commerce order."""
     timed = events.withColumn("event_time", F.to_timestamp("occurred_at"))
+    is_order_placed = F.col("event_type") == "OrderPlaced"
     summary = timed.groupBy("order_id").agg(
         F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("source_system"))).alias("source_system"),
-        F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("input_kind"))).alias("input_kind"),
+        F.countDistinct(F.when(is_order_placed, F.col("input_kind"))).alias("_placed_input_kind_count"),
+        F.sum(F.when(is_order_placed & F.col("input_kind").isNull(), 1).otherwise(0)).alias("_placed_input_kind_missing_count"),
+        F.max(F.when(is_order_placed, F.col("input_kind"))).alias("_placed_input_kind_candidate"),
         F.min(F.when(F.col("event_type") == "OrderCreated", F.col("event_time"))).alias("created_at"),
         F.min(F.when(F.col("event_type") == "OrderPlaced",
                       F.coalesce(F.to_timestamp("placed_at"), F.col("event_time")))).alias("placed_at"),
@@ -170,6 +179,17 @@ def order_snapshot(events: DataFrame, horizon_days: int) -> DataFrame:
         F.max(F.when(F.col("event_type") == "OrderPlaced", F.col("has_valid_zip_prefix").cast("int"))).alias("has_valid_zip_prefix"),
         F.max(F.when(F.col("event_type") == "OrderPlaced",
                       F.to_timestamp("estimated_delivery_at"))).alias("estimated_delivery_at"),
+    )
+    summary = summary.withColumn(
+        "input_kind",
+        F.when(
+            (F.col("_placed_input_kind_count") == 1)
+            & (F.col("_placed_input_kind_missing_count") == 0)
+            & F.col("_placed_input_kind_candidate").isin(*COMMERCE_INPUT_KINDS),
+            F.col("_placed_input_kind_candidate"),
+        ).otherwise(F.lit("UNKNOWN")),
+    ).drop(
+        "_placed_input_kind_count", "_placed_input_kind_missing_count", "_placed_input_kind_candidate"
     )
     snapshot = summary.filter(
         (F.col("source_system") == COMMERCE_SOURCE) & F.col("placed_at").isNotNull()
@@ -621,25 +641,88 @@ def run(output_dir: Path, horizon_days: int) -> Path:
     try:
         order_events = read_outbox(spark, orders_uri, "commerce_orders", ORDER_EVENT_TYPES)
         payment_events = read_outbox(spark, payments_uri, "commerce_payments", PAYMENT_EVENT_TYPES)
-        events = order_events.unionByName(payment_events).dropDuplicates(["event_id"]).cache()
+        # Materialize one input snapshot before validating IDs; subsequent actions
+        # must use the exact rows that passed these checks.
+        raw_events = order_events.unionByName(payment_events).cache()
+        raw_events.count()
+        if raw_events.filter(
+            F.col("event_id").isNull() | (F.length(F.trim(F.col("event_id"))) == 0)
+        ).limit(1).count():
+            raise ValueError("Commerce outbox events must have a non-empty event_id")
+        if raw_events.filter(
+            (F.col("event_type") == "OrderPlaced")
+            & (F.col("order_id").isNull() | (F.length(F.trim(F.col("order_id"))) == 0))
+        ).limit(1).count():
+            raise ValueError("OrderPlaced events must have a non-empty order_id")
+        event_fingerprint = F.to_json(F.struct(*[F.col(name) for name in EVENT_SCHEMA.fieldNames()]))
+        conflicting_event_ids = (
+            raw_events.withColumn("_event_fingerprint", event_fingerprint)
+            .groupBy("event_id")
+            .agg(F.countDistinct("_event_fingerprint").alias("_event_variants"))
+            .filter(F.col("_event_variants") > 1)
+            .limit(1)
+            .count()
+        )
+        if conflicting_event_ids:
+            raise ValueError("Conflicting Commerce outbox rows share an event_id")
+        events = raw_events.dropDuplicates(["event_id"]).cache()
         input_event_count = events.count()
 
-        placed_order_ids = events.filter(
-            (F.col("event_type") == "OrderPlaced") & (F.col("source_system") == COMMERCE_SOURCE)
-        ).select("order_id").distinct()
+        placed_rows = events.filter(F.col("event_type") == "OrderPlaced").withColumn(
+            "_placed_snapshot_fingerprint",
+            F.to_json(F.struct(*[F.col(name) for name in ORDER_PLACED_SNAPSHOT_FIELDS])),
+        )
+        placed_identity = placed_rows.groupBy("order_id").agg(
+            F.countDistinct(F.when(
+                F.length(F.trim(F.col("source_system"))) > 0,
+                F.col("source_system"),
+            )).alias("_source_system_count"),
+            F.sum(F.when(
+                F.col("source_system").isNull() | (F.length(F.trim(F.col("source_system"))) == 0), 1
+            ).otherwise(0)).alias("_source_system_missing_count"),
+            F.max(F.when(
+                F.length(F.trim(F.col("source_system"))) > 0, F.col("source_system")
+            )).alias("_source_system_candidate"),
+            F.countDistinct("_placed_snapshot_fingerprint").alias("_placed_snapshot_variant_count"),
+            F.max(F.when(
+                F.coalesce(F.to_timestamp("placed_at"), F.to_timestamp("occurred_at")).isNotNull(), 1
+            ).otherwise(0)).alias("_has_usable_placed_at"),
+        )
+        source_identity_valid = (
+            (F.col("_source_system_count") == 1)
+            & (F.col("_source_system_missing_count") == 0)
+            & (F.col("_source_system_candidate") == COMMERCE_SOURCE)
+        )
+        invalid_source_system_placed_orders = placed_identity.filter(~source_identity_valid).count()
+        ambiguous_commerce_order_snapshot_count = placed_identity.filter(
+            source_identity_valid & (F.col("_placed_snapshot_variant_count") > 1)
+        ).count()
+        invalid_placed_timestamp_order_count = placed_identity.filter(
+            source_identity_valid & (F.col("_has_usable_placed_at") == 0)
+        ).count()
+        placed_order_ids = placed_identity.filter(
+            source_identity_valid & (F.col("_placed_snapshot_variant_count") == 1)
+            & (F.col("_has_usable_placed_at") == 1)
+        ).select("order_id")
         commerce_events = events.join(placed_order_ids, "order_id", "inner").withColumn(
             "event_time", F.to_timestamp("occurred_at")
         )
-        order_count = placed_order_ids.count()
+        eligible_order_id_count = placed_order_ids.count()
         orders = order_snapshot(commerce_events, horizon_days)
+        order_count = orders.count()
+        if order_count != eligible_order_id_count:
+            raise ValueError("Validated OrderPlaced IDs do not match Commerce order snapshots")
+        unknown_input_kind_orders = orders.filter(F.col("input_kind") == "UNKNOWN").count()
 
         risk_assessments = (
             read_risk_assessments(spark, orders_uri)
             .join(placed_order_ids, "order_id", "inner")
             .dropDuplicates(["order_id"])
         )
+        order_kinds = orders.select("order_id", "input_kind").dropDuplicates(["order_id"])
+        risk_by_order = risk_assessments.drop("input_kind").join(order_kinds, "order_id", "inner")
         risk_assessment_counts = (
-            risk_assessments.groupBy("input_kind", "status", "evidence")
+            risk_by_order.groupBy("input_kind", "status", "evidence")
             .agg(
                 F.countDistinct("order_id").alias("assessed_orders"),
                 F.countDistinct(F.when(
@@ -650,8 +733,6 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             .orderBy("input_kind", "status", "evidence")
         )
         write_csv(risk_assessment_counts, run_dir / "risk_assessments_by_status")
-        order_kinds = orders.select("order_id", "input_kind").dropDuplicates(["order_id"])
-        risk_by_order = risk_assessments.drop("input_kind").join(order_kinds, "order_id", "inner")
         risk_source_rows = (
             risk_by_order.groupBy("input_kind")
             .agg(
@@ -809,7 +890,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             F.countDistinct("order_id").alias("placed_orders")
         )
         risk_by_month = (
-            risk_assessments.join(
+            risk_by_order.join(
                 orders.select("order_id", "placed_month", "input_kind", "placed_at"),
                 ["order_id", "input_kind"],
                 "inner",
@@ -900,6 +981,15 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             },
             "input_event_count_after_deduplication": input_event_count,
             "commerce_placed_order_count": order_count,
+            "source_integrity": {
+                "invalid_source_system_placed_orders": invalid_source_system_placed_orders,
+                "ambiguous_order_snapshot_placed_orders": ambiguous_commerce_order_snapshot_count,
+                "invalid_placed_timestamp_orders": invalid_placed_timestamp_order_count,
+                "unknown_input_kind_placed_orders": unknown_input_kind_orders,
+                "unknown_input_kind_bucket": "UNKNOWN",
+                "unknown_input_kind_eligible_for_e19": False,
+                "event_id_policy": "Reject blank IDs and conflicting contents; collapse exact projected duplicates",
+            },
             "horizon_days": horizon_days,
             "cohort_month_timezone": COHORT_MONTH_TIMEZONE,
             "reference_baseline": {
