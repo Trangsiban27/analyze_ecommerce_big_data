@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
   ChartNoAxesCombined,
+  Database,
   LogOut,
   Menu,
   Moon,
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
   { to: '/commerce-orders', label: 'Đơn Commerce', icon: PackageSearch },
   { to: '/commerce-risk', label: 'Rủi ro đơn Commerce', icon: ChartNoAxesCombined },
   { to: '/commerce-monitoring', label: 'Giám sát Commerce', icon: Activity },
+  { to: '/source-review', label: 'Duyệt nguồn Olist', icon: Database },
 ] as const
 
 export function AppShell({ children }: { children: ReactNode }) {

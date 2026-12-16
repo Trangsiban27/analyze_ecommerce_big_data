@@ -5,6 +5,55 @@ export interface HealthResponse {
   cache_mode?: string
   data_version: string
   read_only: boolean
+  source_approval_configured: boolean
+}
+
+export interface SourceManifestCandidate {
+  run_id: string | null
+  data_version: string | null
+  scope: string | null
+  stage_status: string | null
+  status: string | null
+  approval_status: string | null
+  source_manifest_sha256: string | null
+  output_collection_counts: Record<string, number> | null
+  repair_output_collection_counts: Record<string, number> | null
+  reviewable: boolean
+  integrity_error: string | null
+  attempt: {
+    action: 'APPROVE' | 'REVOKE'
+    reason: string
+    started_at: string
+    can_resume: boolean
+  } | null
+}
+
+export interface SourceManifestCurrentResponse {
+  available: boolean
+  candidate: SourceManifestCandidate | null
+  message: string | null
+}
+
+export interface SourceManifestAuditItem {
+  event_type: string
+  action: 'APPROVE' | 'REVOKE'
+  run_id: string
+  data_version: string
+  source_manifest_sha256: string
+  scope: string
+  stage_status: string
+  previous_approval_status: string
+  target_approval_status: string
+  registry_status_when_decision_recorded: string
+  actor_id: string
+  actor_roles: string[]
+  reason: string
+  occurred_at: string
+  correlation_id: string
+}
+
+export interface SourceManifestAuditResponse {
+  items: SourceManifestAuditItem[]
 }
 
 export interface CacheStatsResponse {

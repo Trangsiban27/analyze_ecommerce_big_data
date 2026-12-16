@@ -23,6 +23,8 @@ import type {
   SparkHistoryDetailResponse,
   SparkHistoryListResponse,
   SparkSQLBundleResponse,
+  SourceManifestAuditResponse,
+  SourceManifestCurrentResponse,
   TimeseriesResponse,
   V6ResearchResponse,
 } from '../types/api'
@@ -100,6 +102,18 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const apiClient = {
   health: () => fetchJson<HealthResponse>('/health'),
+  sourceManifestCurrent: () => fetchJson<SourceManifestCurrentResponse>('/admin/source-manifests/current'),
+  sourceManifestAudit: (limit = 50) =>
+    fetchJson<SourceManifestAuditResponse>(`/admin/source-manifests/audit${buildQueryString({ limit })}`),
+  reviewSourceManifest: (
+    runId: string,
+    action: 'approve' | 'revoke',
+    payload: { expected_source_manifest_sha256: string; reason: string },
+  ) => fetchJson<Record<string, unknown>>(`/admin/source-manifests/${encodeURIComponent(runId)}/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }),
   cacheStats: () => fetchJson<CacheStatsResponse>('/system/cache-stats'),
   mongoOverview: () => fetchJson<MongoOverviewResponse>('/system/mongo-overview'),
 

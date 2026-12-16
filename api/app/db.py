@@ -343,10 +343,9 @@ class DatabaseManager:
     async def security_status(self) -> dict[str, bool]:
         """Report whether this connection is authenticated with read-only rights.
 
-        ``read_only`` in the API health response also describes the API surface,
-        which has no Mongo write handlers. This check separately reports the
-        effective Mongo principal so an unauthenticated connection is not
-        mistaken for a least-privilege deployment.
+        The analytics connection remains read-only. Source-manifest review uses
+        a separate, collection-scoped principal; this check reports only the
+        effective principal for this connection.
         """
         if self.client is None:
             return {"authenticated": False, "read_only_principal": False}

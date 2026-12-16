@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint for the read-only Olist analytics API."""
+"""FastAPI entrypoint for Olist analytics and scoped source-review controls."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from app.routers import (
     quality,
     sellers,
     spark_history,
+    source_manifests,
     stats,
     system,
 )
@@ -32,6 +33,10 @@ from app.routers import (
 async def lifespan(app: FastAPI):
     settings: Settings = app.state.settings
     db_manager = DatabaseManager(settings.mongo_uri, settings.mongo_database)
+    source_approval_db_manager = (
+        DatabaseManager(settings.source_approval_mongo_uri, settings.mongo_database)
+        if settings.source_approval_mongo_uri.strip() else None
+    )
     cache = CacheService(
         settings.redis_url,
         data_version=settings.data_version,
@@ -39,14 +44,19 @@ async def lifespan(app: FastAPI):
         memory_maxsize=settings.cache_memory_max_items,
     )
     await db_manager.connect()
+    if source_approval_db_manager is not None:
+        await source_approval_db_manager.connect()
     await cache.connect()
     app.state.db_manager = db_manager
+    app.state.source_approval_db_manager = source_approval_db_manager
     app.state.cache = cache
     app.state.serving_bundle = load_serving_bundle(settings.models_dir)
     try:
         yield
     finally:
         app.state.serving_bundle = None
+        if source_approval_db_manager is not None:
+            await source_approval_db_manager.close()
         await cache.close()
         await db_manager.close()
 
@@ -56,7 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title=resolved.app_name,
         version=resolved.app_version,
-        description="Read-only analytics API serving Olist MongoDB collections, Spark SQL aggregates, and Redis cache.",
+        description="Read-only Olist research API with RBAC-gated source-manifest approval controls.",
         lifespan=lifespan,
     )
     app.state.settings = resolved
@@ -80,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     app.include_router(auth.router)
+    app.include_router(source_manifests.router)
     app.include_router(commerce_risk.router)
     app.include_router(system.router)
     app.include_router(stats.router)

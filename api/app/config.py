@@ -1,4 +1,4 @@
-"""Runtime configuration for the read-only Olist FastAPI service."""
+"""Runtime configuration for the Olist analytics and source-review API."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ class Settings(BaseModel):
     app_name: str = "Olist E-Commerce Analytics API"
     app_version: str = "0.2.0"
     mongo_uri: str = os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
+    source_approval_mongo_uri: str = os.getenv("SOURCE_APPROVAL_MONGO_URI", "")
     mongo_database: str = os.getenv("MONGO_DATABASE", "olist")
     mongo_max_time_ms: int = int(os.getenv("MONGO_MAX_TIME_MS", "10000"))
     research_pseudonym_secret: str = os.getenv("RESEARCH_PSEUDONYM_SECRET", "")

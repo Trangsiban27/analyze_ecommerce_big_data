@@ -14,6 +14,7 @@ import { QualityPage } from './pages/QualityPage'
 import { ShopPortalPage } from './pages/ShopPortalPage'
 import { SparkHistoryPage } from './pages/SparkHistoryPage'
 import { SparkSqlPage } from './pages/SparkSqlPage'
+import { SourceManifestReviewPage } from './pages/SourceManifestReviewPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -37,6 +38,7 @@ function AdminRoutes() {
           {COMMERCE && <Route path="/commerce-orders/:orderId" element={<CommerceOrderPage />} />}
           {COMMERCE && <Route path="/commerce-risk" element={<CommerceRiskPage />} />}
           {COMMERCE && <Route path="/commerce-monitoring" element={<CommerceMonitoringPage />} />}
+          {COMMERCE && <Route path="/source-review" element={<SourceManifestReviewPage />} />}
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:orderId" element={<OrderDetailPage />} />
           <Route path="/spark-sql" element={<SparkSqlPage />} />

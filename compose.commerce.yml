@@ -219,6 +219,7 @@ services:
     build: ./api
     environment:
       MONGO_URI: ${ANALYTICS_MONGO_URI:?Run scripts/configure_olist_mongo.py}
+      SOURCE_APPROVAL_MONGO_URI: ${SOURCE_APPROVAL_MONGO_URI:-}
       MONGO_DATABASE: olist
       CACHE_MODE: memory
       DATA_VERSION: ${DATA_VERSION:-1}

@@ -25,7 +25,7 @@ ROLE_PERMISSIONS = {
     }),
     "ADMIN": frozenset({
         "catalog.manage", "inventory.manage", "order.admin.read", "fulfillment.admin.transition",
-        "risk.read_full", "audit.read", "identity.roles.manage",
+        "risk.read_full", "audit.read", "identity.roles.manage", "research.source.approve",
     }),
     "RESEARCHER": frozenset({"research.read", "research.run"}),
 }

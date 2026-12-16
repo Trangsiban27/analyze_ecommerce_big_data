@@ -1,1 +1,1 @@
-"""Business service layer for the read-only Olist API."""
+"""Business service layer for Olist analytics and source review."""

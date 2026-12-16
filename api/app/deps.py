@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.cache import CacheService
@@ -16,6 +16,13 @@ def get_settings_dep(request: Request) -> Settings:
 
 def get_db_dep(request: Request) -> AsyncDatabase:
     return request.app.state.db_manager.db
+
+
+def get_source_approval_db_dep(request: Request) -> AsyncDatabase:
+    manager = getattr(request.app.state, "source_approval_db_manager", None)
+    if manager is None:
+        raise HTTPException(status_code=503, detail="Dịch vụ duyệt nguồn chưa được cấu hình.")
+    return manager.db
 
 
 def get_cache_dep(request: Request) -> CacheService:

@@ -203,7 +203,7 @@ def test_read_profile_report_reads_workspace_csv() -> None:
     assert len(res["checks"]) > 10
 
 
-def test_read_only_routes_and_cursor_pagination(tmp_path: Path) -> None:
+def test_read_routes_and_cursor_pagination(tmp_path: Path) -> None:
     sample_features = [
         {
             "_id": f"ord_{i:02d}",
@@ -274,13 +274,14 @@ def test_read_only_routes_and_cursor_pagination(tmp_path: Path) -> None:
     app.state.db_manager = FakeDBManager(fake_db)
     app.state.cache = CacheService("", data_version="1")
 
-    # Verify no PUT/PATCH/DELETE routes exist
+    # Analytics reads have no PUT/PATCH/DELETE routes; source review uses separate POST routes.
     methods = {m for route in app.routes for m in getattr(route, "methods", set())}
     assert not methods.intersection({"PUT", "PATCH", "DELETE"})
 
     health = client.get("/health")
     assert health.status_code == 200
-    assert health.json()["read_only"] is True
+    assert health.json()["read_only"] is False
+    assert health.json()["source_approval_configured"] is False
     assert health.json()["mongo_authenticated"] is False
     assert health.json()["mongo_read_only_principal"] is False
 

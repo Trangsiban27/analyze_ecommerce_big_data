@@ -37,7 +37,8 @@ async def health(
         "redis": "connected" if redis_ok else "unavailable",
         "cache_mode": cache.mode,
         "data_version": settings.data_version,
-        "read_only": True,
+        "read_only": False,
+        "source_approval_configured": bool(settings.source_approval_mongo_uri.strip()),
     }
 
 

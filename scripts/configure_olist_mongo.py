@@ -19,6 +19,7 @@ COMMERCE_ENV_PATH = ROOT / ".env.commerce"
 DATABASE = "olist"
 ROOT_USER = "olist_root"
 ANALYTICS_USER = "analytics_service"
+SOURCE_APPROVAL_USER = "source_approval_service"
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -67,7 +68,20 @@ def ensure_user(database, username: str, password: str, roles: list[dict[str, st
         database.command("createUser", username, pwd=password, roles=roles)
 
 
-def provision_existing_mongo(root_uri: str, analytics_password: str) -> str:
+def ensure_source_approval_role(database) -> None:
+    privileges = [
+        {"resource": {"db": DATABASE, "collection": "source_manifest_registry"}, "actions": ["find", "update"]},
+        {"resource": {"db": DATABASE, "collection": "source_manifests"}, "actions": ["find", "update"]},
+        {"resource": {"db": DATABASE, "collection": "source_manifest_audit"}, "actions": ["find", "insert", "createCollection"]},
+    ]
+    existing = database.command("rolesInfo", {"role": "source_manifest_approver", "db": DATABASE})
+    if existing.get("roles"):
+        database.command("updateRole", "source_manifest_approver", privileges=privileges, roles=[])
+    else:
+        database.command("createRole", "source_manifest_approver", privileges=privileges, roles=[])
+
+
+def provision_existing_mongo(root_uri: str, analytics_password: str, source_approval_password: str) -> str:
     root_client = MongoClient(root_uri, serverSelectionTimeoutMS=2500)
     try:
         root_client.admin.command("usersInfo", 1)
@@ -104,6 +118,13 @@ def provision_existing_mongo(root_uri: str, analytics_password: str) -> str:
             ANALYTICS_USER,
             analytics_password,
             [{"role": "read", "db": DATABASE}],
+        )
+        ensure_source_approval_role(client[DATABASE])
+        ensure_user(
+            client[DATABASE],
+            SOURCE_APPROVAL_USER,
+            source_approval_password,
+            [{"role": "source_manifest_approver", "db": DATABASE}],
         )
         return mode
     finally:
@@ -154,11 +175,13 @@ def main() -> None:
 
     root_password = current.get("MONGO_ROOT_PASSWORD") or secrets.token_urlsafe(32)
     analytics_password = current.get("ANALYTICS_DB_PASSWORD") or secrets.token_urlsafe(32)
+    source_approval_password = current.get("SOURCE_APPROVAL_DB_PASSWORD") or secrets.token_urlsafe(32)
     research_pseudonym_secret = current.get("RESEARCH_PSEUDONYM_SECRET") or secrets.token_hex(32)
     research_pseudonym_namespace = current.get("RESEARCH_PSEUDONYM_NAMESPACE") or "olist-v6"
     data_version = current.get("DATA_VERSION") or "1"
     encoded_root = quote_plus(root_password)
     encoded_analytics = quote_plus(analytics_password)
+    encoded_source_approval = quote_plus(source_approval_password)
     root_uri = (
         f"mongodb://{ROOT_USER}:{encoded_root}@127.0.0.1:27017/admin?authSource=admin"
     )
@@ -166,25 +189,39 @@ def main() -> None:
         f"mongodb://{ANALYTICS_USER}:{encoded_analytics}"
         f"@127.0.0.1:27017/{DATABASE}?authSource={DATABASE}"
     )
+    source_approval_uri = (
+        f"mongodb://{SOURCE_APPROVAL_USER}:{encoded_source_approval}"
+        f"@127.0.0.1:27017/{DATABASE}?authSource={DATABASE}"
+    )
+    source_approval_api_uri = (
+        f"mongodb://{SOURCE_APPROVAL_USER}:{encoded_source_approval}"
+        f"@mongodb:27017/{DATABASE}?authSource={DATABASE}"
+    )
     write_env(
         ENV_PATH,
         {
             "MONGO_ROOT_PASSWORD": root_password,
             "ANALYTICS_DB_PASSWORD": analytics_password,
+            "SOURCE_APPROVAL_DB_PASSWORD": source_approval_password,
             "MONGO_DATABASE": DATABASE,
             "MONGO_URI": host_uri,
             "MONGO_ADMIN_URI": root_uri,
+            "SOURCE_APPROVAL_MONGO_URI": source_approval_uri,
+            "SOURCE_APPROVAL_API_URI": source_approval_api_uri,
             "RESEARCH_PSEUDONYM_SECRET": research_pseudonym_secret,
             "RESEARCH_PSEUDONYM_NAMESPACE": research_pseudonym_namespace,
             "DATA_VERSION": data_version,
         },
     )
 
-    mode = provision_existing_mongo(root_uri, analytics_password)
+    mode = provision_existing_mongo(root_uri, analytics_password, source_approval_password)
     if COMMERCE_ENV_PATH.exists():
         commerce_values = read_env(COMMERCE_ENV_PATH)
         commerce_uri = host_uri.replace("127.0.0.1", "host.docker.internal")
         commerce_values["ANALYTICS_MONGO_URI"] = commerce_uri
+        commerce_values["SOURCE_APPROVAL_MONGO_URI"] = source_approval_uri.replace(
+            "127.0.0.1", "host.docker.internal"
+        )
         if not commerce_values.get("RESEARCH_PSEUDONYM_SECRET"):
             commerce_values["RESEARCH_PSEUDONYM_SECRET"] = secrets.token_hex(32)
         if not commerce_values.get("RESEARCH_PSEUDONYM_NAMESPACE"):
@@ -194,11 +231,11 @@ def main() -> None:
         write_env(COMMERCE_ENV_PATH, commerce_values)
 
     if mode == "not_running":
-        print("Đã tạo .env local; Mongo chưa chạy. Init script sẽ tạo user read trên volume mới.")
+        print("Đã tạo .env local; Mongo chưa chạy. Init script sẽ tạo analytics_service và source_approval_service trên volume mới.")
     elif mode == "currently_unauthenticated":
-        print("Đã provision olist_root và analytics_service (role read); cần recreate Mongo để bật auth.")
+        print("Đã provision olist_root, analytics_service (role read) và source_approval_service (collection-scoped); cần recreate Mongo để bật auth.")
     else:
-        print("Đã đồng bộ tài khoản Mongo Olist; API dùng analytics_service (role read).")
+        print("Đã đồng bộ tài khoản Mongo Olist; analytics_service chỉ đọc, source_approval_service có quyền review giới hạn theo collection.")
 
 
 if __name__ == "__main__":

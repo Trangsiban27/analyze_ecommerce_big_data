@@ -1,4 +1,4 @@
-"""Pydantic schemas for the read-only Olist FastAPI API."""
+"""Pydantic schemas for Olist analytics, source review and Commerce APIs."""
 
 from __future__ import annotations
 
@@ -15,7 +15,8 @@ class HealthResponse(BaseModel):
     redis: str
     cache_mode: str = "redis"
     data_version: str
-    read_only: bool = True
+    read_only: bool = False
+    source_approval_configured: bool = False
 
 
 class CacheStatsResponse(BaseModel):
@@ -25,6 +26,11 @@ class CacheStatsResponse(BaseModel):
     totals: dict[str, int]
     hit_rate: float
     by_namespace: dict[str, dict[str, int]]
+
+
+class SourceManifestReviewRequest(BaseModel):
+    expected_source_manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reason: str = Field(min_length=10, max_length=500)
 
 
 class OverviewKPIResponse(BaseModel):

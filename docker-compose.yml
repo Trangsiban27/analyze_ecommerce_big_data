@@ -5,6 +5,7 @@ services:
       MONGO_INITDB_ROOT_USERNAME: olist_root
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Run scripts/configure_olist_mongo.py}
       ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}
+      SOURCE_APPROVAL_DB_PASSWORD: ${SOURCE_APPROVAL_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}
       MONGO_INITDB_DATABASE: olist
     ports:
       - "127.0.0.1:27017:27017"
@@ -39,6 +40,7 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       MONGO_URI: "${MONGO_API_URI:-mongodb://analytics_service:${ANALYTICS_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}@mongodb:27017/olist?authSource=olist}"
+      SOURCE_APPROVAL_MONGO_URI: "${SOURCE_APPROVAL_API_URI:-mongodb://source_approval_service:${SOURCE_APPROVAL_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}@mongodb:27017/olist?authSource=olist}"
       MONGO_DATABASE: olist
       REDIS_URL: redis://redis:6379/0
       DATA_VERSION: ${DATA_VERSION:-1}
