@@ -25,6 +25,7 @@ class RunEvidence:
         self.result = "FAIL"
         self.error = None
         self.fixture_sha256 = None
+        self.fixture_metadata = None
         self.order_id = None
         self.payment_id = None
         self.correlation_ids = {}
@@ -61,6 +62,7 @@ class RunEvidence:
             "finished_at": finished_at.isoformat(),
             "duration_seconds": round(monotonic() - self.started_monotonic, 3),
             "fixture_sha256": self.fixture_sha256,
+            "fixture_metadata": self.fixture_metadata,
             "result": self.result,
             "status": self.result,
             "expected": {
@@ -226,6 +228,7 @@ def run_scenario(args, evidence):
         "price_minor": fixture_offer["price_minor"],
         "initial_available": fixture_offer["available"],
     }
+    evidence.fixture_metadata = fixture_metadata
     evidence.fixture_sha256 = hashlib.sha256(
         json.dumps(fixture_metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
