@@ -643,6 +643,46 @@ async def fetch_mapreduce_overview(
     }
 
 
+R_SUMMARY_FILES = (
+    "descriptive_overview.json",
+    "explanatory_model_comparison.json",
+    "r_model_comparison_delong.json",
+    "explanatory_logit_m1_scenario_b_or.json",
+)
+R_MODEL_COMPARISON_FIELDS = (
+    "model_family", "target", "scenario", "n_obs", "aic", "mcfadden_r2", "roc_auc", "delta_aic_vs_A",
+)
+R_DELONG_FIELDS = (
+    "comparison_id", "context", "auc_a", "auc_b", "auc_diff", "z_stat", "p_value", "p_value_holm",
+)
+R_ODDS_RATIO_FIELDS = ("term", "odds_ratio", "or_ci_low_95", "or_ci_high_95", "p_value")
+
+
+def _sanitize_r_scalar(value: Any) -> str | int | float | bool | None:
+    if value is None or isinstance(value, (str, bool, int)):
+        return value[:256] if isinstance(value, str) else value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    return None
+
+
+def _sanitize_r_row(value: Any, fields: tuple[str, ...]) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        return {}
+    return {
+        field: safe_value
+        for field in fields
+        if (safe_value := _sanitize_r_scalar(value.get(field))) is not None
+    }
+
+
+def _sanitize_r_rows(value: Any, fields: tuple[str, ...], limit: int = 200) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+    rows = [_sanitize_r_row(row, fields) for row in value[:limit]]
+    return [row for row in rows if row]
+
+
 def list_r_outputs(r_tables_dir: Path) -> dict[str, Any]:
     if not r_tables_dir.is_dir():
         return {
@@ -651,47 +691,56 @@ def list_r_outputs(r_tables_dir: Path) -> dict[str, Any]:
             "message": "Chưa có kết quả thống kê R trong `03_r_analysis/tables/` (kế hoạch Tuần 5–6).",
             "items": [],
         }
-    files = sorted(
-        p for p in r_tables_dir.iterdir() if p.suffix.lower() in {".json", ".csv"}
-    )
     overview = _safe_load_json(r_tables_dir / "descriptive_overview.json")
     model_comp = _safe_load_json(r_tables_dir / "explanatory_model_comparison.json")
     delong_comp = _safe_load_json(r_tables_dir / "r_model_comparison_delong.json")
-    spearman = _safe_load_json(r_tables_dir / "hypothesis_spearman_correlations.json")
-    chisquare = _safe_load_json(r_tables_dir / "hypothesis_chisquare.json")
     logit_b = _safe_load_json(r_tables_dir / "explanatory_logit_m1_scenario_b_or.json")
-    top_or = []
-    if isinstance(logit_b, list):
-        top_or = [
-            row
-            for row in logit_b
-            if row.get("term") != "(Intercept)"
-            and not str(row.get("term", "")).startswith("category_grouped")
-        ][:12]
+    logit_b_m1 = [
+        row
+        for row in logit_b
+        if isinstance(row, dict)
+        and row.get("model_family") == "logistic_glm"
+        and row.get("target") == "low_score_m1"
+        and row.get("scenario") == "B"
+    ] if isinstance(logit_b, list) else []
+    top_or = [
+        row
+        for row in _sanitize_r_rows(logit_b_m1, R_ODDS_RATIO_FIELDS)
+        if row.get("term") != "(Intercept)"
+        and not str(row.get("term", "")).startswith("category_grouped")
+    ][:12]
 
-    items: list[dict[str, Any]] = [
-        {"kind": "file", "name": f.name, "size_bytes": f.stat().st_size} for f in files
-    ]
-    if overview or model_comp or delong_comp or spearman or chisquare or top_or:
+    safe_overview = _sanitize_r_row(
+        overview,
+        (
+            "total_orders", "reviewed_orders", "missing_review_orders", "low_score_m1_rate_pct",
+            "low_score_m0_rate_pct", "late_rate_pct", "same_state_rate_pct",
+        ),
+    )
+    safe_model_comp = _sanitize_r_rows(model_comp, R_MODEL_COMPARISON_FIELDS)
+    safe_delong_comp = _sanitize_r_rows(delong_comp, R_DELONG_FIELDS)
+    has_summary = bool(safe_overview or safe_model_comp or safe_delong_comp or top_or)
+    items: list[dict[str, Any]] = []
+    if has_summary:
         items.insert(
             0,
             {
                 "kind": "summary",
-                "descriptive_overview": overview,
-                "model_comparison": model_comp or [],
-                "delong_comparison": delong_comp or [],
-                "spearman": spearman or [],
-                "chisquare": chisquare or [],
+                "descriptive_overview": safe_overview,
+                "model_comparison": safe_model_comp,
+                "delong_comparison": safe_delong_comp,
                 "top_odds_ratios_b": top_or,
+                "evidence_status": "LEGACY_UNVERIFIED",
             },
         )
+    available_file_count = sum((r_tables_dir / name).is_file() for name in R_SUMMARY_FILES)
     return {
         "module": "r_analysis",
-        "available": len(files) > 0,
+        "available": has_summary,
         "message": (
-            f"Đã tổng hợp {len(files)} bảng kết quả thống kê R trong `03_r_analysis/tables/`."
-            if files
-            else "Chưa có file CSV/JSON trong `03_r_analysis/tables/`."
+            f"Đã tổng hợp {available_file_count} đầu ra R được hỗ trợ; đây là artifact legacy, lineage chưa xác minh."
+            if has_summary
+            else "Chưa có đầu ra R được hỗ trợ trong `03_r_analysis/tables/`."
         ),
         "items": items,
     }

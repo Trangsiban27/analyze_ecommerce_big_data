@@ -308,7 +308,7 @@ export function AnalyticsRoadmapPage() {
             <section aria-label="Kết quả thống kê R" className="space-y-4">
               <div>
                 <h2 className="text-lg font-semibold m-0">Bảng R đã nạp từ `03_r_analysis/tables`</h2>
-                <p className="m-0 mt-1 text-xs text-[var(--text-muted)]">Nguồn legacy; kết quả E8 V6 và CI nằm riêng trong bảng nghiên cứu phía trên.</p>
+                <p className="m-0 mt-1 text-xs text-[var(--text-muted)]">Artifact legacy, lineage chưa xác minh; không dùng làm bằng chứng V6. E8 V6 và CI nằm riêng trong bảng nghiên cứu phía trên.</p>
               </div>
 
               {rSummary.delong_comparison && rSummary.delong_comparison.length > 0 && (
