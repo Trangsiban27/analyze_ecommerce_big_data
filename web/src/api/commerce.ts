@@ -79,6 +79,7 @@ export interface CommerceMonitoring {
   scoring_bundle_status: 'NOT_CONFIGURED' | 'INVALID' | 'CONFIGURED' | 'UNAVAILABLE'
   scoring_bundle_model_id: string | null
   scoring_bundle_hash: string | null
+  scoring_bundle_feature_version: string | null
   scoring_bundle_data_version: string | null
   scoring_bundle_evidence: 'EVALUATED_V6' | 'TECHNICAL_FIXTURE' | null
   pending_risk_events: number

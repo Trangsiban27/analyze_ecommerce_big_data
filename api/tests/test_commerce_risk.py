@@ -1,7 +1,9 @@
 """Exercise the private V6 contract with an explicitly synthetic XGBoost bundle."""
 
 import json
+from datetime import datetime
 from hashlib import sha256
+import importlib.util
 from pathlib import Path
 import sys
 
@@ -13,14 +15,30 @@ import xgboost as xgb
 API_ROOT = Path(__file__).resolve().parents[1]
 if str(API_ROOT) not in sys.path:
     sys.path.insert(0, str(API_ROOT))
+ROOT = API_ROOT.parent
+COMMON_ROOT = ROOT / "services/common"
+if str(COMMON_ROOT) not in sys.path:
+    sys.path.insert(0, str(COMMON_ROOT))
+workflow_spec = importlib.util.spec_from_file_location(
+    "commerce_order_workflow_for_t37", ROOT / "services/order/workflow.py"
+)
+workflow = importlib.util.module_from_spec(workflow_spec)
+sys.modules[workflow_spec.name] = workflow
+workflow_spec.loader.exec_module(workflow)
 
 from app.config import Settings
 from app.main import create_app
-from app.ml.commerce_risk import ARTIFACTS, artifact_digest
+from app.ml.commerce_risk import (
+    ARTIFACTS, CheckoutSnapshot, artifact_digest, load_risk_bundle, snapshot_to_feature_record,
+)
 from features.calibration import apply_platt_scalar
 
 MODEL_ID = "synthetic_a_core_fixture"
-FEATURES = ["total_price", "item_count", "purchase_weekday", "customer_state__SP", "customer_state__other"]
+FEATURES = [
+    "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
+    "customer_state__SP", "customer_state__other", "customer_zip_prefix__other",
+]
+NUMERIC_FEATURES = FEATURES[:6]
 CALIBRATION = {"method": "platt", "coef": 1.1, "intercept": -0.35}
 
 
@@ -28,25 +46,33 @@ def write_bundle(path: Path) -> str:
     path.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(13)
     price = rng.uniform(1, 600, 100)
+    freight = rng.uniform(0, 180, 100)
     weekday = rng.integers(0, 7, 100)
+    month = rng.integers(1, 13, 100)
     quantity = rng.integers(1, 15, 100)
+    sellers = rng.integers(1, 4, 100)
     in_sp = rng.integers(0, 2, 100)
-    inputs = np.column_stack([price, quantity, weekday, in_sp, 1 - in_sp])
+    inputs = np.column_stack([month, weekday, quantity, sellers, price, freight,
+                              in_sp, 1 - in_sp, np.ones(100)])
     model = xgb.train({"objective": "binary:logistic", "nthread": 1, "max_depth": 2},
                       xgb.DMatrix(inputs, label=(price > 180) & (quantity > 2), feature_names=FEATURES),
                       num_boost_round=5)
     model.save_model(path / "model.json")
     artifacts = {
         "preprocess.json": {
-            "scenario_a_features": FEATURES, "scenario_a_numeric_features": FEATURES[:3],
+            "scenario_a_features": FEATURES, "scenario_a_numeric_features": NUMERIC_FEATURES,
             "numeric_medians": {}, "quantile_bounds": {}, "other_label": "other",
-            "categorical_features": ["customer_state"], "categorical_vocabularies": {"customer_state": ["SP", "other"]},
+            "categorical_features": ["customer_state", "customer_zip_prefix"],
+            "categorical_vocabularies": {
+                "customer_state": ["SP", "other"], "customer_zip_prefix": ["other"],
+            },
         },
         "metadata.json": {
             "model_id": MODEL_ID, "model_family": "xgboost", "target": "Y_main", "scenario": "A",
             "feature_tier": "A_core", "feature_version": "A_CORE_CHECKOUT_V1", "data_version": "synthetic-v1",
             "evidence": "TECHNICAL_FIXTURE", "commerce_ranges": {
-                "total_price": [0, 900_000], "item_count": [1, 15], "purchase_weekday": [0, 6],
+                "purchase_month": [1, 12], "purchase_weekday": [0, 6], "item_count": [1, 15],
+                "seller_count": [1, 3], "total_price": [0, 900_000], "total_freight": [0, 100_000],
             },
         },
         "threshold.json": {"threshold": 0.5, "calibration": CALIBRATION, "data_version": "synthetic-v1"},
@@ -132,32 +158,72 @@ def test_score_fixture_matches_booster_and_calibration(tmp_path):
     expected = write_bundle(tmp_path)
     client = TestClient(create_app(Settings(commerce_service_token=HEADERS["X-Service-Token"],
                                             commerce_risk_bundle_dir=tmp_path, commerce_risk_bundle_sha256=expected)))
-    response = client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS)
+    placed = datetime.fromisoformat("2025-11-14T01:30:00+00:00")
+    order = {
+        "currency": "BRL", "items_total_minor": 22475, "shipping_minor": 1200,
+        "items": [
+            {"sku": "SKU-A", "qty": 4, "seller_id": "seller-a"},
+            {"sku": "SKU-B", "qty": 1, "seller_id": "seller-b"},
+        ],
+        "address": {"state": "SP", "zip_code": "01001-000"},
+        "estimated_delivery_at": datetime.fromisoformat("2025-11-21T01:30:00+00:00"),
+        "risk_input_kind": "SIMULATED_INPUT",
+    }
+    event_payload = workflow.order_placed_snapshot(order, placed)
+    occurred_at = "2025-11-14T01:30:00.001Z"
+    snapshot = {**event_payload, "occurred_at": occurred_at}
+    response = client.post(ENDPOINT, json=snapshot, headers=HEADERS)
     assert response.status_code == 200
     result = response.json()
     assert result["status"] == "EXPERIMENTAL"
     assert result["model_id"] == MODEL_ID and result["bundle_hash"] == expected
+    assert result["feature_version"] == event_payload["snapshot_version"] == "A_CORE_CHECKOUT_V1"
+    assert result["data_version"] == "synthetic-v1"
     assert result["evidence"] == "TECHNICAL_FIXTURE"
+    assert event_payload["item_count"] == 2  # Two Olist item rows, although quantity sums to five.
+    assert event_payload["seller_count"] == 2
+    snapshot_model = CheckoutSnapshot.model_validate(snapshot)
+    record = snapshot_to_feature_record(snapshot_model)
+    assert record == {
+        "purchase_month": 11, "purchase_weekday": 3, "item_count": 2, "seller_count": 2,
+        "total_price": 224.75, "total_freight": 12.0, "freight_ratio": pytest.approx(1200 / 22475),
+        "est_days": 7.0, "customer_state": "SP", "customer_zip_prefix": "01001",
+    }
+    bundle, release = load_risk_bundle(tmp_path, expected)
+    assert release.model_id == result["model_id"]
+    assert release.feature_version == result["feature_version"]
+    assert bundle.transformer.feature_names == FEATURES == bundle.estimator.feature_names
+    transformed = bundle.transformer.transform_one(record)
+    assert transformed.tolist() == pytest.approx([11, 3, 2, 2, 224.75, 12.0, 1, 0, 1])
     model = xgb.Booster(model_file=tmp_path / "model.json")
-    # Friday UTC at 01:30 is Thursday at checkout in São Paulo. Monday starts at 0.
-    vector = xgb.DMatrix(np.array([[224.75, 3, 3, 1, 0]]), feature_names=FEATURES)
+    vector = xgb.DMatrix(transformed.reshape(1, -1), feature_names=FEATURES)
     raw = float(model.predict(vector)[0])
     assert result["raw_score"] == pytest.approx(raw)
     assert result["calibrated_score"] == pytest.approx(apply_platt_scalar(raw, CALIBRATION))
+    assert result["shap_base_value"] + sum(item["shap_value"] for item in result["shap_contributions"]) == pytest.approx(
+        result["raw_margin"], abs=1e-5,
+    )
 
     for fields, reason in (
         ({"input_kind": "COMMERCE_DEMO"}, "SIMULATED_INPUT_REQUIRED"),
         ({"currency": "VND"}, "OOD_CURRENCY"),
         ({"customer_state": "XX"}, "OOD_GEO"),
+        ({"customer_zip_prefix": "00000"}, "OOD_GEO"),
         ({"item_count": 25}, "OOD_FEATURE_RANGE"),
+        ({"seller_count": 4, "item_count": 5}, "OOD_FEATURE_RANGE"),
         ({"placed_at": "2025-11-14T01:31:00Z"}, "INVALID_SNAPSHOT"),
     ):
-        payload = {**SNAPSHOT, **fields}
+        payload = {**snapshot, **fields}
         assert client.post(ENDPOINT, json=payload, headers=HEADERS).json() == {
             "status": "UNAVAILABLE", "reason_code": reason,
         }
-    assert client.post(ENDPOINT, json={**SNAPSHOT, "review_score": 1}, headers=HEADERS).status_code == 422
-    assert client.post(ENDPOINT, json=SNAPSHOT).status_code == 403
+    # Valid Brazilian categories absent from the fitted vocabulary fall back to the fitted `other` buckets.
+    fallback = client.post(ENDPOINT, json={**snapshot, "customer_state": "BA", "customer_zip_prefix": "99999"}, headers=HEADERS)
+    assert fallback.json()["status"] == "EXPERIMENTAL"
+    assert client.post(ENDPOINT, json={**snapshot, "review_score": 1}, headers=HEADERS).status_code == 422
+    assert client.post(ENDPOINT, json={key: value for key, value in snapshot.items() if key != "seller_count"},
+                       headers=HEADERS).status_code == 422
+    assert client.post(ENDPOINT, json=snapshot).status_code == 403
 
 
 def test_default_and_wrong_digest_return_no_score(tmp_path):
@@ -184,6 +250,7 @@ def test_evaluated_bundle_requires_locked_protocol_and_hashed_t11_t12_t21_t22_ev
     status = client.get("/internal/commerce-risk/status", headers=HEADERS)
     assert status.status_code == 200
     assert status.json()["status"] == "CONFIGURED"
+    assert status.json()["feature_version"] == "A_CORE_CHECKOUT_V1"
     assert status.json()["evidence"] == "EVALUATED_V6"
 
     response = client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS)

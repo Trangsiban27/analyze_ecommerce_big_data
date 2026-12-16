@@ -235,6 +235,7 @@ def score_checkout(snapshot: CheckoutSnapshot, path: Path | None, expected: str 
             )
     return {
         "status": "EXPERIMENTAL", "model_id": release.model_id, "bundle_hash": expected,
+        "feature_version": release.feature_version,
         "data_version": release.data_version, "evidence": release.evidence,
         "raw_score": raw, "raw_margin": raw_margin,
         "calibrated_score": score, "threshold": bundle.threshold,

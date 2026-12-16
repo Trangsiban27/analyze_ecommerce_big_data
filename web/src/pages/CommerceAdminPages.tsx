@@ -345,6 +345,7 @@ export function CommerceOrderPage() {
 const riskReasons: Record<string, string> = {
   BUNDLE_NOT_CONFIGURED: 'Đơn này được chấm trước khi cấu hình bundle. Assessment cũ không tự chạy lại; hãy tạo đơn mô phỏng mới để kiểm tra fixture kỹ thuật.',
   BUNDLE_MISMATCH: 'Bộ mô hình không khớp cấu hình phát hành V6.',
+  MODEL_VERSION_MISMATCH: 'Phiên bản feature của mô hình không khớp snapshot tại thời điểm đặt đơn.',
   SCORER_UNAVAILABLE: 'Dịch vụ chấm điểm đang gián đoạn.',
   INFERENCE_FAILED: 'Bộ mô hình chưa trả được điểm hợp lệ.',
   INVALID_SNAPSHOT: 'Dữ liệu tại thời điểm đặt đơn chưa đủ điều kiện.',
@@ -397,6 +398,7 @@ function OrderRisk({ orderId }: { orderId: string }) {
         <div><dt>Điểm thử nghiệm</dt><dd className="m-0 font-semibold">{riskScore(assessment.calibrated_score)}</dd></div>
         <div><dt>Ngưỡng mô hình</dt><dd className="m-0">{riskScore(assessment.threshold)}</dd></div>
         <div><dt>Mô hình</dt><dd className="m-0 break-all font-mono text-sm">{assessment.model_id}</dd></div>
+        <div><dt>Phiên bản feature</dt><dd className="m-0 font-mono text-sm">{assessment.feature_version ?? '—'}</dd></div>
         <div><dt>Dữ liệu tại</dt><dd className="m-0">{formatDateTime(assessment.as_of)}</dd></div>
         <div className="sm:col-span-2"><dt>SHA-256 của bundle</dt><dd className="m-0 break-all font-mono text-xs">{assessment.bundle_hash}</dd></div>
       </dl>}
@@ -566,6 +568,7 @@ export function CommerceMonitoringPage() {
             </Badge>
           </div>
           {data.scoring_bundle_model_id && <p className="m-0 text-sm">Model: <span className="font-mono">{data.scoring_bundle_model_id}</span></p>}
+          {data.scoring_bundle_feature_version && <p className="m-0 text-sm">Phiên bản feature: <span className="font-mono">{data.scoring_bundle_feature_version}</span></p>}
           {data.scoring_bundle_data_version && <p className="m-0 text-sm">Phiên bản dữ liệu: <span className="font-mono">{data.scoring_bundle_data_version}</span></p>}
           {data.scoring_bundle_hash && <p className="m-0 break-all text-xs text-[var(--text-muted)]">SHA-256: <span className="font-mono">{data.scoring_bundle_hash}</span></p>}
           {data.scoring_bundle_status === 'CONFIGURED' && <Alert tone={data.scoring_bundle_evidence === 'TECHNICAL_FIXTURE' ? 'warning' : 'info'}>

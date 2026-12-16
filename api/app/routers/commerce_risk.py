@@ -33,6 +33,7 @@ class ScoreAvailable(BaseModel):
     status: Literal["EXPERIMENTAL"]
     model_id: str
     bundle_hash: str
+    feature_version: Literal["A_CORE_CHECKOUT_V1"]
     data_version: str
     evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"]
     raw_score: float = Field(ge=0, le=1)
@@ -48,6 +49,7 @@ class BundleStatus(BaseModel):
     status: Literal["NOT_CONFIGURED", "INVALID", "CONFIGURED"]
     model_id: str | None = None
     bundle_hash: str | None = None
+    feature_version: Literal["A_CORE_CHECKOUT_V1"] | None = None
     data_version: str | None = None
     evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"] | None = None
 
@@ -87,6 +89,7 @@ def bundle_status(settings: Settings = Depends(get_settings_dep)) -> dict:
         "status": "CONFIGURED",
         "model_id": release.model_id,
         "bundle_hash": expected,
+        "feature_version": release.feature_version,
         "data_version": release.data_version,
         "evidence": release.evidence,
     }

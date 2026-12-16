@@ -31,6 +31,7 @@ class ScoreResult(BaseModel):
     reason_code: str | None = None
     model_id: str | None = None
     bundle_hash: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")] | None = None
+    feature_version: str | None = None
     data_version: str | None = None
     evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"] | None = None
     raw_score: float | None = Field(default=None, ge=0, le=1)
@@ -43,7 +44,7 @@ class ScoreResult(BaseModel):
 
     @model_validator(mode="after")
     def complete_result(self):
-        values = (self.model_id, self.bundle_hash, self.data_version, self.evidence,
+        values = (self.model_id, self.bundle_hash, self.feature_version, self.data_version, self.evidence,
                   self.raw_score, self.raw_margin, self.calibrated_score, self.threshold,
                   self.shap_space, self.shap_base_value, self.shap_contributions)
         if self.status == "EXPERIMENTAL" and (self.reason_code or any(value is None for value in values)
@@ -105,6 +106,7 @@ class CommerceMonitoring(BaseModel):
     scoring_bundle_status: Literal["NOT_CONFIGURED", "INVALID", "CONFIGURED", "UNAVAILABLE"]
     scoring_bundle_model_id: str | None
     scoring_bundle_hash: str | None
+    scoring_bundle_feature_version: str | None
     scoring_bundle_data_version: str | None
     scoring_bundle_evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"] | None
     pending_risk_events: int
@@ -131,6 +133,7 @@ class BundleStatus(BaseModel):
     status: Literal["NOT_CONFIGURED", "INVALID", "CONFIGURED"]
     model_id: str | None = None
     bundle_hash: str | None = None
+    feature_version: str | None = None
     data_version: str | None = None
     evidence: Literal["EVALUATED_V6", "TECHNICAL_FIXTURE"] | None = None
 
@@ -164,7 +167,11 @@ def evaluate(event: dict) -> ScoreResult:
     try:
         data = service_request("risk", "POST", "/internal/commerce-risk/score", event["correlation_id"],
                                payload={**event["payload"], "occurred_at": event["occurred_at"]})
-        return ScoreResult.model_validate(data)
+        result = ScoreResult.model_validate(data)
+        if (result.status == "EXPERIMENTAL"
+                and result.feature_version != event["payload"].get("snapshot_version")):
+            return ScoreResult(status="UNAVAILABLE", reason_code="MODEL_VERSION_MISMATCH")
+        return result
     except ApiError as exc:
         logger.warning("Risk scorer unavailable correlation_id=%s status=%s",
                        event.get("correlation_id"), exc.status)
@@ -227,7 +234,7 @@ def work_one():
         assessed_at=now(), attempt_count=attempts, next_retry_at=next_attempt,
         feature_version=feature_version if isinstance(feature_version, str) else None,
         input_kind="SIMULATED_INPUT" if payload.get("input_kind") == "SIMULATED_INPUT" else "COMMERCE_DEMO",
-        **result.model_dump(),
+        **result.model_dump(exclude={"feature_version"}),
     )
     save_result(db, event, record.model_dump(), next_attempt)
     return True
@@ -307,6 +314,7 @@ def commerce_monitoring(request: Request):
     scoring_bundle_status = "UNAVAILABLE"
     scoring_bundle_model_id = None
     scoring_bundle_hash = None
+    scoring_bundle_feature_version = None
     scoring_bundle_data_version = None
     scoring_bundle_evidence = None
     try:
@@ -317,6 +325,7 @@ def commerce_monitoring(request: Request):
         scoring_bundle_status = bundle_status.status
         scoring_bundle_model_id = bundle_status.model_id
         scoring_bundle_hash = bundle_status.bundle_hash
+        scoring_bundle_feature_version = bundle_status.feature_version
         scoring_bundle_data_version = bundle_status.data_version
         scoring_bundle_evidence = bundle_status.evidence
     except Exception as exc:
@@ -352,6 +361,7 @@ def commerce_monitoring(request: Request):
         "scoring_bundle_status": scoring_bundle_status,
         "scoring_bundle_model_id": scoring_bundle_model_id,
         "scoring_bundle_hash": scoring_bundle_hash,
+        "scoring_bundle_feature_version": scoring_bundle_feature_version,
         "scoring_bundle_data_version": scoring_bundle_data_version,
         "scoring_bundle_evidence": scoring_bundle_evidence,
         "pending_risk_events": pending_count, "retrying_risk_events": retrying_count,

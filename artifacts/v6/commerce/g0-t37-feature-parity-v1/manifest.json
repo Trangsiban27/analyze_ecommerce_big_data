@@ -1,0 +1,23 @@
+{
+  "audit_id": "v6-t37-feature-parity-audit-v1",
+  "status": "PARTIAL_V6",
+  "code_sha256": {
+    "services/order/workflow.py": "8859e84e158ac5ea33d13c326d9ab19ef11f53c957fc7c298ff35c4dd3cc19e9",
+    "services/order/risk.py": "c9575c385f86d1187dc2e45622f256548e807542291fe4b7aa07bbeb64915ec9",
+    "api/app/ml/commerce_risk.py": "42c903df74d21322603a8fa37386679057d43f24930592ad8fbde3d098c7682e",
+    "api/app/routers/commerce_risk.py": "a5e39acdbde95610d0c001fb21a8d1c0935c9b2425e86f84ea511ce56bbe8f48",
+    "api/tests/test_commerce_risk.py": "f2ba6343097b678962007fbc051c1968e196aa3d8e29fa747b70653a01a1f105",
+    "services/order/tests/test_risk_fail_open.py": "f736df567c7e680e34319462cdb7e64f7693801b62c8a3796936d0d2ddd21378",
+    "web/src/pages/CommerceAdminPages.tsx": "3b9ada4ef109fa38834dde243b3552ae420a635bb85c2886e5a4513cf0b11622",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "35e9c38c27f477c49a8b76d36192a4c276ebd636093a3e42d951bfc5c9595617",
+    "scripts/run_v6_t37_feature_parity_audit.py": "7260403d69281a499320a5ba41c548b90c3c76797a623249b7235bf6542e1320"
+  },
+  "artifact_sha256": {
+    "t37_audit.json": "c367fb66af816e156710be5ed22163ac8858455abc1d30770c140c55db5985d5",
+    "audit_output.txt": "e0f129208d1840c0755f525b1d7d9081fa294885004e4917841b8a629b71d311",
+    "test_output.txt": "d762909b113e14eaf3637aa43685865121b94870556749b35eed859a5a6c2e98",
+    "order_payment_suite_output.txt": "462ddca50f5f659fdf03bdba83686ab11583be917c830d9076748bd65d719dd2",
+    "frontend_build_output.txt": "36e71bc6b2a5fea5fd3e674c53d6062eb2dac3a62e25682e55571c325be0f6e6",
+    "report.md": "ab4f136f83a9c6bd61e83e8a09971a8a52e80f69d2b35508ea4e38f9b607daac"
+  }
+}

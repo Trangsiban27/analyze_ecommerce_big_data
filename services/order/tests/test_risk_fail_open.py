@@ -185,6 +185,7 @@ def experimental():
         status="EXPERIMENTAL",
         model_id="t36-test-model",
         bundle_hash="a" * 64,
+        feature_version="A_CORE_CHECKOUT_V1",
         data_version="t36-test-data",
         evidence="TECHNICAL_FIXTURE",
         raw_score=0.2,
@@ -226,6 +227,18 @@ def test_scorer_timeout_crash_and_api_errors_fail_open(monkeypatch, failure, rea
     assert result.reason_code == reason
     assert result.raw_score is None
     assert result.shap_contributions is None
+
+
+def test_scorer_feature_version_mismatch_is_unavailable(monkeypatch):
+    mismatched = experimental().model_dump()
+    mismatched["feature_version"] = "A_CORE_CHECKOUT_V2"
+    monkeypatch.setattr(risk, "service_request", lambda *_args, **_kwargs: mismatched)
+
+    result = risk.evaluate(event())
+
+    assert result.status == "UNAVAILABLE"
+    assert result.reason_code == "MODEL_VERSION_MISMATCH"
+    assert result.raw_score is None and result.shap_contributions is None
 
 
 def test_checkout_commits_order_without_invoking_failing_scorer(monkeypatch):

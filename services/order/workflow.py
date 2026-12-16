@@ -14,6 +14,26 @@ logger = logging.getLogger("uvicorn.error")
 WORK_STATES = ("PENDING_RESERVATION", "PENDING_PAYMENT", "CANCELLATION_PENDING")
 
 
+def order_placed_snapshot(order, placed, input_kind=None):
+    """Build the immutable A_core input captured when inventory is reserved."""
+    return {
+        "snapshot_version": "A_CORE_CHECKOUT_V1",
+        "placed_at": placed.isoformat(),
+        "source_system": "commerce_demo",
+        "input_kind": input_kind or order.get("risk_input_kind") or (
+            "SIMULATED_INPUT" if os.getenv("COMMERCE_RISK_SIMULATED_INPUT") == "true" else "COMMERCE_DEMO"
+        ),
+        "currency": order["currency"], "items_total_minor": order["items_total_minor"],
+        "shipping_minor": order["shipping_minor"],
+        # Match Olist's count of order_item_id rows, not unit quantity.
+        "item_count": len(order["items"]),
+        "seller_count": len({item["seller_id"] for item in order["items"]}),
+        "customer_state": order["address"]["state"],
+        "customer_zip_prefix": order["address"]["zip_code"][:5],
+        "estimated_delivery_at": order["estimated_delivery_at"].isoformat(),
+    }
+
+
 def transition(order, status, event_type=None, *, work_token=None, event_payload=None, correlation_id=None, **fields):
     db = database()
     order_id = order["_id"]
@@ -79,22 +99,7 @@ def process_order(order):
             raise ApiError(409, "RESERVATION_CONFLICT", "Cần đối soát lượt giữ tồn.")
         placed = now()
         transition(order, "PENDING_PAYMENT", "OrderPlaced", work_token=order["work_token"], placed_at=placed,
-                   event_payload={
-                       "snapshot_version": "A_CORE_CHECKOUT_V1",
-                       "placed_at": placed.isoformat(),
-                       "source_system": "commerce_demo",
-                       "input_kind": order.get("risk_input_kind") or (
-                           "SIMULATED_INPUT" if os.getenv("COMMERCE_RISK_SIMULATED_INPUT") == "true" else "COMMERCE_DEMO"
-                       ),
-                       "currency": order["currency"], "items_total_minor": order["items_total_minor"],
-                       "shipping_minor": order["shipping_minor"],
-                       # Match Olist's count of order_item_id rows, not unit quantity.
-                       "item_count": len(order["items"]),
-                       "seller_count": len({item["seller_id"] for item in order["items"]}),
-                       "customer_state": order["address"]["state"],
-                       "customer_zip_prefix": order["address"]["zip_code"][:5],
-                       "estimated_delivery_at": order["estimated_delivery_at"].isoformat(),
-                   })
+                   event_payload=order_placed_snapshot(order, placed))
         return
 
     if state == "CANCELLATION_PENDING":
