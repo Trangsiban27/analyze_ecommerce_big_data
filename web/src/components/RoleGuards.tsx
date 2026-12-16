@@ -71,7 +71,7 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
             {hasResearcherRole ? (
               <Link
                 reloadDocument={COMMERCE}
-                to={COMMERCE ? '/admin/research/analytics/ml-r' : '/research/analytics/ml-r'}
+                to="/research/analytics/ml-r"
                 className="sh-btn sh-btn-primary flex-1 text-xs no-underline"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />

@@ -21,7 +21,7 @@ COMMON_SOURCE = ROOT / "services/common/commerce.py"
 LOGIN_PAGE_SOURCE = ROOT / "web/src/pages/LoginPage.tsx"
 APP_SOURCE = ROOT / "web/src/App.tsx"
 ROLE_GUARDS_SOURCE = ROOT / "web/src/components/RoleGuards.tsx"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v7"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v8"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -344,6 +344,7 @@ def main() -> int:
             and "session.user.roles?.includes('ADMIN') === true" in role_guards_source
             and "if (!hasAdminRole)" in role_guards_source
             and "Mở không gian nghiên cứu" in role_guards_source
+            and 'to="/research/analytics/ml-r"' in role_guards_source
         ) else "FAIL",
     }
     if researcher_navigation_check["status"] != "PASS":
@@ -354,7 +355,7 @@ def main() -> int:
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v7",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v8",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
         "route_count": len(records),
