@@ -162,8 +162,6 @@ export function LoginPage() {
     return null
   })
   const [toastMessage, setToastMessage] = useState<string | null>(null)
-  const [resetEmail, setResetEmail] = useState('')
-
   const emailInputRef = useRef<HTMLInputElement>(null)
   const passwordInputRef = useRef<HTMLInputElement>(null)
   const shopTabRef = useRef<HTMLButtonElement>(null)
@@ -183,7 +181,6 @@ export function LoginPage() {
   const togglePwWarnId = `${uid}-toggle-pw-warn`
   const rememberId = `${uid}-remember`
   const forgotTitleId = `${uid}-forgot-title`
-  const resetEmailId = `${uid}-reset-email`
   const registerTitleId = `${uid}-register-title`
 
   const isAdminPortal = activePortal === 'admin'
@@ -298,15 +295,16 @@ export function LoginPage() {
   const fillCredentialHelper = (demoEmail: string, targetPortal: PortalTarget) => {
     setActivePortal(targetPortal)
     setEmail(demoEmail)
-    setPassword('OlistDemo#2026')
+    setPassword('')
     setEmailDirty(true)
-    setPasswordDirty(true)
+    setPasswordDirty(false)
     setEmailError('')
     setPasswordError('')
     setAlertState(null)
     forgotDialogRef.current?.close()
     registerDialogRef.current?.close()
-    showToast(`Đã điền sẵn email ${demoEmail}`)
+    showToast(`Đã điền email ${demoEmail}; nhập mật khẩu demo đã cấu hình.`)
+    window.requestAnimationFrame(() => passwordInputRef.current?.focus())
   }
 
   const updateCapsState = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -527,12 +525,11 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (email.trim()) setResetEmail(email.trim())
                   forgotDialogRef.current?.showModal()
                 }}
                 className="text-xs font-semibold text-[var(--accent)] hover:underline bg-transparent border-0 px-2 py-1.5 cursor-pointer"
               >
-                Hỗ trợ?
+                Tài khoản demo?
               </button>
             )}
 
@@ -744,12 +741,11 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (email.trim()) setResetEmail(email.trim())
                       forgotDialogRef.current?.showModal()
                     }}
                     className="text-xs font-semibold text-[var(--accent)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
                   >
-                    Quên mật khẩu?
+                    Tài khoản demo?
                   </button>
                 )}
               </div>
@@ -886,13 +882,13 @@ export function LoginPage() {
 
           {!isAdminPortal && !COMMERCE ? (
             <p className="m-0 text-center text-sm text-[var(--text-muted)]">
-              Bạn mới biết đến Olist?{' '}
+              Cần tài khoản demo?{' '}
               <button
                 type="button"
                 onClick={() => registerDialogRef.current?.showModal()}
                 className="font-semibold text-[var(--accent)] hover:underline bg-transparent border-0 p-0 cursor-pointer"
               >
-                Đăng ký tài khoản mới
+                Xem tài khoản seed
               </button>
             </p>
           ) : null}
@@ -955,45 +951,16 @@ export function LoginPage() {
           <div className="space-y-4">
             <div className="space-y-1">
               <h2 id={forgotTitleId} className="text-lg font-bold m-0">
-                Hỗ trợ &amp; Khôi phục tài khoản
+                Tài khoản demo local
               </h2>
               <p className="text-sm text-[var(--text-muted)] m-0">
-                Nhập email để nhận liên kết đặt lại mật khẩu, hoặc chọn tài khoản trải nghiệm nhanh bên dưới.
+                Stack nghiên cứu chưa có dịch vụ khôi phục mật khẩu qua email. Hãy dùng mật khẩu trong biến <code>AUTH_DEMO_PASSWORD</code> của file <code>.env</code>.
               </p>
             </div>
 
-            <form
-              method="dialog"
-              onSubmit={() => {
-                showToast(`Đã gửi liên kết đặt lại mật khẩu tới ${resetEmail || 'email của bạn'}`)
-              }}
-              className="space-y-3"
-            >
-              <label htmlFor={resetEmailId} className="visually-hidden">
-                Email cần khôi phục
-              </label>
-              <Input
-                id={resetEmailId}
-                type="email"
-                autoComplete="email"
-                value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
-                placeholder="tenban@email.com"
-                required
-              />
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => forgotDialogRef.current?.close()}>
-                  Đóng
-                </Button>
-                <Button type="submit" variant="default">
-                  Gửi liên kết
-                </Button>
-              </div>
-            </form>
-
             <div className="border-t border-[var(--border-color)] pt-3 space-y-2">
               <div className="text-xs font-semibold text-[var(--text-muted)]">
-                Trải nghiệm nhanh theo vai trò:
+                Chọn tài khoản seed để điền email:
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1036,10 +1003,10 @@ export function LoginPage() {
           <div className="space-y-4">
             <div className="space-y-1">
               <h2 id={registerTitleId} className="text-lg font-bold m-0">
-                Tạo tài khoản mua sắm Olist
+                Đăng ký chưa khả dụng trong stack nghiên cứu
               </h2>
               <p className="text-sm text-[var(--text-muted)] m-0 leading-relaxed">
-                Chỉ cần một tài khoản duy nhất để lưu giỏ hàng, quản lý địa chỉ nhận hàng và theo dõi tiến độ giao vận từ các nhà bán uy tín.
+                Stack này chỉ hỗ trợ tài khoản seed. Chọn tài khoản Khách hàng bên dưới, rồi nhập mật khẩu demo đã cấu hình trong <code>.env</code>.
               </p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
@@ -1051,7 +1018,7 @@ export function LoginPage() {
                 variant="default"
                 onClick={() => fillCredentialHelper('ana.paula@olist.demo', 'shop')}
               >
-                Dùng thử tài khoản Khách hàng
+                Điền email Khách hàng demo
               </Button>
             </div>
           </div>
