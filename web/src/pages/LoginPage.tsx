@@ -171,7 +171,7 @@ export function LoginPage() {
 
   useEffect(() => {
     document.title = isAdminPortal
-      ? 'Cổng Quản trị | Olist'
+      ? 'Cổng Quản trị & Nghiên cứu | Olist'
       : 'Đăng nhập | Olist Mua sắm trực tuyến'
   }, [isAdminPortal])
 
@@ -614,7 +614,7 @@ export function LoginPage() {
               onKeyDown={(e) => handleTabKeyDown(e, 'admin')}
             >
               <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Quản trị cửa hàng</span>
+              <span>Quản trị / Nghiên cứu</span>
             </button>
           </div>
 
@@ -625,11 +625,11 @@ export function LoginPage() {
               tabIndex={-1}
               className="text-[1.75rem] font-extrabold tracking-tight leading-tight m-0 text-[var(--text-primary)]"
             >
-              {isAdminPortal ? 'Cổng quản trị cửa hàng' : 'Chào mừng trở lại'}
+              {isAdminPortal ? 'Cổng quản trị và nghiên cứu' : 'Chào mừng trở lại'}
             </h1>
             <p className="text-sm text-[var(--text-muted)] m-0 leading-relaxed">
               {isAdminPortal
-                ? 'Dành cho quản lý cửa hàng xử lý đơn hàng, sản phẩm và vận chuyển.'
+                ? 'Dành cho Quản trị viên hoặc tài khoản được cấp role RESEARCHER. Quyền quản trị vẫn được kiểm tra riêng.'
                 : 'Đăng nhập để lưu giỏ hàng, chọn địa chỉ giao nhanh và theo dõi đơn hàng của bạn.'}
             </p>
           </div>

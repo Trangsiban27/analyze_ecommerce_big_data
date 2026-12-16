@@ -220,9 +220,14 @@ app.dependency_overrides[principal] = local_principal
 
 def issue_session(account: dict, payload: SessionOptions, response: Response, token: str | None,
                   request: Request):
-    required_role = "ADMIN" if payload.portal == "admin" else "USER"
-    if required_role not in normalize_account_roles(account):
-        raise ApiError(403, "FORBIDDEN", "Tài khoản này không có quyền đăng nhập vào khu vực đã chọn.")
+    roles = normalize_account_roles(account)
+    portal_allowed = (
+        bool({"ADMIN", "RESEARCHER"}.intersection(roles))
+        if payload.portal == "admin"
+        else "USER" in roles
+    )
+    if not portal_allowed:
+        raise ApiError(403, "FORBIDDEN", "Tài khoản này không có role phù hợp với khu vực đã chọn.")
     user = account_claims(account)
     db = database()
     ttl = (7 * 24 if payload.remember else 8) * 3600

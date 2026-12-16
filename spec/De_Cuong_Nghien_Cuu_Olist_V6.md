@@ -1086,6 +1086,7 @@ Token `payment.intent.write` gắn `order_id` với path và SHA-256 digest củ
 ### 5.9.1.2. Cấp role và vòng đời phiên
 
 - Public registration luôn tạo `USER`/Customer. Request body không nhận role hoặc permission; tham số `portal=shop|admin` chỉ chọn giao diện đăng nhập, không cấp role.
+- Cổng `admin` chấp nhận `ADMIN` hoặc `RESEARCHER` để cùng mở bundle frontend; tài khoản `USER + RESEARCHER` được vào `/research`, còn `RequireAdmin` và các API permission guard tiếp tục chặn trang/thao tác Admin. Cổng `shop` vẫn yêu cầu `USER`; chọn portal không tự cấp role ([Researcher portal login](../artifacts/v6/commerce/g0-t29-researcher-login-v1/report.md)).
 - `STAFF` và `RESEARCHER` chỉ được cấp/thu hồi bởi Admin có `identity.roles.manage`; API quản lý role không được cấp `ADMIN` và không cho actor tự cấp/thu hồi role hoặc permission của chính mình. `ADMIN` đầu tiên được tạo qua bootstrap bảo mật ngoài public registration/API thông thường và nhận `identity.roles.manage`; cấp thêm Admin cần quy trình bootstrap/ops có kiểm soát, không self-promotion.
 - Mỗi lần đổi role phải ghi actor, subject, role cũ/mới, lý do và thời điểm vào audit bất biến; thay đổi có hiệu lực ngay và phải revoke session/refresh token hiện hành của subject để request kế tiếp dùng quyền mới. Không chấp nhận cache quyền cũ không có giới hạn.
 - Service token phải có `issuer`, `subject`, `audience`, action/scope, expiry và cơ chế revoke/rotation; từ chối token sai audience, thiếu action, hết hạn hoặc đã revoke. Service principal không nhận permission bundle của người dùng.
