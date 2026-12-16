@@ -1,0 +1,22 @@
+# G0 · Experiment results read lineage gate v1
+
+**Status:** `PARTIAL_V6`. `/experiments` now serves only results bound to the active approved Olist source, clean feature run, and repair run. Existing experiment outputs do not carry all required metadata and are intentionally hidden. Static source review only; tests, build, MongoDB, model training, and browser acceptance were not run.
+
+## Implemented
+
+- The route resolves the approved `clean_orders` source with registered feature and repair generations before reading artifacts or cache.
+- Mongo reads require six source-lineage fields plus `feature_run_id` and `repair_run_id`; the Mongo projection carries these only for query filtering.
+- Local JSON and `best.pt` checkpoint fallback require top-level metadata matching the active source, feature, and repair runs.
+- The cache namespace was versioned and scoped to the resolved generation.
+- V6 §5.9 records the gate and remaining producer dependencies.
+
+## Remaining limits
+
+- Existing `experiment_results` Mongo rows, JSON, and checkpoint summaries without matching metadata are hidden.
+- `train_spark.py` and its output writers must bind feature/split inputs to the approved source and emit this metadata before results are available again.
+- Week 7 E6 uses prior experiment summaries; that reference must be generation-checked before the combined Week 7 output can be safely published.
+- No approved source snapshot, runtime Mongo privilege, training run, test/build, or browser acceptance was verified in this phase.
+
+## Changed areas
+
+`api/app/research_views.py`, `api/app/routers/analytics.py`, `api/app/services/analytics_service.py`, and V6 §5.9.

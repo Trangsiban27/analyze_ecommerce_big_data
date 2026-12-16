@@ -28,6 +28,8 @@ RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
         "_id": 0,
         **{field: 1 for field in EXPERIMENT_FIELDS},
         **{f"source_lineage.{field}": 1 for field in SOURCE_LINEAGE_FIELDS},
+        "feature_run_id": 1,
+        "repair_run_id": 1,
         "pr_curve.recall": 1,
         "pr_curve.precision": 1,
     },

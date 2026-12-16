@@ -82,14 +82,38 @@ async def fetch_experiments_overview(
     ml_output_dir: Path,
     models_dir: Path | None = None,
     max_time_ms: int = 10_000,
+    source_lineage: dict[str, str] | None = None,
+    feature_run_id: str | None = None,
+    repair_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Load experiment results from MongoDB, local JSON export, or `04_ml/models/best.pt`."""
+    if (
+        not isinstance(source_lineage, dict)
+        or not source_lineage
+        or not isinstance(feature_run_id, str)
+        or not feature_run_id
+        or not isinstance(repair_run_id, str)
+        or not repair_run_id
+    ):
+        return {
+            "module": "experiments",
+            "available": False,
+            "message": "Thiếu lineage nguồn, feature hoặc repair đã duyệt cho kết quả thực nghiệm.",
+            "items": [],
+        }
+
+    lineage_filter = {
+        **{f"source_lineage.{key}": value for key, value in source_lineage.items()},
+        "feature_run_id": feature_run_id,
+        "repair_run_id": repair_run_id,
+    }
     res = await fetch_collection_items(
         db,
         "experiment_results",
         "experiments",
         "Chưa có kết quả thực nghiệm trong `experiment_results` (sẵn sàng chạy `04_ml/train_spark.py`).",
         max_time_ms=max_time_ms,
+        query=lineage_filter,
     )
     if res["available"]:
         res["items"] = sorted(
@@ -104,7 +128,12 @@ async def fetch_experiments_overview(
         return res
 
     def _package_payload(payload: dict[str, Any], source_label: str) -> dict[str, Any] | None:
-        if not isinstance(payload.get("experiments"), list):
+        if (
+            not _matches_source_lineage(payload, source_lineage)
+            or payload.get("feature_run_id") != feature_run_id
+            or payload.get("repair_run_id") != repair_run_id
+            or not isinstance(payload.get("experiments"), list)
+        ):
             return None
         items = sorted(
             [safe for row in payload["experiments"] if (safe := sanitize_research_document("experiment_results", row))],
