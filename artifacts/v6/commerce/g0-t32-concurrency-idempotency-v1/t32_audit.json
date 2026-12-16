@@ -1,0 +1,74 @@
+{
+  "audit_id": "v6-t32-concurrency-idempotency-audit-v1",
+  "spec_test_id": "T32",
+  "priority": "P0-C",
+  "status": "PARTIAL_V6",
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 5,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "customer_scoped_unique_idempotency_and_quote_keys",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "retry_lookup_and_conflict_handling",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "reservation_is_transactional_and_checks_available_stock",
+        "status": "PASS",
+        "file": "services/catalog/checkout.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "checkout_lock_has_database_uniqueness_fallback",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "smoke_test_exercises_last_unit_race_and_no_duplicate_replays",
+        "status": "PASS",
+        "file": "scripts/smoke_commerce_checkout.py",
+        "required_fragments": 8,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "concurrency_and_retry_scenarios_present": true,
+    "reason": "The local Commerce gateway and isolated one-unit SKU fixture are unavailable."
+  },
+  "covered_acceptance_conditions": {
+    "two_customers_compete_for_one_unit_no_oversell": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "duplicate_quote_or_idempotency_retry_returns_same_order": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "alternate_key_same_quote_does_not_duplicate_order": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "retry_does_not_increase_owner_order_count": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "mismatched_retry_is_rejected": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "inventory_reservation_is_transactional": "IMPLEMENTED_SOURCE_REVIEWED"
+  },
+  "fixture_size": 0,
+  "error_count": 0,
+  "limitations": [
+    "Smoke-script assertions are not runtime evidence until run against MongoDB, Redis, and the Commerce gateway.",
+    "T32 needs a seeded SKU with exactly one available unit and a clean sandbox for repeatable acceptance."
+  ]
+}

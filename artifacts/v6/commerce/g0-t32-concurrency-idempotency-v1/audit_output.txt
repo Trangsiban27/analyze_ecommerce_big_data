@@ -1,0 +1,9 @@
+customer_scoped_unique_idempotency_and_quote_keys: PASS
+retry_lookup_and_conflict_handling: PASS
+reservation_is_transactional_and_checks_available_stock: PASS
+checkout_lock_has_database_uniqueness_fallback: PASS
+smoke_test_exercises_last_unit_race_and_no_duplicate_replays: PASS
+gateway_health_probe: NOT_AVAILABLE
+runtime_smoke: NOT_RUN
+fixture_size: 0
+scope: source and smoke-scenario inspection only; concurrency fixture was not executed

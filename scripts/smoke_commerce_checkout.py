@@ -74,6 +74,11 @@ def assert_order_matches_quote(order, quote):
     assert sum(item["qty"] * item["price_minor"] for item in order["items"]) == quote["items_total_minor"]
 
 
+def customer_order_ids(session):
+    page, _ = smoke.api(session, "/api/user/orders?page=1&limit=100")
+    return page["total_matching"], [order["order_id"] for order in page["items"]]
+
+
 def place(session, quote, method="SANDBOX_SUCCESS", status=202, *, key=None):
     order, _ = smoke.api(session, "/api/user/orders", status, method="POST",
                          payload={"quote_id": quote["quote_id"], "payment_method": method},
@@ -138,11 +143,13 @@ def main():
     account, quote = carts[winner]
     winning_order = finals[winner]
     order_id = winning_order["order_id"]
+    assert customer_order_ids(account) == (1, [order_id])
     assert available() == 0
     assert finals[1 - winner]["failure_reason"] == "STOCK_UNAVAILABLE"
     assert place(account, quote)["order_id"] == order_id
     alias_key = uuid4().hex
     assert place(account, quote, key=alias_key)["order_id"] == order_id
+    assert customer_order_ids(account) == (1, [order_id])
     place(account, quote, "SANDBOX_FAILURE", status=409)
     smoke.api(carts[1 - winner][0], f"/api/user/orders/{order_id}", 404)
     smoke.api(account, f"/api/user/orders/{order_id}/reviews", 409, method="POST", payload={"score": 1})

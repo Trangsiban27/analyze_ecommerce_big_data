@@ -1,0 +1,16 @@
+{
+  "audit_id": "v6-t32-concurrency-idempotency-audit-v1",
+  "status": "PARTIAL_V6",
+  "audit_code_sha256": "7f7de0103bd0ac405f12ae38a6ac7b0a0545d9a8b5e16a78d74d20387d824214",
+  "code_sha256": {
+    "services/order/main.py": "67892bb47c5835e26e275cec61e3649b1976a0c9a703b1a2a1cc8dc930fdc2ce",
+    "services/catalog/checkout.py": "e3adc2ca08155fb2110754a0d9291ede1f1704c00b75a0a9bb6aeaf24eeb909b",
+    "scripts/smoke_commerce_checkout.py": "c750695a4ca5db25c43347eb1f3de0c60940bc721c121ee0e6a5e79852fc0d1e",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "6beaa6ae92ddf632391588fe751388ec1f499a3fc740b07a195021d9c620f41b"
+  },
+  "artifact_sha256": {
+    "t32_audit.json": "43d8ad1d45403b368c26aebd2fe8f886a27540c9d51647b6c806a7a7575a4c99",
+    "audit_output.txt": "4226e0b74ea8811ec8e72fabcef41fba18902c2b637845820d3148510fa3681d",
+    "report.md": "6d4c6b4916ae0371570eae132666f1c62c5d792652a741b0d4f650c4c045c17d"
+  }
+}
