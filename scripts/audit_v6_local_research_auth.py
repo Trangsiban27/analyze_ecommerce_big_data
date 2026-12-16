@@ -17,7 +17,7 @@ COMPOSE = ROOT / "docker-compose.yml"
 ENV_EXAMPLE = ROOT / ".env.example"
 LOGIN_UI = ROOT / "web/src/pages/LoginPage.tsx"
 README = ROOT / "README.md"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-local-research-auth-v1"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-local-research-auth-v2"
 
 
 def function_by_name(tree: ast.Module, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
@@ -109,7 +109,7 @@ def main() -> int:
 
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-local-research-auth-v1",
+        "audit_id": "v6-local-research-auth-v2",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "scope": "Static source review of standalone Research demo authentication configuration and login UI; no app, service, or network was used.",
