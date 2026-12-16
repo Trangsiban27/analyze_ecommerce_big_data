@@ -89,7 +89,9 @@ def main() -> None:
             'with checkout_lease(customer_id, quote_id), mongo().start_session() as session:',
         )),
         check("smoke_test_exercises_last_unit_race_and_no_duplicate_replays", SMOKE, (
-            'selected = next((row for row in catalog["items"] if row["available"] == 1), None)',
+            'if not args.sku or not args.product_id:',
+            'product_id = args.product_id',
+            'assert available() == 1',
             'ThreadPoolExecutor(max_workers=2)',
             'sorted(order["status"] for order in finals) == ["CANCELLED", "CONFIRMED"]',
             'finals[1 - winner]["failure_reason"] == "STOCK_UNAVAILABLE"',
