@@ -131,8 +131,11 @@ async def research_principal(
             raise HTTPException(status_code=401, detail="Phiên đăng nhập không hợp lệ hoặc đã hết hạn.")
         claims = user.model_dump()
 
-    if claims.get("account_status") == "BLOCKED":
+    account_status = claims.get("account_status")
+    if account_status == "BLOCKED":
         raise HTTPException(status_code=403, detail="Tài khoản đang bị khóa.")
+    if account_status != "ACTIVE":
+        raise HTTPException(status_code=503, detail="Dịch vụ identity trả về trạng thái tài khoản không hợp lệ.")
     claims = {**claims, "research_scopes": sorted(research_scopes_from_claims(claims))}
     return claims
 
