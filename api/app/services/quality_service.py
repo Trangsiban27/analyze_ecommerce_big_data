@@ -24,7 +24,7 @@ def _to_float(val: str | None) -> float | None:
 def read_profile_report(report_path: Path) -> dict[str, Any]:
     if not report_path.is_file():
         return {
-            "report_path": str(report_path),
+            "report_path": report_path.name,
             "available": False,
             "summary_counts": {},
             "checks": [],
@@ -53,7 +53,7 @@ def read_profile_report(report_path: Path) -> dict[str, Any]:
             )
 
     return {
-        "report_path": str(report_path),
+        "report_path": report_path.name,
         "available": True,
         "summary_counts": dict(status_counter),
         "checks": checks,
@@ -69,9 +69,20 @@ async def fetch_repair_log(
     if "repair_log" not in names:
         return {"available": False, "rules": []}
     query = source_lineage_filter(source_context, "repair") if source_context else {}
+    projection = {
+        "_id": 0,
+        "rule_id": 1,
+        "tier": 1,
+        "collection": 1,
+        "action": 1,
+        "description": 1,
+        "affected": 1,
+        "details": 1,
+        "executed_at": 1,
+    }
     rules = [
         serialize_bson(doc)
-        async for doc in db["repair_log"].find(query, {"_id": 0}, max_time_ms=max_time_ms)
+        async for doc in db["repair_log"].find(query, projection, max_time_ms=max_time_ms)
     ]
 
     def _rule_sort_key(rule: dict[str, Any]) -> tuple[int, str]:

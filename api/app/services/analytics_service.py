@@ -18,6 +18,7 @@ from app.db import (
     source_lineage_filter,
 )
 from app.ml.predictor import ServingBundle, load_serving_bundle, predict_record_with_shap
+from app.research_views import RESEARCH_MONGO_PROJECTIONS, sanitize_research_document
 from app.schemas.models import PredictRequest
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
 
@@ -30,6 +31,14 @@ async def fetch_collection_items(
     limit: int = 500,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any]:
+    projection = RESEARCH_MONGO_PROJECTIONS.get(collection_name)
+    if projection is None:
+        return {
+            "module": module_label,
+            "available": False,
+            "message": "Collection chưa có Research field allowlist.",
+            "items": [],
+        }
     names = set(await db.list_collection_names())
     if collection_name not in names:
         return {
@@ -38,12 +47,13 @@ async def fetch_collection_items(
             "message": missing_message,
             "items": [],
         }
-    docs = [
-        serialize_bson(doc)
-        async for doc in db[collection_name]
-        .find({}, {"_id": 0}, max_time_ms=max_time_ms)
-        .limit(limit)
-    ]
+    docs = []
+    async for doc in db[collection_name].find(
+        {}, projection, max_time_ms=max_time_ms
+    ).limit(limit):
+        safe_doc = sanitize_research_document(collection_name, serialize_bson(doc))
+        if safe_doc is not None:
+            docs.append(safe_doc)
     if not docs:
         return {
             "module": module_label,
@@ -96,7 +106,7 @@ async def fetch_experiments_overview(
         if not isinstance(payload.get("experiments"), list):
             return None
         items = sorted(
-            payload["experiments"],
+            [safe for row in payload["experiments"] if (safe := sanitize_research_document("experiment_results", row))],
             key=lambda x: (
                 str(x.get("scenario", "")),
                 str(x.get("target", "")),
@@ -111,10 +121,10 @@ async def fetch_experiments_overview(
             "available": True,
             "message": f"Đã nạp {len(items)} kết quả thực nghiệm từ `{source_label}`.",
             "items": [
-                {
-                    "kind": "pairwise_comparisons",
-                    "comparisons": payload.get("pairwise_comparisons", []),
-                },
+                sanitize_research_document(
+                    "experiment_results",
+                    {"kind": "pairwise_comparisons", "comparisons": payload.get("pairwise_comparisons", [])},
+                ),
                 *items,
             ],
         }
@@ -498,13 +508,19 @@ async def fetch_xai_global(
         if not has_val:
             val_json = _safe_load_json(ml_output_dir / "xai_validation.json")
             if isinstance(val_json, dict):
-                res["items"].append(val_json)
+                safe_val = sanitize_research_document("shap_summary", val_json)
+                if safe_val is not None:
+                    res["items"].append(safe_val)
         return res
 
     raw_sum = _safe_load_json(ml_output_dir / "shap_summary.json")
     raw_val = _safe_load_json(ml_output_dir / "xai_validation.json")
     if isinstance(raw_sum, dict):
-        docs = _expand_shap_summary_json(raw_sum, raw_val if isinstance(raw_val, dict) else None)
+        docs = [
+            safe
+            for doc in _expand_shap_summary_json(raw_sum, raw_val if isinstance(raw_val, dict) else None)
+            if (safe := sanitize_research_document("shap_summary", doc)) is not None
+        ]
         if docs:
             return {
                 "module": "xai",
@@ -527,25 +543,31 @@ async def fetch_xai_validation(
         if "shap_summary" in names:
             doc = await db["shap_summary"].find_one(
                 {"doc_type": "validation_e11"},
-                {"_id": 0},
+                RESEARCH_MONGO_PROJECTIONS["shap_summary"],
                 max_time_ms=max_time_ms,
             )
+            if doc:
+                safe_doc = sanitize_research_document("shap_summary", serialize_bson(doc))
+                if safe_doc is None:
+                    doc = None
             if doc:
                 return {
                     "module": "xai_validation",
                     "available": True,
                     "message": "Đã nạp kết quả kiểm chứng E11 từ `shap_summary`.",
-                    "items": [serialize_bson(doc)],
+                    "items": [safe_doc],
                 }
 
     val_json = _safe_load_json(ml_output_dir / "xai_validation.json")
     if isinstance(val_json, dict):
-        return {
-            "module": "xai_validation",
-            "available": True,
-            "message": "Đã nạp kết quả kiểm chứng E11 từ `xai_validation.json`.",
-            "items": [val_json],
-        }
+        safe_val = sanitize_research_document("shap_summary", val_json)
+        if safe_val is not None:
+            return {
+                "module": "xai_validation",
+                "available": True,
+                "message": "Đã nạp kết quả kiểm chứng E11 từ `xai_validation.json`.",
+                "items": [safe_val],
+            }
     return {"module": "xai_validation", "available": False, "message": missing_msg, "items": []}
 
 
@@ -581,13 +603,23 @@ async def fetch_mapreduce_overview(
             summary = mb_json.get("summary")
             runs = mb_json.get("benchmarks") or []
             if isinstance(summary, dict):
-                bench_items.append({k: v for k, v in summary.items() if k != "_id"})
-            bench_items.extend({k: v for k, v in r.items() if k != "_id"} for r in runs if isinstance(r, dict))
+                safe_summary = sanitize_research_document("mapreduce_benchmarks", summary)
+                if safe_summary is not None:
+                    bench_items.append(safe_summary)
+            bench_items.extend(
+                safe
+                for row in runs
+                if (safe := sanitize_research_document("mapreduce_benchmarks", row)) is not None
+            )
 
     if not job_items:
         mr_json = _safe_load_json(ml_output_dir / "mapreduce_results.json")
         if isinstance(mr_json, dict) and isinstance(mr_json.get("results"), list):
-            job_items = [{k: v for k, v in r.items() if k != "_id"} for r in mr_json["results"] if isinstance(r, dict)]
+            job_items = [
+                safe
+                for row in mr_json["results"]
+                if (safe := sanitize_research_document("mapreduce_results", row)) is not None
+            ]
 
     if not bench_items and not job_items:
         return bench_res
@@ -1088,16 +1120,25 @@ async def _fetch_json_artifact_doc(
     missing_message: str,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any]:
-    """Load a structured Week 7 artifact from MongoDB with local JSON fallback."""
+    """Load an allowlisted research artifact from MongoDB or local JSON."""
+    projection = RESEARCH_MONGO_PROJECTIONS.get(collection_name)
+    if projection is None:
+        return {
+            "module": module_label,
+            "available": False,
+            "message": "Collection chưa có Research field allowlist.",
+            "items": [],
+        }
     if db is not None:
         names = set(await db.list_collection_names())
         if collection_name in names:
-            docs = [
-                serialize_bson(doc)
-                async for doc in db[collection_name]
-                .find({}, {"_id": 0}, max_time_ms=max_time_ms)
-                .limit(50)
-            ]
+            docs = []
+            async for doc in db[collection_name].find(
+                {}, projection, max_time_ms=max_time_ms
+            ).limit(50):
+                safe_doc = sanitize_research_document(collection_name, serialize_bson(doc))
+                if safe_doc is not None:
+                    docs.append(safe_doc)
             if docs:
                 return {
                     "module": module_label,
@@ -1107,20 +1148,30 @@ async def _fetch_json_artifact_doc(
                 }
 
     payload = _safe_load_json(json_path)
-    if isinstance(payload, dict) and payload:
-        return {
-            "module": module_label,
-            "available": True,
-            "message": loaded_json_msg,
-            "items": [payload],
-        }
+    if isinstance(payload, dict):
+        safe_payload = sanitize_research_document(collection_name, payload)
+        if safe_payload is None:
+            payload = None
+        else:
+            return {
+                "module": module_label,
+                "available": True,
+                "message": loaded_json_msg,
+                "items": [safe_payload],
+            }
     if isinstance(payload, list) and payload:
-        return {
-            "module": module_label,
-            "available": True,
-            "message": loaded_json_msg,
-            "items": payload,
-        }
+        safe_items = [
+            safe
+            for row in payload
+            if (safe := sanitize_research_document(collection_name, row)) is not None
+        ]
+        if safe_items:
+            return {
+                "module": module_label,
+                "available": True,
+                "message": loaded_json_msg,
+                "items": safe_items,
+            }
     return {
         "module": module_label,
         "available": False,
