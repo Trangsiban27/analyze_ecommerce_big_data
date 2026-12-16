@@ -18,7 +18,7 @@ from redis.exceptions import RedisError
 
 from commerce import (ApiError, PageNumber, application, customer, database, decode_cursor, encode_cursor,
                       mongo, mutation_origin, now, page_offset, require_permission, service_request,
-                      write_order_event)
+                      service_resource_digest, write_order_event)
 import risk
 from workflow import run_worker, transition
 
@@ -298,8 +298,10 @@ def active_staff(claims):
 def offers_for(items, request):
     if not items:
         return {}
+    skus = sorted(items)
     offers = service_request("catalog", "POST", "/internal/checkout/offers", request.state.correlation_id,
-                             payload={"skus": list(items)}, action="catalog.checkout.offers.read")
+                             payload={"skus": skus}, action="catalog.checkout.offers.read",
+                             resource={"skus_sha256": service_resource_digest(skus)})
     return {offer["sku"]: offer for offer in offers}
 
 

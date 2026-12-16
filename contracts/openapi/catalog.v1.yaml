@@ -45,7 +45,7 @@ paths:
       - checkout
       summary: Checkout Offers
       operationId: checkout_offers_internal_checkout_offers_post
-      description: Requires an Order service token with audience catalog and scope catalog.checkout.offers.read.
+      description: Requires an Order service token with audience catalog and scope catalog.checkout.offers.read; the signed SHA-256 digest of the sorted SKU list must match the validated request.
       security:
       - ServiceToken: []
       requestBody:

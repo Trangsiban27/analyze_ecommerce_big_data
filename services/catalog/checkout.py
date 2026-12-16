@@ -55,18 +55,20 @@ class ReservationResult(BaseModel):
     reason: str | None = None
 
 
-@router.post("/checkout/offers", response_model=list[CheckoutOffer],
-             dependencies=[Depends(require_service_auth("catalog", "catalog.checkout.offers.read"))])
-def checkout_offers(payload: OfferRequest):
+@router.post("/checkout/offers", response_model=list[CheckoutOffer])
+def checkout_offers(payload: OfferRequest,
+                    claims: dict = Depends(require_service_auth("catalog", "catalog.checkout.offers.read"))):
+    skus = sorted(payload.skus)
+    verify_service_resource_claims(claims, {"skus_sha256": service_resource_digest(skus)})
     db = database()
-    stock = {doc["_id"]: doc for doc in db.inventory.find({"_id": {"$in": payload.skus}})}
+    stock = {doc["_id"]: doc for doc in db.inventory.find({"_id": {"$in": skus}})}
     return [
         {"sku": doc["_id"], "product_id": doc["product_id"], "seller_id": doc["seller_id"],
          "seller_state": doc["seller_state"],
          "name": doc["name"], "price_minor": doc["price_minor"], "price_version": doc.get("price_version", 1),
          "available": max(stock[doc["_id"]]["on_hand"] - stock[doc["_id"]]["reserved"], 0)
          if doc["_id"] in stock else 0}
-        for doc in db.offers.find({"_id": {"$in": payload.skus}, "visible": True})
+        for doc in db.offers.find({"_id": {"$in": skus}, "visible": True})
     ]
 
 

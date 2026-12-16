@@ -68,6 +68,7 @@ SERVICE_RESOURCE_FIELDS = {
     ("payment", "payment.intent.write"): ("order_id",),
     ("payment", "payment.refund"): ("order_id",),
     ("payment", "payment.events.read"): ("order_id",),
+    ("catalog", "catalog.checkout.offers.read"): ("skus_sha256",),
     ("catalog", "catalog.inventory.reservation.create"): ("order_id", "items_sha256"),
     ("catalog", "catalog.inventory.reservation.consume"): ("order_id",),
     ("catalog", "catalog.inventory.reservation.release"): ("order_id",),
