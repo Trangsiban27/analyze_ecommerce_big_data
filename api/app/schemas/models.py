@@ -212,7 +212,6 @@ class SellersListResponse(BaseModel):
 
 class SellerDetailResponse(BaseModel):
     summary: SellerSummaryItem
-    recent_orders: list[OrderListItem]
     top_categories: list[dict[str, Any]]
     cached: bool = False
 

@@ -24,6 +24,29 @@ SPARK_SQL_CATALOG: tuple[tuple[str, str, str], ...] = (
     ("same_vs_cross_state", "agg_state_comparison", "So sánh phí ship, ngày giao và điểm review cùng bang/khác bang"),
 )
 
+SPARK_SQL_ROW_FIELDS: dict[str, tuple[str, ...]] = {
+    "monthly_revenue": ("order_year_month", "revenue", "order_count"),
+    "late_by_state": ("customer_state", "late_order_count", "eligible_order_count", "late_rate_pct"),
+    "review_by_delivery": ("delivery_group", "reviewed_order_count", "average_review_score"),
+    "low_rating_by_category": (
+        "category_name_en", "reviewed_order_count", "low_rating_count",
+        "low_rating_rate_pct", "average_review_score",
+    ),
+    "distance_delivery_review": (
+        "distance_band", "order_count", "average_max_distance_km", "average_delivery_days",
+        "reviewed_order_count", "average_review_score",
+    ),
+    "payment_mix": ("main_payment_method", "max_installments", "payment_segment", "order_count", "share_pct"),
+    "same_vs_cross_state": (
+        "state_group", "order_count", "average_total_freight", "average_delivery_days",
+        "reviewed_order_count", "average_review_score",
+    ),
+}
+SPARK_SQL_TIMING_FIELDS = (
+    "query_name", "target_collection", "purpose", "source_collection", "source_rows",
+    "source_read_ms", "result_rows", "execution_ms", "write_ms", "total_ms", "executed_at",
+)
+
 
 def _parse_iso_date(value: str | None, end_of_day: bool = False) -> datetime | None:
     if not value:
@@ -319,13 +342,19 @@ async def fetch_spark_sql_bundle(
     if "query_timings" in names:
         cursor = (
             db["query_timings"]
-            .find({"source_collection": source}, {"_id": 0}, max_time_ms=max_time_ms)
+            .find(
+                {"source_collection": source},
+                {"_id": 0, **{field: 1 for field in SPARK_SQL_TIMING_FIELDS}},
+                max_time_ms=max_time_ms,
+            )
             .sort("executed_at", -1)
         )
         async for doc in cursor:
             qname = doc.get("query_name")
             if qname and qname not in latest_timings:
-                latest_timings[qname] = serialize_bson(doc)
+                latest_timings[qname] = {
+                    key: serialize_bson(doc[key]) for key in SPARK_SQL_TIMING_FIELDS if key in doc
+                }
 
     queries_out = []
     for qname, coll, purpose in SPARK_SQL_CATALOG:
@@ -333,10 +362,15 @@ async def fetch_spark_sql_bundle(
         if coll in names:
             cursor = (
                 db[coll]
-                .find({"source_collection": source}, {"_id": 0}, max_time_ms=max_time_ms)
+                .find(
+                    {"source_collection": source},
+                    {"_id": 0, **{field: 1 for field in SPARK_SQL_ROW_FIELDS[qname]}},
+                    max_time_ms=max_time_ms,
+                )
                 .sort("_id", 1)
             )
-            rows = [serialize_bson(doc) async for doc in cursor]
+            async for doc in cursor:
+                rows.append({key: serialize_bson(doc[key]) for key in SPARK_SQL_ROW_FIELDS[qname] if key in doc})
         queries_out.append(
             {
                 "name": qname,

@@ -9,8 +9,12 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.db import (
     combine_filters,
     resolve_approved_source_context,
+    serialize_bson,
     source_lineage_filter,
 )
+from app.research_views import RESEARCH_MONGO_PROJECTIONS, sanitize_geo_grid_cell, sanitize_geo_route
+
+MIN_GEO_COHORT_ORDERS = 20
 
 
 async def fetch_geo_overview(
@@ -117,15 +121,20 @@ async def fetch_geo_overview(
     ):
         route_filter = combine_filters(
             source_lineage_filter(context, "precompute"),
-            {"source_collection": orders_coll},
+            {
+                "source_collection": orders_coll,
+                "order_count": {"$gte": MIN_GEO_COHORT_ORDERS},
+            },
         )
         async for doc in (
             db["route_matrix"]
-            .find(route_filter, {"_id": 0}, max_time_ms=max_time_ms)
+            .find(route_filter, RESEARCH_MONGO_PROJECTIONS["route_matrix"], max_time_ms=max_time_ms)
             .sort("order_count", -1)
             .limit(150)
         ):
-            routes.append(doc)
+            safe_route = sanitize_geo_route(serialize_bson(doc))
+            if safe_route:
+                routes.append(safe_route)
 
     if not routes:
         route_pipeline = [
@@ -222,6 +231,7 @@ async def fetch_geo_overview(
                     },
                 }
             },
+            {"$match": {"order_count": {"$gte": MIN_GEO_COHORT_ORDERS}}},
             {"$sort": {"order_count": -1}},
             {"$limit": 150},
         ]
@@ -264,8 +274,6 @@ async def fetch_geo_grid(
     source_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Read precomputed 0.5-degree spatial bins from `geo_grid`."""
-    from app.db import serialize_bson
-
     context = source_context or await resolve_approved_source_context(
         db, "orders_view", require_precompute=True
     )
@@ -275,7 +283,7 @@ async def fetch_geo_grid(
 
     query: dict[str, Any] = combine_filters(
         source_lineage_filter(context, "precompute"),
-        {"order_count": {"$gte": max(1, int(min_orders))}},
+        {"order_count": {"$gte": max(MIN_GEO_COHORT_ORDERS, int(min_orders))}},
     )
     if state and state.strip():
         query["dominant_state"] = state.strip().upper()
@@ -284,12 +292,12 @@ async def fetch_geo_grid(
     total_cells = int(await db["geo_grid"].count_documents(query, maxTimeMS=max_time_ms))
     docs = await (
         db["geo_grid"]
-        .find(query, {"_id": 0}, max_time_ms=max_time_ms)
+        .find(query, RESEARCH_MONGO_PROJECTIONS["geo_grid"], max_time_ms=max_time_ms)
         .sort([("order_count", -1)])
         .limit(clamped_limit)
     ).to_list(length=clamped_limit)
     return {
         "source": "geo_grid",
         "total_cells": total_cells,
-        "cells": [serialize_bson(d) for d in docs],
+        "cells": [sanitize_geo_grid_cell(serialize_bson(doc)) for doc in docs],
     }

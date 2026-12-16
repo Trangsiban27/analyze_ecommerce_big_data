@@ -15,7 +15,9 @@ from app.db import (
     serialize_bson,
     source_lineage_filter,
 )
-from app.pseudonym import order_reference, validate_pseudonym_config
+from app.research_views import RESEARCH_MONGO_PROJECTIONS, sanitize_seller_summary
+
+MIN_SELLER_COHORT_ORDERS = 10
 
 SELLER_SORT_FIELDS = {
     "order_count",
@@ -211,6 +213,7 @@ async def list_sellers(
 ) -> dict[str, Any]:
     if sort_by not in SELLER_SORT_FIELDS:
         sort_by = "order_count"
+    min_orders = max(MIN_SELLER_COHORT_ORDERS, int(min_orders))
     clamped_limit = max(1, min(int(limit), 200))
     offset = ((page_number or 1) - 1) * clamped_limit
     context = await resolve_approved_source_context(db, source)
@@ -247,13 +250,13 @@ async def list_sellers(
         if page_number is None or offset < total_sellers:
             docs = await (
                 db["agg_sellers"]
-                .find(query, {"_id": 0}, max_time_ms=max_time_ms)
+                .find(query, RESEARCH_MONGO_PROJECTIONS["agg_sellers"], max_time_ms=max_time_ms)
                 .sort([(sort_by, direction), ("seller_id", direction)])
                 .skip(offset)
                 .limit(clamped_limit + 1)
             ).to_list(length=clamped_limit + 1)
         has_more = len(docs) > clamped_limit
-        page = [serialize_bson(d) for d in docs[:clamped_limit]]
+        page = [sanitize_seller_summary(serialize_bson(doc)) for doc in docs[:clamped_limit]]
         next_cursor = (
             _encode_seller_cursor(page[-1].get(sort_by), page[-1]["seller_id"])
             if has_more and page
@@ -304,7 +307,7 @@ async def list_sellers(
         sliced = filtered[offset:]
 
     has_more = len(sliced) > clamped_limit
-    page = sliced[:clamped_limit]
+    page = [sanitize_seller_summary(row) for row in sliced[:clamped_limit]]
     next_cursor = (
         _encode_seller_cursor(page[-1].get(sort_by), page[-1]["seller_id"])
         if has_more and page
@@ -326,8 +329,6 @@ async def get_seller_detail(
     db: AsyncDatabase,
     seller_id: str,
     source: str | None = None,
-    pseudonym_secret: str | None = None,
-    pseudonym_namespace: str | None = None,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any] | None:
     context = await resolve_approved_source_context(db, source)
@@ -335,11 +336,10 @@ async def get_seller_detail(
     sellers_coll = "clean_sellers" if context["variant"] == "clean" else "sellers"
     products_coll = "clean_products" if context["variant"] == "clean" else "products"
     raw_filter = source_lineage_filter(context)
-    if pseudonym_secret is None:
-        raise ValueError("Research order pseudonymization is required for seller detail.")
-    validate_pseudonym_config(pseudonym_secret, pseudonym_namespace or "")
     seller_doc = await db[sellers_coll].find_one(
-        {"_id": seller_id, **raw_filter}, max_time_ms=max_time_ms
+        {"_id": seller_id, **raw_filter},
+        {"_id": 1, "state": 1, "city": 1},
+        max_time_ms=max_time_ms,
     )
     if seller_doc is None:
         return None
@@ -356,14 +356,6 @@ async def get_seller_detail(
         {
             "$project": {
                 "_id": 0,
-                "order_id": 1,
-                "order_status": 1,
-                "customer_state": "$customer.state",
-                "purchase_timestamp": "$timestamps.purchase",
-                "item_count": {"$size": "$items"},
-                "seller_count": {"$size": {"$setUnion": ["$items.seller_id", []]}},
-                "total_price": {"$sum": "$items.price"},
-                "total_freight": {"$sum": "$items.freight_value"},
                 "review_score": {"$let": {"vars": {"r": {"$arrayElemAt": ["$reviews", -1]}}, "in": "$$r.review_score"}},
                 "delivered_day": {
                     "$dateTrunc": {"date": "$timestamps.delivered_customer", "unit": "day", "timezone": "UTC"}
@@ -371,7 +363,9 @@ async def get_seller_detail(
                 "estimated_day": {
                     "$dateTrunc": {"date": "$timestamps.estimated_delivery", "unit": "day", "timezone": "UTC"}
                 },
-                "items": 1,
+                "items.seller_id": 1,
+                "items.product_id": 1,
+                "items.price": 1,
             }
         },
     ]
@@ -379,7 +373,6 @@ async def get_seller_detail(
         await db[orders_coll].aggregate(pipeline, maxTimeMS=max_time_ms)
     ).to_list(length=200)
 
-    recent_orders: list[dict[str, Any]] = []
     prod_ids: set[str] = set()
     late_count = 0
     eligible_late = 0
@@ -405,52 +398,43 @@ async def get_seller_detail(
                 gross_rev += float(item.get("price") or 0.0)
                 if item.get("product_id"):
                     prod_ids.add(str(item["product_id"]))
-        if len(recent_orders) < 25:
-            ser = serialize_bson(doc)
-            ser["is_late"] = is_late
-            raw_order_id = ser.pop("order_id", None)
-            if not isinstance(raw_order_id, str) or not raw_order_id:
-                raise ValueError("Order row is missing its Olist order identifier.")
-            ser["order_ref"] = order_reference(
-                raw_order_id,
-                source=orders_coll,
-                namespace=str(pseudonym_namespace),
-                secret=pseudonym_secret,
-            )
-            recent_orders.append(ser)
+    if len(orders) < MIN_SELLER_COHORT_ORDERS:
+        return None
 
     top_categories: list[dict[str, Any]] = []
     if prod_ids:
         cat_counts: dict[str, int] = {}
         async for prod in db[products_coll].find(
             {"_id": {"$in": list(prod_ids)}, **raw_filter},
-            {"_id": 0, "category": 1},
+            {"_id": 0, "category.name_en": 1},
             max_time_ms=max_time_ms,
         ):
             cat = (prod.get("category") or {}).get("name_en") or "unknown"
             cat_counts[cat] = cat_counts.get(cat, 0) + 1
         top_categories = [
             {"category": cat, "product_count": count}
-            for cat, count in sorted(cat_counts.items(), key=lambda kv: kv[1], reverse=True)[:8]
-        ]
+            for cat, count in sorted(cat_counts.items(), key=lambda kv: kv[1], reverse=True)
+            if count >= 5
+        ][:8]
 
     n_orders = len(orders)
-    summary = {
-        "seller_id": seller_id,
-        "seller_state": seller_doc.get("state"),
-        "seller_city": seller_doc.get("city"),
-        "order_count": n_orders,
-        "item_count": total_items,
-        "gross_revenue": round(gross_rev, 2),
-        "avg_review_score": round(sum(scores) / len(scores), 3) if scores else None,
-        "low_rating_rate_pct": round(sum(1 for s in scores if s <= 2) / len(scores) * 100, 2)
-        if scores
-        else None,
-        "late_rate_pct": round(late_count / eligible_late * 100, 2) if eligible_late else None,
-        "avg_delivery_days": None,
-    }
+    summary = sanitize_seller_summary(
+        {
+            "seller_id": seller_id,
+            "seller_state": seller_doc.get("state"),
+            "seller_city": seller_doc.get("city"),
+            "order_count": n_orders,
+            "item_count": total_items,
+            "gross_revenue": round(gross_rev, 2),
+            "avg_review_score": round(sum(scores) / len(scores), 3) if scores else None,
+            "low_rating_rate_pct": round(sum(1 for s in scores if s <= 2) / len(scores) * 100, 2)
+            if scores
+            else None,
+            "late_rate_pct": round(late_count / eligible_late * 100, 2) if eligible_late else None,
+            "avg_delivery_days": None,
+        }
+    )
     return {
         "summary": summary,
-        "recent_orders": recent_orders,
         "top_categories": top_categories,
     }

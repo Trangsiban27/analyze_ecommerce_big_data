@@ -606,10 +606,10 @@ export function SparkSqlPage() {
               <input
                 id="seller-min-orders"
                 type="number"
-                min={1}
+                min={10}
                 max={500}
                 value={minOrders}
-                onChange={(e) => setMinOrders(Math.max(1, Number(e.target.value) || 1))}
+                onChange={(e) => setMinOrders(Math.max(10, Number(e.target.value) || 10))}
                 className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-sm min-h-[40px]"
               />
             </div>
@@ -728,9 +728,38 @@ export function SparkSqlPage() {
           <p className="text-sm">Đang tải chi tiết người bán…</p>
         ) : sellerDetailQuery.data ? (
           <div className="space-y-4 text-sm">
+            <p className="text-xs text-[var(--text-muted)] m-0">
+              Số liệu chi tiết được tổng hợp từ tối đa 200 đơn giao gần nhất; không hiển thị từng đơn.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="surface-card p-3">
+                <div className="text-xs text-[var(--text-muted)]">Đơn trong mẫu</div>
+                <strong>{formatNumber(sellerDetailQuery.data.summary.order_count)}</strong>
+              </div>
+              <div className="surface-card p-3">
+                <div className="text-xs text-[var(--text-muted)]">Sản phẩm</div>
+                <strong>{formatNumber(sellerDetailQuery.data.summary.item_count)}</strong>
+              </div>
+              <div className="surface-card p-3">
+                <div className="text-xs text-[var(--text-muted)]">Doanh thu mẫu</div>
+                <strong>{formatBRL(sellerDetailQuery.data.summary.gross_revenue)}</strong>
+              </div>
+              <div className="surface-card p-3">
+                <div className="text-xs text-[var(--text-muted)]">Điểm trung bình</div>
+                <strong>{formatNumber(sellerDetailQuery.data.summary.avg_review_score, 2)}</strong>
+              </div>
+              <div className="surface-card p-3">
+                <div className="text-xs text-[var(--text-muted)]">Tỷ lệ 1–2★</div>
+                <strong>{formatPct(sellerDetailQuery.data.summary.low_rating_rate_pct)}</strong>
+              </div>
+              <div className="surface-card p-3">
+                <div className="text-xs text-[var(--text-muted)]">Tỷ lệ giao trễ</div>
+                <strong>{formatPct(sellerDetailQuery.data.summary.late_rate_pct)}</strong>
+              </div>
+            </div>
             <div>
               <h3 className="text-xs font-semibold uppercase text-[var(--text-muted)] mb-2">
-                Danh mục bán nhiều nhất
+                Danh mục phổ biến trong mẫu
               </h3>
               <div className="flex flex-wrap gap-2">
                 {sellerDetailQuery.data.top_categories.map((c) => (
@@ -742,26 +771,6 @@ export function SparkSqlPage() {
                   </span>
                 ))}
               </div>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold uppercase text-[var(--text-muted)] mb-2">
-                Đơn hàng gần đây
-              </h3>
-              <ul className="m-0 list-none p-0 space-y-1.5 max-h-60 overflow-auto">
-                {sellerDetailQuery.data.recent_orders.map((o) => (
-                  <li
-                    key={o.order_ref}
-                    className="flex items-center justify-between rounded border border-[var(--border-color)] px-3 py-1.5 text-xs"
-                  >
-                    <span className="font-mono" title={o.order_ref}>
-                      {o.order_ref.slice(0, 16)}…
-                    </span>
-                    <span>{o.customer_state}</span>
-                    <span className="tabular-nums">{formatBRL(o.total_price)}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
         ) : null}

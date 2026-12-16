@@ -37,7 +37,7 @@ async def geo_overview(
 
 @router.get("/geo/grid", response_model=GeoGridResponse)
 async def geo_grid(
-    min_orders: int = Query(default=1, ge=1),
+    min_orders: int = Query(default=20, ge=20),
     state: str | None = Query(default=None),
     limit: int = Query(default=500, ge=1, le=2000),
     db: AsyncDatabase = Depends(get_db_dep),

@@ -154,6 +154,43 @@ RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
         "summary": 1,
         "runs": 1,
     },
+    "agg_sellers": {
+        "_id": 0,
+        "seller_id": 1,
+        "seller_state": 1,
+        "seller_city": 1,
+        "order_count": 1,
+        "item_count": 1,
+        "gross_revenue": 1,
+        "avg_review_score": 1,
+        "low_rating_rate_pct": 1,
+        "late_rate_pct": 1,
+        "avg_delivery_days": 1,
+    },
+    "route_matrix": {
+        "_id": 0,
+        "seller_state": 1,
+        "customer_state": 1,
+        "order_count": 1,
+        "avg_delivery_days": 1,
+        "late_rate_pct": 1,
+        "low_rating_rate_pct": 1,
+    },
+    "geo_grid": {
+        "_id": 0,
+        "lat_bin": 1,
+        "lng_bin": 1,
+        "lat_center": 1,
+        "lng_center": 1,
+        "dominant_state": 1,
+        "order_count": 1,
+        "total_price": 1,
+        "total_revenue": 1,
+        "avg_review_score": 1,
+        "low_rating_rate_pct": 1,
+        "late_rate_pct": 1,
+        "avg_delivery_days": 1,
+    },
 }
 
 
@@ -503,6 +540,34 @@ def sanitize_api_benchmark(document: Any) -> dict[str, Any] | None:
             ("regime", "concurrent_users", "rps", "p50_ms", "p95_ms", "p99_ms", "cache_hit_rate", "error_rate_pct", "speedup_vs_c0_rps"),
         ),
     }
+
+
+SELLER_SUMMARY_FIELDS = (
+    "seller_id", "seller_state", "seller_city", "order_count", "item_count",
+    "gross_revenue", "avg_review_score", "low_rating_rate_pct", "late_rate_pct",
+    "avg_delivery_days",
+)
+GEO_ROUTE_FIELDS = (
+    "seller_state", "customer_state", "order_count", "avg_delivery_days",
+    "late_rate_pct", "low_rating_rate_pct",
+)
+GEO_GRID_FIELDS = (
+    "lat_bin", "lng_bin", "lat_center", "lng_center", "dominant_state", "order_count",
+    "total_price", "total_revenue", "avg_review_score", "low_rating_rate_pct",
+    "late_rate_pct", "avg_delivery_days",
+)
+
+
+def sanitize_seller_summary(document: Any) -> dict[str, Any]:
+    return _pick(document, SELLER_SUMMARY_FIELDS)
+
+
+def sanitize_geo_route(document: Any) -> dict[str, Any]:
+    return _pick(document, GEO_ROUTE_FIELDS)
+
+
+def sanitize_geo_grid_cell(document: Any) -> dict[str, Any]:
+    return _pick(document, GEO_GRID_FIELDS)
 
 
 def sanitize_research_document(collection_name: str, document: Any) -> dict[str, Any] | None:

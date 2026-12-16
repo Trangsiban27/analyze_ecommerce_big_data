@@ -262,7 +262,6 @@ export interface SellersListResponse {
 
 export interface SellerDetailResponse {
   summary: SellerSummaryItem;
-  recent_orders: OrderListItem[];
   top_categories: Array<{ category: string; product_count: number }>;
   cached: boolean;
 }
