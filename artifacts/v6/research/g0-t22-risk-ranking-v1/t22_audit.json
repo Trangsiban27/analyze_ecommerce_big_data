@@ -1,0 +1,92 @@
+{
+  "audit_id": "v6-t22-risk-ranking-audit-v1",
+  "status": "PASS_TECHNICAL_FIXTURE",
+  "created_at_local_date": "2026-12-16",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "fixture": {
+    "orders": 8,
+    "pages": [
+      [
+        "T22-F001",
+        "T22-F002"
+      ],
+      [
+        "T22-F003",
+        "T22-F004"
+      ],
+      [
+        "T22-F005",
+        "T22-F006"
+      ],
+      [
+        "T22-F007"
+      ]
+    ],
+    "effective_scores": [
+      0.99,
+      0.9,
+      0.9,
+      0.8,
+      0.7,
+      null,
+      null
+    ],
+    "tie_break": "order_id ASC",
+    "stale_lineage_score": "null, after valid scored orders",
+    "null_last": true,
+    "M0_excludes_three_star": true,
+    "total_matching": 7,
+    "risk_scored_matching": 5,
+    "duplicates_or_missing_ids": 0,
+    "changed_filter_cursor_http_status": 400,
+    "model_id": "t22-fixture-m0",
+    "evidence": "TECHNICAL_FIXTURE"
+  },
+  "code_stability": {
+    "fixture_base_commit": "99381e7",
+    "ranking_functions_unchanged_since_fixture": [
+      "risk_sort_context",
+      "build_keyset_condition",
+      "list_orders",
+      "stream_orders_csv"
+    ],
+    "order_detail_lineage_changes_do_not_modify_ranking_functions": true
+  },
+  "focused_regression": {
+    "command": "/Users/trangsiban/Documents/learning/Big Data/project/.venv/bin/python -m pytest -q api/tests/test_risk_cursor.py",
+    "result": "2 passed in 2.00s",
+    "passed": 2
+  },
+  "live_http_evidence": {
+    "pages": 2,
+    "rows_per_page": 5,
+    "filter_preserved": true,
+    "duplicate_ids": 0,
+    "scored_population": 37080,
+    "model_evidence": "LEGACY_RUN",
+    "scope": "Supplemental live HTTP check; it lacks tie/null fixture data and does not replace the isolated technical fixture."
+  },
+  "browser_acceptance": "pending",
+  "release_boundary": {
+    "risk_model_fixture": "TECHNICAL_FIXTURE",
+    "production_model_evidence": "LEGACY_RUN",
+    "bundle_evaluated_v6": false,
+    "protocol_status": "draft",
+    "test_independence_status": "partially_exposed"
+  },
+  "checks": {
+    "fixture_covers_tie_null_stale_lineage_filter_and_m0_population": true,
+    "current_ranking_functions_match_fixture_revision": true,
+    "risk_cursor_regression_passed": true,
+    "live_http_scope_and_browser_limit_recorded": true
+  },
+  "evidence_hashes": {
+    "fixture_http_report": "bf0b7493a8920302d83c24dad771cff6fac162f1d63dac5fd6f0d13b9a88eb0e",
+    "live_http_report": "eac3810f7a000b216bca31b3dc7d58ea89fd226ff0171602840f385a1cb333fa",
+    "orders_service": "b8035e479563c02f0cc07aabf4147d9be2fe91ff186ede81d7f978234d1f241a",
+    "risk_cursor_tests": "6237742cd76cfd166adecc4494a6df5b47a3dbb57de7dcaaf85871e8128cd4fe"
+  },
+  "environment": {
+    "python": "3.14.5"
+  }
+}

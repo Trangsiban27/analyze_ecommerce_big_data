@@ -1,0 +1,15 @@
+{
+  "audit_id": "v6-t22-risk-ranking-audit-v1",
+  "audit_code_sha256": "e3fa228c66563059cf9021ba527421903247be2bcae1d286752df3a9dac5338a",
+  "artifact_sha256": {
+    "report.md": "84a84dd2e2b0aaf91ccb3c4c0ff349b50ecf6564f845ce7e03a583c4127259ec",
+    "t22_audit.json": "f5ceba78c1a4d041c0828d8d3c7779fe911492699ae92e9f710ddedaabe3ac1d"
+  },
+  "evidence_hashes": {
+    "fixture_http_report": "bf0b7493a8920302d83c24dad771cff6fac162f1d63dac5fd6f0d13b9a88eb0e",
+    "live_http_report": "eac3810f7a000b216bca31b3dc7d58ea89fd226ff0171602840f385a1cb333fa",
+    "orders_service": "b8035e479563c02f0cc07aabf4147d9be2fe91ff186ede81d7f978234d1f241a",
+    "risk_cursor_tests": "6237742cd76cfd166adecc4494a6df5b47a3dbb57de7dcaaf85871e8128cd4fe"
+  },
+  "fixture_base_commit": "99381e7"
+}
