@@ -314,6 +314,8 @@ async def explain_order_endpoint(
         {
             "order_id": order_id,
             "model_id": model_key,
+            "bundle_hash": active_bundle.bundle_hash,
+            "feature_version": active_bundle.feature_version,
             "source_generation": source_context["cache_identity"],
         },
         ttl_seconds=86_400,

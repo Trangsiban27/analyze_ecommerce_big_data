@@ -315,6 +315,37 @@ def serving_bundle_matches_source(
     )
 
 
+def serving_bundle_shap_filter(
+    bundle: ServingBundle,
+    source_context: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """Build an exact SHAP-row predicate for a bundle already bound to this source."""
+    if not serving_bundle_matches_source(bundle, source_context):
+        return None
+    metadata = bundle.metadata
+    source_lineage = metadata.get("source_lineage")
+    feature_run_ids = metadata.get("feature_run_ids")
+    if not isinstance(source_lineage, Mapping) or not isinstance(feature_run_ids, Mapping):
+        return None
+    return {
+        "source_lineage": dict(source_lineage),
+        "source_run_id": source_context.get("run_id"),
+        "data_version": str(source_context.get("data_version", "")),
+        "source_manifest_sha256": source_context.get("source_manifest_sha256"),
+        "feature_run_ids": dict(feature_run_ids),
+        "feature_run_id": source_context.get("feature_run_id"),
+        "repair_run_id": source_context.get("repair_run_id"),
+        "splits_artifact_sha256": metadata.get("splits_artifact_sha256"),
+        "model_id": bundle.model_id,
+        "model_family": bundle.model_family,
+        "scenario": "A",
+        "target": "M0",
+        "variant": str(metadata.get("variant", "")).strip().lower(),
+        "bundle_hash": bundle.bundle_hash,
+        "feature_version": bundle.feature_version,
+    }
+
+
 def _predict_risk_score(bundle: ServingBundle, X_row: np.ndarray) -> tuple[float, float]:
     """Return `(risk_score_in_0_1, raw_margin_or_prob)`."""
     if isinstance(bundle.estimator, xgb.Booster):

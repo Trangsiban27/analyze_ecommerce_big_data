@@ -21,9 +21,13 @@ from app.ml.predictor import (
     ServingBundle,
     load_serving_bundle,
     predict_record_with_shap,
-    serving_bundle_matches_source,
+    serving_bundle_shap_filter,
 )
-from app.research_views import RESEARCH_MONGO_PROJECTIONS, sanitize_research_document
+from app.research_views import (
+    RESEARCH_MONGO_PROJECTIONS,
+    SHAP_ORDER_PROJECTION,
+    sanitize_research_document,
+)
 from app.schemas.models import PredictRequest
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
 
@@ -1228,10 +1232,33 @@ async def explain_single_order(
     """Explain one order using precomputed `shap_values` or live Scenario A serving model."""
     context = source_context or await resolve_approved_source_context(db, "auto")
     lineage_filter = source_lineage_filter(context, "feature")
+    active_bundle = bundle
+    if active_bundle is None:
+        import anyio
+
+        active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, models_dir)
+    bundle_filter = (
+        serving_bundle_shap_filter(active_bundle, context)
+        if active_bundle is not None
+        else None
+    )
+    if active_bundle is None or bundle_filter is None:
+        return {
+            "module": "explain_order",
+            "available": False,
+            "message": (
+                f"Chưa có model bundle gắn với source/feature/repair generation đang duyệt "
+                f"để giải thích đơn `{order_id}`."
+            ),
+            "items": [],
+        }
+
     names = set(await db.list_collection_names())
     if "shap_values" in names:
         doc = await db["shap_values"].find_one(
-            {"order_id": order_id, **lineage_filter}, {"_id": 0}, max_time_ms=max_time_ms
+            {"$and": [{"order_id": order_id}, lineage_filter, bundle_filter]},
+            SHAP_ORDER_PROJECTION,
+            max_time_ms=max_time_ms,
         )
         if doc:
             serialized_doc = serialize_bson(doc)
@@ -1246,24 +1273,6 @@ async def explain_single_order(
                 "message": f"Đã nạp giải thích SHAP tính sẵn cho đơn `{order_id}`.",
                 "items": [{"source": "shap_values", **serialized_doc}],
             }
-
-    active_bundle = bundle
-    if active_bundle is None:
-        import anyio
-
-        active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, models_dir)
-    if active_bundle is not None and not serving_bundle_matches_source(active_bundle, context):
-        active_bundle = None
-    if active_bundle is None:
-        return {
-            "module": "explain_order",
-            "available": False,
-            "message": (
-                f"Chưa có dữ liệu `shap_values` hoặc model bundle khớp source generation đã duyệt "
-                f"cho đơn `{order_id}` (cần tái sinh từ feature/split hiện hành)."
-            ),
-            "items": [],
-        }
 
     feat_coll = context["feature_output_collection"]
     feat_doc = await db[feat_coll].find_one(

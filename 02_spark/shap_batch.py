@@ -11,6 +11,7 @@ optional `shap_values.parquet`, and MongoDB `shap_values` + `shap_summary`.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import io
 import json
@@ -82,6 +83,117 @@ def _validated_source_lineage(value: Any) -> dict[str, str] | None:
     ):
         return None
     return lineage
+
+
+def _validated_serving_artifact_metadata(
+    *,
+    metadata: Mapping[str, Any],
+    source_lineage: dict[str, str] | None,
+    variant: str,
+    data_version: str,
+    bundle_hash: str,
+    feature_version: str,
+) -> dict[str, Any]:
+    """Return complete Olist/model lineage for per-order SHAP artifacts, or none."""
+    feature_run_ids = metadata.get("feature_run_ids")
+    feature_run_id = metadata.get("feature_run_id")
+    repair_run_id = metadata.get("repair_run_id")
+    splits_sha256 = metadata.get("splits_artifact_sha256")
+    normalized_variant = variant.strip().lower()
+    if (
+        source_lineage is None
+        or source_lineage.get("source_data_version") != data_version
+        or normalized_variant not in {"raw", "clean"}
+        or not isinstance(feature_run_ids, dict)
+        or set(feature_run_ids) != {"raw", "clean"}
+        or any(not isinstance(value, str) or not value.strip() for value in feature_run_ids.values())
+        or not isinstance(feature_run_id, str)
+        or feature_run_id != feature_run_ids.get(normalized_variant)
+        or not isinstance(repair_run_id, str)
+        or not repair_run_id.strip()
+        or not isinstance(splits_sha256, str)
+        or re.fullmatch(r"[0-9a-fA-F]{64}", splits_sha256) is None
+        or re.fullmatch(r"[0-9a-fA-F]{64}", bundle_hash) is None
+        or not isinstance(feature_version, str)
+        or not feature_version.strip()
+    ):
+        return {}
+    return {
+        "source_lineage": source_lineage,
+        "source_run_id": source_lineage["source_run_id"],
+        "data_version": data_version,
+        "source_manifest_sha256": source_lineage["source_manifest_sha256"],
+        "feature_run_ids": dict(feature_run_ids),
+        "feature_run_id": feature_run_id,
+        "repair_run_id": repair_run_id,
+        "splits_artifact_sha256": splits_sha256,
+        "bundle_hash": bundle_hash.lower(),
+        "feature_version": feature_version,
+    }
+
+
+def _api_bundle_hash(
+    source_path: Path,
+    *,
+    model_file_name: str,
+    model_bytes: bytes,
+    preprocess: dict[str, Any],
+    threshold_cfg: dict[str, Any],
+    metadata: dict[str, Any],
+) -> str:
+    """Reproduce the API ServingBundle hash for the loaded file or bundle directory."""
+    names = ("metadata.json", model_file_name, "preprocess.json", "threshold.json")
+    if source_path.is_dir():
+        blobs = {
+            name: (source_path / name).read_bytes()
+            for name in names
+            if (source_path / name).is_file()
+        }
+    else:
+        blobs = {
+            "metadata.json": json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode(),
+            model_file_name: model_bytes,
+            "preprocess.json": json.dumps(preprocess, sort_keys=True, separators=(",", ":")).encode(),
+            "threshold.json": json.dumps(threshold_cfg, sort_keys=True, separators=(",", ":")).encode(),
+        }
+    hashes = {name: hashlib.sha256(blob).hexdigest() for name, blob in blobs.items()}
+    canonical = json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _api_feature_version(preprocess: dict[str, Any], metadata: dict[str, Any], scenario: str) -> str:
+    """Reproduce the API transform-version identifier used in score/SHAP parity checks."""
+    declared = metadata.get("feature_version") or preprocess.get("feature_version")
+    if isinstance(declared, str) and declared.strip():
+        return declared.strip()
+    contract = json.dumps(
+        {"scenario": scenario, "preprocess": preprocess},
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return f"transformer-sha256:{hashlib.sha256(contract).hexdigest()}"
+
+
+def _shap_lineage_fields(bundle: Mapping[str, Any]) -> dict[str, Any]:
+    metadata = bundle.get("lineage_metadata")
+    if not isinstance(metadata, Mapping):
+        return {}
+    source_lineage = bundle.get("source_lineage")
+    lineage_fields = _validated_serving_artifact_metadata(
+        metadata=metadata,
+        source_lineage=source_lineage if isinstance(source_lineage, dict) else None,
+        variant=str(bundle.get("variant", "")),
+        data_version=str(bundle.get("data_version", "")),
+        bundle_hash=str(bundle.get("bundle_hash", "")),
+        feature_version=str(bundle.get("feature_version", "")),
+    )
+    if not lineage_fields:
+        return {}
+    return lineage_fields | {
+        "scenario": str(bundle.get("scenario", "")).strip().upper(),
+        "target": str(bundle.get("target", "")).strip().upper(),
+        "variant": str(bundle.get("variant", "")).strip().lower(),
+    }
 
 RAW_MINIMAL_REQUIRED_A: tuple[str, ...] = (
     "customer_state",
@@ -204,6 +316,26 @@ def load_serializable_bundle_payload(
     best_iteration = int(best_iter_raw) if best_iter_raw is not None else None
     brier_raw = threshold_cfg.get("brier_test")
     brier_score = float(brier_raw) if brier_raw is not None else None
+    source_path_obj = Path(source_label)
+    source_lineage = _validated_source_lineage(metadata.get("source_lineage"))
+    bundle_hash = _api_bundle_hash(
+        source_path_obj,
+        model_file_name=model_file_name,
+        model_bytes=model_bytes,
+        preprocess=preprocess,
+        threshold_cfg=threshold_cfg,
+        metadata=metadata,
+    )
+    feature_version = _api_feature_version(preprocess, metadata, scenario)
+    lineage_metadata = {
+        key: metadata.get(key)
+        for key in (
+            "feature_run_ids",
+            "feature_run_id",
+            "repair_run_id",
+            "splits_artifact_sha256",
+        )
+    }
 
     return {
         "source_path": source_label,
@@ -220,7 +352,10 @@ def load_serializable_bundle_payload(
         "target": target,
         "variant": variant,
         "data_version": str(threshold_cfg.get("data_version", metadata.get("data_version", "1"))),
-        "source_lineage": _validated_source_lineage(metadata.get("source_lineage")),
+        "source_lineage": source_lineage,
+        "lineage_metadata": lineage_metadata,
+        "bundle_hash": bundle_hash,
+        "feature_version": feature_version,
     }
 
 
@@ -942,6 +1077,7 @@ def _build_shap_summaries(
     source_lineage = _validated_source_lineage(bundle.get("source_lineage"))
     if source_lineage is not None:
         common_meta["source_lineage"] = source_lineage
+    common_meta.update(_shap_lineage_fields(bundle))
 
     doc_global = {
         "doc_type": "global_importance",
@@ -1147,6 +1283,7 @@ def _build_shap_values_records(
                 "y_true": int(row.y_true),
                 "outcome_group": str(row.outcome_group),
                 "contributions": json.loads(row.contributions_json),
+                **_shap_lineage_fields(bundle),
             }
         )
     return records
@@ -1407,6 +1544,8 @@ def run_shap_batch(
                 "contributions_json": result_pdf["contributions_json"].astype(str),
             }
         )
+        for key, value in _shap_lineage_fields(bundle).items():
+            pq_df[key] = [value] * len(pq_df)
         pq_df.to_parquet(shap_pq_path, index=False)
         paths["shap_values_parquet"] = str(shap_pq_path)
 

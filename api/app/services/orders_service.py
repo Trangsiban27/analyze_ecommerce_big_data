@@ -22,8 +22,14 @@ from app.db import (
     serialize_bson,
     source_lineage_filter,
 )
-from app.ml.predictor import ServingBundle, predict_record_with_shap, serving_bundle_matches_source
+from app.ml.predictor import (
+    ServingBundle,
+    predict_record_with_shap,
+    serving_bundle_matches_source,
+    serving_bundle_shap_filter,
+)
 from app.pseudonym import order_reference, validate_pseudonym_config
+from app.research_views import SHAP_ORDER_PROJECTION
 
 SORT_FIELDS: dict[str, str] = {
     "purchase_timestamp": "date",
@@ -1114,10 +1120,15 @@ async def get_order_detail(
                 prediction["model_id"] = prediction["run_id"]
 
     shap_doc = None
-    if "shap_values" in names:
+    bundle_shap_filter = (
+        serving_bundle_shap_filter(serving_bundle, source_context)
+        if serving_bundle is not None
+        else None
+    )
+    if "shap_values" in names and bundle_shap_filter is not None:
         raw_shap = await db["shap_values"].find_one(
-            {"order_id": order_id, **feature_filter},
-            {"_id": 0},
+            {"$and": [{"order_id": order_id}, feature_filter, bundle_shap_filter]},
+            SHAP_ORDER_PROJECTION,
             max_time_ms=max_time_ms,
         )
         if raw_shap:

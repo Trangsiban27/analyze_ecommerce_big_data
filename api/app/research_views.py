@@ -15,6 +15,25 @@ SOURCE_LINEAGE_FIELDS = (
     "source_approval_status",
 )
 
+SHAP_ORDER_PROJECTION = {
+    "_id": 0,
+    "model_id": 1,
+    "model_family": 1,
+    "scenario": 1,
+    "target": 1,
+    "variant": 1,
+    "shap_space": 1,
+    "bundle_hash": 1,
+    "feature_version": 1,
+    "data_version": 1,
+    "base_value": 1,
+    "raw_output": 1,
+    "risk_score": 1,
+    "threshold": 1,
+    "alert": 1,
+    "contributions": 1,
+}
+
 EXPERIMENT_FIELDS = (
     "run_id", "model_name", "model_family", "scenario", "target", "variant",
     "split_mode", "ablation_drop", "seed", "data_version", "n_train", "n_val",
