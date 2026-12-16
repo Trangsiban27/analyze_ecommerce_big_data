@@ -14,6 +14,7 @@ PROTOCOL = ROOT / "artifacts/v6/research/e19-commerce-drift-protocol-v3.md"
 SPARK = ROOT / "02_spark/commerce_batch.py"
 R_PIPELINE = ROOT / "03_r_analysis/commerce_monitoring.R"
 API = ROOT / "api/app/services/analytics_service.py"
+SERVING_FEATURES = ROOT / "api/app/ml/commerce_risk.py"
 T41_AUDIT = ROOT / "scripts/run_v6_t41_monitoring_audit.py"
 README = ROOT / "README.md"
 OUTPUT = ROOT / "artifacts/v6/commerce/g0-e19-v3-contract-audit-v1"
@@ -83,6 +84,15 @@ CONTRACTS: tuple[tuple[str, Path, tuple[str, ...]], ...] = (
             'marker_values.get("cohort_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE',
             'marker_values.get("manifest_sha256")',
             '"LEGACY_TIMEZONE_UNSPECIFIED"',
+        ),
+    ),
+    (
+        "Online A_core scoring derives purchase month in the same São Paulo zone",
+        SERVING_FEATURES,
+        (
+            "from zoneinfo import ZoneInfo",
+            'snapshot.placed_at.astimezone(ZoneInfo("America/Sao_Paulo"))',
+            '"purchase_month": purchase.month',
         ),
     ),
     (
@@ -162,7 +172,7 @@ def main() -> int:
         f"- Cross-component contracts passed: {audit['checks_passed']}/{len(checks)}",
         f"- Contracts failed: {len(failures)}",
         "",
-        "The static review checks the registered decision from the protocol through Spark month derivation, R validation/completion marker, Analytics API publication gate, the T41 audit generator, and README. It also confirms the existing T41 generator will skip the archived E19 v1 fixture rather than send it to the v3 R consumer.",
+        "The static review checks the registered decision from the protocol through Spark month derivation, online scoring feature month, R validation/completion marker, Analytics API publication gate, the T41 audit generator, and README. Spark pins its session to UTC before converting instants; Spark and online scoring then derive the month in the same São Paulo timezone. The review also confirms the existing T41 generator will skip the archived E19 v1 fixture rather than send it to the v3 R consumer.",
         "",
         "This audit does not execute Spark, R, API, MongoDB, or a browser. No fresh approved source/reference is available, so no E19 v3 cohort result is being claimed. Historical UTC/v1/v2 outputs remain unchanged.",
         "",

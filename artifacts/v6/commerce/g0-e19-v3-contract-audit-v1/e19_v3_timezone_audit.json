@@ -1,11 +1,11 @@
 {
   "audit_id": "v6-e19-v3-cohort-timezone-source-audit-v1",
-  "created_at_utc": "2026-12-16T18:42:59.709959+00:00",
+  "created_at_utc": "2026-12-16T18:43:42.773039+00:00",
   "status": "PASS_SOURCE_AUDIT",
   "protocol_version": "E19_COMMERCE_DRIFT_V3",
   "cohort_month_timezone": "America/Sao_Paulo",
   "scope": "Static source-contract comparison across protocol, Spark batch, R consumer, Analytics API, T41 audit generator, and README. No batch, R, API, database, or browser was run.",
-  "checks_passed": 7,
+  "checks_passed": 8,
   "checks_failed": 0,
   "checks": [
     {
@@ -41,6 +41,13 @@
       "file": "api/app/services/analytics_service.py",
       "status": "PASS",
       "required_fragment_count": 8,
+      "missing_fragments": []
+    },
+    {
+      "check": "Online A_core scoring derives purchase month in the same São Paulo zone",
+      "file": "api/app/ml/commerce_risk.py",
+      "status": "PASS",
+      "required_fragment_count": 3,
       "missing_fragments": []
     },
     {
