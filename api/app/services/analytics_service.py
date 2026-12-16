@@ -30,6 +30,7 @@ async def fetch_collection_items(
     missing_message: str,
     limit: int = 500,
     max_time_ms: int = 10_000,
+    query: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     projection = RESEARCH_MONGO_PROJECTIONS.get(collection_name)
     if projection is None:
@@ -49,7 +50,7 @@ async def fetch_collection_items(
         }
     docs = []
     async for doc in db[collection_name].find(
-        {}, projection, max_time_ms=max_time_ms
+        query or {}, projection, max_time_ms=max_time_ms
     ).limit(limit):
         safe_doc = sanitize_research_document(collection_name, serialize_bson(doc))
         if safe_doc is not None:
@@ -616,8 +617,20 @@ async def fetch_mapreduce_overview(
     db: AsyncDatabase,
     ml_output_dir: Path,
     max_time_ms: int = 10_000,
+    source_lineage: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Load E12 benchmarks (`mapreduce_benchmarks`) and J1-J4 job outputs (`mapreduce_results`)."""
+    """Load MapReduce outputs that match the currently approved Olist source."""
+    if not isinstance(source_lineage, dict) or not source_lineage:
+        return {
+            "module": "mapreduce",
+            "available": False,
+            "message": "Thiếu lineage nguồn đã duyệt cho kết quả MapReduce.",
+            "items": [],
+        }
+
+    lineage_filter = {
+        f"source_lineage.{key}": value for key, value in source_lineage.items()
+    }
     bench_res = await fetch_collection_items(
         db,
         "mapreduce_benchmarks",
@@ -625,6 +638,7 @@ async def fetch_mapreduce_overview(
         "Chưa có kết quả MapReduce (chạy `mapreduce/benchmark.py`).",
         limit=500,
         max_time_ms=max_time_ms,
+        query=lineage_filter,
     )
     jobs_res = await fetch_collection_items(
         db,
@@ -633,6 +647,7 @@ async def fetch_mapreduce_overview(
         "",
         limit=50,
         max_time_ms=max_time_ms,
+        query=lineage_filter,
     )
 
     bench_items = bench_res["items"] if bench_res["available"] else []
@@ -640,7 +655,7 @@ async def fetch_mapreduce_overview(
 
     if not bench_items:
         mb_json = _safe_load_json(ml_output_dir / "mapreduce_benchmarks.json")
-        if isinstance(mb_json, dict):
+        if isinstance(mb_json, dict) and _matches_source_lineage(mb_json, source_lineage):
             summary = mb_json.get("summary")
             runs = mb_json.get("benchmarks") or []
             if isinstance(summary, dict):
@@ -655,7 +670,11 @@ async def fetch_mapreduce_overview(
 
     if not job_items:
         mr_json = _safe_load_json(ml_output_dir / "mapreduce_results.json")
-        if isinstance(mr_json, dict) and isinstance(mr_json.get("results"), list):
+        if (
+            isinstance(mr_json, dict)
+            and _matches_source_lineage(mr_json, source_lineage)
+            and isinstance(mr_json.get("results"), list)
+        ):
             job_items = [
                 safe
                 for row in mr_json["results"]
@@ -663,7 +682,15 @@ async def fetch_mapreduce_overview(
             ]
 
     if not bench_items and not job_items:
-        return bench_res
+        return {
+            "module": "mapreduce",
+            "available": False,
+            "message": (
+                "Chưa có kết quả MapReduce khớp source lineage đã duyệt; "
+                "artifact legacy hoặc thiếu lineage bị ẩn."
+            ),
+            "items": [],
+        }
 
     summary_docs = [it for it in bench_items if it.get("kind") == "summary"]
     run_docs = [it for it in bench_items if it.get("kind") != "summary"]
