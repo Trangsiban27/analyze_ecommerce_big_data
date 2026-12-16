@@ -1549,6 +1549,8 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 
 Khi báo cáo, bổ sung `run_id`, log, fixture size, error count và kết quả đo. Không biến `NOT_VERIFIED` thành PASS chỉ vì có trang web hoặc video giao dịch. Nhãn `MEASURED_V6` dành riêng metric nghiên cứu với protocol khóa; Commerce có trạng thái `COMMERCE_E2E_PASS` / `ONLINE_INFERENCE_TECHNICAL_PASS` riêng.
 
+Follow-up provenance sau audit: Commerce batch hiện từ chối event identity rỗng/trùng nội dung, loại có đếm OrderPlaced sai/mâu thuẫn và giữ `input_kind` thiếu/lạ ở `UNKNOWN`; live worker, dashboard và scorer dùng cùng bucket, scorer không chạy inference cho nguồn chưa xác định. Đây là hardening source-level cho T36/T37/T41, chưa thay đổi trạng thái nghiệm thu: batch/R, Mongo/API runtime và full T42 vẫn `NOT_VERIFIED`. Xem [batch identity gate](../artifacts/v6/commerce/g0-c4-orderplaced-identity-v1/report.md), [live provenance](../artifacts/v6/commerce/g0-c5-live-input-kind-v1/report.md), và [scoring guard](../artifacts/v6/commerce/g0-c6-unknown-scoring-guard-v1/report.md).
+
 ## 7.5. Danh mục hình/bảng bắt buộc cho báo cáo
 
 1. Sơ đồ kiến trúc và dữ liệu, cardinality từng JOIN; `S_A/S_B`, eligible/matured/censored theo H.
