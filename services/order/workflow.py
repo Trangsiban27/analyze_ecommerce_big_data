@@ -112,16 +112,17 @@ def process_order(order):
     workflow_correlation_id = (order.get("cancel_correlation_id") or order["correlation_id"]
                                if state == "CANCELLATION_PENDING" else order["correlation_id"])
 
-    def call(service, method, path, payload=None, action=None):
+    def call(service, method, path, payload=None, action=None, resource=None):
         if action is None:
-            return service_request(service, method, path, workflow_correlation_id, payload=payload)
-        return service_request(service, method, path, workflow_correlation_id, payload=payload, action=action)
+            return service_request(service, method, path, workflow_correlation_id, payload=payload, resource=resource)
+        return service_request(service, method, path, workflow_correlation_id, payload=payload,
+                               action=action, resource=resource)
 
     if state == "PENDING_RESERVATION":
         items = [{key: line[key] for key in ("sku", "qty", "price_minor", "price_version")}
                  for line in order["items"]]
         reserved = call("catalog", "POST", "/internal/reservations", {"order_id": order_id, "items": items},
-                        action="catalog.inventory.reservation.create")
+                        action="catalog.inventory.reservation.create", resource={"order_id": order_id})
         if reserved["status"] == "REJECTED":
             transition(order, "CANCELLED", "OrderCancelled", work_token=order["work_token"],
                        failure_reason=reserved["reason"])
@@ -134,11 +135,12 @@ def process_order(order):
         return
 
     if state == "CANCELLATION_PENDING":
-        payment = call("payment", "POST", f"/internal/payments/{order_id}/refund", action="payment.refund")
+        payment = call("payment", "POST", f"/internal/payments/{order_id}/refund", action="payment.refund",
+                       resource={"order_id": order_id})
         if payment["status"] != "REFUNDED":
             raise ApiError(409, "PAYMENT_CONFLICT", "Cần đối soát hoàn tiền.")
         call("catalog", "POST", f"/internal/reservations/{order_id}/restore",
-             action="catalog.inventory.reservation.restore")
+             action="catalog.inventory.reservation.restore", resource={"order_id": order_id})
         transition(order, "CANCELLED", "OrderCancelled", work_token=order["work_token"],
                    correlation_id=workflow_correlation_id, payment_status="REFUNDED")
         return
@@ -146,7 +148,8 @@ def process_order(order):
     payment_path = f"/internal/payments/{order_id}"
     payment = None
     try:
-        payment = call("payment", "GET", payment_path, action="payment.status.read")
+        payment = call("payment", "GET", payment_path, action="payment.status.read",
+                       resource={"order_id": order_id})
     except ApiError as exc:
         if exc.code != "PAYMENT_NOT_FOUND":
             raise
@@ -155,7 +158,7 @@ def process_order(order):
         # before its signed callback committed. PUT reuses that intent/event ID.
         payment = call("payment", "PUT", payment_path, {
             "total_minor": order["total_minor"], "currency": order["currency"], "method": order["payment_method"],
-        }, action="payment.intent.write")
+        }, action="payment.intent.write", resource={"order_id": order_id})
     if (payment["status"] not in ("SUCCEEDED", "FAILED")
             or payment["total_minor"] != order["total_minor"]
             or payment["currency"] != order["currency"]
@@ -164,7 +167,7 @@ def process_order(order):
     succeeded = payment["status"] == "SUCCEEDED"
     action = "consume" if succeeded else "release"
     call("catalog", "POST", f"/internal/reservations/{order_id}/{action}",
-         action=f"catalog.inventory.reservation.{action}")
+         action=f"catalog.inventory.reservation.{action}", resource={"order_id": order_id})
     transition(order, "CONFIRMED" if succeeded else "PAYMENT_FAILED",
                "OrderConfirmed" if succeeded else "OrderPaymentFailed",
                work_token=order["work_token"], payment_status=payment["status"], payment_id=payment["payment_id"])

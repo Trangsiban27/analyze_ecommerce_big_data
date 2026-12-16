@@ -82,7 +82,7 @@ paths:
       - checkout
       summary: Reserve
       operationId: reserve_internal_reservations_post
-      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.create.
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.create; its signed resource order_id must match the reservation request.
       security:
       - ServiceToken: []
       requestBody:
@@ -116,7 +116,7 @@ paths:
       - checkout
       summary: Consume Reservation
       operationId: consume_reservation_internal_reservations__order_id__consume_post
-      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.consume.
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.consume; its signed resource order_id must match the path.
       parameters:
       - name: order_id
         in: path
@@ -152,7 +152,7 @@ paths:
       - checkout
       summary: Release Reservation
       operationId: release_reservation_internal_reservations__order_id__release_post
-      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.release.
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.release; its signed resource order_id must match the path.
       parameters:
       - name: order_id
         in: path
@@ -188,7 +188,7 @@ paths:
       - checkout
       summary: Restore Reservation
       operationId: restore_reservation_internal_reservations__order_id__restore_post
-      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.restore.
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.restore; its signed resource order_id must match the path.
       parameters:
       - name: order_id
         in: path

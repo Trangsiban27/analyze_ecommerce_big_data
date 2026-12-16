@@ -668,7 +668,7 @@ def admin_order_events(order_id: UUID, request: Request):
     }).sort([("occurred_at", 1), ("event_id", 1)]).limit(100))
     payment_rows = service_request(
         "payment", "GET", f"/internal/payments/{key}/events", request.state.correlation_id,
-        action="payment.events.read",
+        action="payment.events.read", resource={"order_id": key},
     )
     events = rows + payment_rows
     events.sort(key=lambda event: (

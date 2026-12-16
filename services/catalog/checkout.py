@@ -6,7 +6,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from commerce import ApiError, database, mongo, now, require_service_auth
+from commerce import (ApiError, database, mongo, now, require_service_auth,
+                      require_service_auth_bound_to_path, verify_service_resource_claims)
 
 router = APIRouter(prefix="/internal", tags=["checkout"])
 Sku = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
@@ -85,9 +86,10 @@ def rejection(db, session, items):
     return None
 
 
-@router.post("/reservations", response_model=ReservationResult,
-             dependencies=[Depends(require_service_auth("catalog", "catalog.inventory.reservation.create"))])
-def reserve(payload: ReservationRequest):
+@router.post("/reservations", response_model=ReservationResult)
+def reserve(payload: ReservationRequest,
+            claims: dict = Depends(require_service_auth("catalog", "catalog.inventory.reservation.create"))):
+    verify_service_resource_claims(claims, {"order_id": str(payload.order_id)})
     db = database()
     order_id = str(payload.order_id)
     items = sorted((item.model_dump() for item in payload.items), key=lambda item: item["sku"])
@@ -151,18 +153,24 @@ def _update_reservation(order_id: UUID, action: Literal["consume", "release", "r
 
 
 @router.post("/reservations/{order_id}/consume", response_model=ReservationResult,
-             dependencies=[Depends(require_service_auth("catalog", "catalog.inventory.reservation.consume"))])
+             dependencies=[Depends(require_service_auth_bound_to_path(
+                 "catalog", "catalog.inventory.reservation.consume", "order"
+             ))])
 def consume_reservation(order_id: UUID):
     return _update_reservation(order_id, "consume")
 
 
 @router.post("/reservations/{order_id}/release", response_model=ReservationResult,
-             dependencies=[Depends(require_service_auth("catalog", "catalog.inventory.reservation.release"))])
+             dependencies=[Depends(require_service_auth_bound_to_path(
+                 "catalog", "catalog.inventory.reservation.release", "order"
+             ))])
 def release_reservation(order_id: UUID):
     return _update_reservation(order_id, "release")
 
 
 @router.post("/reservations/{order_id}/restore", response_model=ReservationResult,
-             dependencies=[Depends(require_service_auth("catalog", "catalog.inventory.reservation.restore"))])
+             dependencies=[Depends(require_service_auth_bound_to_path(
+                 "catalog", "catalog.inventory.reservation.restore", "order"
+             ))])
 def restore_reservation(order_id: UUID):
     return _update_reservation(order_id, "restore")

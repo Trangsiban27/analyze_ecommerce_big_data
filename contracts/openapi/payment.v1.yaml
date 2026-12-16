@@ -43,6 +43,7 @@ paths:
     get:
       summary: Payment Status
       operationId: payment_status_internal_payments__order_id__get
+      description: Requires an Order payment.status.read token whose signed resource order_id matches this path.
       parameters:
       - name: order_id
         in: path
@@ -80,6 +81,7 @@ paths:
     put:
       summary: Pay
       operationId: pay_internal_payments__order_id__put
+      description: Requires an Order payment.intent.write token whose signed resource order_id matches this path.
       parameters:
       - name: order_id
         in: path
@@ -124,6 +126,7 @@ paths:
     post:
       summary: Refund
       operationId: refund_internal_payments__order_id__refund_post
+      description: Requires an Order payment.refund token whose signed resource order_id matches this path.
       parameters:
       - name: order_id
         in: path
@@ -162,6 +165,7 @@ paths:
     get:
       summary: Payment event summaries for one order
       operationId: payment_events_internal_payments__order_id__events_get
+      description: Requires an Order payment.events.read token whose signed resource order_id matches this path.
       parameters:
       - name: order_id
         in: path

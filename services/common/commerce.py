@@ -61,6 +61,17 @@ SERVICE_ISSUER_SCOPES = {
     "analytics": {"customer": frozenset({"customer.session.resolve"})},
     "catalog": {"customer": frozenset({"customer.session.resolve"})},
 }
+SERVICE_RESOURCE_FIELDS = {
+    ("customer", "customer.address.read"): ("customer_id", "address_id"),
+    ("payment", "payment.status.read"): ("order_id",),
+    ("payment", "payment.intent.write"): ("order_id",),
+    ("payment", "payment.refund"): ("order_id",),
+    ("payment", "payment.events.read"): ("order_id",),
+    ("catalog", "catalog.inventory.reservation.create"): ("order_id",),
+    ("catalog", "catalog.inventory.reservation.consume"): ("order_id",),
+    ("catalog", "catalog.inventory.reservation.release"): ("order_id",),
+    ("catalog", "catalog.inventory.reservation.restore"): ("order_id",),
+}
 SERVICE_TOKEN_TTL_SECONDS = 60
 
 ROLE_PERMISSIONS = {
@@ -292,9 +303,9 @@ def issue_service_token(audience: str, scope: str, issuer: str = "order",
                         resource: dict[str, str] | None = None) -> str:
     if scope not in SERVICE_ISSUER_SCOPES.get(issuer, {}).get(audience, ()):
         raise ApiError(500, "SERVICE_SCOPE_INVALID", "Phạm vi gọi dịch vụ nội bộ không hợp lệ.")
-    if scope == "customer.address.read":
-        if (issuer != "order" or not isinstance(resource, dict)
-                or set(resource) != {"customer_id", "address_id"}
+    resource_fields = SERVICE_RESOURCE_FIELDS.get((audience, scope))
+    if resource_fields:
+        if (not isinstance(resource, dict) or set(resource) != set(resource_fields)
                 or any(not isinstance(value, str) or not value or len(value) > 100 for value in resource.values())):
             raise ApiError(500, "SERVICE_RESOURCE_REQUIRED", "Thiếu phạm vi tài nguyên của token.")
     elif resource is not None:
@@ -332,6 +343,13 @@ def require_service_auth(audience: str, scope: str, issuer: str = "order"):
             if not isinstance(claims, dict):
                 raise ValueError("Invalid token claims.")
             issued_at, expires_at = claims.get("iat"), claims.get("exp")
+            resource_fields = SERVICE_RESOURCE_FIELDS.get((audience, scope))
+            resource_claim = claims.get("resource")
+            if resource_fields:
+                if not isinstance(resource_claim, dict) or set(resource_claim) != set(resource_fields):
+                    raise ValueError("Missing or invalid resource binding.")
+            elif resource_claim is not None:
+                raise ValueError("Unexpected resource binding.")
             timestamp = int(time.time())
             if (not isinstance(claims, dict) or claims.get("iss") != issuer or claims.get("sub") != issuer
                     or claims.get("aud") != audience or claims.get("scope") != scope
@@ -349,8 +367,11 @@ def require_service_auth(audience: str, scope: str, issuer: str = "order"):
 
 
 def require_service_auth_bound_to_path(audience: str, scope: str, issuer: str,
-                                       resource_fields: tuple[str, ...]):
+                                       resource_fields: tuple[str, ...] | None = None):
     scoped_guard = require_service_auth(audience, scope, issuer)
+    resource_fields = resource_fields or SERVICE_RESOURCE_FIELDS.get((audience, scope))
+    if not resource_fields:
+        raise ValueError("This service scope has no path resource binding.")
 
     def guard(request: Request, x_service_token: str = Header(default="")):
         claims = scoped_guard(x_service_token)
@@ -360,6 +381,11 @@ def require_service_auth_bound_to_path(audience: str, scope: str, issuer: str,
         return claims
 
     return guard
+
+
+def verify_service_resource_claims(claims: dict, expected_resource: dict[str, str]):
+    if claims.get("resource") != expected_resource:
+        raise ApiError(403, "FORBIDDEN", "Token dịch vụ không được cấp cho tài nguyên này.")
 
 
 def require_service_auth_from_issuers(audience: str, scope: str, issuers: tuple[str, ...]):
