@@ -832,6 +832,7 @@ function RiskStatus({ assessment }: { assessment: CommerceRisk }) {
   return <div className="flex flex-wrap gap-2">
     <Badge tone={assessment.status === 'EXPERIMENTAL' ? 'accent' : 'neutral'}>{riskLabels[assessment.status]}</Badge>
     {assessment.input_kind === 'SIMULATED_INPUT' && <Badge tone="warning">Dữ liệu mô phỏng</Badge>}
+    {assessment.input_kind === 'UNKNOWN' && <Badge tone="warning">Nguồn không xác định</Badge>}
     {assessment.evidence === 'TECHNICAL_FIXTURE' && <Badge tone="warning">Fixture kỹ thuật · chưa nghiệm thu</Badge>}
   </div>
 }
@@ -1008,10 +1009,10 @@ export function CommerceMonitoringPage() {
             {Object.entries(data.risk_status_counts).map(([key, value]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{riskLabels[key as CommerceRisk['status']] ?? key}</span><strong>{value}</strong></p>)}
           </div>
           <div><span className="block text-xs text-[var(--text-muted)]">Đã chấm / OrderPlaced</span>
-            {Object.entries(data.placed_input_kind_counts).map(([key, total]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{key === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</span><strong>{data.experimental_by_input_kind_counts[key] ?? 0}/{total}</strong></p>)}
+            {Object.entries(data.placed_input_kind_counts).map(([key, total]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{commerceInputKindLabel(key)}</span><strong>{data.experimental_by_input_kind_counts[key] ?? 0}/{total}</strong></p>)}
           </div>
           <div><span className="block text-xs text-[var(--text-muted)]">Nguồn assessment</span>
-            {Object.entries(data.risk_input_kind_counts).map(([key, value]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{key === 'SIMULATED_INPUT' ? 'Mô phỏng' : 'Commerce'}</span><strong>{value}</strong></p>)}
+            {Object.entries(data.risk_input_kind_counts).map(([key, value]) => <p key={key} className="m-0 mt-1 flex justify-between gap-4 text-sm"><span>{commerceInputKindLabel(key)}</span><strong>{value}</strong></p>)}
           </div>
         </div>
         <div>

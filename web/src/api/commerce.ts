@@ -103,7 +103,7 @@ export interface CommerceRisk {
   order_id: string
   source_system: 'commerce_demo'
   status: 'PENDING' | 'NOT_APPLICABLE' | 'EXPERIMENTAL' | 'UNAVAILABLE'
-  input_kind: 'COMMERCE_DEMO' | 'SIMULATED_INPUT'
+  input_kind: 'COMMERCE_DEMO' | 'SIMULATED_INPUT' | 'UNKNOWN'
   as_of: string | null
   assessed_at: string | null
   attempt_count: number | null

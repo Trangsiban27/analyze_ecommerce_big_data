@@ -17,13 +17,17 @@ WORK_STATES = ("PENDING_RESERVATION", "PENDING_PAYMENT", "CANCELLATION_PENDING")
 
 def order_placed_snapshot(order, placed, input_kind=None):
     """Build the immutable A_core input captured when inventory is reserved."""
+    requested_kind = input_kind if input_kind is not None else order.get("risk_input_kind")
+    if requested_kind is None and os.getenv("COMMERCE_RISK_SIMULATED_INPUT") == "true":
+        requested_kind = "SIMULATED_INPUT"
+    resolved_kind = requested_kind if isinstance(requested_kind, str) and requested_kind in {
+        "COMMERCE_DEMO", "SIMULATED_INPUT"
+    } else "UNKNOWN"
     return {
         "snapshot_version": "A_CORE_CHECKOUT_V1",
         "placed_at": placed.isoformat(),
         "source_system": "commerce_demo",
-        "input_kind": input_kind or order.get("risk_input_kind") or (
-            "SIMULATED_INPUT" if os.getenv("COMMERCE_RISK_SIMULATED_INPUT") == "true" else "COMMERCE_DEMO"
-        ),
+        "input_kind": resolved_kind,
         "currency": order["currency"], "items_total_minor": order["items_total_minor"],
         "shipping_minor": order["shipping_minor"],
         # Match Olist's count of order_item_id rows, not unit quantity.

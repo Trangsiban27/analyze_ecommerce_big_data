@@ -61,7 +61,7 @@ class RiskAssessment(BaseModel):
     source_system: Literal["commerce_demo"] = COMMERCE_SOURCE
     status: Literal["PENDING", "NOT_APPLICABLE", "EXPERIMENTAL", "UNAVAILABLE"]
     event_id: str | None = None
-    input_kind: Literal["COMMERCE_DEMO", "SIMULATED_INPUT"] = "COMMERCE_DEMO"
+    input_kind: Literal["COMMERCE_DEMO", "SIMULATED_INPUT", "UNKNOWN"] = "UNKNOWN"
     as_of: datetime | None = None
     assessed_at: datetime | None = None
     attempt_count: int | None = Field(default=None, ge=1, le=MAX_ATTEMPTS)
@@ -145,6 +145,10 @@ def grouped_counts(collection, match: dict, expression: str | dict) -> dict[str,
         {"$group": {"_id": expression, "count": {"$sum": 1}}},
     ])
     return {str(row["_id"] if row["_id"] is not None else "UNSPECIFIED"): row["count"] for row in rows}
+
+
+def input_kind_expression(field: str) -> dict:
+    return {"$cond": [{"$in": [field, ["COMMERCE_DEMO", "SIMULATED_INPUT"]]}, field, "UNKNOWN"]}
 
 
 def initialize(db):
@@ -236,7 +240,8 @@ def work_one():
         order_id=event["order_id"], event_id=event["event_id"], as_of=parse_as_of(payload),
         assessed_at=now(), attempt_count=attempts, next_retry_at=next_attempt,
         feature_version=feature_version if isinstance(feature_version, str) else None,
-        input_kind="SIMULATED_INPUT" if payload.get("input_kind") == "SIMULATED_INPUT" else "COMMERCE_DEMO",
+        input_kind=(payload.get("input_kind") if isinstance(payload.get("input_kind"), str)
+                    and payload.get("input_kind") in {"COMMERCE_DEMO", "SIMULATED_INPUT"} else "UNKNOWN"),
         **result.model_dump(exclude={"feature_version"}),
     )
     save_result(db, event, record.model_dump(), next_attempt)
@@ -258,18 +263,20 @@ def commerce_monitoring(request: Request):
         {"$match": {"source_system": COMMERCE_SOURCE}},
         {"$facet": {
             "statuses": [{"$group": {"_id": "$status", "count": {"$sum": 1}}}],
-            "input_kinds": [{"$group": {"_id": "$input_kind", "count": {"$sum": 1}}}],
+            "input_kinds": [{"$group": {"_id": input_kind_expression("$input_kind"), "count": {"$sum": 1}}}],
             "evidence": [{"$group": {"_id": {"$ifNull": ["$evidence", "NO_MODEL"]},
                                         "count": {"$sum": 1}}}],
         }},
     ]), {})
-    counts = lambda rows: {str(row["_id"]): row["count"] for row in rows}
+    counts = lambda rows: {str(row["_id"] if row["_id"] is not None else "UNKNOWN"): row["count"] for row in rows}
 
     placed_input_rows = db.outbox_events.aggregate([
         {"$match": {"event_type": "OrderPlaced", "payload.source_system": COMMERCE_SOURCE}},
-        {"$group": {"_id": {"order_id": "$order_id",
-                             "input_kind": {"$ifNull": ["$payload.input_kind", "COMMERCE_DEMO"]}}}},
-        {"$group": {"_id": "$_id.input_kind", "count": {"$sum": 1}}},
+        {"$group": {"_id": "$order_id", "input_kinds": {"$addToSet": input_kind_expression("$payload.input_kind")}}},
+        {"$project": {"input_kind": {"$cond": [
+            {"$eq": [{"$size": "$input_kinds"}, 1]}, {"$arrayElemAt": ["$input_kinds", 0]}, "UNKNOWN"
+        ]}}},
+        {"$group": {"_id": "$input_kind", "count": {"$sum": 1}}},
     ])
 
     pending_filter = {"event_type": "OrderPlaced", "risk_done_at": None,
@@ -361,7 +368,8 @@ def commerce_monitoring(request: Request):
         "risk_status_counts": counts(risk_facets.get("statuses", [])),
         "risk_input_kind_counts": counts(risk_facets.get("input_kinds", [])),
         "experimental_by_input_kind_counts": grouped_counts(
-            assessments, {"source_system": COMMERCE_SOURCE, "status": "EXPERIMENTAL"}, "$input_kind"),
+            assessments, {"source_system": COMMERCE_SOURCE, "status": "EXPERIMENTAL"},
+            input_kind_expression("$input_kind")),
         "risk_evidence_counts": counts(risk_facets.get("evidence", [])),
         "scoring_bundle_status": scoring_bundle_status,
         "scoring_bundle_model_id": scoring_bundle_model_id,
