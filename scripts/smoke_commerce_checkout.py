@@ -1,4 +1,4 @@
-"""Verify sandbox checkout through a local Commerce gateway using dedicated test accounts."""
+"""Verify sandbox checkout through a local Commerce gateway using test accounts and a one-unit fixture."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -377,8 +377,8 @@ def run_scenario(args, evidence):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8088)
-    parser.add_argument("--sku", help="Use a dedicated fixture SKU with exactly one available unit.")
-    parser.add_argument("--product-id", help="Product ID belonging to the dedicated fixture SKU.")
+    parser.add_argument("--sku", help="Required dedicated fixture SKU with one available unit; the flow consumes it.")
+    parser.add_argument("--product-id", help="Required product ID belonging to the dedicated fixture SKU.")
     parser.add_argument("--report-dir", type=Path,
                         default=smoke.ROOT / "artifacts/v6/commerce/t42-smoke-runs",
                         help="Directory for structured T42 run reports.")
