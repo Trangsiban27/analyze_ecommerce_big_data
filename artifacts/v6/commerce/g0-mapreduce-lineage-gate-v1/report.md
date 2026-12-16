@@ -20,3 +20,7 @@
 ## Changed areas
 
 `api/app/research_views.py`, `api/app/routers/analytics.py`, `api/app/services/analytics_service.py`, and V6 §5.9.
+
+## Follow-up
+
+The producer dependency recorded above was addressed in [MapReduce producer lineage v1](../g0-mapreduce-producer-lineage-v1/report.md). The benchmark runner now validates the active approved raw/repair/feature generations, filters its inputs, and writes matching lineage metadata. The stored legacy files remain unavailable until regenerated from an approved source.

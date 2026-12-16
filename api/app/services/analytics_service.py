@@ -618,19 +618,32 @@ async def fetch_mapreduce_overview(
     ml_output_dir: Path,
     max_time_ms: int = 10_000,
     source_lineage: dict[str, str] | None = None,
+    feature_run_id: str | None = None,
+    repair_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Load MapReduce outputs that match the currently approved Olist source."""
-    if not isinstance(source_lineage, dict) or not source_lineage:
+    if (
+        not isinstance(source_lineage, dict)
+        or not source_lineage
+        or not isinstance(feature_run_id, str)
+        or not feature_run_id
+        or not isinstance(repair_run_id, str)
+        or not repair_run_id
+    ):
         return {
             "module": "mapreduce",
             "available": False,
-            "message": "Thiếu lineage nguồn đã duyệt cho kết quả MapReduce.",
+            "message": "Thiếu lineage nguồn, feature hoặc repair đã duyệt cho MapReduce.",
             "items": [],
         }
 
     lineage_filter = {
         f"source_lineage.{key}": value for key, value in source_lineage.items()
     }
+    lineage_filter.update({
+        "feature_run_id": feature_run_id,
+        "repair_run_id": repair_run_id,
+    })
     bench_res = await fetch_collection_items(
         db,
         "mapreduce_benchmarks",
@@ -655,7 +668,12 @@ async def fetch_mapreduce_overview(
 
     if not bench_items:
         mb_json = _safe_load_json(ml_output_dir / "mapreduce_benchmarks.json")
-        if isinstance(mb_json, dict) and _matches_source_lineage(mb_json, source_lineage):
+        if (
+            isinstance(mb_json, dict)
+            and _matches_source_lineage(mb_json, source_lineage)
+            and mb_json.get("feature_run_id") == feature_run_id
+            and mb_json.get("repair_run_id") == repair_run_id
+        ):
             summary = mb_json.get("summary")
             runs = mb_json.get("benchmarks") or []
             if isinstance(summary, dict):
@@ -673,6 +691,8 @@ async def fetch_mapreduce_overview(
         if (
             isinstance(mr_json, dict)
             and _matches_source_lineage(mr_json, source_lineage)
+            and mr_json.get("feature_run_id") == feature_run_id
+            and mr_json.get("repair_run_id") == repair_run_id
             and isinstance(mr_json.get("results"), list)
         ):
             job_items = [

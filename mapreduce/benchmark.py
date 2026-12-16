@@ -16,7 +16,6 @@ from typing import Any
 
 from pymongo import MongoClient
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql import functions as F
 from pyspark.sql.types import (
     ArrayType,
     DoubleType,
@@ -28,7 +27,8 @@ from pyspark.sql.types import (
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 SPARK_DIR = PROJECT_DIR / "02_spark"
-for _p in (str(PROJECT_DIR), str(SPARK_DIR)):
+ML_DIR = PROJECT_DIR / "04_ml"
+for _p in (str(PROJECT_DIR), str(SPARK_DIR), str(ML_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -45,7 +45,6 @@ from mapreduce.python_mr import (  # noqa: E402
 )
 from mapreduce_rdd import (  # noqa: E402
     create_local_spark_session,
-    read_olist_sources,
     run_df,
     run_mr_rdd,
     verify_cross_engine_parity,
@@ -147,10 +146,135 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _extract_mongo_base_datasets(mongo_uri: str, db_name: str) -> dict[str, list[Any]]:
+def _resolve_approved_mapreduce_context(mongo_uri: str, db_name: str) -> dict[str, Any]:
+    """Resolve the approved raw, repair, and clean-feature generations for E12."""
+    from preflight_v6 import resolve_approved_source_lineage
+
+    source_lineage, _ = resolve_approved_source_lineage(mongo_uri, db_name)
+    base_filter = {
+        "source_run_id": source_lineage["source_run_id"],
+        "data_version": source_lineage["source_data_version"],
+    }
+    feature_filter = {
+        **base_filter,
+        "source_manifest_sha256": source_lineage["source_manifest_sha256"],
+    }
+
+    with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
+        database = client[db_name]
+        pointer = database["source_manifest_registry"].find_one({"_id": "olist"})
+        feature_outputs = pointer.get("feature_outputs") if isinstance(pointer, dict) else None
+        feature_record = feature_outputs.get("clean") if isinstance(feature_outputs, dict) else None
+        repair_counts = pointer.get("repair_output_collection_counts") if isinstance(pointer, dict) else None
+        raw_counts = pointer.get("output_collection_counts") if isinstance(pointer, dict) else None
+        repair_run_id = pointer.get("repair_run_id") if isinstance(pointer, dict) else None
+
+        if (
+            not isinstance(pointer, dict)
+            or pointer.get("status") != "READY"
+            or pointer.get("scope") != "RAW_DATASET"
+            or pointer.get("approval_status") != "APPROVED"
+            or pointer.get("stage_status") != "REPAIRED"
+            or "writer_lock_owner" in pointer
+            or pointer.get("run_id") != source_lineage["source_run_id"]
+            or pointer.get("data_version") != source_lineage["source_data_version"]
+            or pointer.get("source_manifest_sha256") != source_lineage["source_manifest_sha256"]
+            or not isinstance(repair_run_id, str)
+            or not repair_run_id
+            or not isinstance(pointer.get("repair_code_sha256"), str)
+            or not pointer.get("repair_code_sha256")
+            or not isinstance(repair_counts, dict)
+            or type(repair_counts.get("clean_orders")) is not int
+            or repair_counts["clean_orders"] <= 0
+            or not isinstance(raw_counts, dict)
+            or type(raw_counts.get("geolocation_raw")) is not int
+            or not isinstance(feature_record, dict)
+            or feature_record.get("run_id") != source_lineage["source_run_id"]
+            or feature_record.get("data_version") != source_lineage["source_data_version"]
+            or feature_record.get("source_manifest_sha256") != source_lineage["source_manifest_sha256"]
+            or feature_record.get("source_collection") != "clean_orders"
+            or feature_record.get("output_collection") != "order_features_clean_orders"
+            or feature_record.get("repair_run_id") != repair_run_id
+            or not isinstance(feature_record.get("feature_run_id"), str)
+            or not feature_record.get("feature_run_id")
+            or not isinstance(feature_record.get("feature_code_sha256"), str)
+            or not feature_record.get("feature_code_sha256")
+            or type(feature_record.get("row_count")) is not int
+            or feature_record["row_count"] <= 0
+        ):
+            raise RuntimeError("Approved MapReduce source, repair, or feature lineage is incomplete.")
+
+        feature_filter["feature_run_id"] = feature_record["feature_run_id"]
+        feature_collection = database["order_features_clean_orders"]
+        feature_total = int(feature_collection.count_documents({}))
+        feature_matching = int(feature_collection.count_documents(feature_filter))
+        clean_collection = database["clean_orders"]
+        clean_total = int(clean_collection.count_documents({}))
+        clean_matching = int(clean_collection.count_documents(base_filter))
+        if (
+            feature_total != feature_record["row_count"]
+            or feature_matching != feature_total
+            or clean_total != repair_counts["clean_orders"]
+            or clean_matching != clean_total
+        ):
+            raise RuntimeError("MapReduce input collections do not match the active feature and repair runs.")
+
+        pointer_after = database["source_manifest_registry"].find_one({"_id": "olist"})
+        after_outputs = pointer_after.get("feature_outputs") if isinstance(pointer_after, dict) else None
+        feature_after = after_outputs.get("clean") if isinstance(after_outputs, dict) else None
+        if (
+            not isinstance(pointer_after, dict)
+            or pointer_after.get("run_id") != pointer.get("run_id")
+            or pointer_after.get("data_version") != pointer.get("data_version")
+            or pointer_after.get("source_manifest_sha256") != pointer.get("source_manifest_sha256")
+            or pointer_after.get("stage_status") != pointer.get("stage_status")
+            or pointer_after.get("repair_run_id") != repair_run_id
+            or feature_after != feature_record
+        ):
+            raise RuntimeError("Approved MapReduce source changed while resolving its input context.")
+
+    confirmed_lineage, _ = resolve_approved_source_lineage(
+        mongo_uri, db_name, expected_run_id=source_lineage["source_run_id"]
+    )
+    if confirmed_lineage != source_lineage:
+        raise RuntimeError("Approved Olist source changed while resolving MapReduce inputs.")
+
+    return {
+        **source_lineage,
+        "feature_run_id": feature_record["feature_run_id"],
+        "repair_run_id": repair_run_id,
+        "feature_row_count": feature_record["row_count"],
+        "clean_order_count": repair_counts["clean_orders"],
+        "geolocation_raw_count": raw_counts["geolocation_raw"],
+    }
+
+
+def _extract_mongo_base_datasets(
+    mongo_uri: str,
+    db_name: str,
+    source_context: dict[str, Any],
+) -> dict[str, list[Any]]:
+    base_filter = {
+        "source_run_id": source_context["source_run_id"],
+        "data_version": source_context["source_data_version"],
+    }
+    feature_filter = {
+        **base_filter,
+        "source_manifest_sha256": source_context["source_manifest_sha256"],
+        "feature_run_id": source_context["feature_run_id"],
+    }
     client: MongoClient[dict[str, Any]] = MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000)
     try:
         db = client[db_name]
+        geo_collection = db["geolocation_raw"]
+        feature_collection = db["order_features_clean_orders"]
+        order_collection = db["clean_orders"]
+        if (
+            int(geo_collection.count_documents(base_filter)) != source_context["geolocation_raw_count"]
+            or int(feature_collection.count_documents(feature_filter)) != source_context["feature_row_count"]
+            or int(order_collection.count_documents(base_filter)) != source_context["clean_order_count"]
+        ):
+            raise RuntimeError("MapReduce inputs changed after approved source resolution.")
         geo_rows = [
             (
                 doc.get("zip_code_prefix"),
@@ -159,8 +283,8 @@ def _extract_mongo_base_datasets(mongo_uri: str, db_name: str) -> dict[str, list
                 doc.get("city"),
                 doc.get("state"),
             )
-            for doc in db["geolocation_raw"].find(
-                {},
+            for doc in geo_collection.find(
+                base_filter,
                 {"_id": 0, "zip_code_prefix": 1, "lat": 1, "lng": 1, "city": 1, "state": 1},
             )
         ]
@@ -174,8 +298,8 @@ def _extract_mongo_base_datasets(mongo_uri: str, db_name: str) -> dict[str, list
                 doc.get("most_expensive_item_category"),
                 doc.get("order_year_month"),
             )
-            for doc in db["order_features_clean_orders"].find(
-                {},
+            for doc in feature_collection.find(
+                feature_filter,
                 {
                     "_id": 0,
                     "seller_state": 1,
@@ -200,8 +324,8 @@ def _extract_mongo_base_datasets(mongo_uri: str, db_name: str) -> dict[str, list
                     if isinstance(r, dict)
                 ]
             }
-            for doc in db["clean_orders"].find(
-                {},
+            for doc in order_collection.find(
+                base_filter,
                 {
                     "_id": 0,
                     "reviews.review_score": 1,
@@ -212,6 +336,13 @@ def _extract_mongo_base_datasets(mongo_uri: str, db_name: str) -> dict[str, list
         ]
     finally:
         client.close()
+
+    if (
+        len(geo_rows) != source_context["geolocation_raw_count"]
+        or len(feature_rows) != source_context["feature_row_count"]
+        or len(order_rows) != source_context["clean_order_count"]
+    ):
+        raise RuntimeError("MapReduce input row counts changed while reading the approved source.")
 
     return {
         "geolocation_raw": geo_rows,
@@ -315,67 +446,14 @@ def _materialize_1x_parquet(
     spark: SparkSession,
     parquet_dir: Path,
     jobs: tuple[str, ...],
-    use_mongo: bool,
-    base_datasets: dict[str, list[Any]] | None = None,
+    base_datasets: dict[str, list[Any]],
 ) -> dict[str, Path]:
-    """Write slim 1x Parquet snapshots once so local[w] Spark scaling runs avoid Mongo I/O."""
+    """Write slim 1x Parquet snapshots from the lineage-filtered input rows."""
     paths: dict[str, Path] = {}
     need_geo = "J1" in jobs
     need_feat = "J2" in jobs or "J4" in jobs
     need_orders = "J3" in jobs
 
-    if use_mongo:
-        sources = read_olist_sources(spark)
-        if need_geo:
-            p = parquet_dir / "geo_1x.parquet"
-            (
-                sources["geolocation_raw"]
-                .select("zip_code_prefix", "lat", "lng", "city", "state")
-                .repartition(8)
-                .write.mode("overwrite")
-                .parquet(str(p))
-            )
-            paths["geo"] = p
-        if need_feat:
-            p = parquet_dir / "features_1x.parquet"
-            (
-                sources["order_features_clean_orders"]
-                .select(
-                    "seller_state",
-                    "customer_state",
-                    "delivery_days",
-                    "is_late",
-                    "low_score_m1",
-                    "most_expensive_item_category",
-                    "order_year_month",
-                )
-                .repartition(8)
-                .write.mode("overwrite")
-                .parquet(str(p))
-            )
-            paths["features"] = p
-        if need_orders:
-            p = parquet_dir / "orders_reviews_1x.parquet"
-            (
-                sources["clean_orders"]
-                .select(
-                    F.transform(
-                        F.coalesce(F.col("reviews"), F.array()),
-                        lambda r: F.struct(
-                            r["review_score"].cast("int").alias("review_score"),
-                            r["comment_title"].cast("string").alias("comment_title"),
-                            r["comment_message"].cast("string").alias("comment_message"),
-                        ),
-                    ).alias("reviews")
-                )
-                .repartition(8)
-                .write.mode("overwrite")
-                .parquet(str(p))
-            )
-            paths["orders"] = p
-        return paths
-
-    assert base_datasets is not None
     if need_geo:
         p = parquet_dir / "geo_1x.parquet"
         rows = [
@@ -794,18 +872,33 @@ def _build_h8_summary(
 
 
 def run_benchmark_suite(
-    base_datasets: dict[str, list[Any]],
     jobs: tuple[str, ...] = ALL_JOBS,
     scales: list[int] | None = None,
     workers: list[int] | None = None,
     output_dir: Path | None = DEFAULT_OUTPUT_DIR,
-    use_mongo_for_parity: bool = False,
     mongo_uri: str = URI,
     database: str = MONGO_DATABASE,
     write_mongo: bool = False,
     skip_parity: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Run J1-J4 parity verification + E12 scaling benchmarks and persist JSON/Mongo outputs."""
+    """Run E12 only on the currently approved, lineage-filtered Olist source."""
+    source_context = _resolve_approved_mapreduce_context(mongo_uri, database)
+    base_datasets = _extract_mongo_base_datasets(mongo_uri, database, source_context)
+    artifact_lineage = {
+        "source_lineage": {
+            key: source_context[key]
+            for key in (
+                "source_run_id",
+                "source_data_version",
+                "source_manifest_sha256",
+                "source_scope",
+                "source_stage_status",
+                "source_approval_status",
+            )
+        },
+        "feature_run_id": source_context["feature_run_id"],
+        "repair_run_id": source_context["repair_run_id"],
+    }
     scales = scales or [1, 2, 5]
     workers = workers or [1, 2, 4]
     max_worker = max(workers)
@@ -824,15 +917,14 @@ def run_benchmark_suite(
             app_name="olist-mr-parity",
             master=f"local[{max_worker}]",
             shuffle_partitions=max(4, max_worker * 2),
-            include_mongo=use_mongo_for_parity,
+            include_mongo=False,
         )
         try:
             parquet_paths = _materialize_1x_parquet(
                 init_spark,
                 tmp_dir,
                 jobs=jobs,
-                use_mongo=use_mongo_for_parity,
-                base_datasets=None if use_mongo_for_parity else base_datasets,
+                base_datasets=base_datasets,
             )
 
             for job in jobs:
@@ -1028,15 +1120,25 @@ def run_benchmark_suite(
     raw_runs.sort(
         key=lambda r: (r["job"], r["scale"], r["engine"], r["workers"])
     )
+    confirmed_context = _resolve_approved_mapreduce_context(mongo_uri, database)
+    if confirmed_context != source_context:
+        raise RuntimeError("Approved MapReduce source changed during the benchmark; outputs were not published.")
+
+    parity_summary.update(artifact_lineage)
+    results_docs = [{**document, **artifact_lineage} for document in results_docs]
+    raw_runs = [{**document, **artifact_lineage} for document in raw_runs]
     h8_summary = _build_h8_summary(raw_runs, parity_summary, scales, workers, generated_at)
+    h8_summary.update(artifact_lineage)
 
     results_payload = {
+        **artifact_lineage,
         "generated_at": generated_at,
         "jobs": list(jobs),
         "parity": parity_summary,
         "results": results_docs,
     }
     benchmarks_payload = {
+        **artifact_lineage,
         "generated_at": generated_at,
         "scales": scales,
         "workers": workers,
@@ -1056,6 +1158,9 @@ def run_benchmark_suite(
         )
 
     if write_mongo:
+        confirmed_context = _resolve_approved_mapreduce_context(mongo_uri, database)
+        if confirmed_context != source_context:
+            raise RuntimeError("Approved MapReduce source changed before MongoDB publication.")
         client: MongoClient[dict[str, Any]] = MongoClient(
             mongo_uri, serverSelectionTimeoutMS=5_000
         )
@@ -1086,14 +1191,11 @@ def main(argv: list[str] | None = None) -> None:
     os.environ["MONGO_URI"] = args.mongo_uri
     os.environ["MONGO_DATABASE"] = args.database
 
-    base_datasets = _extract_mongo_base_datasets(args.mongo_uri, args.database)
     results_payload, benchmarks_payload = run_benchmark_suite(
-        base_datasets=base_datasets,
         jobs=jobs,
         scales=scales,
         workers=workers,
         output_dir=args.output_dir,
-        use_mongo_for_parity=True,
         mongo_uri=args.mongo_uri,
         database=args.database,
         write_mongo=args.write_mongo,

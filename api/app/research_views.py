@@ -87,6 +87,8 @@ RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
     "mapreduce_benchmarks": {
         "_id": 0,
         **{f"source_lineage.{field}": 1 for field in SOURCE_LINEAGE_FIELDS},
+        "feature_run_id": 1,
+        "repair_run_id": 1,
         "kind": 1,
         "job": 1,
         "engine": 1,
@@ -108,6 +110,8 @@ RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
     "mapreduce_results": {
         "_id": 0,
         **{f"source_lineage.{field}": 1 for field in SOURCE_LINEAGE_FIELDS},
+        "feature_run_id": 1,
+        "repair_run_id": 1,
         "job": 1,
         "title": 1,
         "stats": 1,

@@ -247,7 +247,9 @@ async def mapreduce_results(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
-    source = await resolve_approved_source_context(db, "auto", require_feature=False)
+    source = await resolve_approved_source_context(
+        db, "clean_orders", require_feature=True, require_repaired=True
+    )
     source_lineage = {
         "source_run_id": source["run_id"],
         "source_data_version": source["data_version"],
@@ -258,13 +260,18 @@ async def mapreduce_results(
     }
     data, hit = await cache.get_or_set(
         "mapreduce_results_v2",
-        {"source_generation": source["cache_identity"]},
+        {
+            "source_generation": source["cache_identity"],
+            "repair_run_id": source["repair_run_id"],
+        },
         ttl_seconds=3_600,
         loader=lambda: fetch_mapreduce_overview(
             db,
             settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
             source_lineage=source_lineage,
+            feature_run_id=source["feature_run_id"],
+            repair_run_id=source["repair_run_id"],
         ),
     )
     return {**data, "cached": hit}
