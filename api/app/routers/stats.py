@@ -9,6 +9,7 @@ from app.cache import CacheService
 from app.authz import require_permission
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_settings_dep
+from app.db import resolve_approved_source_context
 from app.schemas.models import (
     ArtifactStatusResponse,
     OverviewKPIResponse,
@@ -18,7 +19,6 @@ from app.schemas.models import (
 from app.services.analytics_service import list_commerce_batch_report, list_r_outputs
 from app.services.stats_service import (
     fetch_overview_kpis,
-    fetch_spark_sql_bundle,
     fetch_timeseries,
 )
 
@@ -37,14 +37,16 @@ async def stats_overview(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    source_context = await resolve_approved_source_context(db, source)
     params = {
         "source": source,
+        "source_generation": source_context["cache_identity"],
         "from": date_from,
         "to": date_to,
         "state": state,
         "category": category,
         # A cached KPI must not be relabeled with a newer data version.
-        "data_version": settings.data_version,
+        "data_version": source_context["data_version"],
     }
     data, hit = await cache.get_or_set(
         "stats_overview",
@@ -60,7 +62,7 @@ async def stats_overview(
             max_time_ms=settings.mongo_max_time_ms,
         ),
     )
-    return {**data, "data_version": settings.data_version, "cached": hit}
+    return {**data, "data_version": source_context["data_version"], "cached": hit}
 
 
 @router.get("/timeseries", response_model=TimeseriesResponse,
@@ -76,8 +78,10 @@ async def stats_timeseries(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    source_context = await resolve_approved_source_context(db, source)
     params = {
         "source": source,
+        "source_generation": source_context["cache_identity"],
         "granularity": granularity,
         "from": date_from,
         "to": date_to,
@@ -106,22 +110,19 @@ async def stats_timeseries(
             dependencies=[Depends(require_permission("research.read"))])
 async def stats_spark_sql(
     source: str | None = Query(default=None),
-    db: AsyncDatabase = Depends(get_db_dep),
-    cache: CacheService = Depends(get_cache_dep),
-    settings: Settings = Depends(get_settings_dep),
 ) -> dict:
-    try:
-        data, hit = await cache.get_or_set(
-            "stats_spark_sql",
-            {"source": source},
-            ttl_seconds=3_600,
-            loader=lambda: fetch_spark_sql_bundle(
-                db, requested_source=source, max_time_ms=settings.mongo_max_time_ms
-            ),
+    selected_source = (source or "auto").strip().lower() or "auto"
+    if selected_source not in {
+        "auto", "orders", "clean_orders", "repaired", "orders_view"
+    }:
+        raise HTTPException(
+            status_code=400,
+            detail="Nguồn dữ liệu không hợp lệ. Hãy chọn auto, orders, clean_orders, repaired hoặc orders_view.",
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {**data, "cached": hit}
+    raise HTTPException(
+        status_code=503,
+        detail="Các aggregate Spark SQL chưa có lineage khớp manifest nguồn; dữ liệu hiện được tạm khóa.",
+    )
 
 
 @router.get("/r", response_model=ArtifactStatusResponse,

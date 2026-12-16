@@ -9,7 +9,7 @@ from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.db import serialize_bson
+from app.db import serialize_bson, source_lineage_filter
 
 
 def _to_float(val: str | None) -> float | None:
@@ -61,14 +61,17 @@ def read_profile_report(report_path: Path) -> dict[str, Any]:
 
 
 async def fetch_repair_log(
-    db: AsyncDatabase, max_time_ms: int = 10_000
+    db: AsyncDatabase,
+    max_time_ms: int = 10_000,
+    source_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     names = set(await db.list_collection_names())
     if "repair_log" not in names:
         return {"available": False, "rules": []}
+    query = source_lineage_filter(source_context, "repair") if source_context else {}
     rules = [
         serialize_bson(doc)
-        async for doc in db["repair_log"].find({}, {"_id": 0}, max_time_ms=max_time_ms)
+        async for doc in db["repair_log"].find(query, {"_id": 0}, max_time_ms=max_time_ms)
     ]
 
     def _rule_sort_key(rule: dict[str, Any]) -> tuple[int, str]:

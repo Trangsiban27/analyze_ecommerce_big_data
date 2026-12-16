@@ -13,6 +13,296 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
 
+RAW_SOURCE_COLLECTIONS = {
+    "orders",
+    "products",
+    "sellers",
+    "geo_zip",
+    "geolocation_raw",
+}
+CLEAN_SOURCE_COLLECTIONS = {
+    "clean_orders",
+    "clean_products",
+    "clean_sellers",
+    "clean_geo_zip",
+    "clean_geo_city",
+}
+FEATURE_COLLECTIONS = {
+    "raw": ("orders", "order_features_orders"),
+    "clean": ("clean_orders", "order_features_clean_orders"),
+}
+PRECOMPUTE_OUTPUTS = {"orders_view", "route_matrix", "agg_sellers", "geo_grid"}
+
+
+def source_lineage_filter(context: dict[str, Any], kind: str = "raw") -> dict[str, str]:
+    """Return the document predicate for one approved Olist source generation."""
+    lineage = {
+        "source_run_id": str(context["run_id"]),
+        "data_version": str(context["data_version"]),
+    }
+    if kind in {"feature", "precompute", "repair"}:
+        lineage["source_manifest_sha256"] = str(context["source_manifest_sha256"])
+    if kind in {"feature", "precompute"}:
+        lineage["feature_run_id"] = str(context["feature_run_id"])
+    return lineage
+
+
+def combine_filters(*filters: dict[str, Any]) -> dict[str, Any]:
+    """Combine optional Mongo predicates without overwriting caller clauses."""
+    present = [item for item in filters if item]
+    if not present:
+        return {}
+    if len(present) == 1:
+        return present[0]
+    return {"$and": present}
+
+
+def _source_gate_error(reason: str = "unavailable") -> HTTPException:
+    messages = {
+        "unavailable": "Nguồn dữ liệu nghiên cứu Olist chưa sẵn sàng hoặc chưa được phê duyệt.",
+        "invalid": "Nguồn dữ liệu không hợp lệ. Hãy chọn auto, orders, clean_orders, repaired hoặc orders_view.",
+        "precompute": "Read model của nguồn Olist hiện chưa sẵn sàng hoặc không khớp lineage.",
+    }
+    return HTTPException(status_code=503, detail=messages.get(reason, messages["unavailable"]))
+
+
+def _valid_feature_record(pointer: dict[str, Any], variant: str, run_id: str,
+                          data_version: str, manifest_sha256: str,
+                          names: set[str]) -> dict[str, Any] | None:
+    feature_outputs = pointer.get("feature_outputs")
+    record = feature_outputs.get(variant) if isinstance(feature_outputs, dict) else None
+    source_collection, output_collection = FEATURE_COLLECTIONS[variant]
+    if (
+        not isinstance(record, dict)
+        or record.get("run_id") != run_id
+        or record.get("data_version") != data_version
+        or record.get("source_manifest_sha256") != manifest_sha256
+        or record.get("source_collection") != source_collection
+        or record.get("output_collection") != output_collection
+        or not isinstance(record.get("feature_run_id"), str)
+        or not record.get("feature_run_id")
+        or type(record.get("row_count")) is not int
+        or record["row_count"] <= 0
+        or not isinstance(record.get("feature_code_sha256"), str)
+        or not record.get("feature_code_sha256")
+        or source_collection not in names
+        or output_collection not in names
+    ):
+        return None
+    return record
+
+
+def _valid_precompute_record(pointer: dict[str, Any], variant: str,
+                             feature_record: dict[str, Any], run_id: str,
+                             data_version: str, manifest_sha256: str,
+                             names: set[str]) -> dict[str, Any] | None:
+    record = pointer.get("precompute_outputs")
+    counts = record.get("output_collection_counts") if isinstance(record, dict) else None
+    if (
+        not isinstance(record, dict)
+        or record.get("run_id") != run_id
+        or record.get("data_version") != data_version
+        or record.get("source_manifest_sha256") != manifest_sha256
+        or record.get("feature_run_id") != feature_record.get("feature_run_id")
+        or record.get("feature_code_sha256") != feature_record.get("feature_code_sha256")
+        or record.get("variant") != variant
+        or (variant == "clean" and record.get("repair_run_id") != pointer.get("repair_run_id"))
+        or not isinstance(record.get("precompute_run_id"), str)
+        or not record.get("precompute_run_id")
+        or not isinstance(record.get("precompute_code_sha256"), str)
+        or not record.get("precompute_code_sha256")
+        or not isinstance(counts, dict)
+        or any(type(counts.get(name)) is not int or counts[name] < 0 for name in PRECOMPUTE_OUTPUTS)
+        or counts.get("orders_view", 0) <= 0
+        or not PRECOMPUTE_OUTPUTS.issubset(names)
+    ):
+        return None
+    return record
+
+
+async def resolve_approved_source_context(
+    db: AsyncDatabase,
+    source: str | None = None,
+    *,
+    require_feature: bool = True,
+    require_precompute: bool = False,
+    require_repaired: bool = False,
+) -> dict[str, Any]:
+    """Resolve one approved, unlocked Olist snapshot and its matching outputs.
+
+    The registry is the activation pointer. Writers leave it in BUILDING/
+    PENDING_REVIEW, so this reader deliberately returns 503 until an operator
+    approves both the registry and its source-manifest candidate.
+    """
+    selected = (source or "auto").strip().lower() or "auto"
+    allowed = {"auto", "orders", "clean_orders", "repaired", "orders_view"}
+    if selected not in allowed:
+        raise HTTPException(status_code=400, detail=_source_gate_error("invalid").detail)
+
+    try:
+        names = set(await db.list_collection_names())
+        pointer = await db["source_manifest_registry"].find_one({"_id": "olist"})
+    except PyMongoError as exc:
+        raise _source_gate_error() from exc
+    if not isinstance(pointer, dict):
+        raise _source_gate_error()
+
+    run_id = pointer.get("run_id")
+    data_version = pointer.get("data_version")
+    manifest_sha256 = pointer.get("source_manifest_sha256")
+    stage = pointer.get("stage_status")
+    if (
+        pointer.get("status") != "READY"
+        or pointer.get("scope") != "RAW_DATASET"
+        or pointer.get("approval_status") != "APPROVED"
+        or "writer_lock_owner" in pointer
+        or stage not in {"RAW_READY", "REPAIRED"}
+        or not isinstance(run_id, str)
+        or not run_id
+        or not isinstance(data_version, str)
+        or not data_version
+        or not isinstance(manifest_sha256, str)
+        or not manifest_sha256
+    ):
+        raise _source_gate_error()
+
+    try:
+        manifest = await db["source_manifests"].find_one({"_id": run_id})
+    except PyMongoError as exc:
+        raise _source_gate_error() from exc
+    raw_counts = pointer.get("output_collection_counts")
+    output_collections = manifest.get("output_collections") if isinstance(manifest, dict) else None
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("dataset") != "olist"
+        or manifest.get("run_id") != run_id
+        or manifest.get("scope") != "RAW_DATASET"
+        or manifest.get("build_status") != "READY"
+        or manifest.get("approval_status") != "APPROVED"
+        or manifest.get("data_version") != data_version
+        or manifest.get("source_manifest_sha256") != manifest_sha256
+        or not isinstance(output_collections, list)
+        or any(not isinstance(name, str) for name in output_collections)
+        or set(output_collections) != RAW_SOURCE_COLLECTIONS
+        or not isinstance(raw_counts, dict)
+        or manifest.get("output_collection_counts") != raw_counts
+        or any(type(raw_counts.get(name)) is not int or raw_counts[name] < 0 for name in RAW_SOURCE_COLLECTIONS)
+        or any(name not in names for name in RAW_SOURCE_COLLECTIONS)
+    ):
+        raise _source_gate_error()
+
+    if require_repaired and stage != "REPAIRED":
+        raise _source_gate_error()
+    if stage == "REPAIRED":
+        clean_counts = pointer.get("repair_output_collection_counts")
+        if (
+            not isinstance(pointer.get("repair_run_id"), str)
+            or not pointer.get("repair_run_id")
+            or not isinstance(pointer.get("repair_code_sha256"), str)
+            or not pointer.get("repair_code_sha256")
+            or not isinstance(clean_counts, dict)
+            or type(clean_counts.get("repair_log")) is not int
+            or clean_counts["repair_log"] < 0
+            or any(type(clean_counts.get(name)) is not int or clean_counts[name] < 0 for name in CLEAN_SOURCE_COLLECTIONS)
+            or any(name not in names for name in {*CLEAN_SOURCE_COLLECTIONS, "repair_log"})
+        ):
+            raise _source_gate_error()
+
+    feature_records = {
+        variant: _valid_feature_record(pointer, variant, run_id, data_version, manifest_sha256, names)
+        for variant in ("raw", "clean")
+        if variant == "raw" or stage == "REPAIRED"
+    }
+    precompute_records = {
+        variant: _valid_precompute_record(pointer, variant, feature_record, run_id, data_version, manifest_sha256, names)
+        for variant, feature_record in feature_records.items()
+        if feature_record is not None
+    }
+
+    if not require_feature and selected == "auto":
+        variant = "clean" if stage == "REPAIRED" else "raw"
+        feature_record = feature_records.get(variant)
+        precompute_record = precompute_records.get(variant)
+        feature_collection = FEATURE_COLLECTIONS[variant][1]
+        resolved_source = "clean_orders" if variant == "clean" else "orders"
+    else:
+        precompute_pointer = pointer.get("precompute_outputs")
+        precompute_variant = (
+            precompute_pointer.get("variant") if isinstance(precompute_pointer, dict) else None
+        )
+        if selected == "orders_view":
+            variants = [precompute_variant]
+        elif selected in {"clean_orders", "repaired"}:
+            variants = ["clean"]
+        elif selected == "orders":
+            variants = ["raw"]
+        else:
+            variants = [
+                precompute_variant,
+                "clean",
+                "raw",
+            ]
+        variant = next(
+            (
+                candidate
+                for candidate in variants
+                if candidate in feature_records
+                and feature_records.get(candidate) is not None
+                and (selected != "orders_view" or precompute_records.get(candidate) is not None)
+            ),
+            None,
+        )
+        if variant is None:
+            raise _source_gate_error("precompute" if selected == "orders_view" or require_precompute else "unavailable")
+        feature_record = feature_records[variant]
+        precompute_record = precompute_records.get(variant)
+        use_orders_view = selected == "orders_view" or (
+            selected == "auto" and precompute_record is not None
+        )
+        feature_collection = "orders_view" if use_orders_view else FEATURE_COLLECTIONS[variant][1]
+        resolved_source = "orders_view" if use_orders_view else FEATURE_COLLECTIONS[variant][0]
+
+    if not require_feature:
+        feature_record = None
+        feature_collection = FEATURE_COLLECTIONS[variant][1]
+        resolved_source = FEATURE_COLLECTIONS[variant][0]
+    if require_precompute and precompute_record is None:
+        raise _source_gate_error("precompute")
+
+    context = {
+        "run_id": run_id,
+        "data_version": data_version,
+        "source_manifest_sha256": manifest_sha256,
+        "stage_status": stage,
+        "variant": variant,
+        "source": resolved_source,
+        "orders_collection": FEATURE_COLLECTIONS[variant][0],
+        "feature_collection": feature_collection,
+        "feature_output_collection": FEATURE_COLLECTIONS[variant][1],
+        "feature_run_id": feature_record.get("feature_run_id") if feature_record else None,
+        "feature_code_sha256": feature_record.get("feature_code_sha256") if feature_record else None,
+        "feature_row_count": (
+            (precompute_record.get("output_collection_counts") or {}).get("orders_view")
+            if feature_collection == "orders_view" and precompute_record
+            else feature_record.get("row_count") if feature_record else None
+        ),
+        "precompute_run_id": precompute_record.get("precompute_run_id") if precompute_record else None,
+        "precompute_outputs": precompute_record,
+        "repair_run_id": pointer.get("repair_run_id"),
+        "cache_identity": ":".join(
+            str(value or "")
+            for value in (
+                run_id,
+                data_version,
+                manifest_sha256,
+                feature_record.get("feature_run_id") if feature_record else None,
+                precompute_record.get("precompute_run_id") if precompute_record else None,
+            )
+        ),
+    }
+    return context
+
+
 class DatabaseManager:
     """Lifecycle-managed AsyncMongoClient wrapper."""
 
@@ -126,135 +416,20 @@ def serialize_bson(value: Any) -> Any:
 async def resolve_feature_collection(
     db: AsyncDatabase, source: str | None
 ) -> tuple[str, str]:
-    """Return an available explicit feature source or the established `auto` choice."""
-    names = set(await db.list_collection_names())
-
-    selected = (source or "auto").strip().lower() or "auto"
-    explicit_sources = {
-        "orders_view": ("orders_view", "orders_view"),
-        "clean_orders": ("order_features_clean_orders", "clean_orders"),
-        "repaired": ("order_features_clean_orders", "clean_orders"),
-        "orders": ("order_features_orders", "orders"),
-    }
-    if selected != "auto":
-        resolved = explicit_sources.get(selected)
-        if resolved is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Nguồn dữ liệu không hợp lệ. Hãy chọn auto, orders, clean_orders, repaired hoặc orders_view.",
-            )
-        collection, label = resolved
-        if collection not in names:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Nguồn dữ liệu '{label}' chưa được chuẩn bị.",
-            )
-        if collection == "orders_view" and await db[collection].estimated_document_count() == 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Nguồn dữ liệu 'orders_view' hiện chưa có bản ghi.",
-            )
-        return collection, label
-
-    if selected == "auto":
-        for coll, label in (
-            ("orders_view", "orders_view"),
-            ("order_features_clean_orders", "clean_orders"),
-            ("order_features_orders", "orders"),
-        ):
-            if coll in names and await db[coll].estimated_document_count() > 0:
-                return coll, label
-    return "order_features_orders", "orders"
+    """Return the feature source bound to the approved Olist registry pointer."""
+    context = await resolve_approved_source_context(db, source)
+    return context["feature_collection"], context["source"]
 
 
 async def resolve_orders_collection(db: AsyncDatabase, source: str | None) -> str:
-    """Resolve a raw Olist collection without silently changing an explicit source."""
-    names = set(await db.list_collection_names())
-
-    selected = (source or "auto").strip().lower() or "auto"
-    if selected == "auto":
-        if "clean_orders" in names:
-            if await db["clean_orders"].estimated_document_count() > 0:
-                return "clean_orders"
-        return "orders"
-
-    raw_sources = {
-        "orders": "orders",
-        "orders_view": "orders",
-        "clean_orders": "clean_orders",
-        "repaired": "clean_orders",
-    }
-    collection = raw_sources.get(selected)
-    if collection is None:
-        raise HTTPException(
-            status_code=400,
-            detail="Nguồn dữ liệu không hợp lệ. Hãy chọn auto, orders, clean_orders, repaired hoặc orders_view.",
-        )
-    if selected == "orders_view":
-        if "orders_view" not in names or await db["orders_view"].estimated_document_count() == 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Nguồn dữ liệu 'orders_view' hiện chưa có bản ghi.",
-            )
-        source_collections = await db["orders_view"].distinct("source_collection")
-        if (
-            len(source_collections) != 1
-            or not isinstance(source_collections[0], str)
-            or source_collections[0] not in {"orders", "clean_orders"}
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="Không thể xác định một nguồn thô duy nhất cho 'orders_view'.",
-            )
-        collection = source_collections[0]
-    if collection not in names:
-        label = "clean_orders" if collection == "clean_orders" else selected
-        raise HTTPException(
-            status_code=400,
-            detail=f"Nguồn dữ liệu '{label}' chưa được chuẩn bị.",
-        )
-    return collection
+    """Resolve a raw Olist collection from the same approved source context."""
+    context = await resolve_approved_source_context(db, source)
+    return context["orders_collection"]
 
 
 async def resolve_research_collections(
     db: AsyncDatabase, source: str | None
 ) -> tuple[str, str, str]:
-    """Resolve one consistent (raw, feature, label) source pair for research reads."""
-    feature_collection, label = await resolve_feature_collection(db, source)
-    names = set(await db.list_collection_names())
-    if feature_collection not in names:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Nguồn feature '{label}' chưa được chuẩn bị.",
-        )
-    if await db[feature_collection].estimated_document_count() == 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Nguồn feature '{label}' hiện chưa có bản ghi.",
-        )
-    if feature_collection == "orders_view":
-        source_collections = await db["orders_view"].distinct("source_collection")
-        if (
-            len(source_collections) != 1
-            or not isinstance(source_collections[0], str)
-            or source_collections[0] not in {"orders", "clean_orders"}
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="Không thể xác định một nguồn thô duy nhất cho 'orders_view'.",
-            )
-        raw_collection = source_collections[0]
-    else:
-        raw_collection = "clean_orders" if label == "clean_orders" else "orders"
-
-    if raw_collection not in names:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Nguồn dữ liệu '{raw_collection}' chưa được chuẩn bị.",
-        )
-    if await db[raw_collection].estimated_document_count() == 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Nguồn dữ liệu '{raw_collection}' hiện chưa có bản ghi.",
-        )
-    return raw_collection, feature_collection, label
+    """Resolve one consistent, manifest-approved raw/feature collection pair."""
+    context = await resolve_approved_source_context(db, source)
+    return context["orders_collection"], context["feature_collection"], context["source"]

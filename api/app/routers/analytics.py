@@ -10,6 +10,7 @@ from app.authz import require_permission
 from app.cache import CacheService
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
+from app.db import resolve_approved_source_context
 from app.ml.predictor import ServingBundle, load_serving_bundle
 from app.schemas.models import ArtifactStatusResponse, PredictRequest, PredictResponse
 from app.services.analytics_service import (
@@ -170,6 +171,7 @@ async def explain_order_endpoint(
     settings: Settings = Depends(get_settings_dep),
     bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
 ) -> dict:
+    source_context = await resolve_approved_source_context(db, "auto")
     active_bundle = bundle
     if active_bundle is None:
         active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, settings.models_dir)
@@ -184,12 +186,17 @@ async def explain_order_endpoint(
             settings.models_dir,
             bundle=None,
             max_time_ms=settings.mongo_max_time_ms,
+            source_context=source_context,
         )
         return {**data, "cached": False}
 
     data, hit = await cache.get_or_set(
         "explain_order",
-        {"order_id": order_id, "model_id": model_key},
+        {
+            "order_id": order_id,
+            "model_id": model_key,
+            "source_generation": source_context["cache_identity"],
+        },
         ttl_seconds=86_400,
         loader=lambda: explain_single_order(
             db,
@@ -197,6 +204,7 @@ async def explain_order_endpoint(
             settings.models_dir,
             bundle=active_bundle,
             max_time_ms=settings.mongo_max_time_ms,
+            source_context=source_context,
         ),
     )
     return {**data, "cached": hit}

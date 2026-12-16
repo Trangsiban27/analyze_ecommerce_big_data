@@ -7,7 +7,12 @@ from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.db import resolve_feature_collection, resolve_research_collections, serialize_bson
+from app.db import (
+    combine_filters,
+    resolve_approved_source_context,
+    serialize_bson,
+    source_lineage_filter,
+)
 
 SPARK_SQL_CATALOG: tuple[tuple[str, str, str], ...] = (
     ("monthly_revenue", "agg_monthly_revenue", "Doanh thu và số đơn theo tháng"),
@@ -63,9 +68,17 @@ async def fetch_overview_kpis(
     category: str | None = None,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any]:
-    orders_coll, feature_coll, resolved_source = await resolve_research_collections(db, source)
-    match = build_feature_match(date_from=date_from, date_to=date_to, state=state, category=category)
-    has_filters = bool(match)
+    context = await resolve_approved_source_context(db, source)
+    orders_coll = context["orders_collection"]
+    feature_coll = context["feature_collection"]
+    resolved_source = context["source"]
+    raw_filter = source_lineage_filter(context)
+    filters = build_feature_match(date_from=date_from, date_to=date_to, state=state, category=category)
+    match = combine_filters(
+        source_lineage_filter(context, "feature"),
+        filters,
+    )
+    has_filters = bool(filters)
 
     pipeline: list[dict[str, Any]] = []
     if match:
@@ -128,13 +141,14 @@ async def fetch_overview_kpis(
     revenue = float(row.get("revenue", 0.0) or 0.0)
 
     if not has_filters and orders_coll in await db.list_collection_names():
-        total_orders = await db[orders_coll].count_documents({})
+        total_orders = await db[orders_coll].count_documents(raw_filter)
         if total_orders > 0:
             order_count = int(total_orders)
         # Keep revenue consistent with payment_value on unfiltered global KPIs (like Streamlit overview).
         pay_rows = await (
             await db[orders_coll].aggregate(
                 [
+                    {"$match": raw_filter},
                     {"$unwind": "$payments"},
                     {"$group": {"_id": None, "revenue": {"$sum": "$payments.payment_value"}}},
                 ],
@@ -188,8 +202,13 @@ async def fetch_timeseries(
     category: str | None = None,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any]:
-    feature_coll, resolved_source = await resolve_feature_collection(db, source)
-    match = build_feature_match(date_from=date_from, date_to=date_to, state=state, category=category)
+    context = await resolve_approved_source_context(db, source)
+    feature_coll = context["feature_collection"]
+    resolved_source = context["source"]
+    match = combine_filters(
+        source_lineage_filter(context, "feature"),
+        build_feature_match(date_from=date_from, date_to=date_to, state=state, category=category),
+    )
     match.setdefault("purchase_timestamp", {"$ne": None})
     if isinstance(match["purchase_timestamp"], dict):
         match["purchase_timestamp"]["$ne"] = None

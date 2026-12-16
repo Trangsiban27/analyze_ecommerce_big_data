@@ -9,6 +9,7 @@ from app.cache import CacheService
 from app.authz import require_permission
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_settings_dep
+from app.db import resolve_approved_source_context
 from app.schemas.models import QualityProfileResponse, QualityRepairLogResponse
 from app.services.quality_service import fetch_repair_log, read_profile_report
 
@@ -38,10 +39,15 @@ async def quality_repair_log(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    source_context = await resolve_approved_source_context(
+        db, "auto", require_feature=False, require_repaired=True
+    )
     data, hit = await cache.get_or_set(
         "quality_repair_log",
-        {},
+        {"source_generation": source_context["cache_identity"]},
         ttl_seconds=3_600,
-        loader=lambda: fetch_repair_log(db, max_time_ms=settings.mongo_max_time_ms),
+        loader=lambda: fetch_repair_log(
+            db, max_time_ms=settings.mongo_max_time_ms, source_context=source_context
+        ),
     )
     return {**data, "cached": hit}

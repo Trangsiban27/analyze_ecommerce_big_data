@@ -12,7 +12,11 @@ from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.db import resolve_feature_collection, serialize_bson
+from app.db import (
+    resolve_approved_source_context,
+    serialize_bson,
+    source_lineage_filter,
+)
 from app.ml.predictor import ServingBundle, load_serving_bundle, predict_record_with_shap
 from app.schemas.models import PredictRequest
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
@@ -908,11 +912,16 @@ async def explain_single_order(
     models_dir: Path,
     bundle: ServingBundle | None = None,
     max_time_ms: int = 10_000,
+    source_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Explain one order using precomputed `shap_values` or live Scenario A serving model."""
+    context = source_context or await resolve_approved_source_context(db, "auto")
+    lineage_filter = source_lineage_filter(context, "feature")
     names = set(await db.list_collection_names())
     if "shap_values" in names:
-        doc = await db["shap_values"].find_one({"order_id": order_id}, {"_id": 0}, max_time_ms=max_time_ms)
+        doc = await db["shap_values"].find_one(
+            {"order_id": order_id, **lineage_filter}, {"_id": 0}, max_time_ms=max_time_ms
+        )
         if doc:
             serialized_doc = serialize_bson(doc)
             if (
@@ -943,13 +952,14 @@ async def explain_single_order(
             "items": [],
         }
 
-    feat_coll = (
-        "order_features_clean_orders"
-        if "order_features_clean_orders" in names
-        else ("order_features_orders" if "order_features_orders" in names else (await resolve_feature_collection(db, "auto"))[0])
-    )
+    feat_coll = context["feature_output_collection"]
     feat_doc = await db[feat_coll].find_one(
-        {"$or": [{"_id": order_id}, {"order_id": order_id}]},
+        {
+            "$and": [
+                {"$or": [{"_id": order_id}, {"order_id": order_id}]},
+                lineage_filter,
+            ]
+        },
         {"_id": 0},
         max_time_ms=max_time_ms,
     )

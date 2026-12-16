@@ -9,7 +9,12 @@ import orjson
 from pymongo import ASCENDING, DESCENDING
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.db import resolve_orders_collection, serialize_bson
+from app.db import (
+    combine_filters,
+    resolve_approved_source_context,
+    serialize_bson,
+    source_lineage_filter,
+)
 from app.pseudonym import order_reference, validate_pseudonym_config
 
 SELLER_SORT_FIELDS = {
@@ -35,10 +40,12 @@ def _decode_seller_cursor(token: str) -> tuple[Any, str]:
 async def _compute_sellers_from_orders(
     db: AsyncDatabase,
     orders_coll: str,
+    sellers_coll: str,
+    source_filter: dict[str, Any],
     max_time_ms: int = 10_000,
 ) -> list[dict[str, Any]]:
     pipeline = [
-        {"$match": {"order_status": "delivered"}},
+        {"$match": combine_filters(source_filter, {"order_status": "delivered"})},
         {
             "$project": {
                 "order_id": 1,
@@ -148,9 +155,10 @@ async def _compute_sellers_from_orders(
         },
         {
             "$lookup": {
-                "from": "sellers",
+                "from": sellers_coll,
                 "localField": "_id",
                 "foreignField": "_id",
+                "pipeline": [{"$match": source_filter}],
                 "as": "seller_meta",
             }
         },
@@ -205,10 +213,19 @@ async def list_sellers(
         sort_by = "order_count"
     clamped_limit = max(1, min(int(limit), 200))
     offset = ((page_number or 1) - 1) * clamped_limit
+    context = await resolve_approved_source_context(db, source)
     names = set(await db.list_collection_names())
 
-    if "agg_sellers" in names and await db["agg_sellers"].estimated_document_count() > 0:
+    precompute = context.get("precompute_outputs") or {}
+    precompute_counts = precompute.get("output_collection_counts") or {}
+    if (
+        precompute.get("variant") == context["variant"]
+        and precompute_counts.get("agg_sellers", 0) > 0
+        and "agg_sellers" in names
+    ):
+        source_filter = source_lineage_filter(context, "precompute")
         base_filter: dict[str, Any] = {"order_count": {"$gte": min_orders}}
+        base_filter = combine_filters(source_filter, base_filter)
         if state:
             base_filter["seller_state"] = state.strip().upper()
         query = base_filter.copy()
@@ -252,8 +269,15 @@ async def list_sellers(
             "items": page,
         }
 
-    orders_coll = await resolve_orders_collection(db, source)
-    all_sellers = await _compute_sellers_from_orders(db, orders_coll, max_time_ms=max_time_ms)
+    orders_coll = context["orders_collection"]
+    sellers_coll = "clean_sellers" if context["variant"] == "clean" else "sellers"
+    all_sellers = await _compute_sellers_from_orders(
+        db,
+        orders_coll,
+        sellers_coll,
+        source_lineage_filter(context),
+        max_time_ms=max_time_ms,
+    )
     filtered = [
         s
         for s in all_sellers
@@ -306,16 +330,27 @@ async def get_seller_detail(
     pseudonym_namespace: str | None = None,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any] | None:
-    orders_coll = await resolve_orders_collection(db, source)
+    context = await resolve_approved_source_context(db, source)
+    orders_coll = context["orders_collection"]
+    sellers_coll = "clean_sellers" if context["variant"] == "clean" else "sellers"
+    products_coll = "clean_products" if context["variant"] == "clean" else "products"
+    raw_filter = source_lineage_filter(context)
     if pseudonym_secret is None:
         raise ValueError("Research order pseudonymization is required for seller detail.")
     validate_pseudonym_config(pseudonym_secret, pseudonym_namespace or "")
-    seller_doc = await db["sellers"].find_one({"_id": seller_id}, max_time_ms=max_time_ms)
+    seller_doc = await db[sellers_coll].find_one(
+        {"_id": seller_id, **raw_filter}, max_time_ms=max_time_ms
+    )
     if seller_doc is None:
         return None
 
     pipeline = [
-        {"$match": {"items.seller_id": seller_id, "order_status": "delivered"}},
+        {
+            "$match": combine_filters(
+                raw_filter,
+                {"items.seller_id": seller_id, "order_status": "delivered"},
+            )
+        },
         {"$sort": {"timestamps.purchase": -1}},
         {"$limit": 200},
         {
@@ -387,8 +422,8 @@ async def get_seller_detail(
     top_categories: list[dict[str, Any]] = []
     if prod_ids:
         cat_counts: dict[str, int] = {}
-        async for prod in db["products"].find(
-            {"_id": {"$in": list(prod_ids)}},
+        async for prod in db[products_coll].find(
+            {"_id": {"$in": list(prod_ids)}, **raw_filter},
             {"_id": 0, "category": 1},
             max_time_ms=max_time_ms,
         ):

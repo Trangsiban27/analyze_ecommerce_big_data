@@ -11,7 +11,7 @@ from app.cache import CacheService
 from app.authz import require_permission
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
-from app.db import resolve_feature_collection
+from app.db import resolve_approved_source_context, source_lineage_filter
 from app.ml.predictor import ServingBundle, load_serving_bundle
 from app.pseudonym import pseudonym_key_id, validate_pseudonym_config
 from app.schemas.models import (
@@ -57,7 +57,9 @@ def _parse_scores(scores: str | None) -> list[int] | None:
     return out or None
 
 
-def _require_research_pseudonym_config(settings: Settings) -> str:
+def _require_research_pseudonym_config(
+    settings: Settings, data_version: str | None = None
+) -> str:
     try:
         validate_pseudonym_config(
             settings.research_pseudonym_secret,
@@ -68,7 +70,7 @@ def _require_research_pseudonym_config(settings: Settings) -> str:
             status_code=503,
             detail="Danh sách nghiên cứu chưa được cấu hình bảo vệ mã tham chiếu.",
         ) from exc
-    return f"{settings.research_pseudonym_namespace}:{settings.data_version}"
+    return f"{settings.research_pseudonym_namespace}:{data_version or settings.data_version}"
 
 
 def _reject_raw_order_id_search(q: str | None) -> None:
@@ -98,9 +100,11 @@ async def orders_facets(
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     _reject_raw_order_id_search(q)
+    source_context = await resolve_approved_source_context(db, source)
     parsed_scores = _parse_scores(review_scores)
     params = {
         "source": source,
+        "source_generation": source_context["cache_identity"],
         "q": q,
         "delivery_status": delivery_status,
         "review_scores": parsed_scores,
@@ -143,11 +147,18 @@ async def orders_risk_models(
     db: AsyncDatabase = Depends(get_db_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
-    coll_name, resolved_source = await resolve_feature_collection(db, source)
-    models = await risk_model_options(db[coll_name], resolved_source, settings.mongo_max_time_ms)
+    source_context = await resolve_approved_source_context(db, source)
+    coll_name = source_context["feature_collection"]
+    resolved_source = source_context["source"]
+    models = await risk_model_options(
+        db[coll_name],
+        resolved_source,
+        settings.mongo_max_time_ms,
+        source_filter=source_lineage_filter(source_context, "feature"),
+    )
     return {
         "source": resolved_source,
-        "source_data_version": settings.data_version,
+        "source_data_version": source_context["data_version"],
         "models": models,
     }
 
@@ -175,16 +186,19 @@ async def orders_export_csv(
     settings: Settings = Depends(get_settings_dep),
 ) -> StreamingResponse:
     _reject_raw_order_id_search(q)
+    source_context = await resolve_approved_source_context(db, source)
     if sort_by not in SORT_FIELDS:
         raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
-    coll_name, resolved_source = await resolve_feature_collection(db, source)
+    coll_name = source_context["feature_collection"]
+    resolved_source = source_context["source"]
     if sort_by == "risk_score":
         if sort_dir != "desc":
             raise HTTPException(status_code=400, detail="Risk score only supports descending order.")
         try:
             _, risk_model_id, _, _, _, risk_bundle_hash, _, _ = await risk_sort_context(
                 db[coll_name], resolved_source, risk_model_id, risk_bundle_hash,
-                settings.mongo_max_time_ms
+                settings.mongo_max_time_ms,
+                source_filter=source_lineage_filter(source_context, "feature"),
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -243,7 +257,10 @@ async def orders_list(
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     _reject_raw_order_id_search(q)
-    pseudonym_namespace = _require_research_pseudonym_config(settings)
+    source_context = await resolve_approved_source_context(db, source)
+    pseudonym_namespace = _require_research_pseudonym_config(
+        settings, source_context["data_version"]
+    )
     if sort_by not in SORT_FIELDS:
         raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
     if page is not None and cursor:
@@ -252,7 +269,8 @@ async def orders_list(
     if sort_by == "risk_score":
         if sort_dir != "desc":
             raise HTTPException(status_code=400, detail="Risk score only supports descending order.")
-        coll_name, resolved_source = await resolve_feature_collection(db, source)
+        coll_name = source_context["feature_collection"]
+        resolved_source = source_context["source"]
         try:
             (
                 _,
@@ -265,7 +283,8 @@ async def orders_list(
                 risk_data_version,
             ) = await risk_sort_context(
                 db[coll_name], resolved_source, risk_model_id, risk_bundle_hash,
-                settings.mongo_max_time_ms
+                settings.mongo_max_time_ms,
+                source_filter=source_lineage_filter(source_context, "feature"),
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -277,12 +296,13 @@ async def orders_list(
             "bundle_hash": bundle_hash,
             "feature_version": feature_version,
             "risk_data_version": risk_data_version,
-            "source_data_version": settings.data_version,
+            "source_data_version": source_context["data_version"],
         }
         risk_bundle_hash = bundle_hash
     parsed_scores = _parse_scores(review_scores)
     params = {
         "source": source,
+        "source_generation": source_context["cache_identity"],
         "q": q,
         "delivery_status": delivery_status,
         "review_scores": parsed_scores,
@@ -299,8 +319,8 @@ async def orders_list(
         "risk_model_id": risk_model_id,
         "risk_bundle_hash": risk_bundle_hash,
         "risk_lineage": risk_lineage_key,
-        "source_data_version": settings.data_version,
-        "pseudonym_namespace": settings.research_pseudonym_namespace,
+        "source_data_version": source_context["data_version"],
+        "pseudonym_namespace": pseudonym_namespace,
         "pseudonym_key_id": pseudonym_key_id(settings.research_pseudonym_secret),
         "cursor": cursor,
         "limit": limit,
@@ -321,7 +341,7 @@ async def orders_list(
                 page_number=page,
                 risk_model_id=risk_model_id,
                 risk_bundle_hash=risk_bundle_hash,
-                source_data_version=settings.data_version,
+                source_data_version=source_context["data_version"],
                 pseudonym_secret=settings.research_pseudonym_secret,
                 pseudonym_namespace=pseudonym_namespace,
                 max_time_ms=settings.mongo_max_time_ms,
@@ -354,6 +374,7 @@ async def order_detail(
     settings: Settings = Depends(get_settings_dep),
     bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
 ) -> dict:
+    source_context = await resolve_approved_source_context(db, source)
     active_bundle = bundle
     if active_bundle is None:
         active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, settings.models_dir)
@@ -362,7 +383,10 @@ async def order_detail(
 
     data, hit = await cache.get_or_set(
         "order_detail",
-        _order_detail_cache_params(order_id, source, active_bundle),
+        {
+            **_order_detail_cache_params(order_id, source, active_bundle),
+            "source_generation": source_context["cache_identity"],
+        },
         ttl_seconds=3_600,
         loader=lambda: get_order_detail(
             db,

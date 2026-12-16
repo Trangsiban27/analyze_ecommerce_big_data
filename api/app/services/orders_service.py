@@ -17,10 +17,10 @@ from pymongo import ASCENDING, DESCENDING
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.db import (
-    resolve_feature_collection,
-    resolve_orders_collection,
-    resolve_research_collections,
+    combine_filters,
+    resolve_approved_source_context,
     serialize_bson,
+    source_lineage_filter,
 )
 from app.ml.predictor import ServingBundle, predict_record_with_shap
 from app.pseudonym import order_reference, validate_pseudonym_config
@@ -180,6 +180,7 @@ async def risk_model_options(
     collection: Any,
     resolved_source: str,
     max_time_ms: int,
+    source_filter: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """List internally consistent, fully versioned model cohorts available for ranking."""
     if resolved_source != "orders_view":
@@ -204,7 +205,7 @@ async def risk_model_options(
         "evidence": "$risk_evidence",
     }
     pipeline = [
-        {"$match": eligible},
+        {"$match": combine_filters(source_filter or {}, eligible)},
         {
             "$group": {
                 "_id": "$risk_model_id",
@@ -255,13 +256,14 @@ async def risk_sort_context(
     requested_model_id: str | None,
     requested_bundle_hash: str | None,
     max_time_ms: int,
+    source_filter: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], str | None, str | None, str | None, str | None, str | None, str | None, str | None]:
     """Lock one risk ranking to a complete bundle/feature/data and label context."""
     if resolved_source != "orders_view":
         raise ValueError("Sắp xếp theo rủi ro cần nguồn orders_view đã có lineage mô hình.")
     if requested_model_id and requested_bundle_hash:
         selected_doc = await collection.find_one(
-            {
+            combine_filters(source_filter or {}, {
                 "risk_score": {"$type": "number"},
                 "risk_model_id": requested_model_id,
                 "risk_bundle_hash": requested_bundle_hash,
@@ -270,7 +272,7 @@ async def risk_sort_context(
                 "risk_target": {"$type": "string"},
                 "risk_population_label": {"$type": "string"},
                 "risk_evidence": {"$type": "string"},
-            },
+            }),
             {
                 "_id": 0,
                 "risk_model_id": 1,
@@ -301,7 +303,9 @@ async def risk_sort_context(
         if selected["population_label"] != RISK_POPULATION_LABELS[selected["target"]]:
             raise ValueError("Nhãn quần thể không khớp với target của model đã chọn.")
     else:
-        options = await risk_model_options(collection, resolved_source, max_time_ms)
+        options = await risk_model_options(
+            collection, resolved_source, max_time_ms, source_filter=source_filter
+        )
         selectable = [item for item in options if item["selectable"]]
         if not selectable:
             raise ValueError("Không có risk_score với bundle, feature, data và nhãn nhất quán để xếp hạng.")
@@ -495,7 +499,9 @@ async def list_orders(
     clamped_limit = max(1, min(int(limit), 200))
     offset = ((page_number or 1) - 1) * clamped_limit
 
-    coll_name, resolved_source = await resolve_feature_collection(db, source)
+    source_context = await resolve_approved_source_context(db, source)
+    coll_name = source_context["feature_collection"]
+    resolved_source = source_context["source"]
     if pseudonym_secret is None:
         raise ValueError("Research order pseudonymization is required for this list.")
     validate_pseudonym_config(pseudonym_secret, pseudonym_namespace or "")
@@ -503,7 +509,11 @@ async def list_orders(
 
     if filters.get("q") and str(filters["q"]).strip():
         raise ValueError("Tìm kiếm bằng mã đơn Olist gốc đã bị tắt trong danh sách giả danh.")
-    base_filter = build_orders_filter(**filters)
+    user_filter = build_orders_filter(**filters)
+    base_filter = combine_filters(
+        source_lineage_filter(source_context, "feature"),
+        user_filter,
+    )
     risk_model = risk_target = risk_population = risk_evidence = None
     risk_bundle = risk_feature = risk_data = None
     risk_source_data = None
@@ -519,7 +529,8 @@ async def list_orders(
             risk_feature,
             risk_data,
         ) = await risk_sort_context(
-            coll, resolved_source, risk_model_id, risk_bundle_hash, max_time_ms
+            coll, resolved_source, risk_model_id, risk_bundle_hash, max_time_ms,
+            source_filter=source_lineage_filter(source_context, "feature"),
         )
         base_filter = {"$and": [base_filter, risk_filter]} if base_filter else risk_filter
         if risk_model is not None:
@@ -562,9 +573,10 @@ async def list_orders(
     else:
         query = base_filter
 
-    total_is_estimate = not base_filter and page_number is None
-    if total_is_estimate:
-        total_matching = int(await coll.estimated_document_count())
+    total_is_estimate = False
+    can_use_registered_count = not user_filter and page_number is None and sort_by != "risk_score"
+    if can_use_registered_count:
+        total_matching = int(source_context["feature_row_count"])
     else:
         total_matching = int(await coll.count_documents(base_filter, maxTimeMS=max_time_ms))
 
@@ -711,8 +723,13 @@ async def get_orders_facets(
     max_time_ms: int = 10_000,
     **filters: Any,
 ) -> dict[str, Any]:
-    coll_name, resolved_source = await resolve_feature_collection(db, source)
-    base_filter = build_orders_filter(**filters)
+    source_context = await resolve_approved_source_context(db, source)
+    coll_name = source_context["feature_collection"]
+    resolved_source = source_context["source"]
+    base_filter = combine_filters(
+        source_lineage_filter(source_context, "feature"),
+        build_orders_filter(**filters),
+    )
 
     pipeline: list[dict[str, Any]] = []
     if base_filter:
@@ -801,9 +818,14 @@ async def stream_orders_csv(
     if sort_by == "risk_score" and sort_dir != "desc":
         raise ValueError("Risk score chỉ hỗ trợ xếp hạng giảm dần.")
     direction = DESCENDING if sort_dir == "desc" else ASCENDING
-    coll_name, resolved_source = await resolve_feature_collection(db, source)
+    source_context = await resolve_approved_source_context(db, source)
+    coll_name = source_context["feature_collection"]
+    resolved_source = source_context["source"]
     coll = db[coll_name]
-    base_filter = build_orders_filter(**filters)
+    base_filter = combine_filters(
+        source_lineage_filter(source_context, "feature"),
+        build_orders_filter(**filters),
+    )
     risk_lineage: tuple[str | None, ...] = (None,) * 7
     if sort_by == "risk_score":
         (
@@ -816,7 +838,8 @@ async def stream_orders_csv(
             feature_version,
             data_version,
         ) = await risk_sort_context(
-            coll, resolved_source, risk_model_id, risk_bundle_hash, max_time_ms
+            coll, resolved_source, risk_model_id, risk_bundle_hash, max_time_ms,
+            source_filter=source_lineage_filter(source_context, "feature"),
         )
         risk_lineage = (
             selected_model,
@@ -942,12 +965,21 @@ async def get_order_detail(
     max_time_ms: int = 10_000,
     serving_bundle: ServingBundle | None = None,
 ) -> dict[str, Any] | None:
-    orders_coll, feature_coll, _ = await resolve_research_collections(db, source)
+    source_context = await resolve_approved_source_context(db, source)
+    orders_coll = source_context["orders_collection"]
+    feature_coll = source_context["feature_collection"]
+    dimension_prefix = "clean_" if source_context["variant"] == "clean" else ""
+    raw_filter = source_lineage_filter(source_context)
+    feature_filter = source_lineage_filter(source_context, "feature")
     names = set(await db.list_collection_names())
 
-    doc = await db[orders_coll].find_one({"_id": order_id}, max_time_ms=max_time_ms)
+    doc = await db[orders_coll].find_one(
+        {"_id": order_id, **raw_filter}, max_time_ms=max_time_ms
+    )
     if doc is None:
-        doc = await db[orders_coll].find_one({"order_id": order_id}, max_time_ms=max_time_ms)
+        doc = await db[orders_coll].find_one(
+            {"order_id": order_id, **raw_filter}, max_time_ms=max_time_ms
+        )
     if doc is None:
         return None
 
@@ -958,18 +990,20 @@ async def get_order_detail(
     seller_ids = list({item.get("seller_id") for item in items if item.get("seller_id")})
 
     products_map: dict[str, dict[str, Any]] = {}
-    if product_ids and "products" in names:
-        async for prod in db["products"].find(
-            {"_id": {"$in": product_ids}},
+    products_collection = f"{dimension_prefix}products"
+    sellers_collection = f"{dimension_prefix}sellers"
+    if product_ids and products_collection in names:
+        async for prod in db[products_collection].find(
+            {"_id": {"$in": product_ids}, **raw_filter},
             {"_id": 1, "category": 1, "weight_g": 1, "photos_qty": 1},
             max_time_ms=max_time_ms,
         ):
             products_map[str(prod["_id"])] = serialize_bson(prod)
 
     sellers_map: dict[str, dict[str, Any]] = {}
-    if seller_ids and "sellers" in names:
-        async for seller in db["sellers"].find(
-            {"_id": {"$in": seller_ids}},
+    if seller_ids and sellers_collection in names:
+        async for seller in db[sellers_collection].find(
+            {"_id": {"$in": seller_ids}, **raw_filter},
             {"_id": 1, "state": 1, "city": 1, "zip_code_prefix": 1},
             max_time_ms=max_time_ms,
         ):
@@ -995,7 +1029,12 @@ async def get_order_detail(
         )
 
     feat_doc = await db[feature_coll].find_one(
-        {"$or": [{"_id": order_id}, {"order_id": order_id}]},
+        {
+            "$and": [
+                {"$or": [{"_id": order_id}, {"order_id": order_id}]},
+                feature_filter,
+            ]
+        },
         {"_id": 0},
         max_time_ms=max_time_ms,
     )
@@ -1016,11 +1055,14 @@ async def get_order_detail(
                     "target": str(serving_bundle.metadata.get("target", "M0")),
                     "variant": str(serving_bundle.metadata.get("variant", "clean")),
                     "model_name": serving_bundle.model_id.split("_")[0],
+                    **feature_filter,
                 },
             )
         pred_doc = None
         for q in pred_candidates:
-            pred_doc = await db["predictions"].find_one(q, {"_id": 0}, max_time_ms=max_time_ms)
+            pred_doc = await db["predictions"].find_one(
+                combine_filters(q, feature_filter), {"_id": 0}, max_time_ms=max_time_ms
+            )
             if pred_doc:
                 break
         if pred_doc:
@@ -1041,7 +1083,9 @@ async def get_order_detail(
     shap_doc = None
     if "shap_values" in names:
         raw_shap = await db["shap_values"].find_one(
-            {"order_id": order_id}, {"_id": 0}, max_time_ms=max_time_ms
+            {"order_id": order_id, **feature_filter},
+            {"_id": 0},
+            max_time_ms=max_time_ms,
         )
         if raw_shap:
             shap_doc = serialize_bson(raw_shap)

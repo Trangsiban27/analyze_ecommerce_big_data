@@ -6,7 +6,11 @@ from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.db import resolve_research_collections
+from app.db import (
+    combine_filters,
+    resolve_approved_source_context,
+    source_lineage_filter,
+)
 
 
 async def fetch_geo_overview(
@@ -14,13 +18,24 @@ async def fetch_geo_overview(
     source: str | None = None,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any]:
+    context = await resolve_approved_source_context(db, source)
     names = set(await db.list_collection_names())
-    orders_coll, feature_coll, resolved_source = await resolve_research_collections(db, source)
-    geo_coll = "clean_geo_zip" if "clean_geo_zip" in names else "geo_zip"
+    orders_coll = context["orders_collection"]
+    feature_coll = context["feature_collection"]
+    resolved_source = context["source"]
+    geo_coll = "clean_geo_zip" if context["variant"] == "clean" else "geo_zip"
+    seller_coll = "clean_sellers" if context["variant"] == "clean" else "sellers"
+    raw_filter = source_lineage_filter(context)
+    feature_filter = source_lineage_filter(context, "feature")
 
     # Weighted state centroids directly from geo_zip coordinates
     zip_pipeline = [
-        {"$match": {"state": {"$ne": None}, "location.coordinates": {"$ne": None}}},
+        {
+            "$match": combine_filters(
+                raw_filter,
+                {"state": {"$ne": None}, "location.coordinates": {"$ne": None}},
+            )
+        },
         {
             "$group": {
                 "_id": "$state",
@@ -37,7 +52,7 @@ async def fetch_geo_overview(
     zip_by_state = {row["_id"]: row for row in zip_rows}
 
     feat_pipeline = [
-        {"$match": {"customer_state": {"$ne": None}}},
+        {"$match": combine_filters(feature_filter, {"customer_state": {"$ne": None}})},
         {
             "$group": {
                 "_id": "$customer_state",
@@ -93,20 +108,33 @@ async def fetch_geo_overview(
         )
 
     routes: list[dict[str, Any]] = []
-    if "route_matrix" in names and await db["route_matrix"].estimated_document_count() > 0:
-        route_sources = set(await db["route_matrix"].distinct("source_collection"))
-        if orders_coll in route_sources:
-            async for doc in (
-                db["route_matrix"]
-                .find({"source_collection": orders_coll}, {"_id": 0}, max_time_ms=max_time_ms)
-                .sort("order_count", -1)
-                .limit(150)
-            ):
-                routes.append(doc)
+    precompute = context.get("precompute_outputs") or {}
+    precompute_counts = precompute.get("output_collection_counts") or {}
+    if (
+        precompute.get("variant") == context["variant"]
+        and precompute_counts.get("route_matrix", 0) > 0
+        and "route_matrix" in names
+    ):
+        route_filter = combine_filters(
+            source_lineage_filter(context, "precompute"),
+            {"source_collection": orders_coll},
+        )
+        async for doc in (
+            db["route_matrix"]
+            .find(route_filter, {"_id": 0}, max_time_ms=max_time_ms)
+            .sort("order_count", -1)
+            .limit(150)
+        ):
+            routes.append(doc)
 
     if not routes:
         route_pipeline = [
-            {"$match": {"order_status": "delivered", "customer.state": {"$ne": None}}},
+            {
+                "$match": combine_filters(
+                    raw_filter,
+                    {"order_status": "delivered", "customer.state": {"$ne": None}},
+                )
+            },
             {
                 "$project": {
                     "customer_state": "$customer.state",
@@ -140,9 +168,10 @@ async def fetch_geo_overview(
             {"$match": {"seller_id": {"$ne": None}}},
             {
                 "$lookup": {
-                    "from": "sellers",
+                    "from": seller_coll,
                     "localField": "seller_id",
                     "foreignField": "_id",
+                    "pipeline": [{"$match": raw_filter}],
                     "as": "seller",
                 }
             },
@@ -232,15 +261,22 @@ async def fetch_geo_grid(
     state: str | None = None,
     limit: int = 500,
     max_time_ms: int = 10_000,
+    source_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Read precomputed 0.5-degree spatial bins from `geo_grid`."""
     from app.db import serialize_bson
 
+    context = source_context or await resolve_approved_source_context(
+        db, "orders_view", require_precompute=True
+    )
     names = set(await db.list_collection_names())
     if "geo_grid" not in names or await db["geo_grid"].estimated_document_count() == 0:
         return {"source": "unavailable", "total_cells": 0, "cells": []}
 
-    query: dict[str, Any] = {"order_count": {"$gte": max(1, int(min_orders))}}
+    query: dict[str, Any] = combine_filters(
+        source_lineage_filter(context, "precompute"),
+        {"order_count": {"$gte": max(1, int(min_orders))}},
+    )
     if state and state.strip():
         query["dominant_state"] = state.strip().upper()
 
