@@ -224,10 +224,10 @@ def admin_action(admin, order_id, action, *, evidence=None, trace_name=None):
 def run_scenario(args, evidence):
     smoke.ORIGIN = f"http://127.0.0.1:{args.port}"
     guest = smoke.client()
-    if not args.sku:
-        raise RuntimeError("T42 requires --sku for a dedicated one-unit fixture; it will consume that unit.")
+    if not args.sku or not args.product_id:
+        raise RuntimeError("T42 requires --sku and --product-id for a dedicated one-unit fixture; it will consume that unit.")
     sku = args.sku
-    product_id = sku.split("-", 1)[0]
+    product_id = args.product_id
 
     fixture_product, _ = smoke.api(guest, f"/api/user/catalog/products/{product_id}")
     fixture_offer = next(offer for offer in fixture_product["offers"] if offer["sku"] == sku)
@@ -378,6 +378,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8088)
     parser.add_argument("--sku", help="Use a dedicated fixture SKU with exactly one available unit.")
+    parser.add_argument("--product-id", help="Product ID belonging to the dedicated fixture SKU.")
     parser.add_argument("--report-dir", type=Path,
                         default=smoke.ROOT / "artifacts/v6/commerce/t42-smoke-runs",
                         help="Directory for structured T42 run reports.")
