@@ -34,7 +34,8 @@ def order_placed_snapshot(order, placed, input_kind=None):
     }
 
 
-def transition(order, status, event_type=None, *, work_token=None, event_payload=None, correlation_id=None, **fields):
+def transition(order, status, event_type=None, *, work_token=None, event_payload=None, correlation_id=None,
+               required_assignee_id=None, actor_role="ADMIN", revoke_assignment_reason=None, **fields):
     db = database()
     order_id = order["_id"]
     event_correlation_id = correlation_id or order["correlation_id"]
@@ -42,9 +43,20 @@ def transition(order, status, event_type=None, *, work_token=None, event_payload
     if work_token:
         filters["work_token"] = work_token
     timestamp = now()
-    status_change = {
-        "status": status, "updated_at": timestamp, "attempts": 0, **fields,
-    }
+    if required_assignee_id:
+        filters.update({
+            "fulfillment_assignment.staff_id": required_assignee_id,
+            "fulfillment_assignment.expires_at": {"$gt": timestamp},
+            "fulfillment_assignment.revoked_at": {"$exists": False},
+        })
+    actor_id = fields.get("last_actor_id")
+    status_fields = {key: value for key, value in fields.items() if key != "last_actor_id"}
+    status_change = {"status": status, "updated_at": timestamp, "attempts": 0, **status_fields}
+    assignment = order.get("fulfillment_assignment")
+    revoke_assignment = bool(revoke_assignment_reason and assignment and not assignment.get("revoked_at"))
+    if revoke_assignment:
+        status_change["fulfillment_assignment.revoked_at"] = timestamp
+        status_change["fulfillment_assignment.revoked_by"] = actor_id
     if status in WORK_STATES:
         status_change["work_at"] = timestamp
     unset = {"work_token": ""}
@@ -54,21 +66,37 @@ def transition(order, status, event_type=None, *, work_token=None, event_payload
         unset["work_at"] = ""
 
     def save(session):
+        staff_projection = {
+            "_id": 1, "status": 1, "version": 1, "created_at": 1, "estimated_delivery_at": 1,
+            "items.sku": 1, "items.name": 1, "items.qty": 1,
+            "address.recipient_name": 1, "address.recipient_phone": 1, "address.street": 1,
+            "address.number": 1, "address.city": 1, "address.state": 1, "address.zip_code": 1,
+            "address.delivery_instructions": 1, "fulfillment_assignment.expires_at": 1,
+            "fulfillment_assignment.revoked_at": 1, "fulfillment_assignment.revoked_by": 1,
+        } if required_assignee_id else None
         updated = db.orders.find_one_and_update(
             filters, {"$set": status_change, "$inc": {"version": 1}, "$unset": unset,
                       "$push": {"history": {"status": status, "at": timestamp,
-                                            "actor_id": fields.get("last_actor_id")}}},
-            return_document=ReturnDocument.AFTER, session=session,
+                                            "actor_id": actor_id}}},
+            projection=staff_projection, return_document=ReturnDocument.AFTER, session=session,
         )
         if not updated:
             raise ApiError(409, "ORDER_CHANGED", "Trạng thái đơn vừa thay đổi. Vui lòng tải lại.")
-        if actor_id := fields.get("last_actor_id"):
+        if actor_id:
             db.audit_events.insert_one({
                 "_id": str(uuid4()), "occurred_at": timestamp, "correlation_id": event_correlation_id,
-                "actor_id": actor_id, "actor_role": "ADMIN", "action": "order.status_transition",
+                "actor_id": actor_id, "actor_role": actor_role, "action": "order.status_transition",
                 "resource_type": "order", "resource_id": order_id,
                 "from_status": order["status"], "to_status": status,
             }, session=session)
+            if revoke_assignment:
+                db.audit_events.insert_one({
+                    "_id": str(uuid4()), "occurred_at": timestamp, "correlation_id": event_correlation_id,
+                    "actor_id": actor_id, "actor_role": actor_role, "action": "order.fulfillment_assignment",
+                    "resource_type": "order", "resource_id": order_id,
+                    "previous_staff_id": assignment["staff_id"], "assigned_staff_id": None,
+                    "reason": revoke_assignment_reason,
+                }, session=session)
         if event_type:
             write_order_event(db, session, event_type, order_id, updated["version"], event_correlation_id,
                               event_payload if event_payload is not None else {"status": status})

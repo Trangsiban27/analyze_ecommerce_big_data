@@ -8,6 +8,7 @@ import { usePagination } from '../hooks/usePagination'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
+import { Input } from '../components/ui/Input'
 import { Table, TableBody, TableHeader } from '../components/ui/Table'
 import { commerceOrderStatusLabels } from '../lib/labels'
 import { formatBRLMinor, formatDateTime } from '../lib/format'
@@ -152,6 +153,9 @@ const commerceEventLabels: Record<string, string> = {
   OrderShipped: 'Đơn hàng đã gửi đi',
   OrderDelivered: 'Đơn hàng đã giao',
   OrderCancelled: 'Đơn hàng đã hủy',
+  OrderFulfillmentAssigned: 'Đã phân công nhân viên giao hàng',
+  OrderFulfillmentReassigned: 'Đã chuyển phân công giao hàng',
+  OrderFulfillmentAssignmentRevoked: 'Đã thu hồi phân công giao hàng',
   ReviewSubmitted: 'Khách đã gửi đánh giá',
 }
 
@@ -186,6 +190,17 @@ export function CommerceOrderPage() {
       void client.invalidateQueries({ queryKey: ['commerce-admin-orders'] })
       void client.invalidateQueries({ queryKey: ['commerce-admin-order-events', orderId] })
       void client.invalidateQueries({ queryKey: ['commerce-admin-order-audit', orderId] })
+    },
+  })
+  const assignment = useMutation({
+    mutationFn: (payload: { action: 'assign' | 'revoke'; staff_id?: string; expires_at?: string; reason: string }) =>
+      commerceApi.changeOrderAssignment(orderId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['commerce-admin-order', orderId] }),
+        client.invalidateQueries({ queryKey: ['commerce-admin-order-audit', orderId] }),
+        client.invalidateQueries({ queryKey: ['commerce-admin-order-events', orderId] }),
+      ])
     },
   })
 
@@ -226,6 +241,52 @@ export function CommerceOrderPage() {
       </div>
 
       {transition.isError && <CommerceError error={transition.error} />}
+
+      <section aria-labelledby="assignment-heading" className="surface-card space-y-3 p-4 sm:p-5">
+        <h2 id="assignment-heading" className="m-0 text-lg font-bold">Phân công giao hàng</h2>
+        {order.fulfillment_assignment && <p className="m-0 text-sm text-[var(--text-muted)]">
+          Nhân viên: <span className="break-all font-mono">{order.fulfillment_assignment.staff_id}</span>
+          {' · '}hết hạn {formatDateTime(order.fulfillment_assignment.expires_at)}
+          {order.fulfillment_assignment.revoked_at ? ' · đã thu hồi' : ''}
+        </p>}
+        <form className="grid gap-3 sm:grid-cols-3" onSubmit={(event) => {
+          event.preventDefault()
+          const values = new FormData(event.currentTarget)
+          const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
+          const reason = String(values.get('reason') ?? '').trim()
+          if (submitter?.value === 'revoke') {
+            assignment.mutate({ action: 'revoke', reason })
+            return
+          }
+          const expiresAt = new Date(String(values.get('expires_at') ?? ''))
+          if (Number.isNaN(expiresAt.getTime())) return
+          assignment.mutate({
+            action: 'assign', staff_id: String(values.get('staff_id') ?? '').trim(),
+            expires_at: expiresAt.toISOString(), reason,
+          })
+        }}>
+          <label className="grid gap-1 text-sm font-semibold">Mã nhân viên có role STAFF
+            <Input name="staff_id" autoComplete="off" required maxLength={36} />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Assignment hết hạn
+            <Input name="expires_at" type="datetime-local" required />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Lý do
+            <Input name="reason" required minLength={8} maxLength={500} />
+          </label>
+          <div className="flex flex-wrap gap-2 sm:col-span-3">
+            <Button type="submit" name="action" value="assign" disabled={!['CONFIRMED', 'SHIPPED'].includes(order.status)}
+                    isLoading={assignment.isPending}>Phân công</Button>
+            {order.fulfillment_assignment && !order.fulfillment_assignment.revoked_at &&
+              <Button type="submit" name="action" value="revoke" formNoValidate variant="outline"
+                      isLoading={assignment.isPending}>Thu hồi</Button>}
+          </div>
+          {assignment.isError && <div className="sm:col-span-3"><CommerceError error={assignment.error} /></div>}
+          {assignment.isSuccess && <p role="status" className="m-0 text-sm text-[var(--text-muted)] sm:col-span-3">
+            Assignment đã được cập nhật.
+          </p>}
+        </form>
+      </section>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <article className="surface-card space-y-2 p-4">
@@ -283,6 +344,10 @@ export function CommerceOrderPage() {
             <p className="m-0 text-sm leading-relaxed text-[var(--text-muted)]">
               {order.address.street} {order.address.number}<br />{order.address.city} – {order.address.state}<br />CEP {order.address.zip_code}
             </p>
+            {(order.address.recipient_name || order.address.recipient_phone) &&
+              <p className="m-0 text-sm">{order.address.recipient_name} · {order.address.recipient_phone}</p>}
+            {order.address.delivery_instructions &&
+              <p className="m-0 text-sm text-[var(--text-muted)]">Chỉ dẫn: {order.address.delivery_instructions}</p>}
             <p className="m-0 border-t border-[var(--border-color)] pt-3 text-xs text-[var(--text-muted)]">Mã khách hàng <span className="break-all font-mono">{order.customer_id}</span></p>
           </section>
 
@@ -317,17 +382,20 @@ export function CommerceOrderPage() {
               </ol> : <p className="m-0 text-sm text-[var(--text-muted)]">Chưa có event cho đơn này.</p>}
           </section>
           <section aria-labelledby="audit-heading" className="surface-card space-y-3 p-4 sm:p-5">
-            <h2 id="audit-heading" className="m-0 text-lg font-bold">Audit thao tác quản trị</h2>
+            <h2 id="audit-heading" className="m-0 text-lg font-bold">Audit thao tác đơn hàng</h2>
             {auditResult.isPending ? <LoadingList /> : auditResult.isError
               ? <CommerceError error={auditResult.error} retry={() => auditResult.refetch()} />
               : auditResult.data.length ? <ol className="m-0 space-y-3 border-l border-[var(--border-color)] pl-4">
                 {auditResult.data.map((entry) => <li key={entry.audit_id} className="relative">
                   <span aria-hidden="true" className="absolute -left-[1.33rem] top-1.5 size-2 rounded-full bg-[var(--accent)]" />
                   <p className="m-0 text-sm font-semibold">
-                    {commerceOrderStatusLabels[entry.from_status]} → {commerceOrderStatusLabels[entry.to_status]}
+                    {entry.action === 'order.status_transition'
+                      ? `${commerceOrderStatusLabels[entry.from_status!] ?? entry.from_status} → ${commerceOrderStatusLabels[entry.to_status!] ?? entry.to_status}`
+                      : `${entry.previous_staff_id ?? 'Chưa phân công'} → ${entry.assigned_staff_id ?? 'Đã thu hồi'}`}
                   </p>
                   <p className="m-0 mt-0.5 text-xs text-[var(--text-muted)]">{formatDateTime(entry.occurred_at)} · {entry.actor_role}</p>
-                  <p className="m-0 mt-0.5 break-all font-mono text-[10px] text-[var(--text-muted)]">Admin {entry.actor_id}</p>
+                  <p className="m-0 mt-0.5 break-all font-mono text-[10px] text-[var(--text-muted)]">Actor {entry.actor_id}</p>
+                  {entry.reason && <p className="m-0 mt-0.5 text-xs text-[var(--text-muted)]">Lý do: {entry.reason}</p>}
                   <p className="m-0 mt-0.5 break-all font-mono text-[10px] text-[var(--text-muted)]">Trace {entry.correlation_id}</p>
                 </li>)}
               </ol> : <p className="m-0 text-sm text-[var(--text-muted)]">Chưa có thao tác quản trị trên đơn này.</p>}

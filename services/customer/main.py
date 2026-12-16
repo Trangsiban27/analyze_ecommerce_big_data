@@ -6,7 +6,7 @@ import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -31,6 +31,9 @@ DUMMY_PASSWORD_HASH = PASSWORDS.hash(secrets.token_urlsafe(32))
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 State = Annotated[str, StringConstraints(pattern=r"^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$")]
 ZipCode = Annotated[str, StringConstraints(pattern=r"^[0-9]{5}-?[0-9]{3}$")]
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=24,
+                                         pattern=r"^\+?[0-9][0-9 ()-]{6,22}[0-9]$")]
+DeliveryInstructions = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 
 
 class ProfilePatch(BaseModel):
@@ -47,14 +50,20 @@ class Profile(BaseModel):
 
 class AddressInput(BaseModel):
     label: ShortText
+    recipient_name: ShortText
+    recipient_phone: Phone
     street: ShortText
     number: ShortText
     city: ShortText
     state: State
     zip_code: ZipCode
+    delivery_instructions: DeliveryInstructions = ""
 
 
 class Address(AddressInput):
+    recipient_name: ShortText | None = None
+    recipient_phone: Phone | None = None
+    delivery_instructions: DeliveryInstructions = ""
     address_id: str
 
 
@@ -294,6 +303,20 @@ def auth_me(request: Request, claims: dict = Depends(local_principal)):
 @app.get("/internal/auth/session", dependencies=[Depends(require_internal_auth)])
 def internal_session(claims: dict = Depends(local_principal)):
     return claims
+
+
+@app.get("/internal/auth/staff/{account_id}", dependencies=[Depends(require_internal_auth)])
+def internal_staff(account_id: UUID):
+    ident = str(account_id)
+    db = database()
+    account = db.accounts.find_one({"_id": ident}, {"_id": 1, "role": 1, "roles": 1})
+    if not account or "STAFF" not in normalize_account_roles(account):
+        raise ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy nhân viên đủ điều kiện.")
+    if account.get("role") == "USER":
+        profile = db.customers.find_one({"_id": ident}, {"account_status": 1}) or {}
+        if profile.get("account_status", "ACTIVE") != "ACTIVE":
+            raise ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy nhân viên đủ điều kiện.")
+    return {"staff_id": ident}
 
 
 @app.get("/internal/auth/admin", dependencies=[Depends(admin)])

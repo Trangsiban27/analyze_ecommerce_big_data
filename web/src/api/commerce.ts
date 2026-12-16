@@ -252,15 +252,21 @@ export interface Profile {
 
 export interface AddressInput {
   label: string
+  recipient_name: string
+  recipient_phone: string
   street: string
   number: string
   city: string
   state: string
   zip_code: string
+  delivery_instructions: string
 }
 
-export interface Address extends AddressInput {
+export interface Address extends Omit<AddressInput, 'recipient_name' | 'recipient_phone' | 'delivery_instructions'> {
   address_id: string
+  recipient_name?: string | null
+  recipient_phone?: string | null
+  delivery_instructions?: string
 }
 
 export interface CartLine {
@@ -321,6 +327,7 @@ export interface CommerceOrderDetail extends CommerceOrder {
 
 export interface CommerceAdminOrderDetail extends CommerceOrderDetail {
   correlation_id: string
+  fulfillment_assignment?: CommerceFulfillmentAssignment | null
 }
 
 export interface CommerceOrderEvent {
@@ -336,10 +343,52 @@ export interface CommerceOrderAudit {
   occurred_at: string
   correlation_id: string
   actor_id: string
-  actor_role: 'ADMIN'
-  action: 'order.status_transition'
-  from_status: OrderState
-  to_status: OrderState
+  actor_role: 'ADMIN' | 'STAFF'
+  action: 'order.status_transition' | 'order.fulfillment_assignment'
+  from_status?: OrderState | null
+  to_status?: OrderState | null
+  previous_staff_id?: string | null
+  assigned_staff_id?: string | null
+  reason?: string | null
+}
+
+export interface CommerceFulfillmentAssignment {
+  staff_id: string
+  assigned_by: string
+  assigned_at: string
+  expires_at: string
+  revoked_at: string | null
+  revoked_by: string | null
+}
+
+export interface StaffOrderSummary {
+  order_id: string
+  status: OrderState
+  created_at: string
+  estimated_delivery_at: string
+  item_count: number
+  assignment_expires_at: string
+}
+
+export interface StaffOrderDetail extends StaffOrderSummary {
+  address: {
+    recipient_name: string | null
+    recipient_phone: string | null
+    street: string
+    number: string
+    city: string
+    state: string
+    zip_code: string
+    delivery_instructions: string
+  }
+  items: { sku: string; name: string; qty: number }[]
+}
+
+export interface StaffRiskSummary {
+  order_id: string
+  risk_status: 'PENDING' | 'NOT_APPLICABLE' | 'EXPERIMENTAL' | 'UNAVAILABLE'
+  reason_code: string | null
+  assessed_at: string | null
 }
 
 export async function commerceFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -415,6 +464,11 @@ export const commerceApi = {
   adminOrder: (id: string) => commerceFetch<CommerceAdminOrderDetail>('/admin/orders/' + encodeURIComponent(id)),
   adminOrderEvents: (id: string) => commerceFetch<CommerceOrderEvent[]>('/admin/orders/' + encodeURIComponent(id) + '/events'),
   adminOrderAudit: (id: string) => commerceFetch<CommerceOrderAudit[]>('/admin/orders/' + encodeURIComponent(id) + '/audit'),
+  changeOrderAssignment: (id: string, payload: {
+    action: 'assign' | 'revoke'; staff_id?: string; expires_at?: string; reason: string
+  }) => commerceFetch<{ order_id: string; assignment: CommerceFulfillmentAssignment | null; changed: boolean }>(
+    '/admin/orders/' + encodeURIComponent(id) + '/assignment', { method: 'POST', body: JSON.stringify(payload) },
+  ),
   adminOrderRisk: (id: string) => commerceFetch<CommerceRisk>('/admin/orders/' + encodeURIComponent(id) + '/risk'),
   adminRisk: (page: number, limit: number, status: string) =>
     commerceFetch<{ items: CommerceRisk[]; total_matching: number }>('/admin/risk-assessments' + buildQueryString({ page, limit, status })),
@@ -422,5 +476,14 @@ export const commerceApi = {
   adminCommerceBatchReport: () => commerceFetch<CommerceBatchReport>('/admin/analytics/stats/commerce-batch'),
   fulfillment: (id: string, action: 'ship' | 'deliver' | 'cancel') => commerceFetch<CommerceAdminOrderDetail>(
     '/admin/orders/' + encodeURIComponent(id) + '/' + action, { method: 'POST' },
+  ),
+  staffOrders: (page: number, limit: number) =>
+    commerceFetch<Page<StaffOrderSummary>>('/staff/orders' + buildQueryString({ page, limit })),
+  staffOrder: (id: string) => commerceFetch<StaffOrderDetail>('/staff/orders/' + encodeURIComponent(id)),
+  staffOrderRisk: (id: string) => commerceFetch<StaffRiskSummary>(
+    '/staff/orders/' + encodeURIComponent(id) + '/risk-summary',
+  ),
+  staffFulfillment: (id: string, action: 'ship' | 'deliver') => commerceFetch<StaffOrderDetail>(
+    '/staff/orders/' + encodeURIComponent(id) + '/' + action, { method: 'POST' },
   ),
 }

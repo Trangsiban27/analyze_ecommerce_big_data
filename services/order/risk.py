@@ -9,9 +9,10 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from pymongo import ReturnDocument
 
-from commerce import ApiError, admin, database, mongo, now, service_request
+from commerce import ApiError, database, mongo, now, require_permission, service_request
 
-router = APIRouter(prefix="/api/admin", dependencies=[Depends(admin)], tags=["commerce-risk"])
+router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_permission("risk.read_full"))],
+                    tags=["commerce-risk"])
 logger = logging.getLogger("uvicorn.error")
 COMMERCE_SOURCE = "commerce_demo"
 MAX_ATTEMPTS = 3

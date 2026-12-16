@@ -760,10 +760,14 @@ function Offer({ item, active, choose }: { item: Listing; active: boolean; choos
   )
 }
 
-const blankAddress = { label: '', street: '', number: '', city: '', state: '', zip_code: '' }
+const blankAddress = {
+  label: '', recipient_name: '', recipient_phone: '', street: '', number: '', city: '', state: '', zip_code: '',
+  delivery_instructions: '',
+}
 const addressFields = [
-  ['label', 'Nhãn địa chỉ'], ['street', 'Đường'], ['number', 'Số nhà'],
-  ['city', 'Thành phố'], ['state', 'Bang'], ['zip_code', 'Mã bưu chính'],
+  ['label', 'Nhãn địa chỉ'], ['recipient_name', 'Tên người nhận'], ['recipient_phone', 'Số điện thoại người nhận'],
+  ['street', 'Đường'], ['number', 'Số nhà'], ['city', 'Thành phố'], ['state', 'Bang'],
+  ['zip_code', 'Mã bưu chính'], ['delivery_instructions', 'Chỉ dẫn giao hàng'],
 ] as const
 
 function Account() {
@@ -834,6 +838,7 @@ function Addresses() {
         : result.data.length === 0 ? <p>Chưa có địa chỉ giao hàng.</p> : result.data.map((address) => (
           <Card key={address.address_id} className="space-y-2 p-4">
             <strong>{address.label}</strong>
+            <p className="m-0 text-sm">{address.recipient_name || 'Chưa có tên người nhận'} · {address.recipient_phone || 'Chưa có số điện thoại'}</p>
             <p className="m-0 text-sm">{address.street} {address.number}, {address.city} · {address.state} · {address.zip_code}</p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => { save.reset(); setEditing(address) }}>Sửa</Button>
@@ -857,7 +862,13 @@ function Addresses() {
             {addressFields.map(([key, label]) => (
               <label key={key} className="grid gap-1 text-sm font-semibold">
                 {label}
-                <Input name={key} defaultValue={(editing ?? blankAddress)[key]} required maxLength={key === 'state' ? 2 : 120} />
+                <Input
+                  name={key}
+                  type={key === 'recipient_phone' ? 'tel' : 'text'}
+                  defaultValue={(editing ?? blankAddress)[key] ?? ''}
+                  required={key !== 'delivery_instructions'}
+                  maxLength={key === 'state' ? 2 : key === 'delivery_instructions' ? 500 : 120}
+                />
               </label>
             ))}
             {save.isError && <CommerceError error={save.error} />}
