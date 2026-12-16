@@ -16,6 +16,11 @@ router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_permission
 logger = logging.getLogger("uvicorn.error")
 COMMERCE_SOURCE = "commerce_demo"
 MAX_ATTEMPTS = 3
+KNOWN_INPUT_KINDS = frozenset({"COMMERCE_DEMO", "SIMULATED_INPUT"})
+
+
+def normalize_input_kind(value: Any) -> str:
+    return value if isinstance(value, str) and value in KNOWN_INPUT_KINDS else "UNKNOWN"
 
 
 class ShapContribution(BaseModel):
@@ -171,6 +176,7 @@ def evaluate(event: dict) -> ScoreResult:
         return ScoreResult(status="UNAVAILABLE", reason_code="INVALID_SNAPSHOT")
     try:
         payload = {**event["payload"], "occurred_at": event["occurred_at"]}
+        payload["input_kind"] = normalize_input_kind(payload.get("input_kind"))
         data = service_request("risk", "POST", "/internal/commerce-risk/score", event["correlation_id"],
                                payload=payload, action="risk.score.run",
                                resource={"body_sha256": service_resource_digest(payload)})
@@ -240,8 +246,7 @@ def work_one():
         order_id=event["order_id"], event_id=event["event_id"], as_of=parse_as_of(payload),
         assessed_at=now(), attempt_count=attempts, next_retry_at=next_attempt,
         feature_version=feature_version if isinstance(feature_version, str) else None,
-        input_kind=(payload.get("input_kind") if isinstance(payload.get("input_kind"), str)
-                    and payload.get("input_kind") in {"COMMERCE_DEMO", "SIMULATED_INPUT"} else "UNKNOWN"),
+        input_kind=normalize_input_kind(payload.get("input_kind")),
         **result.model_dump(exclude={"feature_version"}),
     )
     save_result(db, event, record.model_dump(), next_attempt)
