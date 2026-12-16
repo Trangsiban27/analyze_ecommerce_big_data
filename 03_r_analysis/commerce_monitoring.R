@@ -44,10 +44,10 @@ if (!identical(run_manifest$run_id, basename(run_dir)) ||
   stop("Commerce batch must use E19 v3 and the America/Sao_Paulo cohort-month timezone")
 }
 normalize_input_kind <- function(value) {
-  normalized <- trimws(as.character(value))
-  missing <- is.na(normalized) | !nzchar(normalized)
-  normalized[missing] <- "UNKNOWN"
-  normalized
+  input_kind <- as.character(value)
+  missing <- is.na(input_kind) | !nzchar(trimws(input_kind))
+  input_kind[missing] <- "UNKNOWN"
+  input_kind
 }
 r_lock <- filelock::lock(file.path(run_dir, ".commerce-monitoring.lock"), timeout = 0)
 if (is.null(r_lock)) {
