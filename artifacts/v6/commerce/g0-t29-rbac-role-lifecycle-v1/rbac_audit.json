@@ -1,0 +1,85 @@
+{
+  "audit_id": "v6-t29-rbac-role-lifecycle-v1",
+  "spec_test_id": "T29",
+  "priority": "P0-C",
+  "run_id": "v6-t29-rbac-policy-synthetic-r1",
+  "created_at_utc": "2026-12-16T03:29:23.218021+00:00",
+  "environment": {
+    "interpreter": ".venv/bin/python",
+    "persistence": "in-memory policy tests; no database writes"
+  },
+  "status": "PARTIAL_V6",
+  "policy_regression": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "5 passed in 0.32s",
+    "test_output_sha256": "5044517877b3e85f1d28d4fa91ebbb8994e826fa17241b35147c3aa67411b920"
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 5,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "role_permission_bundles_and_default_deny_helpers",
+        "status": "PASS",
+        "file": "services/common/commerce.py",
+        "required_fragments": 6,
+        "missing_fragments": []
+      },
+      {
+        "check": "identity_grants_have_admin_permission_and_disallow_self_change",
+        "status": "PASS",
+        "file": "services/customer/main.py",
+        "required_fragments": 6,
+        "missing_fragments": []
+      },
+      {
+        "check": "role_change_audit_and_session_revocation_are_transactional",
+        "status": "PASS",
+        "file": "services/customer/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "customer_mongo_role_is_collection_scoped_and_audit_insert_only",
+        "status": "PASS",
+        "file": "infra/commerce/users.js",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "regressions_cover_permission_bundles_role_union_and_revoke",
+        "status": "PASS",
+        "file": "services/common/tests/test_rbac.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "covered_acceptance_conditions": {
+    "multi_role_claim_normalization_and_permission_union": "PASS_SYNTHETIC",
+    "admin_permission_bundle_excludes_research_by_default": "PASS_SYNTHETIC",
+    "role_grant_revoke_policy_and_primary_role_protection": "PASS_SYNTHETIC",
+    "identity_role_change_audit_and_session_revocation": "PASS_SOURCE_REVIEW",
+    "customer_mongo_collection_scope_and_append_only_role_audit": "PASS_SOURCE_REVIEW",
+    "live_identity_endpoint_and_mongo_authorization": "NOT_VERIFIED",
+    "research_api_authorization_and_staff_assignment_scope": "NOT_IMPLEMENTED"
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "reason": "Gateway unavailable; identity endpoint and Mongo authorization were not exercised."
+  },
+  "error_count": 0,
+  "limitations": [
+    "Focused tests cover policy helpers, not a running identity endpoint or replica-set transaction.",
+    "Research API permission dependencies and Staff assigned-order endpoints remain pending.",
+    "T29/T40 runtime acceptance and T42 end-to-end reconciliation remain NOT_VERIFIED."
+  ]
+}

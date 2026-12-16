@@ -16,8 +16,9 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from commerce import (
-    SESSION_COOKIE, ApiError, PageNumber, admin, application, customer, database,
-    decode_cursor, encode_cursor, expected_origin, mongo, mutation_origin, now, page_offset, principal, public,
+    SESSION_COOKIE, ApiError, PageNumber, admin, application, customer, database, require_permission,
+    apply_role_change, decode_cursor, encode_cursor, expected_origin, mongo, mutation_origin, normalize_account_roles,
+    now, page_offset, principal, public,
     read_session_token, require_internal_auth, unauthenticated,
 )
 
@@ -90,6 +91,7 @@ class SessionUser(BaseModel):
     email: str
     name: str
     role: Literal["USER", "ADMIN"]
+    roles: list[Literal["USER", "STAFF", "ADMIN", "RESEARCHER"]] = Field(default_factory=list)
     account_status: Literal["ACTIVE", "BLOCKED"]
 
 
@@ -103,6 +105,13 @@ class LoginResponse(BaseModel):
     user: SessionUser
     portal: Literal["shop", "admin"]
     expires_in: int
+
+
+class RoleChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["STAFF", "RESEARCHER"]
+    action: Literal["grant", "revoke"]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
 
 
 def secure_cookie() -> bool:
@@ -128,6 +137,9 @@ async def lifespan(_app):
     db.addresses.create_index([("customer_id", 1), ("created_at", 1)])
     db.accounts.create_index("email", unique=True)
     db.sessions.create_index("expires_at", expireAfterSeconds=0)
+    db.sessions.create_index([("account_id", 1)], name="session_account")
+    db.identity_role_audit.create_index([("subject_id", 1), ("occurred_at", -1)], name="identity_audit_subject_time")
+    db.identity_role_audit.create_index([("actor_id", 1), ("occurred_at", -1)], name="identity_audit_actor_time")
     for ident, role, email, name, password_key in (
         (os.environ["COMMERCE_DEMO_USER_ID"], "USER", "ana.paula@olist.demo", "Ana Paula", "COMMERCE_USER_PASSWORD"),
         (DEMO_ADMIN_ID, "ADMIN", "admin.ops@olist.demo", "Quản trị Olist", "COMMERCE_ADMIN_PASSWORD"),
@@ -150,7 +162,9 @@ def session_key(token: str) -> str:
 def account_claims(record: dict) -> dict:
     role = record["role"]
     customer_profile = (database().customers.find_one({"_id": record["_id"]}) or {}) if role == "USER" else {}
-    return {"sub": record["_id"], "role": role, "name": customer_profile.get("name", record["name"]),
+    roles = normalize_account_roles(record)
+    return {"sub": record["_id"], "role": role, "roles": roles,
+            "name": customer_profile.get("name", record["name"]),
             "email": record["email"], "account_status": customer_profile.get("account_status", "ACTIVE")}
 
 
@@ -173,7 +187,8 @@ app.dependency_overrides[principal] = local_principal
 
 def issue_session(account: dict, payload: SessionOptions, response: Response, token: str | None,
                   request: Request):
-    if account["role"] != ("ADMIN" if payload.portal == "admin" else "USER"):
+    required_role = "ADMIN" if payload.portal == "admin" else "USER"
+    if required_role not in normalize_account_roles(account):
         raise ApiError(403, "FORBIDDEN", "Tài khoản này không có quyền đăng nhập vào khu vực đã chọn.")
     user = account_claims(account)
     db = database()
@@ -284,6 +299,48 @@ def internal_session(claims: dict = Depends(local_principal)):
 @app.get("/internal/auth/admin", dependencies=[Depends(admin)])
 def admin_session():
     return {"authorized": True}
+
+
+@app.post("/api/admin/accounts/{account_id}/roles", dependencies=[Depends(mutation_origin)])
+def change_account_role(account_id: str, payload: RoleChange, request: Request,
+                        claims: dict = Depends(require_permission("identity.roles.manage"))):
+    if account_id == claims["sub"]:
+        raise ApiError(403, "FORBIDDEN", "Không thể tự cấp hoặc thu hồi role của chính mình.")
+
+    db = database()
+    result: dict = {}
+
+    def write(session):
+        account = db.accounts.find_one({"_id": account_id}, session=session)
+        if not account:
+            raise ApiError(404, "NOT_FOUND", "Không tìm thấy tài khoản.")
+        before = normalize_account_roles(account)
+        after, changed = apply_role_change(before, payload.role, payload.action)
+        revoked_sessions = 0
+        if changed:
+            db.accounts.update_one({"_id": account_id}, {"$set": {"roles": after}}, session=session)
+            db.identity_role_audit.insert_one({
+                "_id": str(uuid4()),
+                "actor_id": claims["sub"],
+                "actor_role": claims["role"],
+                "subject_id": account_id,
+                "role": payload.role,
+                "action": f"identity.role.{payload.action}",
+                "roles_before": before,
+                "roles_after": after,
+                "reason": payload.reason,
+                "occurred_at": now(),
+                "correlation_id": request.state.correlation_id,
+            }, session=session)
+            revoked_sessions = db.sessions.delete_many({"account_id": account_id}, session=session).deleted_count
+        result.update({"account_id": account_id, "roles": after, "changed": changed,
+                       "revoked_sessions": revoked_sessions})
+
+    with mongo().start_session() as session:
+        session.with_transaction(write)
+    request.state.actor_id = claims["sub"]
+    request.state.actor_role = claims["role"]
+    return result
 
 
 @app.get("/internal/customers/{customer_id}/addresses/{address_id}", response_model=Address,

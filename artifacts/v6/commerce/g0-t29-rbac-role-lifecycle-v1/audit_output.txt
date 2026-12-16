@@ -1,0 +1,12 @@
+role_permission_bundles_and_default_deny_helpers: PASS
+identity_grants_have_admin_permission_and_disallow_self_change: PASS
+role_change_audit_and_session_revocation_are_transactional: PASS
+customer_mongo_role_is_collection_scoped_and_audit_insert_only: PASS
+regressions_cover_permission_bundles_role_union_and_revoke: PASS
+rbac_policy_tests: PASS (5 passed in 0.32s)
+fixture_scope: in-memory role claims and permission bundles; no database writes
+gateway_health_probe: NOT_AVAILABLE
+identity_role_endpoint_runtime: NOT_RUN
+mongo_role_privilege_runtime: NOT_RUN
+research_api_permission_guards: NOT_IMPLEMENTED
+staff_assignment_scope: NOT_IMPLEMENTED

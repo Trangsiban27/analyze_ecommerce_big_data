@@ -534,7 +534,7 @@ export interface SparkHistoryDetailResponse {
   cached: boolean;
 }
 
-export type AuthRole = "USER" | "ADMIN";
+export type AuthRole = "USER" | "STAFF" | "ADMIN" | "RESEARCHER";
 export type PortalTarget = "shop" | "admin";
 export type AccountStatus = "ACTIVE" | "BLOCKED";
 
@@ -543,6 +543,7 @@ export interface AuthUser {
   email: string;
   name: string;
   role: AuthRole;
+  roles?: AuthRole[];
   account_status: AccountStatus;
   customer_state?: string | null;
 }

@@ -15,6 +15,14 @@ ensureRuntimeRole("commerce_orders", "order_service_runtime", [
   // Administrative audit records are append-only at both the app and MongoDB boundaries.
   {resource: {db: "commerce_orders", collection: "audit_events"}, actions: ["find", "insert", "createIndex", "createCollection"]}
 ]);
+ensureRuntimeRole("commerce_customers", "customer_service_runtime", [
+  {resource: {db: "commerce_customers", collection: "accounts"}, actions: ["find", "insert", "update", "createIndex", "createCollection"]},
+  {resource: {db: "commerce_customers", collection: "customers"}, actions: ["find", "insert", "update", "createIndex", "createCollection"]},
+  {resource: {db: "commerce_customers", collection: "sessions"}, actions: ["find", "insert", "remove", "createIndex", "createCollection"]},
+  {resource: {db: "commerce_customers", collection: "addresses"}, actions: ["find", "insert", "update", "remove", "createIndex", "createCollection"]},
+  // Role-change audit is append-only at the MongoDB privilege boundary.
+  {resource: {db: "commerce_customers", collection: "identity_role_audit"}, actions: ["insert", "createIndex", "createCollection"]}
+]);
 ensureRuntimeRole("commerce_payments", "payment_service_runtime", [
   {resource: {db: "commerce_payments", collection: "payments"}, actions: ["find", "insert", "update", "createIndex", "createCollection"]},
   {resource: {db: "commerce_payments", collection: "payment_webhook_events"}, actions: ["find", "insert", "createIndex", "createCollection"]},
@@ -24,7 +32,7 @@ ensureRuntimeRole("commerce_payments", "payment_service_runtime", [
 
 for (const [username, database, password, role, customRole] of [
   ["catalog_service", "commerce_catalog", process.env.CATALOG_DB_PASSWORD, "readWrite", null],
-  ["customer_service", "commerce_customers", process.env.CUSTOMER_DB_PASSWORD, "readWrite", null],
+  ["customer_service", "commerce_customers", process.env.CUSTOMER_DB_PASSWORD, "readWrite", "customer_service_runtime"],
   ["order_service", "commerce_orders", process.env.ORDER_DB_PASSWORD, "readWrite", "order_service_runtime"],
   ["payment_service", "commerce_payments", process.env.PAYMENT_DB_PASSWORD, "readWrite", "payment_service_runtime"],
   ["analytics_service", "olist", process.env.ANALYTICS_DB_PASSWORD, "read", null]

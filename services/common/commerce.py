@@ -28,6 +28,23 @@ session_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
 bearer_token = HTTPBearer(auto_error=False)
 PageNumber = Annotated[int | None, Query(ge=1, le=2_147_483_647)]
 
+ROLE_PERMISSIONS = {
+    "USER": frozenset({
+        "catalog.read_public", "cart.read_own", "cart.write_own", "order.create_own",
+        "order.read_own", "review.create_own_delivered",
+    }),
+    "STAFF": frozenset({
+        "order.read_assigned", "fulfillment.transition_assigned", "risk.read_assigned_summary",
+    }),
+    "ADMIN": frozenset({
+        "catalog.manage", "inventory.manage", "order.admin.read", "fulfillment.admin.transition",
+        "risk.read_full", "audit.read", "identity.roles.manage",
+    }),
+    "RESEARCHER": frozenset({"research.read", "research.run"}),
+}
+KNOWN_ROLES = frozenset(ROLE_PERMISSIONS)
+MANAGED_ROLES = frozenset({"STAFF", "RESEARCHER"})
+
 
 class ApiError(Exception):
     def __init__(self, status: int, code: str, message: str):
@@ -100,6 +117,46 @@ def unauthenticated() -> ApiError:
     return ApiError(401, "UNAUTHORIZED", "Vui lòng đăng nhập để tiếp tục.")
 
 
+def principal_roles(claims: dict) -> frozenset[str]:
+    roles = claims.get("roles")
+    normalized = {role for role in roles if isinstance(role, str)} if isinstance(
+        roles, (list, tuple, set, frozenset)
+    ) else set()
+    role = claims.get("role")
+    if isinstance(role, str):
+        normalized.add(role)
+    return frozenset(normalized)
+
+
+def normalize_account_roles(record: dict) -> list[str]:
+    """Normalize persisted multi-role claims and include legacy primary-role records."""
+    stored = record.get("roles")
+    roles = list(dict.fromkeys(
+        role for role in stored if isinstance(role, str) and role in KNOWN_ROLES
+    )) if isinstance(stored, list) else []
+    primary = record.get("role")
+    if isinstance(primary, str) and primary in KNOWN_ROLES and primary not in roles:
+        roles.insert(0, primary)
+    return roles
+
+
+def apply_role_change(roles: list[str], role: str, action: str) -> tuple[list[str], bool]:
+    updated = list(roles)
+    if action == "grant" and role in MANAGED_ROLES and role not in updated:
+        updated.append(role)
+    elif action == "revoke" and role in MANAGED_ROLES and role in updated:
+        updated.remove(role)
+    return updated, updated != roles
+
+
+def has_role(claims: dict, role: str) -> bool:
+    return role in principal_roles(claims)
+
+
+def has_permission(claims: dict, permission: str) -> bool:
+    return any(permission in ROLE_PERMISSIONS.get(role, ()) for role in principal_roles(claims))
+
+
 @lru_cache
 def session_client() -> httpx.Client:
     return httpx.Client(timeout=2.0, trust_env=False)
@@ -129,15 +186,24 @@ def principal(request: Request, token: str | None = Depends(read_session_token))
 
 
 def admin(claims: dict = Depends(principal)) -> dict:
-    if claims.get("role") != "ADMIN":
+    if not has_role(claims, "ADMIN"):
         raise ApiError(403, "FORBIDDEN", "Trang này dành cho quản trị viên.")
     return claims
 
 
 def customer(claims: dict = Depends(principal)) -> dict:
-    if claims.get("role") != "USER":
+    if not has_role(claims, "USER"):
         raise ApiError(403, "FORBIDDEN", "Vui lòng đăng nhập bằng tài khoản mua hàng.")
     return claims
+
+
+def require_permission(permission: str):
+    def guard(claims: dict = Depends(principal)) -> dict:
+        if not has_permission(claims, permission):
+            raise ApiError(403, "FORBIDDEN", "Tài khoản không có quyền thực hiện thao tác này.")
+        return claims
+
+    return guard
 
 
 def expected_origin(request: Request, *, loopback_only: bool = False) -> str | None:

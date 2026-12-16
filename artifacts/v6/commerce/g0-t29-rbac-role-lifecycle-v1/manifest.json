@@ -1,0 +1,19 @@
+{
+  "audit_id": "v6-t29-rbac-role-lifecycle-v1",
+  "status": "PARTIAL_V6",
+  "code_sha256": {
+    "services/common/commerce.py": "45cf84b52ccde08dcd84a7e9b774488d21729917d4d8a15cf7f442227ff868c8",
+    "services/customer/main.py": "c9c195869dd3407cf2ecc08d00a0ee31199b232a3d19faca1dcbe50355a3b3bf",
+    "services/common/tests/test_rbac.py": "13a7b51a2b181d25a66a9767dca51f7541867ba57972899103f640978f9393cd",
+    "infra/commerce/users.js": "964285c36d9bd2ae3e86a4a9b1fb3ead796e7d2a49985ac1f53daed79ffd8ee8",
+    "web/src/types/api.ts": "a5d2d4802f0bc5ef45614da26a776a50c302d72ec5c7900324b3c55392b266bb",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "2e673b9da9607ad81b49820142381deb2e5933145838365fac1c29c9393846ef",
+    "scripts/run_v6_t29_rbac_lifecycle_audit.py": "3f0f0198461d65fd8de39e18b6017807c3647ddca7a89f97165fc52a97e64eb9"
+  },
+  "artifact_sha256": {
+    "rbac_audit.json": "8e5df5dd03242cad2e9011569eb5fde09b4c892142bdaa16016f357efa8e7f87",
+    "audit_output.txt": "7fac4628375a5dd4adaf946be5418e89164b6a233c056d1ea00d7b9edfa55f42",
+    "rbac_test_output.txt": "5044517877b3e85f1d28d4fa91ebbb8994e826fa17241b35147c3aa67411b920",
+    "report.md": "28d82fc8944df9bd36452138bc66d50a0e35fb8e16f25fa4bf97dc48d5c739ad"
+  }
+}
