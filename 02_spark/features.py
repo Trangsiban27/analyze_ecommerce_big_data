@@ -3,21 +3,251 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
+from uuid import uuid4
 
+from pymongo import MongoClient
 from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 from pyspark.storagelevel import StorageLevel
 
 from child_arrays import explode_valid_items, explode_valid_payments
 from repair import normalize_city_col, normalize_zip
-from spark_session import MONGO_DATABASE, create_spark_session, read
+from spark_session import MONGO_DATABASE, URI, create_spark_session, read
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 EARTH_RADIUS_KM = 6371.0088
 VALID_VARIANTS = ("raw", "clean")
+SOURCE_MANIFESTS = "source_manifests"
+SOURCE_MANIFEST_REGISTRY = "source_manifest_registry"
+RAW_FEATURE_INPUTS = ("orders", "products", "sellers", "geo_zip")
+RAW_SOURCE_COLLECTIONS = (*RAW_FEATURE_INPUTS, "geolocation_raw")
+CLEAN_FEATURE_INPUTS = (
+    "clean_orders",
+    "clean_products",
+    "clean_sellers",
+    "clean_geo_zip",
+    "clean_geo_city",
+)
+
+
+def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
+    """Claim the current Olist source while a raw or clean feature set is rebuilt."""
+    registry = database[SOURCE_MANIFEST_REGISTRY]
+    pointer = registry.find_one({"_id": "olist"})
+    if not isinstance(pointer, dict):
+        raise RuntimeError("Olist source registry is unavailable; refusing feature extraction.")
+
+    source_run_id = pointer.get("run_id")
+    data_version = pointer.get("data_version")
+    manifest_sha256 = pointer.get("source_manifest_sha256")
+    base_stage = pointer.get("stage_status")
+    allowed_stages = {"RAW_READY", "REPAIRED"} if variant == "raw" else {"REPAIRED"}
+    if (
+        pointer.get("status") != "BUILDING"
+        or pointer.get("scope") != "RAW_DATASET"
+        or pointer.get("approval_status") != "PENDING_REVIEW"
+        or base_stage not in allowed_stages
+        or not isinstance(source_run_id, str)
+        or not isinstance(data_version, str)
+        or not isinstance(manifest_sha256, str)
+    ):
+        raise RuntimeError(
+            f"Olist registry is not ready for {variant} feature extraction."
+        )
+
+    manifest = database[SOURCE_MANIFESTS].find_one(
+        {
+            "_id": source_run_id,
+            "build_status": "READY",
+            "scope": "RAW_DATASET",
+            "data_version": data_version,
+            "approval_status": "PENDING_REVIEW",
+            "source_manifest_sha256": manifest_sha256,
+        }
+    )
+    output_collections = manifest.get("output_collections") if isinstance(manifest, dict) else None
+    if not isinstance(manifest, dict) or not isinstance(output_collections, list) or set(
+        output_collections
+    ) != {"orders", "products", "sellers", "geo_zip", "geolocation_raw"}:
+        raise RuntimeError("The current READY raw source manifest is missing or incomplete.")
+    raw_counts = manifest.get("output_collection_counts")
+    if (
+        not isinstance(raw_counts, dict)
+        or raw_counts != pointer.get("output_collection_counts")
+        or any(type(raw_counts.get(name)) is not int for name in RAW_SOURCE_COLLECTIONS)
+    ):
+        raise RuntimeError("Raw source manifest counts are incomplete or inconsistent.")
+
+    if variant == "clean":
+        expected_counts = pointer.get("repair_output_collection_counts")
+        required_inputs = CLEAN_FEATURE_INPUTS
+        if (
+            not isinstance(expected_counts, dict)
+            or any(type(expected_counts.get(name)) is not int for name in required_inputs)
+            or not isinstance(pointer.get("repair_run_id"), str)
+            or not isinstance(pointer.get("repair_code_sha256"), str)
+        ):
+            raise RuntimeError("The current repaired source lineage is incomplete.")
+    else:
+        expected_counts = raw_counts
+        required_inputs = RAW_FEATURE_INPUTS
+
+    feature_run_id = uuid4().hex
+    claimed = registry.update_one(
+        {
+            "_id": "olist",
+            "status": "BUILDING",
+            "scope": "RAW_DATASET",
+            "approval_status": "PENDING_REVIEW",
+            "stage_status": base_stage,
+            "run_id": source_run_id,
+            "data_version": data_version,
+            "source_manifest_sha256": manifest_sha256,
+            "writer_lock_owner": {"$exists": False},
+        },
+        {
+            "$set": {
+                "stage_status": "FEATURE_BUILDING",
+                "writer_lock_owner": feature_run_id,
+                "writer_lock_acquired_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc),
+            },
+            "$unset": {f"feature_outputs.{variant}": ""},
+        },
+    )
+    if claimed.matched_count != 1:
+        raise RuntimeError("Olist source changed or another writer holds the lock; refusing feature extraction.")
+
+    for name in required_inputs:
+        expected = expected_counts[name]
+        total = int(database[name].count_documents({}))
+        matching = int(
+            database[name].count_documents(
+                {"source_run_id": source_run_id, "data_version": data_version}
+            )
+        )
+        if total != expected or matching != total:
+            raise RuntimeError(f"Feature input {name!r} does not match the current source run.")
+
+    return {
+        "source_run_id": source_run_id,
+        "feature_run_id": feature_run_id,
+        "data_version": data_version,
+        "source_manifest_sha256": manifest_sha256,
+        "source_collection": "orders" if variant == "raw" else "clean_orders",
+        "variant": variant,
+        "base_stage": base_stage,
+        "expected_input_counts": expected_counts,
+        "repair_run_id": pointer.get("repair_run_id") if variant == "clean" else None,
+    }
+
+
+def _filter_feature_input(
+    dataframe: DataFrame,
+    collection: str,
+    context: dict[str, Any],
+) -> DataFrame:
+    if not {"source_run_id", "data_version"}.issubset(dataframe.columns):
+        raise RuntimeError(f"Feature input {collection!r} is missing provenance columns.")
+    current = dataframe.filter(
+        (F.col("source_run_id") == F.lit(context["source_run_id"]))
+        & (F.col("data_version") == F.lit(context["data_version"]))
+    )
+    expected = context["expected_input_counts"][collection]
+    actual = current.count()
+    if actual != expected:
+        raise RuntimeError(
+            f"Feature input {collection!r} has {actual} rows for this source run; expected {expected}."
+        )
+    return current
+
+
+def _verify_feature_output(
+    database: Any,
+    output_collection: str,
+    row_count: int,
+    context: dict[str, Any],
+) -> None:
+    total = int(database[output_collection].count_documents({}))
+    matching = int(
+        database[output_collection].count_documents(
+            {
+                "source_run_id": context["source_run_id"],
+                "data_version": context["data_version"],
+                "feature_run_id": context["feature_run_id"],
+                "source_manifest_sha256": context["source_manifest_sha256"],
+            }
+        )
+    )
+    if total != row_count or matching != total:
+        raise RuntimeError("Feature Mongo output does not match the current source run and row count.")
+
+
+def _feature_pipeline_sha256() -> str:
+    """Hash the feature module and directly imported project modules that shape its inputs."""
+    module_dir = Path(__file__).resolve().parent
+    modules = (
+        module_dir / "child_arrays.py",
+        module_dir / "features.py",
+        module_dir / "repair.py",
+        module_dir / "spark_session.py",
+    )
+    digest = hashlib.sha256()
+    for path in sorted(modules, key=lambda item: item.name):
+        digest.update(path.name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def _publish_feature_ready(
+    database: Any,
+    context: dict[str, Any],
+    output_collection: str,
+    row_count: int,
+    parquet_path: Path,
+) -> None:
+    output_record = {
+        "run_id": context["source_run_id"],
+        "data_version": context["data_version"],
+        "source_manifest_sha256": context["source_manifest_sha256"],
+        "feature_run_id": context["feature_run_id"],
+        "source_collection": context["source_collection"],
+        "output_collection": output_collection,
+        "row_count": row_count,
+        "feature_code_sha256": context["feature_code_sha256"],
+        "parquet_path": str(parquet_path),
+        "ready_at": datetime.now(timezone.utc),
+    }
+    result = database[SOURCE_MANIFEST_REGISTRY].update_one(
+        {
+            "_id": "olist",
+            "status": "BUILDING",
+            "scope": "RAW_DATASET",
+            "approval_status": "PENDING_REVIEW",
+            "stage_status": "FEATURE_BUILDING",
+            "run_id": context["source_run_id"],
+            "data_version": context["data_version"],
+            "source_manifest_sha256": context["source_manifest_sha256"],
+            "writer_lock_owner": context["feature_run_id"],
+        },
+        {
+            "$set": {
+                "stage_status": context["base_stage"],
+                f"feature_outputs.{context['variant']}": output_record,
+                "updated_at": datetime.now(timezone.utc),
+            },
+            "$unset": {"writer_lock_owner": "", "writer_lock_acquired_at": ""},
+        },
+    )
+    if result.matched_count != 1:
+        raise RuntimeError("Current Olist source changed before feature output could be published.")
 
 
 def resolve_variant_and_orders_collection(
@@ -376,6 +606,10 @@ def build_order_features_from_frames(
     source_collection: str = "orders",
     variant: str = "raw",
     geo_city_df: DataFrame | None = None,
+    source_run_id: str | None = None,
+    data_version: str | None = None,
+    feature_run_id: str | None = None,
+    source_manifest_sha256: str | None = None,
 ) -> DataFrame:
     """Build one feature row per delivered order from provided Spark DataFrames."""
     delivered_orders = orders_df.filter(
@@ -449,7 +683,7 @@ def build_order_features_from_frames(
         .withColumn("_id", F.col("order_id"))
     )
 
-    return features.select(
+    selected = features.select(
         "_id",
         "order_id",
         "source_collection",
@@ -484,12 +718,27 @@ def build_order_features_from_frames(
         "main_payment_method",
         "max_installments",
     )
+    lineage_values = (source_run_id, data_version, feature_run_id, source_manifest_sha256)
+    if any(value is None for value in lineage_values) and any(
+        value is not None for value in lineage_values
+    ):
+        raise ValueError(
+            "source_run_id, data_version, feature_run_id, and source_manifest_sha256 must be provided together."
+        )
+    if source_run_id is not None and data_version is not None:
+        selected = selected.withColumn("source_run_id", F.lit(source_run_id)).withColumn(
+            "data_version", F.lit(data_version)
+        ).withColumn("feature_run_id", F.lit(feature_run_id)).withColumn(
+            "source_manifest_sha256", F.lit(source_manifest_sha256)
+        )
+    return selected
 
 
 def build_order_features(
     spark: SparkSession,
     orders_collection: str = "orders",
     variant: str | None = None,
+    source_context: dict[str, Any] | None = None,
 ) -> DataFrame:
     """Build one feature row per delivered order from the named MongoDB collection."""
     resolved_orders, resolved_variant = resolve_variant_and_orders_collection(
@@ -501,21 +750,45 @@ def build_order_features(
         products_coll = "clean_products"
         sellers_coll = "clean_sellers"
         geo_zip_coll = "clean_geo_zip"
-        geo_city_df: DataFrame | None = read(spark, "clean_geo_city")
+        geo_city_df: DataFrame | None = None
     else:
         products_coll = "products"
         sellers_coll = "sellers"
         geo_zip_coll = "geo_zip"
         geo_city_df = None
 
+    if source_context is not None:
+        expected_orders = "orders" if resolved_variant == "raw" else "clean_orders"
+        if resolved_orders != expected_orders or source_context.get("source_collection") != expected_orders:
+            raise ValueError("Feature source collection and variant do not match the registered snapshot.")
+        orders_df = _filter_feature_input(read(spark, resolved_orders), resolved_orders, source_context)
+        products_df = _filter_feature_input(read(spark, products_coll), products_coll, source_context)
+        sellers_df = _filter_feature_input(read(spark, sellers_coll), sellers_coll, source_context)
+        geo_zip_df = _filter_feature_input(read(spark, geo_zip_coll), geo_zip_coll, source_context)
+        if resolved_variant == "clean":
+            geo_city_df = _filter_feature_input(read(spark, "clean_geo_city"), "clean_geo_city", source_context)
+    else:
+        orders_df = read(spark, resolved_orders)
+        products_df = read(spark, products_coll)
+        sellers_df = read(spark, sellers_coll)
+        geo_zip_df = read(spark, geo_zip_coll)
+        if resolved_variant == "clean":
+            geo_city_df = read(spark, "clean_geo_city")
+
     return build_order_features_from_frames(
-        orders_df=read(spark, resolved_orders),
-        products_df=read(spark, products_coll),
-        sellers_df=read(spark, sellers_coll),
-        geo_zip_df=read(spark, geo_zip_coll),
+        orders_df=orders_df,
+        products_df=products_df,
+        sellers_df=sellers_df,
+        geo_zip_df=geo_zip_df,
         source_collection=resolved_orders,
         variant=resolved_variant,
         geo_city_df=geo_city_df,
+        source_run_id=source_context.get("source_run_id") if source_context else None,
+        data_version=source_context.get("data_version") if source_context else None,
+        feature_run_id=source_context.get("feature_run_id") if source_context else None,
+        source_manifest_sha256=(
+            source_context.get("source_manifest_sha256") if source_context else None
+        ),
     )
 
 
@@ -545,6 +818,69 @@ def write_order_features(
     return parquet_path, row_count
 
 
+def run_feature_extraction(
+    spark: SparkSession,
+    *,
+    orders_collection: str,
+    variant: str,
+    output_dir: Path = DEFAULT_OUTPUT_DIR,
+    output_collection: str | None = None,
+    mongo_uri: str = URI,
+) -> tuple[Path, int]:
+    """Build and publish one lineage-checked feature variant from the current source run."""
+    expected_source = "orders" if variant == "raw" else "clean_orders"
+    if variant not in VALID_VARIANTS or orders_collection != expected_source:
+        raise ValueError(
+            "Registered feature extraction requires a matching raw/orders or clean/clean_orders pair."
+        )
+    expected_output = f"order_features_{expected_source}"
+    output_collection = output_collection or expected_output
+    if output_collection != expected_output:
+        raise ValueError(f"Feature output collection must be {expected_output!r} for this source.")
+
+    spark.conf.set("spark.mongodb.read.connection.uri", mongo_uri)
+    spark.conf.set("spark.mongodb.write.connection.uri", mongo_uri)
+    with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
+        client.admin.command("ping")
+        database = client[MONGO_DATABASE]
+        context = _claim_feature_source(database, variant)
+        context["feature_code_sha256"] = _feature_pipeline_sha256()
+
+        features = build_order_features(
+            spark,
+            orders_collection=orders_collection,
+            variant=variant,
+            source_context=context,
+        )
+        parquet_path, row_count = write_order_features(
+            features,
+            orders_collection=orders_collection,
+            output_dir=output_dir,
+            output_collection=output_collection,
+        )
+
+        parquet_rows = spark.read.parquet(str(parquet_path))
+        parquet_total = parquet_rows.count()
+        parquet_matching = parquet_rows.filter(
+            (F.col("source_run_id") == F.lit(context["source_run_id"]))
+            & (F.col("data_version") == F.lit(context["data_version"]))
+            & (F.col("feature_run_id") == F.lit(context["feature_run_id"]))
+            & (
+                F.col("source_manifest_sha256")
+                == F.lit(context["source_manifest_sha256"])
+            )
+        ).count()
+        if parquet_total != row_count or parquet_matching != parquet_total:
+            raise RuntimeError("Feature Parquet output does not match the current source run and row count.")
+
+        database[output_collection].create_index(
+            [("source_run_id", 1), ("data_version", 1), ("feature_run_id", 1)]
+        )
+        _verify_feature_output(database, output_collection, row_count, context)
+        _publish_feature_ready(database, context, output_collection, row_count, parquet_path)
+        return parquet_path, row_count
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Build and persist order-level features from MongoDB."
@@ -571,6 +907,11 @@ def main() -> None:
         default=DEFAULT_OUTPUT_DIR,
         help=f"Parquet output directory (default: {DEFAULT_OUTPUT_DIR})",
     )
+    parser.add_argument(
+        "--mongo-uri",
+        default=URI,
+        help="MongoDB URI for both registry checks and Spark input/output.",
+    )
     args = parser.parse_args()
 
     orders_collection, variant = resolve_variant_and_orders_collection(
@@ -578,23 +919,22 @@ def main() -> None:
         variant=args.variant,
         database=MONGO_DATABASE,
     )
+    if ("orders" if variant == "raw" else "clean_orders") != orders_collection:
+        raise ValueError("Feature source collection and variant must match.")
 
     spark = create_spark_session(f"features-{orders_collection}")
     try:
-        features = build_order_features(
-            spark,
-            orders_collection=orders_collection,
-            variant=variant,
-        )
         output_collection = (
             args.output_collection
             or f"order_features_{orders_collection}"
         )
-        parquet_path, row_count = write_order_features(
-            features,
+        parquet_path, row_count = run_feature_extraction(
+            spark,
             orders_collection=orders_collection,
+            variant=variant,
             output_dir=args.output_dir,
             output_collection=output_collection,
+            mongo_uri=args.mongo_uri,
         )
         print(f"Feature rows: {row_count:,} (variant: {variant})")
         print(f"Parquet: {parquet_path}")

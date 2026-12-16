@@ -174,7 +174,15 @@ def begin_raw_source_replacement(
                     "writer_lock_acquired_at": datetime.now(timezone.utc),
                     "updated_at": datetime.now(timezone.utc),
                 },
-                "$unset": {"source_manifest_sha256": "", "output_collection_counts": ""},
+                "$unset": {
+                    "source_manifest_sha256": "",
+                    "output_collection_counts": "",
+                    "repair_run_id": "",
+                    "repair_code_sha256": "",
+                    "repair_output_collection_counts": "",
+                    "repair_ready_at": "",
+                    "feature_outputs": "",
+                },
             },
             upsert=True,
         )
