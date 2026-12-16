@@ -1,0 +1,9 @@
+timestamp_hmac_and_constant_time_signature_check: PASS
+provider_event_dedup_and_payload_conflict: PASS
+payment_amount_currency_and_provider_transaction_match: PASS
+failed_payment_releases_stock_and_successful_cancel_restores_it: PASS
+commerce_smoke_covers_failure_and_stock_recovery: PASS
+focused_regression: PASS (7 passed in 0.20s)
+gateway_health_probe: NOT_AVAILABLE
+runtime_checkout_smoke: NOT_RUN
+synthetic_fixture: one in-memory payment per isolated case; no persistent DB rows

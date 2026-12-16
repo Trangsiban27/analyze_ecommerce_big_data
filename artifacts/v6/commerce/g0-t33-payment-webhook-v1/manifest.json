@@ -1,0 +1,18 @@
+{
+  "audit_id": "v6-t33-payment-webhook-audit-v1",
+  "status": "PARTIAL_V6",
+  "audit_code_sha256": "4144b3327379110ecea15dc4cb52f9512d5f680cb6cd3141e2a318747e0f31d1",
+  "code_sha256": {
+    "services/payment/main.py": "b01fcd0e08b471cdf9a74a1f884c63974f8424bf455e737610eecbfa5309d75b",
+    "services/payment/tests/test_webhook.py": "2ceb98a48fb5b141d2afe329c7834e76289d6456be003150399e47f3744708b6",
+    "services/order/workflow.py": "ec9576cc8e606da6af17abd3339af555f98ce8f88744eb1d8e888a03f1a3d4c5",
+    "scripts/smoke_commerce_checkout.py": "c750695a4ca5db25c43347eb1f3de0c60940bc721c121ee0e6a5e79852fc0d1e",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "7c98f0821c69a0c4403ee74852910b582fa0521b64c68bf857956f27775de49a"
+  },
+  "artifact_sha256": {
+    "t33_audit.json": "ef45d9bd8fcbf81628e8838162a77829135e0a391d38ebc05dfabb3709243b81",
+    "audit_output.txt": "825ae4ef1a81d2bd44eb38782d9f3920e869fd1ced8aa72cb343dc335d33327e",
+    "test_output.txt": "22dda2ca00ae6324a6f97b96c400ce0c3cb8bf22b31857fc022eeba879e7e569",
+    "report.md": "bd7f0bb9e95b5feada2439eaa516e2f33c9c668269ca2735e12df8a7776858e3"
+  }
+}
