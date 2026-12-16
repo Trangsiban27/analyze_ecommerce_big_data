@@ -18,9 +18,13 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "04_ml") not in sys.path:
+    sys.path.insert(0, str(ROOT / "04_ml"))
+from v6_development_protocol import validate_source_lineage
+
 DEFAULT_G0 = ROOT / "artifacts/v6/research/g0-development-probe"
 DEFAULT_SOURCE = ROOT / "dataset"
-DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/g0-t13-reproducibility-v1"
+DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/g0-t13-reproducibility-v2"
 TOLERANCE = 1e-12
 OUTPUT_FILES = (
     "protocol_manifest.json", "source_timestamp_coverage.csv", "development_metrics.csv",
@@ -125,9 +129,52 @@ def compare_json_exact(left: Path, right: Path, name: str) -> dict:
     return {"exact": True, "sha256": sha_file(left)}
 
 
-def audit_run(path: Path) -> dict:
+def audit_run(
+    path: Path,
+    *,
+    source_lineage: dict[str, str],
+    g0_protocol_sha256: str,
+    g0_split_manifest_sha256: str,
+) -> dict:
     run = json.loads((path / "development_run.json").read_text(encoding="utf-8"))
-    protocol = json.loads((path / "protocol_manifest.json").read_text(encoding="utf-8"))
+    protocol_path = path / "protocol_manifest.json"
+    protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
+    metadata = json.loads((path / "xgb_bundle/metadata.json").read_text(encoding="utf-8"))
+    for role, value in (
+        ("T13 generated protocol", protocol.get("source_lineage")),
+        ("T13 development run", run.get("source_lineage")),
+        ("T13 bundle metadata", metadata.get("source_lineage")),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from the approved G0 lineage.")
+    if (protocol.get("ref_g0_protocol_sha256") != g0_protocol_sha256 or
+            protocol.get("g0_split_manifest_sha256") != g0_split_manifest_sha256):
+        raise ValueError("T13 run does not reference the verified G0 protocol and split manifest.")
+    if run.get("artifact_sha256", {}).get("protocol_manifest.json") != sha_file(protocol_path):
+        raise ValueError("T13 run record does not bind its protocol manifest.")
+    if metadata.get("protocol_manifest_sha256") != sha_file(protocol_path):
+        raise ValueError("T13 bundle metadata does not bind its protocol manifest.")
+
+    top_level_files = {name for name in OUTPUT_FILES if "/" not in name and name != "development_run.json"}
+    if set(run.get("artifact_sha256", {})) != top_level_files:
+        raise ValueError("T13 run record has an unexpected top-level artifact hash map.")
+    for name, expected in run["artifact_sha256"].items():
+        if sha_file(path / name) != expected:
+            raise ValueError(f"T13 generated artifact hash mismatch: {name}.")
+
+    bundle_files = run.get("bundle", {}).get("files_sha256")
+    if not isinstance(bundle_files, dict) or set(bundle_files) != {
+        "metadata.json", "model.json", "preprocess.json", "threshold.json",
+    }:
+        raise ValueError("T13 development run has an unexpected bundle hash map.")
+    for name, expected in bundle_files.items():
+        if sha_file(path / "xgb_bundle" / name) != expected:
+            raise ValueError(f"T13 development bundle hash mismatch: {name}.")
+    bundle_digest = hashlib.sha256(
+        json.dumps(bundle_files, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    if run["bundle"].get("bundle_sha256") != bundle_digest:
+        raise ValueError("T13 bundle digest does not match its file hash map.")
     if run.get("scope") != "DEVELOPMENT_ONLY" or run.get("test_metrics_computed") is not False:
         raise ValueError("T13 run is not marked as development-only with no test metrics.")
     if protocol.get("scope") != "DEVELOPMENT_ONLY" or protocol.get("test_metrics_computed") is not False:
@@ -149,6 +196,18 @@ def audit_run(path: Path) -> dict:
 def run(preflight: Path, source: Path, output: Path, spark_image: str | None) -> None:
     if output.exists():
         raise FileExistsError(f"Use a fresh output directory: {output}")
+    g0_protocol_path = preflight / "protocol_manifest.json"
+    g0_split_manifest_path = preflight / "split_manifest.json"
+    g0_protocol = json.loads(g0_protocol_path.read_text(encoding="utf-8"))
+    g0_split_manifest = json.loads(g0_split_manifest_path.read_text(encoding="utf-8"))
+    source_lineage = validate_source_lineage(g0_protocol.get("source_lineage"), "G0 protocol")
+    if validate_source_lineage(g0_split_manifest.get("source_lineage"), "G0 split manifest") != source_lineage:
+        raise ValueError("G0 protocol and split manifest source lineage differ.")
+    g0_protocol_sha256 = sha_file(g0_protocol_path)
+    g0_split_manifest_sha256 = sha_file(g0_split_manifest_path)
+    if (g0_protocol.get("split_manifest_hash") != g0_split_manifest_sha256 or
+            g0_protocol.get("artifacts_sha256", {}).get("split_manifest.json") != g0_split_manifest_sha256):
+        raise ValueError("G0 protocol does not bind the supplied split manifest.")
     if spark_image and shutil.which("docker") is None:
         raise RuntimeError("Docker was requested, but the docker CLI is unavailable.")
     spark_image_id = resolve_image_id(spark_image)
@@ -158,7 +217,14 @@ def run(preflight: Path, source: Path, output: Path, spark_image: str | None) ->
         run_a, run_b = work / "run-a", work / "run-b"
         invoke_development(preflight=preflight, source=source, output=run_a, spark_image=spark_image_id)
         invoke_development(preflight=preflight, source=source, output=run_b, spark_image=spark_image_id)
-        a, b = audit_run(run_a), audit_run(run_b)
+        a = audit_run(
+            run_a, source_lineage=source_lineage, g0_protocol_sha256=g0_protocol_sha256,
+            g0_split_manifest_sha256=g0_split_manifest_sha256,
+        )
+        b = audit_run(
+            run_b, source_lineage=source_lineage, g0_protocol_sha256=g0_protocol_sha256,
+            g0_split_manifest_sha256=g0_split_manifest_sha256,
+        )
         if a["protocol"] != b["protocol"]:
             raise ValueError("T13 execution protocol differs between repeat runs.")
         for key in ("source_sha256", "ref_g0_protocol_sha256", "g0_split_manifest_sha256",
@@ -181,16 +247,18 @@ def run(preflight: Path, source: Path, output: Path, spark_image: str | None) ->
 
         output.mkdir(parents=True, exist_ok=False)
         result = {
-            "run_id": "v6-t13-reproducibility-r1",
+            "run_id": "v6-t13-reproducibility-r2",
             "status": "PASS_DEVELOPMENT_REPRODUCIBILITY",
             "scope": "DEVELOPMENT_ONLY",
             "test_metrics_computed": False,
             "test_label_columns_read": False,
+            "source_lineage_status": "VALIDATED",
             "seed": a["protocol"]["seed"],
             "split_counts": a["run"]["n_orders_by_split"],
             "source_sha256": a["protocol"]["source_sha256"],
-            "source_lineage": a["protocol"].get("source_lineage"),
-            "split_manifest_sha256": a["protocol"]["g0_split_manifest_sha256"],
+            "source_lineage": source_lineage,
+            "g0_protocol_sha256": g0_protocol_sha256,
+            "split_manifest_sha256": g0_split_manifest_sha256,
             "cohort_order_ids_sha256": a["protocol"]["cohort_order_ids_sha256"],
             "code_sha256": a["protocol"]["code_sha256"],
             "spark_runtime_image": spark_image,
@@ -236,7 +304,10 @@ T13 xác nhận khả năng lặp lại của **runner hiện tại**, không ch
             "status": result["status"],
             "protocol_status": "draft",
             "test_independence_status": input_manifest.get("test_independence_status", "unknown"),
-            "source_lineage": input_manifest.get("source_lineage"),
+            "source_lineage_status": result["source_lineage_status"],
+            "source_lineage": source_lineage,
+            "source_g0_protocol_sha256": g0_protocol_sha256,
+            "source_split_manifest_sha256": g0_split_manifest_sha256,
             "input_sha256": {
                 "g0_protocol_manifest": sha_file(preflight / "protocol_manifest.json"),
                 "g0_split_manifest": sha_file(preflight / "split_manifest.json"),
