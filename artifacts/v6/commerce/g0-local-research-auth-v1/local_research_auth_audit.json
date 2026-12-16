@@ -1,0 +1,49 @@
+{
+  "audit_id": "v6-local-research-auth-v1",
+  "created_at_utc": "2026-12-16T19:19:47.496073+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static source review of standalone Research demo authentication configuration and login UI; no app, service, or network was used.",
+  "checks_passed": 7,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "demo auth is restricted to development/test",
+      "status": "PASS",
+      "detail": "The seeded API login gate requires both explicit opt-in and a development/test environment."
+    },
+    {
+      "check": "login and OIDC handlers apply the demo gate",
+      "status": "PASS",
+      "detail": "Both token-issuing entry points check the same environment gate."
+    },
+    {
+      "check": "signed sessions require configured password and 32-byte token secret",
+      "status": "PASS",
+      "detail": "No seeded API session is issued with a missing password or a short signing secret."
+    },
+    {
+      "check": "standalone Compose defaults fail closed",
+      "status": "PASS",
+      "detail": "Compose keeps demo auth disabled and the secrets empty unless the operator configures them."
+    },
+    {
+      "check": "environment template keeps demo auth disabled",
+      "status": "PASS",
+      "detail": "The checked-in local environment template does not enable demo login."
+    },
+    {
+      "check": "Research login UI has no seeded password and no fake reset flow",
+      "status": "PASS",
+      "detail": "The UI only fills the seed email, requests the configured password, and states that reset email is unavailable."
+    },
+    {
+      "check": "README documents opt-in and seed accounts",
+      "status": "PASS",
+      "detail": "Local setup instructions describe the required settings and account identities."
+    }
+  ],
+  "limitations": [
+    "This audit does not verify a running Compose environment, credential values, session behavior, or browser rendering.",
+    "Demo credentials are shared by seeded accounts and are intended only for an isolated local development/test stack."
+  ]
+}

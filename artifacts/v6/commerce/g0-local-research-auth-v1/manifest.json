@@ -1,0 +1,17 @@
+{
+  "audit_id": "v6-local-research-auth-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "api/app/routers/auth.py": "72eccbca057cd5fe09fba33c72e722fedda62daa6e6d050b1dfaf8e4efab5327",
+    "api/app/config.py": "f1673ec541b3e2c84d20558420f6da1dddfc4e740e825f25a3900bacaefb9610",
+    "docker-compose.yml": "50b8ac6c199c9b4635f7cbfcc49d7d90a72e021daba35f7949d28badd6dd2507",
+    ".env.example": "0ff0d327bbd1583de5fb55ef0675662b46f97e46fd18fe218621c4c8f79205a1",
+    "web/src/pages/LoginPage.tsx": "cc5ea9c0126577e8cdb415883b300008699595bbfd6337ad2e0e9126f54084d7",
+    "README.md": "86836f8c3f3d11eca48b7013317c9ef123eee34b17b3b57ce501175156630325",
+    "scripts/audit_v6_local_research_auth.py": "ac2bdd3556dadeb67d1ba500299771a5caa19e9a04cdd868ec5c678693641dc9"
+  },
+  "artifact_sha256": {
+    "local_research_auth_audit.json": "ba3e0031ce9ac5a373ae184e89369a9a768ad42969859b93d06b2c591a15cecf",
+    "report.md": "c5982da0483cb84e678458ad39be2b9502dddb04c720f8dd6f495df8924d7389"
+  }
+}
