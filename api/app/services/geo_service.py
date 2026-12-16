@@ -77,6 +77,7 @@ async def fetch_geo_overview(
                 "avg_freight": {"$avg": "$total_freight"},
             }
         },
+        {"$match": {"order_count": {"$gte": MIN_GEO_COHORT_ORDERS}}},
         {"$sort": {"order_count": -1}},
     ]
     feat_rows = await (
