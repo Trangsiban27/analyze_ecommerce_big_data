@@ -13,6 +13,8 @@ if (!analyticsDb.getUser(username)) {
     pwd: password,
     roles: [{ role: "read", db: databaseName }]
   });
+} else {
+  analyticsDb.updateUser(username, {roles: [{role: "read", db: databaseName}]});
 }
 
 const sourceApprovalPassword = process.env.SOURCE_APPROVAL_DB_PASSWORD;
@@ -36,4 +38,6 @@ if (!analyticsDb.getUser("source_approval_service")) {
     pwd: sourceApprovalPassword,
     roles: [{role: sourceApprovalRole, db: databaseName}]
   });
+} else {
+  analyticsDb.updateUser("source_approval_service", {roles: [{role: sourceApprovalRole, db: databaseName}]});
 }

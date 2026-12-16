@@ -55,8 +55,8 @@ for (const [username, database, password, role, customRole] of [
   const assignedRoles = customRole ? [{role: customRole, db: database}] : [{role, db: database}];
   if (!target.getUser(username)) {
     target.createUser({user: username, pwd: password, roles: assignedRoles});
-  } else if (customRole) {
-    // Replacing roles removes the old broad readWrite grant on existing installs.
+  } else {
+    // Reconcile roles on every bootstrap so stale or manually added grants are removed.
     target.updateUser(username, {roles: assignedRoles});
   }
 }
@@ -84,4 +84,6 @@ if (!adminDb.getUser("commerce_analytics")) {
     pwd: analyticsPassword,
     roles: [{role: "commerce_outbox_reader", db: "admin"}]
   });
+} else {
+  adminDb.updateUser("commerce_analytics", {roles: [{role: "commerce_outbox_reader", db: "admin"}]});
 }

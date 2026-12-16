@@ -1,0 +1,17 @@
+{
+  "audit_id": "v6-t40-mongo-principal-rbac-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "infra/commerce/users.js": "78d00f92edc4e42ead9aa4219f985519b5885e56b4c4b3ca653f00b4c58fb7b7",
+    "infra/mongo/10-analytics-user.js": "606e1ab1d61e6cbc5b29f71d032a9d01055e59af6a246360c435d8e11d87be05",
+    "scripts/configure_olist_mongo.py": "5d027af690e1c4ea17abb6c41691f04f09d00025e2087e08662779d9bc335e35",
+    "infra/commerce/mongo-init.sh": "6e72012e5a4b877db27d74b73e719a4656fdd02c05a082df616b72eeeb0225fd",
+    "compose.commerce.yml": "121b46c8a1d95cb2ec2f022ec0ea4bd1869465d54636d2d3c17a0d453ba77e63",
+    "docker-compose.yml": "50b8ac6c199c9b4635f7cbfcc49d7d90a72e021daba35f7949d28badd6dd2507",
+    "scripts/audit_v6_mongo_principal_rbac.py": "5c7f9896e7c30308e5b09c543a8cc733db86d4f1e0f2e1c34f7af2a7d6e2b7d1"
+  },
+  "artifact_sha256": {
+    "mongo_principal_rbac_audit.json": "ac50ddeee0af076d2ba7108315b0dd572f2bad0175ad00757128c2d55d69457d",
+    "report.md": "4fece1214205f31411247becf2124c13ce9c14aa5ff26d0abcff064499c46d66"
+  }
+}

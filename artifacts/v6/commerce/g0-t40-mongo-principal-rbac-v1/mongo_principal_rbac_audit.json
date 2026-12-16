@@ -1,0 +1,50 @@
+{
+  "audit_id": "v6-t40-mongo-principal-rbac-v1",
+  "created_at_utc": "2026-12-16T18:28:02.609453+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static review of Commerce and Olist Mongo user/role bootstrap and provisioning source; no database connection or mutation.",
+  "checks": [
+    {
+      "check": "Commerce bootstrap replaces existing service-user role assignments on each run",
+      "status": "PASS"
+    },
+    {
+      "check": "Commerce analytics reader is reset to its single outbox-reader role",
+      "status": "PASS"
+    },
+    {
+      "check": "Commerce service identities use their intended database-scoped runtime roles",
+      "status": "PASS"
+    },
+    {
+      "check": "Olist init script and configure_olist_mongo reconcile roles for existing users",
+      "status": "PASS"
+    },
+    {
+      "check": "Olist source-approval user is reconciled to the collection-scoped approver role",
+      "status": "PASS"
+    },
+    {
+      "check": "Compose gates Commerce services on successful role reconciliation",
+      "status": "PASS"
+    },
+    {
+      "check": "Mongo collection privilege declarations are collection-scoped",
+      "status": "PASS"
+    },
+    {
+      "check": "Commerce audit and webhook evidence collections do not allow update or remove",
+      "status": "PASS"
+    },
+    {
+      "check": "Olist analytics database is read-only and source approval audit is append-only",
+      "status": "PASS"
+    }
+  ],
+  "failures": [],
+  "limitations": [
+    "The Commerce audit principal retains find-only access to its three declared event/assessment collections.",
+    "The Olist analytics principal uses Mongo's database-wide read role; source approval is a separate collection-scoped principal. API approval, namespace, lineage, and response-field gates remain the application enforcement boundary.",
+    "Source configuration does not prove the currently running Mongo users have these effective grants. No Mongo runtime probe was run."
+  ]
+}
