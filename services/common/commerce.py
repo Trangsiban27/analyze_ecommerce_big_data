@@ -59,6 +59,7 @@ SERVICE_ISSUER_SCOPES = {
         "risk": RISK_SERVICE_SCOPES,
     },
     "analytics": {"customer": frozenset({"customer.session.resolve"})},
+    "catalog": {"customer": frozenset({"customer.session.resolve"})},
 }
 SERVICE_TOKEN_TTL_SECONDS = 60
 
@@ -201,10 +202,9 @@ def principal(request: Request, token: str | None = Depends(read_session_token))
         raise unauthenticated()
     try:
         service_id = os.environ.get("COMMERCE_SERVICE_ID", "")
-        if service_id == "order":
-            service_token = issue_service_token("customer", "customer.session.resolve")
-        else:
-            service_token = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
+        if service_id not in {"order", "catalog"}:
+            raise ApiError(503, "SERVICE_AUTH_UNAVAILABLE", "Định danh dịch vụ chưa được cấu hình.")
+        service_token = issue_service_token("customer", "customer.session.resolve", issuer=service_id)
         result = session_client().get(
             f'{os.environ["COMMERCE_AUTH_INTERNAL_URL"]}/internal/auth/session',
             headers={"Authorization": f"Bearer {token}",
@@ -264,12 +264,6 @@ def mutation_origin(request: Request):
         raise ApiError(403, "FORBIDDEN", "Nguồn yêu cầu không hợp lệ.")
 
 
-def require_internal_auth(x_service_token: str = Header(default="")):
-    expected = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
-    if not x_service_token.isascii() or not hmac.compare_digest(expected, x_service_token):
-        raise ApiError(403, "FORBIDDEN", "Yêu cầu dịch vụ nội bộ không hợp lệ.")
-
-
 def order_payment_token_secret() -> bytes:
     return service_token_secret("payment")
 
@@ -283,6 +277,7 @@ def service_token_secret(audience: str, issuer: str = "order") -> bytes:
             "risk": "COMMERCE_ORDER_RISK_TOKEN_SECRET",
         },
         "analytics": {"customer": "COMMERCE_ANALYTICS_CUSTOMER_TOKEN_SECRET"},
+        "catalog": {"customer": "COMMERCE_CATALOG_CUSTOMER_TOKEN_SECRET"},
     }
     env_name = secret_names.get(issuer, {}).get(audience)
     if env_name is None:
@@ -342,14 +337,11 @@ def require_service_auth(audience: str, scope: str, issuer: str = "order"):
             raise ApiError(403, "FORBIDDEN", "Token dịch vụ không hợp lệ hoặc hết hạn.")
 
 
-def require_internal_or_service_auth(audience: str, scope: str, issuers: str | tuple[str, ...]):
+def require_service_auth_from_issuers(audience: str, scope: str, issuers: tuple[str, ...]):
     issuer_names = (issuers,) if isinstance(issuers, str) else issuers
     scoped_guards = tuple(require_service_auth(audience, scope, issuer) for issuer in issuer_names)
 
     def guard(x_service_token: str = Header(default="")):
-        expected = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
-        if x_service_token.isascii() and hmac.compare_digest(expected, x_service_token):
-            return
         for scoped_guard in scoped_guards:
             try:
                 scoped_guard(x_service_token)
@@ -357,7 +349,7 @@ def require_internal_or_service_auth(audience: str, scope: str, issuers: str | t
             except ApiError as exc:
                 if exc.status != 403:
                     raise
-        raise ApiError(403, "FORBIDDEN", "Yêu cầu dịch vụ nội bộ không hợp lệ.")
+        raise ApiError(403, "FORBIDDEN", "Token dịch vụ không hợp lệ hoặc hết hạn.")
 
     return guard
 

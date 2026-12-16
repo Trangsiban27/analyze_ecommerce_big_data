@@ -8,11 +8,12 @@ USER_ID = "182bd524-5750-4eb8-9222-cfdc2aaed311"
 ORIGIN = "http://127.0.0.1:8088"
 keys = ("MONGO_ROOT_PASSWORD", "CATALOG_DB_PASSWORD", "CUSTOMER_DB_PASSWORD",
         "ORDER_DB_PASSWORD", "PAYMENT_DB_PASSWORD", "ANALYTICS_DB_PASSWORD",
-        "CURSOR_SECRET", "COMMERCE_USER_PASSWORD", "COMMERCE_ADMIN_PASSWORD", "COMMERCE_AUTH_INTERNAL_KEY",
+        "CURSOR_SECRET", "COMMERCE_USER_PASSWORD", "COMMERCE_ADMIN_PASSWORD",
         "COMMERCE_ORDER_PAYMENT_TOKEN_SECRET", "COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET",
         "COMMERCE_ORDER_CATALOG_TOKEN_SECRET",
         "COMMERCE_ORDER_RISK_TOKEN_SECRET",
         "COMMERCE_ANALYTICS_CUSTOMER_TOKEN_SECRET",
+        "COMMERCE_CATALOG_CUSTOMER_TOKEN_SECRET",
         "COMMERCE_PAYMENT_WEBHOOK_SECRET",
         "COMMERCE_ANALYTICS_DB_PASSWORD", "RESEARCH_PSEUDONYM_SECRET")
 env_path = ROOT / ".env.commerce"
@@ -24,6 +25,7 @@ if not env_path.exists():
                       "COMMERCE_ORDER_CATALOG_TOKEN_SECRET",
                       "COMMERCE_ORDER_RISK_TOKEN_SECRET",
                       "COMMERCE_ANALYTICS_CUSTOMER_TOKEN_SECRET",
+                      "COMMERCE_CATALOG_CUSTOMER_TOKEN_SECRET",
                       "RESEARCH_PSEUDONYM_SECRET",
                   } else 16
               )
@@ -40,9 +42,6 @@ if not env_path.exists():
 else:
     settings = dict(line.split("=", 1) for line in env_path.read_text().splitlines()
                     if line and not line.startswith("#") and "=" in line)
-    if not settings.get("COMMERCE_AUTH_INTERNAL_KEY"):
-        with env_path.open("a") as stream:
-            stream.write(f"\nCOMMERCE_AUTH_INTERNAL_KEY={secrets.token_hex(32)}\n")
     if not settings.get("COMMERCE_PAYMENT_WEBHOOK_SECRET"):
         with env_path.open("a") as stream:
             stream.write(f"COMMERCE_PAYMENT_WEBHOOK_SECRET={secrets.token_hex(32)}\n")
@@ -61,6 +60,9 @@ else:
     if not settings.get("COMMERCE_ANALYTICS_CUSTOMER_TOKEN_SECRET"):
         with env_path.open("a") as stream:
             stream.write(f"\nCOMMERCE_ANALYTICS_CUSTOMER_TOKEN_SECRET={secrets.token_hex(32)}\n")
+    if not settings.get("COMMERCE_CATALOG_CUSTOMER_TOKEN_SECRET"):
+        with env_path.open("a") as stream:
+            stream.write(f"\nCOMMERCE_CATALOG_CUSTOMER_TOKEN_SECRET={secrets.token_hex(32)}\n")
     if not settings.get("COMMERCE_ANALYTICS_DB_PASSWORD"):
         with env_path.open("a") as stream:
             stream.write(f"COMMERCE_ANALYTICS_DB_PASSWORD={secrets.token_hex(32)}\n")

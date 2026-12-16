@@ -19,7 +19,7 @@ from commerce import (
     SESSION_COOKIE, ApiError, PageNumber, admin, application, customer, database, require_permission,
     apply_role_change, decode_cursor, encode_cursor, expected_origin, mongo, mutation_origin, normalize_account_roles,
     now, page_offset, principal, public,
-    read_session_token, require_internal_or_service_auth, require_service_auth,
+    read_session_token, require_service_auth, require_service_auth_from_issuers,
     unauthenticated,
 )
 
@@ -302,7 +302,7 @@ def auth_me(request: Request, claims: dict = Depends(local_principal)):
 
 
 @app.get("/internal/auth/session", dependencies=[Depends(
-    require_internal_or_service_auth("customer", "customer.session.resolve", ("analytics", "order"))
+    require_service_auth_from_issuers("customer", "customer.session.resolve", ("analytics", "order", "catalog"))
 )])
 def internal_session(claims: dict = Depends(local_principal)):
     return claims
