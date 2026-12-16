@@ -1,0 +1,17 @@
+{
+  "audit_id": "v6-e19-v3-cohort-timezone-source-audit-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "02_spark/commerce_batch.py": "ac744372c286b3086722de7001ddd5c958b82a681542f6a96f657eea29aac9db",
+    "03_r_analysis/commerce_monitoring.R": "86e04f8766e5a2ea17a4ae52e7f7eb2fe4fc44b4eadf82ea93e33dedb81a5a12",
+    "README.md": "dbc0fe9934c165514b46c798dc1d7c6efe3381fc4b7fa910f00f8b89362b2bdd",
+    "api/app/services/analytics_service.py": "c0020a5392640ae0333c7a6c1e2205c3aa1262bec56b96faab4f5422c460f34f",
+    "artifacts/v6/research/e19-commerce-drift-protocol-v3.md": "f8dbc86b311a8926abcc395915fe4e454c44c6d719847e41f8d652c7246db3bf",
+    "scripts/audit_v6_e19_v3_timezone.py": "3236166f8a7c1284c0900e91b35a5b6e94f784f280155308997766a158b9dece",
+    "scripts/run_v6_t41_monitoring_audit.py": "3f185e6b1ca6babc300d478150019c7e9c0879df0ddf8f5809670fc207a93333"
+  },
+  "artifact_sha256": {
+    "e19_v3_timezone_audit.json": "e3ccd19b7bf36855d069c88e209daaf7d35796b4e8009c9bddb500c5623f9ac2",
+    "report.md": "7338c8d92775bf9c19d80911ce8958c07c5f953c6c76424ea3ece979fe8b9275"
+  }
+}

@@ -16,8 +16,10 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t41-monitoring-maturity-v2"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t41-monitoring-maturity-v3"
 LATEST_BATCH = ROOT / "artifacts/v6/commerce-batch/20261215T063021Z-dbf9cf5c"
+DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"
+COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"
 
 
 def sha256(path: Path) -> str:
@@ -55,6 +57,22 @@ def source_check(name: str, path: Path, fragments: tuple[str, ...]) -> dict:
         "required_fragments": len(fragments),
         "missing_fragments": missing,
     }
+
+
+def legacy_batch_reason(run_dir: Path) -> str | None:
+    """Do not feed a historical UTC/v1 batch to the E19 v3 R consumer."""
+    try:
+        manifest = json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+        drift = manifest.get("drift_protocol")
+        if not isinstance(drift, dict):
+            return "drift protocol metadata is absent"
+        if (drift.get("version") != DRIFT_PROTOCOL_VERSION
+                or drift.get("cohort_month_timezone") != COHORT_MONTH_TIMEZONE
+                or manifest.get("cohort_month_timezone") != COHORT_MONTH_TIMEZONE):
+            return "batch does not match E19 v3 and America/Sao_Paulo"
+        return None
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return "batch manifest is unavailable or invalid"
 
 
 def gateway_probe() -> dict:
@@ -96,11 +114,20 @@ def main() -> None:
     r_runtime = None
     r_completion_marker = False
     if LATEST_BATCH.is_dir():
-        with tempfile.TemporaryDirectory(prefix="v6-t41-commerce-copy-") as scratch:
-            r_input = Path(scratch) / LATEST_BATCH.name
-            shutil.copytree(LATEST_BATCH, r_input)
-            r_runtime = run(["Rscript", "03_r_analysis/commerce_monitoring.R", str(r_input)])
-            r_completion_marker = (r_input / "r_complete.txt").is_file()
+        skip_reason = legacy_batch_reason(LATEST_BATCH)
+        if skip_reason:
+            r_runtime = {
+                "output": f"R_PIPELINE_SKIPPED_LEGACY_PROTOCOL: {skip_reason}\n",
+                "summary": "SKIPPED_LEGACY_PROTOCOL",
+                "skipped": 1,
+                "returncode": 0,
+            }
+        else:
+            with tempfile.TemporaryDirectory(prefix="v6-t41-commerce-copy-") as scratch:
+                r_input = Path(scratch) / LATEST_BATCH.name
+                shutil.copytree(LATEST_BATCH, r_input)
+                r_runtime = run(["Rscript", "03_r_analysis/commerce_monitoring.R", str(r_input)])
+                r_completion_marker = (r_input / "r_complete.txt").is_file()
     frontend = run(["npm", "--prefix", "web", "run", "build"])
 
     checks = [
@@ -123,10 +150,22 @@ def main() -> None:
             '"source_lineage": reference_baseline["source_lineage"]',
             '"sha256": hashlib.sha256(approval_bytes).hexdigest()',
         )),
+        source_check("E19_v3_month_uses_Sao_Paulo_for_both_cohort_and_purchase_month", ROOT / "02_spark/commerce_batch.py", (
+            'DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"',
+            'COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"',
+            'F.from_utc_timestamp("placed_at", COHORT_MONTH_TIMEZONE)',
+            '.withColumn("placed_month", F.date_format("local_placed_at", "yyyy-MM"))',
+            '.withColumn("purchase_month", F.month("local_placed_at"))',
+        )),
         source_check("R_exports_full_funnel_and_completion_marker", ROOT / "03_r_analysis/commerce_monitoring.R", (
             '"payment_failed_per_placed"', '"payment_refunded_per_placed"',
             '"shipped_per_placed"', '"cancelled_per_placed"',
             '"status=COMPLETE"', '"r_complete.txt"', 'unlink(completion_marker)',
+        )),
+        source_check("R_rejects_legacy_protocol_and_binds_timezone_in_completion_marker", ROOT / "03_r_analysis/commerce_monitoring.R", (
+            '"E19_COMMERCE_DRIFT_V3"', '"America/Sao_Paulo"',
+            '"cohort_month_timezone="', '"protocol_version="', '"manifest_sha256="',
+            'file.rename(completion_marker_tmp, completion_marker)',
         )),
         source_check("API_hides_partial_R_and_returns_only_approved_metadata", ROOT / "api/app/services/analytics_service.py", (
             'marker_path = run_dir / "r_complete.txt"',
@@ -138,6 +177,21 @@ def main() -> None:
             '"reference_source_lineage":',
             '"reference_provenance_status": provenance_status',
             'key: safe_approval[key]',
+        )),
+        source_check("API_matches_manifest_and_completion_marker_to_E19_v3_timezone", ROOT / "api/app/services/analytics_service.py", (
+            'COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"',
+            'COMMERCE_BATCH_COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"',
+            'drift.get("cohort_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE',
+            'manifest.get("cohort_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE',
+            'marker_values.get("protocol_version") == COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION',
+            'marker_values.get("cohort_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE',
+            '"LEGACY_TIMEZONE_UNSPECIFIED"',
+        )),
+        source_check("T41_runner_skips_archived_batches_before_v3_R_processing", ROOT / "scripts/run_v6_t41_monitoring_audit.py", (
+            'DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"',
+            'COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"',
+            'skip_reason = legacy_batch_reason(LATEST_BATCH)',
+            '"summary": "SKIPPED_LEGACY_PROTOCOL"',
         )),
         source_check("dashboard_displays_source_scoped_maturity_and_protocol", ROOT / "web/src/pages/CommerceAdminPages.tsx", (
             'risk_coverage.by_input_kind.map', 'label_maturity.by_input_kind.map',
@@ -158,10 +212,10 @@ def main() -> None:
         (OUTPUT / "r_pipeline_output.txt").write_text(r_runtime["output"], encoding="utf-8")
     (OUTPUT / "frontend_build_output.txt").write_text(frontend["output"], encoding="utf-8")
     audit = {
-        "audit_id": "v6-t41-monitoring-maturity-v2",
+        "audit_id": "v6-t41-monitoring-maturity-v3",
         "spec_test_id": "T41",
         "priority": "P1-C",
-        "run_id": "v6-t41-synthetic-and-local-fixture-v2-r1",
+        "run_id": "v6-t41-synthetic-and-local-fixture-v3-r1",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "environment": {"interpreter": interpreter.removeprefix(str(ROOT) + "/"), "rscript": "Rscript", "batch_input": LATEST_BATCH.name},
         "status": "PARTIAL_V6",
@@ -175,10 +229,13 @@ def main() -> None:
         },
         "implementation_review": {"status": "PASS", "checks_passed": len(checks), "checks_failed": 0, "checks": checks},
         "r_pipeline": {
-            "status": "PASS_LOCAL_FIXTURE" if r_runtime else "NOT_RUN",
+            "status": (
+                "SKIPPED_LEGACY_PROTOCOL" if r_runtime and r_runtime["summary"] == "SKIPPED_LEGACY_PROTOCOL"
+                else "PASS_LOCAL_FIXTURE" if r_runtime else "NOT_RUN"
+            ),
             "summary": r_runtime["summary"] if r_runtime else None,
             "completion_marker": r_completion_marker,
-            "input_is_historical_10_order_simulated_fixture": True,
+            "input_is_historical_10_order_simulated_fixture": LATEST_BATCH.is_dir(),
         },
         "frontend_build": {"status": "PASS", "summary": frontend["summary"]},
         "runtime_acceptance": "NOT_VERIFIED",
@@ -191,6 +248,7 @@ def main() -> None:
         "error_count": 0,
         "limitations": [
             "Spark DataFrame maturity boundary regression is skipped because this environment has no Java runtime; the test is ready to run where Java is installed.",
+            "The archived C4 batch uses E19 v1 with no cohort-month timezone, so the T41 runner skips R processing rather than passing legacy UTC/month output to the v3 consumer.",
             "The only batch snapshot is a 10-order simulated technical fixture; there are no delivered/reviewed or mature labels and all such evidence is excluded from eligible counts.",
             "No AP, Brier, calibration, Recall@K, or online predictive-quality metric is computed.",
             "Drift remains closed by default; the current G0 reference is draft and no approval record exists.",
@@ -213,13 +271,13 @@ def main() -> None:
 
 **Result:** `PARTIAL_V6`. Source-scoped monitoring, drift provenance checks, the R completion gate, and dashboard aggregates are covered by focused regressions and source review. Live Mongo/PySpark reconciliation is not verified.
 
-Regression results: {summaries}. The PySpark maturity boundary test is skipped in this environment because Java is unavailable. The API regressions verify that a partial R run exposes no R tables, while completed outputs retain input-kind scope, draft-reference status, and `NOT_EVALUABLE_YET` without raw order IDs or AP/Brier metrics. The local R step runs against a temporary copy of archived C4 run `{LATEST_BATCH.name}`; the original 10-order simulated technical fixture remains unchanged and is not a refreshed Mongo extraction.
+Regression results: {summaries}. The PySpark maturity boundary test is skipped in this environment because Java is unavailable. The API regressions verify that a partial R run exposes no R tables, while completed outputs retain input-kind scope, draft-reference status, and `NOT_EVALUABLE_YET` without raw order IDs or AP/Brier metrics. The archived C4 run `{LATEST_BATCH.name}` uses E19 v1 and has no cohort-month timezone; the runner now marks it `SKIPPED_LEGACY_PROTOCOL` instead of passing it to the E19 v3 R consumer. A future local R step may run only on a batch whose manifest explicitly matches v3 and `America/Sao_Paulo`.
 
 Batch maturity and scoring coverage are now partitioned by `input_kind`; only mature, valid 1–5 review labels from non-fixture `COMMERCE_DEMO` orders count as eligible. `SIMULATED_INPUT` stays separate, `TECHNICAL_FIXTURE` labels are explicitly counted as excluded, and online quality remains `NOT_EVALUABLE_YET`. Drift approval now requires a structured reviewed JSON record whose exact source allowlist, provenance, reviewer, timestamp, baseline ID, and baseline SHA-256 match are recorded. The reference carries its approved Olist source lineage into the batch manifest and aggregate API response. The API suppresses R tables until a matching completion marker confirms all expected files.
 
 The Commerce gateway health probe returned `{probe['status']}`. No live Mongo reconciliation or real matured cohort was available; runtime acceptance remains `NOT_VERIFIED`. No AP, Brier, calibration, or other online quality estimate is claimed.
 
-See [machine-readable audit](t41_audit.json), [audit output](audit_output.txt), [API regression](../../../api/tests/test_commerce_batch_report.py), [Spark regression](../../../02_spark/tests/test_commerce_monitoring.py), and [E19 protocol](../../research/e19-commerce-drift-protocol-v2.md).
+See [machine-readable audit](t41_audit.json), [audit output](audit_output.txt), [API regression](../../../api/tests/test_commerce_batch_report.py), [Spark regression](../../../02_spark/tests/test_commerce_monitoring.py), and [E19 protocol v3](../../research/e19-commerce-drift-protocol-v3.md).
 """
     (OUTPUT / "report.md").write_text(report, encoding="utf-8")
 
@@ -233,7 +291,7 @@ See [machine-readable audit](t41_audit.json), [audit output](audit_output.txt), 
         ROOT / "03_r_analysis/commerce_monitoring.R", ROOT / "api/app/services/analytics_service.py",
         ROOT / "api/tests/test_commerce_batch_report.py", ROOT / "web/src/api/commerce.ts",
         ROOT / "web/src/pages/CommerceAdminPages.tsx", ROOT / "scripts/run_v6_t41_monitoring_audit.py",
-        ROOT / "artifacts/v6/research/e19-commerce-drift-protocol-v2.md", ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+        ROOT / "artifacts/v6/research/e19-commerce-drift-protocol-v3.md", ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
         ROOT / "infra/commerce/analytics-batch.Dockerfile", ROOT / "compose.commerce.yml",
     ]
     write_json(OUTPUT / "manifest.json", {
