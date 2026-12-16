@@ -19,3 +19,7 @@
 
 - `git diff --check`: pending final review.
 - Tests, build, runtime, and Compose: not run.
+
+## Later rollout follow-up — 2026-12-17
+
+The dual-auth state above was temporary. Subsequent Order and Catalog migrations removed the remaining legacy session callers, and Customer now accepts the registered issuer-specific scoped tokens. The generic shared-key fallback and `COMMERCE_AUTH_INTERNAL_KEY` configuration were removed. Deployed session authorization, expiry/rotation and Mongo acceptance remain `NOT_VERIFIED`. See [Order session-token phase](../g0-t40-order-customer-session-token-v1/report.md), [Catalog session-token migration](../g0-t40-catalog-customer-session-token-v1/report.md), and [current T40 security audit](../g0-t40-security-audit-v1/report.md).

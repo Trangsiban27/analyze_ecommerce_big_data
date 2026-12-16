@@ -20,3 +20,7 @@
 
 - `git diff --check`: passed.
 - Tests, build, runtime, and Compose: not run.
+
+## Later rollout follow-up — 2026-12-17
+
+The shared-key limitation above describes the first risk-token phase. Later phases migrated Analytics session verification and the remaining Order service calls to registered issuer/audience/scope-bound tokens; service calls without a registered scope now fail closed. `COMMERCE_AUTH_INTERNAL_KEY` is no longer present in service source or Compose configuration. Deployed token allow/deny, rotation, secret isolation and Mongo behavior remain `NOT_VERIFIED`. See [Order request-body binding](../g0-t40-risk-body-token-v1/report.md), [session-token migration](../g0-t40-catalog-customer-session-token-v1/report.md), and [current T40 security audit](../g0-t40-security-audit-v1/report.md).

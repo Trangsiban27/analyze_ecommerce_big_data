@@ -20,3 +20,7 @@
 ## Changed areas
 
 Shared HMAC service-token registry and verification; Order call sites; Customer route guards; Compose secret wiring and local secret migration; V6 RBAC/service identity documentation.
+
+## Later rollout follow-up — 2026-12-17
+
+This report predates the session, Catalog, Payment, Analytics and resource-binding token phases. All registered internal service calls now use short-lived issuer/audience/scope-bound tokens; unregistered service calls fail closed, and scoped tokens bind resource or body fields where required. The legacy `COMMERCE_AUTH_INTERNAL_KEY` was removed from source/configuration. Individual `jti` denylisting and deployed token/secret/Mongo acceptance remain open. See [session credential binding](../g0-t40-session-credential-token-v1/report.md), [Catalog session-token migration](../g0-t40-catalog-customer-session-token-v1/report.md), [risk body binding](../g0-t40-risk-body-token-v1/report.md), and [current T40 security audit](../g0-t40-security-audit-v1/report.md).
