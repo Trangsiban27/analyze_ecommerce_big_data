@@ -16,7 +16,7 @@ SEED = ROOT / "services/catalog/seed.py"
 README = ROOT / "README.md"
 SPEC = ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"
 GITIGNORE = ROOT / ".gitignore"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t42-smoke-evidence-v4"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t42-smoke-evidence-v5"
 
 
 CONTRACTS: tuple[tuple[str, Path, tuple[str, ...]], ...] = (
@@ -178,7 +178,7 @@ def main() -> int:
     OUTPUT.mkdir(parents=True)
     sources = sorted({path for _, path, _ in CONTRACTS} | {Path(__file__), GITIGNORE})
     audit = {
-        "audit_id": "v6-t42-smoke-evidence-source-contract-v4",
+        "audit_id": "v6-t42-smoke-evidence-source-contract-v5",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "scope": "Static source-contract and Python AST syntax audit of the T42 smoke harness, its seeded fixture identifiers, README run instructions, and V6 acceptance wording. Does not execute the harness or contact Commerce services, MongoDB, Docker, or a browser.",

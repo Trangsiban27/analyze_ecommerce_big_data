@@ -1,0 +1,104 @@
+{
+  "audit_id": "v6-t42-smoke-evidence-source-contract-v5",
+  "created_at_utc": "2026-12-16T19:28:36.166667+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static source-contract and Python AST syntax audit of the T42 smoke harness, its seeded fixture identifiers, README run instructions, and V6 acceptance wording. Does not execute the harness or contact Commerce services, MongoDB, Docker, or a browser.",
+  "checks_passed": 13,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "T42 requires an explicit dedicated product/SKU and exactly one available unit",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 5,
+      "missing_fragments": []
+    },
+    {
+      "check": "Seed output exposes both identifiers for the one-unit smoke fixture",
+      "file": "services/catalog/seed.py",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    },
+    {
+      "check": "Harness captures request correlation IDs for order, ship, deliver, and review",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 5,
+      "missing_fragments": []
+    },
+    {
+      "check": "Final order timelines require expected event types and fulfillment transitions",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 5,
+      "missing_fragments": []
+    },
+    {
+      "check": "All final-order event and audit correlations must match traced requests",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 5,
+      "missing_fragments": []
+    },
+    {
+      "check": "Structured evidence report contains the V6 identity, expected/actual, and reconciliation fields",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 11,
+      "missing_fragments": []
+    },
+    {
+      "check": "Reports are unique and written atomically, including after scenario failure",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 8,
+      "missing_fragments": []
+    },
+    {
+      "check": "README invokes the harness with the seed identifiers and explains its isolated-stack effects",
+      "file": "README.md",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    },
+    {
+      "check": "Harness binds the run to a verified clean source commit before the first request",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 4,
+      "missing_fragments": []
+    },
+    {
+      "check": "Default T42 report output is ignored so it does not fail the next clean-tree preflight",
+      "file": ".gitignore",
+      "status": "PASS",
+      "required_fragment_count": 1,
+      "missing_fragments": []
+    },
+    {
+      "check": "V6 evidence contract keeps unrun T42 acceptance NOT_VERIFIED",
+      "file": "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    }
+  ],
+  "syntax_checks": [
+    {
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "file": "services/catalog/seed.py",
+      "status": "PASS",
+      "error": null
+    }
+  ],
+  "limitations": [
+    "Source inspection does not prove the fixture exists, the APIs return the expected data, or correlation/event reconciliation succeeds at runtime.",
+    "T42 remains NOT_VERIFIED until the harness runs against a dedicated isolated seeded Commerce stack and the persisted report is reconciled.",
+    "The smoke harness mutates Commerce state and consumes the one-unit fixture; this audit did not run it."
+  ]
+}
