@@ -1,0 +1,80 @@
+{
+  "audit_id": "v6-t34-order-state-audit-v1",
+  "spec_test_id": "T34",
+  "priority": "P0-C",
+  "status": "PARTIAL_V6",
+  "focused_regression": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "3 passed in 0.19s",
+    "test_output_sha256": "3dda496087ef21e2a2cf70552e7962179ac5dbb2ea30ff9b654d99231ed1382d",
+    "fixture": "in-memory order state and audit collection",
+    "persistent_fixture_size": 0
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 5,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "admin_state_transition_map_and_invalid_state_conflict",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "order_transition_is_compare_and_set_and_transactional",
+        "status": "PASS",
+        "file": "services/order/workflow.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "admin_audit_and_outbox_share_transition_transaction",
+        "status": "PASS",
+        "file": "services/order/workflow.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "cancel_refunds_then_restores_inventory",
+        "status": "PASS",
+        "file": "services/order/workflow.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "smoke_test_covers_valid_invalid_idempotent_and_audited_actions",
+        "status": "PASS",
+        "file": "scripts/smoke_commerce_checkout.py",
+        "required_fragments": 7,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "reason": "The local Commerce gateway and order database are unavailable."
+  },
+  "covered_acceptance_conditions": {
+    "legal_admin_transitions": "IMPLEMENTED_SOURCE_REVIEWED_SMOKE_PRESENT_NOT_RUN",
+    "illegal_state_transitions_rejected": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "duplicate_ship_action_is_idempotent": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "admin_actor_and_correlation_audit": "PASS_SYNTHETIC",
+    "optimistic_version_conflict_rejected": "PASS_SYNTHETIC",
+    "cancel_refund_and_inventory_restore": "IMPLEMENTED_SOURCE_REVIEWED_SMOKE_PRESENT_NOT_RUN"
+  },
+  "fixture_size": 1,
+  "error_count": 0,
+  "limitations": [
+    "In-memory tests do not verify MongoDB transaction behavior or gateway authorization.",
+    "Full cancellation, shipment, and audit-row reconciliation remain unverified against the running Commerce stack."
+  ]
+}

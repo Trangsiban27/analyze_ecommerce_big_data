@@ -1,0 +1,9 @@
+admin_state_transition_map_and_invalid_state_conflict: PASS
+order_transition_is_compare_and_set_and_transactional: PASS
+admin_audit_and_outbox_share_transition_transaction: PASS
+cancel_refunds_then_restores_inventory: PASS
+smoke_test_covers_valid_invalid_idempotent_and_audited_actions: PASS
+focused_regression: PASS (3 passed in 0.19s)
+gateway_health_probe: NOT_AVAILABLE
+runtime_order_smoke: NOT_RUN
+synthetic_fixture: one in-memory order and audit collection; no persistent DB rows

@@ -156,6 +156,10 @@ def main():
     admin_action(admin, order_id, "cancel")
     cancelled = await_state(account, order_id, "CANCELLED")
     assert cancelled["payment_status"] == "REFUNDED" and available() == 1
+    assert admin_action(admin, order_id, "cancel")["status"] == "CANCELLED"
+    cancel_audit, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/audit")
+    assert any(row["from_status"] == "CONFIRMED" and row["to_status"] == "CANCELLATION_PENDING"
+               and row["actor_role"] == "ADMIN" for row in cancel_audit)
 
     winning_address = first_address if winner == 0 else second_address
     new_quote = prepare(account, winning_address, sku)
@@ -165,6 +169,7 @@ def main():
     failed = place(first, failed_quote, "SANDBOX_FAILURE")
     await_state(first, failed["order_id"], "PAYMENT_FAILED")
     assert available() == 1
+    smoke.api(admin, f"/api/admin/orders/{failed['order_id']}/ship", 409, method="POST")
 
     # The replay returns the same order while processing can continue in the worker.
     final_quote = prepare(first, first_address, sku)
@@ -172,8 +177,16 @@ def main():
     assert place(first, final_quote)["order_id"] == final_order["order_id"]
     shipment_id = final_order["order_id"]
     await_state(first, shipment_id, "CONFIRMED")
+    smoke.api(admin, f"/api/admin/orders/{shipment_id}/deliver", 409, method="POST")
     assert admin_action(admin, shipment_id, "ship")["status"] == "SHIPPED"
-    assert admin_action(admin, shipment_id, "deliver")["status"] == "DELIVERED"
+    assert admin_action(admin, shipment_id, "ship")["status"] == "SHIPPED"
+    delivered = admin_action(admin, shipment_id, "deliver")
+    assert delivered["status"] == "DELIVERED" and delivered["delivered_at"]
+    smoke.api(admin, f"/api/admin/orders/{shipment_id}/ship", 409, method="POST")
+    smoke.api(admin, f"/api/admin/orders/{shipment_id}/cancel", 409, method="POST")
+    fulfillment_audit, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}/audit")
+    transitions = {(row["from_status"], row["to_status"]) for row in fulfillment_audit}
+    assert {("CONFIRMED", "SHIPPED"), ("SHIPPED", "DELIVERED")} <= transitions
     review_path = f"/api/user/orders/{shipment_id}/reviews"
     payload = {"score": 5, "comment": "Smoke test"}
     review, _ = smoke.api(first, review_path, method="POST", payload=payload)
