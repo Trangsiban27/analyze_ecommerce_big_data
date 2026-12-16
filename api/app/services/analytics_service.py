@@ -17,7 +17,12 @@ from app.db import (
     serialize_bson,
     source_lineage_filter,
 )
-from app.ml.predictor import ServingBundle, load_serving_bundle, predict_record_with_shap
+from app.ml.predictor import (
+    ServingBundle,
+    load_serving_bundle,
+    predict_record_with_shap,
+    serving_bundle_matches_source,
+)
 from app.research_views import RESEARCH_MONGO_PROJECTIONS, sanitize_research_document
 from app.schemas.models import PredictRequest
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
@@ -1247,13 +1252,15 @@ async def explain_single_order(
         import anyio
 
         active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, models_dir)
+    if active_bundle is not None and not serving_bundle_matches_source(active_bundle, context):
+        active_bundle = None
     if active_bundle is None:
         return {
             "module": "explain_order",
             "available": False,
             "message": (
-                f"Chưa có dữ liệu `shap_values` và mô hình phục vụ cho đơn `{order_id}` "
-                "(chạy `04_ml/train_serving.py` hoặc `shap_batch.py`)."
+                f"Chưa có dữ liệu `shap_values` hoặc model bundle khớp source generation đã duyệt "
+                f"cho đơn `{order_id}` (cần tái sinh từ feature/split hiện hành)."
             ),
             "items": [],
         }

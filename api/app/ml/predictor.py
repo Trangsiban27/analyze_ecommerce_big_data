@@ -277,6 +277,44 @@ def load_serving_bundle(models_dir: Path) -> ServingBundle | None:
     return None
 
 
+def serving_bundle_matches_source(
+    bundle: ServingBundle | None,
+    source_context: Mapping[str, Any],
+) -> bool:
+    """Require an Olist serving bundle to match the active source/feature/repair generation."""
+    if bundle is None:
+        return False
+    metadata = bundle.metadata
+    variant = str(source_context.get("variant", "")).strip().lower()
+    source_lineage = metadata.get("source_lineage")
+    feature_run_ids = metadata.get("feature_run_ids")
+    expected_lineage = {
+        "source_run_id": source_context.get("run_id"),
+        "source_data_version": source_context.get("data_version"),
+        "source_manifest_sha256": source_context.get("source_manifest_sha256"),
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source_context.get("stage_status"),
+        "source_approval_status": "APPROVED",
+    }
+    return bool(
+        variant in {"raw", "clean"}
+        and metadata.get("scenario") == "A"
+        and metadata.get("target") == "M0"
+        and str(metadata.get("variant", "")).strip().lower() == variant
+        and isinstance(source_lineage, Mapping)
+        and all(source_lineage.get(field) == value for field, value in expected_lineage.items())
+        and isinstance(feature_run_ids, Mapping)
+        and all(isinstance(feature_run_ids.get(name), str) and feature_run_ids[name] for name in ("raw", "clean"))
+        and metadata.get("feature_run_id") == source_context.get("feature_run_id")
+        and feature_run_ids.get(variant) == source_context.get("feature_run_id")
+        and metadata.get("repair_run_id") == source_context.get("repair_run_id")
+        and bundle.data_version == str(source_context.get("data_version", ""))
+        and isinstance(metadata.get("splits_artifact_sha256"), str)
+        and len(metadata["splits_artifact_sha256"]) == 64
+        and all(char in "0123456789abcdef" for char in metadata["splits_artifact_sha256"].lower())
+    )
+
+
 def _predict_risk_score(bundle: ServingBundle, X_row: np.ndarray) -> tuple[float, float]:
     """Return `(risk_score_in_0_1, raw_margin_or_prob)`."""
     if isinstance(bundle.estimator, xgb.Booster):

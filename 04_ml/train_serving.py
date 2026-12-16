@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -48,6 +49,7 @@ from common import (  # noqa: E402
 from evaluate import compute_metrics, select_best_threshold  # noqa: E402
 from features.calibration import apply_platt_array, fit_platt_calibration  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
+from train_spark import _resolve_training_source_metadata  # noqa: E402
 
 
 def verify_shap_additivity(
@@ -176,6 +178,8 @@ def train_and_export_serving_bundle(
     spark_output_dir: Path = DEFAULT_SPARK_OUTPUT_DIR,
     splits_path: Path = DEFAULT_SPLITS_PATH,
     models_dir: Path = DEFAULT_MODELS_DIR,
+    mongo_uri: str | None = None,
+    mongo_db: str | None = None,
     skip_shap_check: bool = False,
     dry_run: bool = False,
     feature_df_override: pd.DataFrame | None = None,
@@ -196,6 +200,22 @@ def train_and_export_serving_bundle(
             "variant": variant.lower(),
             "models_dir": str(models_dir),
         }
+
+    source_metadata = None
+    has_in_memory_overrides = feature_df_override is not None or splits_df_override is not None
+    active_mongo_uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
+    active_database = mongo_db or os.getenv("MONGO_DATABASE", "olist")
+    if not has_in_memory_overrides:
+        source_metadata = _resolve_training_source_metadata(
+            active_mongo_uri,
+            active_database,
+            spark_output_dir,
+            splits_path,
+        )
+    effective_data_version = (
+        source_metadata["source_lineage"]["source_data_version"]
+        if source_metadata is not None else str(data_version)
+    )
 
     train_df, val_df, test_df, ds_info = load_joined_dataset(
         variant=variant,
@@ -293,6 +313,16 @@ def train_and_export_serving_bundle(
             best_entry["y_prob_test"][:sample_n],
         )
 
+    if source_metadata is not None:
+        confirmed_metadata = _resolve_training_source_metadata(
+            active_mongo_uri,
+            active_database,
+            spark_output_dir,
+            splits_path,
+        )
+        if confirmed_metadata != source_metadata:
+            raise RuntimeError("Approved source, feature, or split generation changed during serving training.")
+
     model_id = (
         f"{best_entry['kind']}_scenario_{scenario.lower()}_{target.lower()}_{variant.lower()}"
     )
@@ -321,7 +351,7 @@ def train_and_export_serving_bundle(
             if best_entry.get("calibration") is not None
             else "Tree model outputs uncalibrated risk scores in [0, 1]; interpret alongside Brier score and threshold."
         ),
-        "data_version": str(data_version),
+        "data_version": effective_data_version,
     }
     if best_entry.get("calibration") is not None:
         threshold_payload["calibration"] = best_entry["calibration"]
@@ -337,7 +367,7 @@ def train_and_export_serving_bundle(
         "target": target.upper(),
         "variant": variant.lower(),
         "seed": int(seed),
-        "data_version": str(data_version),
+        "data_version": effective_data_version,
         "feature_names": transformer.feature_names,
         "feature_groups": build_feature_group_map(artifacts, scenario=scenario),
         "hyperparameters": best_entry["hparams"],
@@ -350,13 +380,26 @@ def train_and_export_serving_bundle(
         "candidates_evaluated": all_summaries,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+    if source_metadata is not None:
+        metadata_payload.update(source_metadata)
+        metadata_payload["feature_run_id"] = source_metadata["feature_run_ids"][variant.strip().lower()]
     (bundle_dir / "metadata.json").write_text(
         json.dumps(metadata_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
 
+    if source_metadata is not None:
+        confirmed_metadata = _resolve_training_source_metadata(
+            active_mongo_uri,
+            active_database,
+            spark_output_dir,
+            splits_path,
+        )
+        if confirmed_metadata != source_metadata:
+            raise RuntimeError("Approved source, feature, or split generation changed before model activation.")
+
     active_payload = {
         "active_model": model_id,
-        "data_version": str(data_version),
+        "data_version": effective_data_version,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     models_dir.mkdir(parents=True, exist_ok=True)
@@ -394,6 +437,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--spark-output-dir", type=Path, default=DEFAULT_SPARK_OUTPUT_DIR)
     parser.add_argument("--splits-path", type=Path, default=DEFAULT_SPLITS_PATH)
     parser.add_argument("--models-dir", type=Path, default=DEFAULT_MODELS_DIR)
+    parser.add_argument("--mongo-uri", default=None)
+    parser.add_argument("--database", default=None)
     parser.add_argument("--skip-shap-check", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args(argv)
@@ -416,6 +461,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         spark_output_dir=args.spark_output_dir,
         splits_path=args.splits_path,
         models_dir=args.models_dir,
+        mongo_uri=args.mongo_uri,
+        mongo_db=args.database,
         skip_shap_check=args.skip_shap_check,
         dry_run=args.dry_run,
     )

@@ -22,7 +22,7 @@ from app.db import (
     serialize_bson,
     source_lineage_filter,
 )
-from app.ml.predictor import ServingBundle, predict_record_with_shap
+from app.ml.predictor import ServingBundle, predict_record_with_shap, serving_bundle_matches_source
 from app.pseudonym import order_reference, validate_pseudonym_config
 
 SORT_FIELDS: dict[str, str] = {
@@ -991,6 +991,8 @@ async def get_order_detail(
     serving_bundle: ServingBundle | None = None,
 ) -> dict[str, Any] | None:
     source_context = await resolve_approved_source_context(db, source)
+    if serving_bundle is not None and not serving_bundle_matches_source(serving_bundle, source_context):
+        serving_bundle = None
     orders_coll = source_context["orders_collection"]
     feature_coll = source_context["feature_collection"]
     dimension_prefix = "clean_" if source_context["variant"] == "clean" else ""

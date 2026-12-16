@@ -11,7 +11,7 @@ from app.cache import CacheService
 from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
 from app.db import resolve_approved_source_context
-from app.ml.predictor import ServingBundle, load_serving_bundle
+from app.ml.predictor import ServingBundle, load_serving_bundle, serving_bundle_matches_source
 from app.schemas.models import ArtifactStatusResponse, PredictRequest, PredictResponse
 from app.services.analytics_service import (
     explain_single_order,
@@ -28,6 +28,28 @@ from app.services.analytics_service import (
 )
 
 router = APIRouter(tags=["analytics"])
+
+
+def _unavailable_prediction(message: str) -> dict[str, object]:
+    return {
+        "model_loaded": False,
+        "model_id": None,
+        "bundle_hash": None,
+        "feature_version": None,
+        "data_version": None,
+        "model_family": None,
+        "risk_score": None,
+        "raw_risk_score": None,
+        "alert": None,
+        "threshold": None,
+        "brier_score": None,
+        "calibration_note": None,
+        "base_value": None,
+        "raw_output": None,
+        "shap_space": None,
+        "message": message,
+        "shap_contributions": [],
+    }
 
 
 @router.get("/research/v6", response_model=ArtifactStatusResponse,
@@ -349,6 +371,7 @@ async def mapreduce_results(
 async def predict_endpoint(
     payload: PredictRequest,
     request: Request,
+    db: AsyncDatabase = Depends(get_db_dep),
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
     bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
@@ -359,8 +382,23 @@ async def predict_endpoint(
         if active_bundle is not None:
             request.app.state.serving_bundle = active_bundle
 
+    bundle_variant = (
+        str(active_bundle.metadata.get("variant", "")).strip().lower()
+        if active_bundle is not None else "clean"
+    )
+    source_name = "orders" if bundle_variant == "raw" else "clean_orders"
+    source_context = await resolve_approved_source_context(
+        db, source_name, require_feature=True, require_repaired=True
+    )
+    if active_bundle is not None and not serving_bundle_matches_source(active_bundle, source_context):
+        return _unavailable_prediction(
+            "Mô hình chưa được gắn với source, feature và repair generation đang được duyệt."
+        )
+
     if active_bundle is None:
-        return predict_what_if(settings.models_dir, payload, bundle=None)
+        return _unavailable_prediction(
+            "Chưa có model bundle phục vụ gắn với source Olist và feature generation đang được duyệt."
+        )
 
     async def _compute() -> dict:
         return await anyio.to_thread.run_sync(
@@ -372,7 +410,11 @@ async def predict_endpoint(
 
     data, hit = await cache.get_or_set(
         "predict",
-        {"model_id": active_bundle.model_id, **payload.model_dump()},
+        {
+            "model_id": active_bundle.model_id,
+            "source_generation": source_context["cache_identity"],
+            **payload.model_dump(),
+        },
         ttl_seconds=3_600,
         loader=_compute,
     )
