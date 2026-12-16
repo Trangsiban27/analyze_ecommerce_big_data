@@ -375,6 +375,7 @@ def load_drift_approval(reference_id: str, reference_sha256: str) -> dict:
         or not isinstance(approval.get("reviewed_at"), str)
         or not isinstance(approval_kinds, list)
         or any(not isinstance(item, str) for item in approval_kinds)
+        or len(approval_kinds) != len(set(approval_kinds))
         or set(approval_kinds) != approved
     ):
         raise ValueError("Commerce drift approval JSON must identify reviewer, provenance, reference, date, and exact input kinds")
@@ -414,13 +415,13 @@ def feature_drift_records(
     technical_fixture_orders = (
         risk_assessments
         .filter(F.col("evidence") == "TECHNICAL_FIXTURE")
-        .select("order_id", "input_kind")
+        .select("order_id")
         .distinct()
         .withColumn("_is_technical_fixture", F.lit(True))
     )
     enriched = (
         feature_orders
-        .join(technical_fixture_orders, ["order_id", "input_kind"], "left")
+        .join(technical_fixture_orders, "order_id", "left")
         .withColumn("_is_technical_fixture", F.coalesce(F.col("_is_technical_fixture"), F.lit(False)))
         .withColumn("_feature_complete", feature_complete)
         .withColumn("_drift_complete", F.col("_feature_complete") & ~F.col("_is_technical_fixture"))
