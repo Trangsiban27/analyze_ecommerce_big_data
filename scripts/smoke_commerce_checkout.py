@@ -50,6 +50,14 @@ class RunEvidence:
 
     def write(self, commit):
         finished_at = datetime.now(timezone.utc)
+        fixture_size = None
+        if self.fixture_metadata is not None:
+            fixture_size = {
+                "selected_product_count": 1,
+                "selected_sku_count": 1,
+                "initial_available_units": self.fixture_metadata.get("initial_available"),
+                "basis": "dedicated product/SKU supplied to this smoke run",
+            }
         expected_transitions = [["CONFIRMED", "SHIPPED"], ["SHIPPED", "DELIVERED"]]
         actual_transitions = {
             (row.get("from_status"), row.get("to_status"))
@@ -71,8 +79,17 @@ class RunEvidence:
             "duration_seconds": round(monotonic() - self.started_monotonic, 3),
             "fixture_sha256": self.fixture_sha256,
             "fixture_metadata": self.fixture_metadata,
+            "fixture_size": fixture_size,
             "result": self.result,
             "status": self.result,
+            "error_count": 0 if self.result == "PASS" else 1,
+            "error_count_semantics": "one count per top-level scenario failure; expected denial/conflict checks are not errors",
+            "evidence_sources": [
+                "storefront quote and order detail",
+                "catalog offer availability",
+                "Admin order event timeline",
+                "Admin order audit timeline",
+            ],
             "expected": {
                 "required_event_types": [
                     "OrderCreated", "OrderPlaced", "OrderConfirmed", "OrderShipped",
