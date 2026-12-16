@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import inspect
+import os
 import pickle
 import sys
 import tempfile
@@ -46,12 +47,105 @@ from common import (  # noqa: E402
     fit_variant_preprocess_artifacts,
     load_joined_dataset,
     resolve_feature_names,
+    resolve_variant_paths,
     transform_dataframe,
     write_experiment_outputs,
 )
 from evaluate import bootstrap_diff_ci, mcnemar_test  # noqa: E402
 
 ALL_MODELS = ("b0", "b1", "b2", "b3", "rf", "xgb")
+
+
+def _resolve_training_source_metadata(
+    mongo_uri: str,
+    database: str,
+    spark_output_dir: Path,
+    splits_path: Path,
+) -> dict[str, Any]:
+    """Require local training features/splits to match the active approved source."""
+    from make_splits import _feature_lineage, _sha256_artifact, verify_registered_feature_outputs
+    from preflight_v6 import resolve_approved_source_lineage
+    from pymongo import MongoClient
+
+    source_lineage, _ = resolve_approved_source_lineage(mongo_uri, database)
+    expected_outputs: list[tuple[str, dict[str, str], int, str]] = []
+    feature_run_ids: dict[str, str] = {}
+    for variant in ("raw", "clean"):
+        variant_key, source_collection, parquet_path = resolve_variant_paths(variant, spark_output_dir)
+        feature_frame = pd.read_parquet(
+            parquet_path,
+            columns=["source_run_id", "data_version", "source_manifest_sha256", "feature_run_id"],
+        )
+        feature_lineage = _feature_lineage(feature_frame, f"{variant_key} feature Parquet", required=True)
+        if (
+            feature_lineage["source_run_id"] != source_lineage["source_run_id"]
+            or feature_lineage["data_version"] != source_lineage["source_data_version"]
+            or feature_lineage["source_manifest_sha256"] != source_lineage["source_manifest_sha256"]
+        ):
+            raise RuntimeError(f"{variant_key} feature Parquet does not match the active approved source.")
+        feature_run_ids[variant_key] = feature_lineage["feature_run_id"]
+        expected_outputs.append(
+            (source_collection, feature_lineage, len(feature_frame), _sha256_artifact(parquet_path))
+        )
+
+    verify_registered_feature_outputs(mongo_uri, database, source_lineage, expected_outputs)
+
+    split_frame = pd.read_parquet(splits_path)
+    split_lineage = _feature_lineage(split_frame, "splits Parquet", required=True)
+    if (
+        split_lineage["source_run_id"] != source_lineage["source_run_id"]
+        or split_lineage["data_version"] != source_lineage["source_data_version"]
+        or split_lineage["source_manifest_sha256"] != source_lineage["source_manifest_sha256"]
+    ):
+        raise RuntimeError("Splits Parquet does not match the active approved source.")
+
+    def _one_value(column: str, *, required: bool = False) -> str | None:
+        if column not in split_frame.columns:
+            if required:
+                raise RuntimeError(f"Splits Parquet is missing {column!r} lineage metadata.")
+            return None
+        values = {str(value) for value in split_frame[column].dropna().tolist() if str(value).strip()}
+        if len(values) > 1 or (required and len(values) != 1):
+            raise RuntimeError(f"Splits Parquet has mixed or missing {column!r} metadata.")
+        return next(iter(values)) if values else None
+
+    collection_to_variant = {"orders": "raw", "clean_orders": "clean"}
+    primary_collection = _one_value("primary_source_collection", required=True)
+    if primary_collection not in collection_to_variant:
+        raise RuntimeError("Splits Parquet primary source collection is unsupported.")
+    primary_variant = collection_to_variant[primary_collection]
+    if split_lineage["feature_run_id"] != feature_run_ids[primary_variant]:
+        raise RuntimeError("Splits Parquet primary feature run does not match its active registry record.")
+    companion_collection = _one_value("companion_source_collection")
+    companion_feature_id = _one_value("companion_feature_run_id")
+    if companion_collection is not None:
+        if (
+            companion_collection not in collection_to_variant
+            or companion_feature_id != feature_run_ids[collection_to_variant[companion_collection]]
+        ):
+            raise RuntimeError("Splits Parquet companion feature run does not match its active registry record.")
+    elif companion_feature_id is not None:
+        raise RuntimeError("Splits Parquet has a companion feature ID without a companion collection.")
+
+    with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
+        pointer = client[database]["source_manifest_registry"].find_one({"_id": "olist"})
+    repair_run_id = pointer.get("repair_run_id") if isinstance(pointer, dict) else None
+    if not isinstance(repair_run_id, str) or not repair_run_id:
+        raise RuntimeError("Approved repair run ID is missing for clean training data.")
+
+    confirmed_lineage, _ = resolve_approved_source_lineage(
+        mongo_uri, database, expected_run_id=source_lineage["source_run_id"]
+    )
+    if confirmed_lineage != source_lineage:
+        raise RuntimeError("Approved source changed while validating training artifacts.")
+
+    return {
+        "source_lineage": source_lineage,
+        "feature_run_ids": feature_run_ids,
+        "feature_run_id": feature_run_ids["clean"],
+        "repair_run_id": repair_run_id,
+        "splits_artifact_sha256": _sha256_artifact(splits_path),
+    }
 
 
 def _lazy_import_pyspark_ml() -> dict[str, Any]:
@@ -567,6 +661,8 @@ def run_experiments_spark(
     spark_output_dir: Path = DEFAULT_SPARK_OUTPUT_DIR,
     splits_path: Path = DEFAULT_SPLITS_PATH,
     output_dir: Path = DEFAULT_ML_OUTPUT_DIR,
+    mongo_uri: str | None = None,
+    mongo_db: str | None = None,
     write_mongo: bool = False,
     append: bool = False,
     data_version: str = "1",
@@ -602,6 +698,21 @@ def run_experiments_spark(
             "planned_run_count": len(planned_runs),
             "planned_runs": planned_runs,
         }
+
+    source_metadata = None
+    has_in_memory_overrides = feature_df_override is not None or splits_df_override is not None
+    if has_in_memory_overrides:
+        if write_mongo:
+            raise ValueError("Synthetic in-memory overrides cannot be written as Olist research results.")
+    else:
+        active_mongo_uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
+        active_database = mongo_db or os.getenv("MONGO_DATABASE", "olist")
+        source_metadata = _resolve_training_source_metadata(
+            active_mongo_uri,
+            active_database,
+            spark_output_dir,
+            splits_path,
+        )
 
     ml = _lazy_import_pyspark_ml()
     own_spark = spark_session_override is None
@@ -801,6 +912,28 @@ def run_experiments_spark(
                 if comp is not None:
                     pairwise_tests.append(comp)
 
+    if source_metadata is not None:
+        active_mongo_uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
+        active_database = mongo_db or os.getenv("MONGO_DATABASE", "olist")
+        confirmed_metadata = _resolve_training_source_metadata(
+            active_mongo_uri,
+            active_database,
+            spark_output_dir,
+            splits_path,
+        )
+        if confirmed_metadata != source_metadata:
+            raise RuntimeError("Approved feature or split generation changed during training; outputs were not written.")
+        for record in experiments:
+            variant = str(record.get("variant", "")).lower()
+            feature_run_id = source_metadata["feature_run_ids"].get(variant)
+            if not feature_run_id:
+                raise RuntimeError(f"No active feature generation is registered for {variant!r}.")
+            record.update({
+                "source_lineage": source_metadata["source_lineage"],
+                "feature_run_id": feature_run_id,
+                "repair_run_id": source_metadata["repair_run_id"],
+            })
+
     paths = write_experiment_outputs(
         output_dir=output_dir,
         experiments=experiments,
@@ -808,6 +941,9 @@ def run_experiments_spark(
         pairwise_tests=pairwise_tests,
         write_mongo=write_mongo,
         append=append,
+        mongo_uri=mongo_uri,
+        mongo_db=mongo_db,
+        source_metadata=source_metadata,
     )
     return {
         "dry_run": False,
@@ -853,6 +989,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--spark-output-dir", type=Path, default=DEFAULT_SPARK_OUTPUT_DIR)
     parser.add_argument("--splits-path", type=Path, default=DEFAULT_SPLITS_PATH)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_ML_OUTPUT_DIR)
+    parser.add_argument("--mongo-uri", default=None)
+    parser.add_argument("--database", default=None)
     parser.add_argument("--data-version", default="1")
     parser.add_argument("--write-mongo", action="store_true")
     parser.add_argument(
@@ -893,6 +1031,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         spark_output_dir=args.spark_output_dir,
         splits_path=args.splits_path,
         output_dir=args.output_dir,
+        mongo_uri=args.mongo_uri,
+        mongo_db=args.database,
         write_mongo=args.write_mongo,
         append=args.append,
         data_version=args.data_version,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import anyio
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.authz import require_permission
@@ -56,9 +56,18 @@ async def experiments_list(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
-    source = await resolve_approved_source_context(
+    clean_source = await resolve_approved_source_context(
         db, "clean_orders", require_feature=True, require_repaired=True
     )
+    raw_source = await resolve_approved_source_context(
+        db, "orders", require_feature=True, require_repaired=True
+    )
+    if any(
+        raw_source[key] != clean_source[key]
+        for key in ("run_id", "data_version", "source_manifest_sha256", "stage_status", "repair_run_id")
+    ):
+        raise HTTPException(status_code=503, detail="Lineage raw/clean không cùng một nguồn Olist đã duyệt.")
+    source = clean_source
     source_lineage = {
         "source_run_id": source["run_id"],
         "source_data_version": source["data_version"],
@@ -67,10 +76,17 @@ async def experiments_list(
         "source_stage_status": source["stage_status"],
         "source_approval_status": "APPROVED",
     }
+    feature_run_ids = {
+        "raw": raw_source["feature_run_id"],
+        "clean": clean_source["feature_run_id"],
+    }
     data, hit = await cache.get_or_set(
         "experiments_v2",
         {
-            "source_generation": source["cache_identity"],
+            "source_generations": {
+                "raw": raw_source["cache_identity"],
+                "clean": clean_source["cache_identity"],
+            },
             "repair_run_id": source["repair_run_id"],
         },
         ttl_seconds=3_600,
@@ -80,7 +96,7 @@ async def experiments_list(
             models_dir=settings.models_dir,
             max_time_ms=settings.mongo_max_time_ms,
             source_lineage=source_lineage,
-            feature_run_id=source["feature_run_id"],
+            feature_run_ids=feature_run_ids,
             repair_run_id=source["repair_run_id"],
         ),
     )

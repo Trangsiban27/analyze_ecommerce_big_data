@@ -83,15 +83,16 @@ async def fetch_experiments_overview(
     models_dir: Path | None = None,
     max_time_ms: int = 10_000,
     source_lineage: dict[str, str] | None = None,
-    feature_run_id: str | None = None,
+    feature_run_ids: dict[str, str] | None = None,
     repair_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Load experiment results from MongoDB, local JSON export, or `04_ml/models/best.pt`."""
     if (
         not isinstance(source_lineage, dict)
         or not source_lineage
-        or not isinstance(feature_run_id, str)
-        or not feature_run_id
+        or not isinstance(feature_run_ids, dict)
+        or set(feature_run_ids) != {"raw", "clean"}
+        or any(not isinstance(value, str) or not value for value in feature_run_ids.values())
         or not isinstance(repair_run_id, str)
         or not repair_run_id
     ):
@@ -104,8 +105,11 @@ async def fetch_experiments_overview(
 
     lineage_filter = {
         **{f"source_lineage.{key}": value for key, value in source_lineage.items()},
-        "feature_run_id": feature_run_id,
         "repair_run_id": repair_run_id,
+        "$or": [
+            {"variant": variant, "feature_run_id": feature_run_id}
+            for variant, feature_run_id in feature_run_ids.items()
+        ],
     }
     res = await fetch_collection_items(
         db,
@@ -130,13 +134,22 @@ async def fetch_experiments_overview(
     def _package_payload(payload: dict[str, Any], source_label: str) -> dict[str, Any] | None:
         if (
             not _matches_source_lineage(payload, source_lineage)
-            or payload.get("feature_run_id") != feature_run_id
+            or payload.get("feature_run_ids") != feature_run_ids
+            or payload.get("feature_run_id") != feature_run_ids["clean"]
             or payload.get("repair_run_id") != repair_run_id
             or not isinstance(payload.get("experiments"), list)
         ):
             return None
         items = sorted(
-            [safe for row in payload["experiments"] if (safe := sanitize_research_document("experiment_results", row))],
+            [
+                safe
+                for row in payload["experiments"]
+                if isinstance(row, dict)
+                and _matches_source_lineage(row, source_lineage)
+                and row.get("feature_run_id") == feature_run_ids.get(str(row.get("variant", "")).lower())
+                and row.get("repair_run_id") == repair_run_id
+                and (safe := sanitize_research_document("experiment_results", row))
+            ],
             key=lambda x: (
                 str(x.get("scenario", "")),
                 str(x.get("target", "")),

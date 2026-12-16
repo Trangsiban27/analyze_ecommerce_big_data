@@ -17,6 +17,10 @@
 - Week 7 E6 uses prior experiment summaries; that reference must be generation-checked before the combined Week 7 output can be safely published.
 - No approved source snapshot, runtime Mongo privilege, training run, test/build, or browser acceptance was verified in this phase.
 
+## Follow-up
+
+The primary training producer was updated in [Experiment results producer lineage v1](../g0-experiment-producer-lineage-v1/report.md). It now validates active raw/clean feature Parquets and split provenance, then writes matching source, feature, and repair metadata. Stored historical outputs are still hidden until retrained.
+
 ## Changed areas
 
 `api/app/research_views.py`, `api/app/routers/analytics.py`, `api/app/services/analytics_service.py`, and V6 §5.9.

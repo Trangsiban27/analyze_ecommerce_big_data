@@ -511,6 +511,7 @@ def write_experiment_outputs(
     append: bool = False,
     mongo_uri: str | None = None,
     mongo_db: str | None = None,
+    source_metadata: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """Persist experiment metadata JSON/Parquet, prediction rows, and optional Mongo collections."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -520,9 +521,31 @@ def write_experiment_outputs(
 
     merged_experiments = list(experiments)
     merged_pairwise = list(pairwise_tests or [])
+    if write_mongo and source_metadata is None:
+        raise ValueError("Refusing to persist experiment results without approved source lineage.")
     if append and exp_json_path.is_file():
         try:
             existing_payload = json.loads(exp_json_path.read_text(encoding="utf-8"))
+            if source_metadata is not None:
+                for field in (
+                    "source_lineage", "feature_run_ids", "feature_run_id", "repair_run_id",
+                    "splits_artifact_sha256",
+                ):
+                    if existing_payload.get(field) != source_metadata.get(field):
+                        raise ValueError(f"Cannot append experiment results with mismatched {field}.")
+                existing_rows = existing_payload.get("experiments", [])
+                if not isinstance(existing_rows, list):
+                    raise ValueError("Cannot append from an invalid experiment artifact.")
+                for row in existing_rows:
+                    if (
+                        not isinstance(row, dict)
+                        or row.get("source_lineage") != source_metadata["source_lineage"]
+                        or row.get("feature_run_id") != source_metadata["feature_run_ids"].get(
+                            str(row.get("variant", "")).lower()
+                        )
+                        or row.get("repair_run_id") != source_metadata["repair_run_id"]
+                    ):
+                        raise ValueError("Cannot append legacy or mismatched experiment rows.")
             new_run_ids = {str(r["run_id"]) for r in merged_experiments}
             prev_exps = [
                 r
@@ -541,9 +564,26 @@ def write_experiment_outputs(
             ]
             merged_pairwise = prev_pairs + merged_pairwise
         except (OSError, ValueError):
-            pass
+            if source_metadata is not None:
+                raise
+
+    if source_metadata is not None:
+        enriched_experiments = []
+        for record in merged_experiments:
+            variant = str(record.get("variant", "")).lower()
+            feature_run_id = source_metadata["feature_run_ids"].get(variant)
+            if not isinstance(feature_run_id, str) or not feature_run_id:
+                raise ValueError(f"No approved feature run is registered for variant {variant!r}.")
+            enriched_experiments.append({
+                **record,
+                "source_lineage": source_metadata["source_lineage"],
+                "feature_run_id": feature_run_id,
+                "repair_run_id": source_metadata["repair_run_id"],
+            })
+        merged_experiments = enriched_experiments
 
     json_payload = {
+        **(source_metadata or {}),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "run_count": len(merged_experiments),
         "experiments": merged_experiments,
