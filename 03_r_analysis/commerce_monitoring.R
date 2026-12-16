@@ -5,8 +5,20 @@ if (length(args) != 1) {
 
 run_dir <- normalizePath(args[[1]], mustWork = TRUE)
 manifest_path <- file.path(run_dir, "run_manifest.json")
+if (!requireNamespace("digest", quietly = TRUE) || !requireNamespace("filelock", quietly = TRUE)) {
+  stop("The digest and filelock R packages are required for Commerce output integrity")
+}
+manifest_size <- file.info(manifest_path)$size
+if (is.na(manifest_size) || manifest_size < 0 || manifest_size > .Machine$integer.max) {
+  stop("Commerce run manifest has an invalid size")
+}
+manifest_bytes <- tryCatch(
+  readBin(manifest_path, what = "raw", n = as.integer(manifest_size)),
+  error = function(error) stop("Commerce run manifest cannot be read")
+)
+manifest_sha256 <- digest::digest(manifest_bytes, algo = "sha256", serialize = FALSE)
 run_manifest <- tryCatch(
-  jsonlite::fromJSON(manifest_path, simplifyVector = FALSE),
+  jsonlite::fromJSON(rawToChar(manifest_bytes), simplifyVector = FALSE),
   error = function(error) stop("Commerce run manifest is missing or invalid JSON")
 )
 protocol_version <- run_manifest$drift_protocol$version
@@ -17,9 +29,24 @@ if (!identical(run_manifest$run_id, basename(run_dir)) ||
     !identical(run_manifest$cohort_month_timezone, cohort_month_timezone)) {
   stop("Commerce batch must use E19 v3 and the America/Sao_Paulo cohort-month timezone")
 }
+r_lock <- filelock::lock(file.path(run_dir, ".commerce-monitoring.lock"), timeout = 0)
+if (is.null(r_lock)) {
+  stop("Another Commerce R process is already writing this batch run")
+}
+if (!identical(
+  digest::digest(manifest_path, algo = "sha256", file = TRUE, serialize = FALSE),
+  manifest_sha256
+)) {
+  filelock::unlock(r_lock)
+  stop("Commerce run manifest changed before the R report started")
+}
 completion_marker <- file.path(run_dir, "r_complete.txt")
+completion_marker_tmp <- paste0(completion_marker, ".tmp")
 if (file.exists(completion_marker)) {
   unlink(completion_marker)
+}
+if (file.exists(completion_marker_tmp)) {
+  unlink(completion_marker_tmp)
 }
 funnel_dir <- file.path(run_dir, "monthly_order_funnel")
 parts <- list.files(funnel_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
@@ -282,11 +309,30 @@ complete_outputs <- c(
   "r_report_status.txt",
   "r_sessionInfo.txt"
 )
+if (!identical(
+  digest::digest(manifest_path, algo = "sha256", file = TRUE, serialize = FALSE),
+  manifest_sha256
+)) {
+  stop("Commerce run manifest changed while the R report was being generated")
+}
 writeLines(c(
   "status=COMPLETE",
   paste0("run_id=", basename(run_dir)),
   paste0("protocol_version=", protocol_version),
   paste0("cohort_month_timezone=", cohort_month_timezone),
-  paste0("output=", complete_outputs)
-), completion_marker)
+  paste0("manifest_sha256=", manifest_sha256),
+  paste0("output=", complete_outputs),
+  paste0("output_sha256=", complete_outputs, ":", vapply(
+    complete_outputs,
+    function(filename) digest::digest(
+      file.path(run_dir, filename), algo = "sha256", file = TRUE, serialize = FALSE
+    ),
+    character(1)
+  ))
+), completion_marker_tmp, useBytes = TRUE)
+if (!file.rename(completion_marker_tmp, completion_marker)) {
+  unlink(completion_marker_tmp)
+  stop("Could not publish the Commerce R completion marker atomically")
+}
+filelock::unlock(r_lock)
 cat("Commerce R KPI tables written to", run_dir, "\n")

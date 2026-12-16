@@ -9,7 +9,7 @@ if (nzchar(user_lib)) {
   .libPaths(c(user_lib, .libPaths()))
 }
 
-core_pkgs <- c("jsonlite", "dplyr", "rstatix", "pROC", "car", "DescTools", "ggplot2")
+core_pkgs <- c("jsonlite", "digest", "filelock", "dplyr", "rstatix", "pROC", "car", "DescTools", "ggplot2")
 optional_io_pkgs <- c("arrow", "mongolite")
 
 install_if_missing <- function(pkgs, fatal = TRUE) {

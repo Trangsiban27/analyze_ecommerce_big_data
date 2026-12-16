@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -140,14 +141,44 @@ def test_incomplete_r_run_does_not_expose_partial_r_tables(tmp_path):
 
 def test_complete_r_marker_exposes_allowlisted_aggregates_and_source_scope(tmp_path):
     run_dir = make_run(tmp_path)
-    for filename in R_OUTPUTS[1:]:
-        (run_dir / filename).write_text("header\n", encoding="utf-8")
+    csv_headers = {
+        "commerce_feature_coverage_by_month.csv": (
+            "placed_month,input_kind,placed_orders,complete_core_snapshots,missing_or_invalid_zip_prefix,"
+            "unsupported_customer_state,unsupported_currency,invalid_delivery_estimate,"
+            "outside_reference_range_orders,reference_baseline,complete_snapshot_rate,coverage_interpretation,"
+            "drift_status\n"
+        ),
+        "commerce_feature_drift_by_month.csv": (
+            "placed_month,input_kind,cohort_month_timezone,reference_baseline,reference_status,protocol_version,"
+            "feature,feature_type,metric_status,eligibility_reason,n_cohort,n_reference,psi,smd,smd_status,"
+            "bin_count,smoothing_alpha,interpretation\n"
+        ),
+        "commerce_score_operations_by_month.csv": (
+            "placed_month,input_kind,placed_orders,assessed_orders,scored_orders,unavailable_orders,"
+            "latency_observed_orders,mean_order_to_assessment_seconds,median_order_to_assessment_seconds,"
+            "p90_order_to_assessment_seconds,score_coverage,availability_interpretation,latency_interpretation\n"
+        ),
+        "commerce_review_delay_by_month.csv": (
+            "placed_month,input_kind,valid_review_delay_orders,reviews_within_horizon,mean_review_delay_days,"
+            "median_review_delay_days,p90_review_delay_days,interpretation\n"
+        ),
+        "commerce_kpi_by_input_kind.csv": "period,input_kind,metric,numerator,denominator,rate,interpretation\n",
+        "r_report_status.txt": "status=DESCRIPTIVE_ONLY\n",
+        "r_sessionInfo.txt": "R session information\n",
+    }
+    for filename, contents in csv_headers.items():
+        (run_dir / filename).write_text(contents, encoding="utf-8")
     (run_dir / "r_complete.txt").write_text(
         "status=COMPLETE\n"
         f"run_id={run_dir.name}\n"
         "protocol_version=E19_COMMERCE_DRIFT_V3\n"
         "cohort_month_timezone=America/Sao_Paulo\n"
-        + "".join(f"output={filename}\n" for filename in R_OUTPUTS),
+        f"manifest_sha256={hashlib.sha256((run_dir / 'run_manifest.json').read_bytes()).hexdigest()}\n"
+        + "".join(f"output={filename}\n" for filename in R_OUTPUTS)
+        + "".join(
+            f"output_sha256={filename}:{hashlib.sha256((run_dir / filename).read_bytes()).hexdigest()}\n"
+            for filename in R_OUTPUTS
+        ),
         encoding="utf-8",
     )
 

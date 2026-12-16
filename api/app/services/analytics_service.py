@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -902,22 +903,27 @@ def list_r_outputs(r_tables_dir: Path) -> dict[str, Any]:
     }
 
 
-def _read_batch_csv(path: Path, fields: tuple[str, ...]) -> list[dict[str, Any]]:
-    if not path.is_file():
-        return []
+def _read_batch_csv(content: bytes | None, fields: tuple[str, ...]) -> list[dict[str, Any]] | None:
+    if content is None:
+        return None
     try:
-        with path.open("r", encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            if not reader.fieldnames or not set(fields).issubset(reader.fieldnames):
-                return []
-            rows = []
-            for row in reader:
+        handle = io.StringIO(content.decode("utf-8-sig"), newline="")
+        reader = csv.DictReader(handle, strict=True)
+        if (
+            not reader.fieldnames
+            or len(reader.fieldnames) != len(set(reader.fieldnames))
+            or not set(fields).issubset(reader.fieldnames)
+        ):
+            return None
+        rows = []
+        for row in reader:
+            if None in row or any(row.get(field) is None for field in fields):
+                return None
+            if len(rows) < 120:
                 rows.append({field: row.get(field) for field in fields})
-                if len(rows) >= 120:
-                    break
-            return rows
-    except (OSError, csv.Error):
-        return []
+        return rows
+    except (UnicodeDecodeError, csv.Error):
+        return None
 
 
 def _optional_number(value: Any, *, integer: bool = False) -> int | float | None:
@@ -956,7 +962,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     if not output_dir.is_dir():
         return unavailable
 
-    runs: list[tuple[str, Path, dict[str, Any]]] = []
+    runs: list[tuple[str, Path, dict[str, Any], bytes]] = []
     try:
         children = list(output_dir.iterdir())
     except OSError:
@@ -964,13 +970,17 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     for child in children:
         if not child.is_dir():
             continue
-        manifest = _safe_load_json(child / "run_manifest.json")
+        try:
+            manifest_bytes = (child / "run_manifest.json").read_bytes()
+            manifest = json.loads(manifest_bytes.decode("utf-8-sig"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
         if isinstance(manifest, dict) and manifest.get("run_id") == child.name:
-            runs.append((str(manifest.get("generated_at") or ""), child, manifest))
+            runs.append((str(manifest.get("generated_at") or ""), child, manifest, manifest_bytes))
     if not runs:
         return unavailable
 
-    _, run_dir, manifest = max(runs, key=lambda item: (item[0], item[1].name))
+    _, run_dir, manifest, manifest_bytes = max(runs, key=lambda item: (item[0], item[1].name))
     risk = _safe_load_json(run_dir / "risk_coverage.json")
     maturity = _safe_load_json(run_dir / "label_maturity.json")
     risk = risk if isinstance(risk, dict) else {}
@@ -996,24 +1006,99 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     )
     marker_path = run_dir / "r_complete.txt"
     try:
-        marker_lines = set(marker_path.read_text(encoding="utf-8").splitlines())
-    except OSError:
-        marker_lines = set()
-    r_report_available = (
-        current_cohort_protocol
-        and f"run_id={run_dir.name}" in marker_lines
-        and "status=COMPLETE" in marker_lines
-        and f"protocol_version={COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION}" in marker_lines
-        and f"cohort_month_timezone={COMMERCE_BATCH_COHORT_MONTH_TIMEZONE}" in marker_lines
-        and all(f"output={filename}" in marker_lines for filename in r_outputs)
-        and all((run_dir / filename).is_file() for filename in r_outputs)
+        marker_lines = marker_path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        marker_lines = []
+    marker_values: dict[str, str] = {}
+    marker_outputs: list[str] = []
+    marker_hashes: dict[str, str] = {}
+    marker_is_unambiguous = True
+    for line in marker_lines:
+        if line.startswith("output="):
+            marker_outputs.append(line.removeprefix("output="))
+        elif line.startswith("output_sha256="):
+            filename, separator, digest = line.removeprefix("output_sha256=").partition(":")
+            if not separator or filename in marker_hashes:
+                marker_is_unambiguous = False
+            else:
+                marker_hashes[filename] = digest
+        elif "=" in line:
+            key, value = line.split("=", 1)
+            if key in marker_values:
+                marker_is_unambiguous = False
+            marker_values[key] = value
+        else:
+            marker_is_unambiguous = False
+    marker_metadata_matches = (
+        marker_is_unambiguous
+        and set(marker_values) == {
+            "status", "run_id", "protocol_version", "cohort_month_timezone", "manifest_sha256"
+        }
+        and marker_values.get("status") == "COMPLETE"
+        and marker_values.get("run_id") == run_dir.name
+        and marker_values.get("protocol_version") == COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION
+        and marker_values.get("cohort_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE
+        and re.fullmatch(r"[0-9a-f]{64}", marker_values.get("manifest_sha256", "")) is not None
+        and hashlib.sha256(manifest_bytes).hexdigest() == marker_values.get("manifest_sha256")
+        and marker_outputs == list(r_outputs)
+        and set(marker_hashes) == set(r_outputs)
+        and all(re.fullmatch(r"[0-9a-f]{64}", marker_hashes[name]) for name in r_outputs)
     )
+    r_output_bytes: dict[str, bytes] = {}
+    if marker_metadata_matches:
+        try:
+            r_output_bytes = {filename: (run_dir / filename).read_bytes() for filename in r_outputs}
+        except OSError:
+            r_output_bytes = {}
+    r_outputs_match = (
+        marker_metadata_matches
+        and len(r_output_bytes) == len(r_outputs)
+        and all(
+            hashlib.sha256(r_output_bytes[filename]).hexdigest() == marker_hashes[filename]
+            for filename in r_outputs
+        )
+    )
+    r_csv_fields = {
+        "commerce_kpi_by_month.csv": (
+            "period", "input_kind", "metric", "numerator", "denominator", "rate", "interpretation",
+        ),
+        "commerce_feature_coverage_by_month.csv": (
+            "placed_month", "input_kind", "placed_orders", "complete_core_snapshots",
+            "missing_or_invalid_zip_prefix", "unsupported_customer_state", "unsupported_currency",
+            "invalid_delivery_estimate", "outside_reference_range_orders", "reference_baseline",
+            "complete_snapshot_rate", "coverage_interpretation", "drift_status",
+        ),
+        "commerce_feature_drift_by_month.csv": (
+            "placed_month", "input_kind", "cohort_month_timezone", "reference_baseline", "reference_status",
+            "protocol_version", "feature", "feature_type", "metric_status", "eligibility_reason",
+            "n_cohort", "n_reference", "psi", "smd", "smd_status", "bin_count", "smoothing_alpha",
+            "interpretation",
+        ),
+        "commerce_score_operations_by_month.csv": (
+            "placed_month", "input_kind", "placed_orders", "assessed_orders", "scored_orders",
+            "unavailable_orders", "latency_observed_orders", "mean_order_to_assessment_seconds",
+            "median_order_to_assessment_seconds", "p90_order_to_assessment_seconds", "score_coverage",
+            "availability_interpretation", "latency_interpretation",
+        ),
+        "commerce_review_delay_by_month.csv": (
+            "placed_month", "input_kind", "valid_review_delay_orders", "reviews_within_horizon",
+            "mean_review_delay_days", "median_review_delay_days", "p90_review_delay_days", "interpretation",
+        ),
+        "commerce_kpi_by_input_kind.csv": (
+            "period", "input_kind", "metric", "numerator", "denominator", "rate", "interpretation",
+        ),
+    }
+    r_csv_rows = {
+        filename: _read_batch_csv(r_output_bytes.get(filename), fields)
+        for filename, fields in r_csv_fields.items()
+    }
+    r_csv_schemas_valid = all(rows is not None for rows in r_csv_rows.values())
+    r_report_available = current_cohort_protocol and r_outputs_match and r_csv_schemas_valid
+    if not r_report_available:
+        r_output_bytes = {}
 
     monthly_kpis = []
-    for row in _read_batch_csv(
-        run_dir / "commerce_kpi_by_month.csv",
-        ("period", "input_kind", "metric", "numerator", "denominator", "rate", "interpretation"),
-    ) if r_report_available else []:
+    for row in (r_csv_rows["commerce_kpi_by_month.csv"] or []) if r_report_available else []:
         monthly_kpis.append({
             **row,
             "numerator": _optional_number(row["numerator"], integer=True),
@@ -1022,13 +1107,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         })
 
     feature_coverage = []
-    for row in _read_batch_csv(
-        run_dir / "commerce_feature_coverage_by_month.csv",
-        ("placed_month", "input_kind", "placed_orders", "complete_core_snapshots",
-         "missing_or_invalid_zip_prefix", "unsupported_customer_state", "unsupported_currency",
-         "invalid_delivery_estimate", "outside_reference_range_orders", "reference_baseline",
-         "complete_snapshot_rate", "coverage_interpretation", "drift_status"),
-    ) if r_report_available else []:
+    for row in (r_csv_rows["commerce_feature_coverage_by_month.csv"] or []) if r_report_available else []:
         feature_coverage.append({
             **row,
             **{
@@ -1043,12 +1122,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         })
 
     feature_drift = []
-    for row in _read_batch_csv(
-        run_dir / "commerce_feature_drift_by_month.csv",
-        ("placed_month", "input_kind", "cohort_month_timezone", "reference_baseline", "reference_status", "protocol_version",
-         "feature", "feature_type", "metric_status", "eligibility_reason", "n_cohort", "n_reference",
-         "psi", "smd", "smd_status", "bin_count", "smoothing_alpha", "interpretation"),
-    ) if r_report_available else []:
+    for row in (r_csv_rows["commerce_feature_drift_by_month.csv"] or []) if r_report_available else []:
         feature_drift.append({
             **row,
             **{
@@ -1062,13 +1136,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         })
 
     score_operations = []
-    for row in _read_batch_csv(
-        run_dir / "commerce_score_operations_by_month.csv",
-        ("placed_month", "input_kind", "placed_orders", "assessed_orders", "scored_orders",
-         "unavailable_orders", "latency_observed_orders", "mean_order_to_assessment_seconds",
-         "median_order_to_assessment_seconds", "p90_order_to_assessment_seconds", "score_coverage",
-         "availability_interpretation", "latency_interpretation"),
-    ) if r_report_available else []:
+    for row in (r_csv_rows["commerce_score_operations_by_month.csv"] or []) if r_report_available else []:
         score_operations.append({
             **row,
             **{
@@ -1088,11 +1156,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         })
 
     review_delays = []
-    for row in _read_batch_csv(
-        run_dir / "commerce_review_delay_by_month.csv",
-        ("placed_month", "input_kind", "valid_review_delay_orders", "reviews_within_horizon",
-         "mean_review_delay_days", "median_review_delay_days", "p90_review_delay_days", "interpretation"),
-    ) if r_report_available else []:
+    for row in (r_csv_rows["commerce_review_delay_by_month.csv"] or []) if r_report_available else []:
         review_delays.append({
             **row,
             "valid_review_delay_orders": _optional_number(row["valid_review_delay_orders"], integer=True),
