@@ -100,7 +100,7 @@ def main() -> None:
             'target.updateUser(username, {roles: assignedRoles})',
         )),
         source_check("research_permission_requires_role_and_shared_scope", ROOT / "api/app/authz.py", (
-            'RESEARCH_PERMISSIONS = frozenset({"research.read", "research.run"})',
+            'RESEARCH_PERMISSIONS = frozenset({\n    "research.read", "research.run", "research.order_detail", "research.export",\n})',
             'RESEARCHER_SCOPES if "RESEARCHER" in roles_from_claims(claims) else frozenset()',
             'if permission in RESEARCH_PERMISSIONS:',
             'RESEARCH_NAMESPACE not in scopes',

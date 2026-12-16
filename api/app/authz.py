@@ -30,7 +30,9 @@ ROLE_PERMISSIONS = {
     }),
     "RESEARCHER": frozenset({"research.read", "research.run"}),
 }
-RESEARCH_PERMISSIONS = frozenset({"research.read", "research.run"})
+RESEARCH_PERMISSIONS = frozenset({
+    "research.read", "research.run", "research.order_detail", "research.export",
+})
 
 
 def roles_from_claims(claims: dict) -> frozenset[str]:
