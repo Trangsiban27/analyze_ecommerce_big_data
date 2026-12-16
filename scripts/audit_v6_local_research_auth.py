@@ -17,7 +17,7 @@ COMPOSE = ROOT / "docker-compose.yml"
 ENV_EXAMPLE = ROOT / ".env.example"
 LOGIN_UI = ROOT / "web/src/pages/LoginPage.tsx"
 README = ROOT / "README.md"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-local-research-auth-v2"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-local-research-auth-v3"
 
 
 def function_by_name(tree: ast.Module, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
@@ -97,7 +97,11 @@ def main() -> int:
               "The UI only fills the seed email, requests the configured password, and states that reset email is unavailable."),
         check("README documents opt-in and seed accounts",
               "AUTH_DEMO_ENABLED=true" in readme
+              and "APP_ENV=development" in readme
               and "AUTH_TOKEN_SECRET" in readme
+              and "AUTH_DEMO_PASSWORD" in readme
+              and "development`/`test" in readme
+              and "32 byte" in readme
               and "ana.paula@olist.demo" in readme
               and "admin.ops@olist.demo" in readme,
               "Local setup instructions describe the required settings and account identities."),
@@ -109,7 +113,7 @@ def main() -> int:
 
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-local-research-auth-v2",
+        "audit_id": "v6-local-research-auth-v3",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "scope": "Static source review of standalone Research demo authentication configuration and login UI; no app, service, or network was used.",
