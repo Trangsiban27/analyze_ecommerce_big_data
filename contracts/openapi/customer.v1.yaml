@@ -308,6 +308,43 @@ paths:
       security:
       - APIKeyCookie: []
       - HTTPBearer: []
+  /internal/auth/staff/{account_id}:
+    get:
+      summary: Verify Staff Account
+      operationId: internal_staff_internal_auth_staff__account_id__get
+      description: Requires an Order customer.staff.read token whose signed resource account_id exactly matches this path.
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Account Id
+      - name: x-service-token
+        in: header
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: X-Service-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  staff_id:
+                    type: string
+                    format: uuid
+        '403':
+          description: Invalid token or resource binding mismatch
+        '404':
+          description: Staff account not found or ineligible
+      security:
+      - CommerceServiceToken: []
   /internal/customers/{customer_id}/addresses/{address_id}:
     get:
       summary: Checkout Address

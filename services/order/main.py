@@ -704,7 +704,8 @@ def change_assignment(order_id: UUID, payload: AssignmentChange, request: Reques
             raise ApiError(400, "INVALID_ASSIGNMENT", "Thời điểm hết hạn phải nằm trong tương lai.")
         try:
             verified = service_request("customer", "GET", f"/internal/auth/staff/{staff_id}",
-                                       request.state.correlation_id, action="customer.staff.read")
+                                       request.state.correlation_id, action="customer.staff.read",
+                                       resource={"account_id": staff_id})
         except ApiError as exc:
             if exc.status == 404:
                 raise ApiError(422, "STAFF_NOT_ELIGIBLE", "Tài khoản nhận đơn không còn role STAFF đang hoạt động.") from exc

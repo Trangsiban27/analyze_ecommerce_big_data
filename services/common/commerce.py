@@ -63,6 +63,7 @@ SERVICE_ISSUER_SCOPES = {
 }
 SERVICE_RESOURCE_FIELDS = {
     ("customer", "customer.address.read"): ("customer_id", "address_id"),
+    ("customer", "customer.staff.read"): ("account_id",),
     ("payment", "payment.status.read"): ("order_id",),
     ("payment", "payment.intent.write"): ("order_id",),
     ("payment", "payment.refund"): ("order_id",),

@@ -308,7 +308,9 @@ def internal_session(claims: dict = Depends(local_principal)):
     return claims
 
 
-@app.get("/internal/auth/staff/{account_id}", dependencies=[Depends(require_service_auth("customer", "customer.staff.read"))])
+@app.get("/internal/auth/staff/{account_id}", dependencies=[Depends(require_service_auth_bound_to_path(
+    "customer", "customer.staff.read", "order"
+))])
 def internal_staff(account_id: UUID):
     ident = str(account_id)
     db = database()
