@@ -99,6 +99,8 @@ def test_drift_approval_is_closed_by_default_and_requires_reviewed_record(monkey
         "reviewer": "reviewer@example.invalid",
         "reviewed_at": "2026-12-16T08:00:00+07:00",
         "source_provenance": "Reviewed non-fixture Commerce source cohort",
+        "protocol_version": "E19_COMMERCE_DRIFT_V3",
+        "cohort_month_timezone": "America/Sao_Paulo",
         "reference_id": reference_id,
         "reference_sha256": reference_sha256,
         "input_kinds": ["COMMERCE_DEMO"],
@@ -110,3 +112,5 @@ def test_drift_approval_is_closed_by_default_and_requires_reviewed_record(monkey
     assert validated["record_id"] == "drift-cohort-review-001"
     assert validated["sha256"] == hashlib.sha256(approval_path.read_bytes()).hexdigest()
     assert validated["reference_sha256"] == reference_sha256
+    assert validated["protocol_version"] == "E19_COMMERCE_DRIFT_V3"
+    assert validated["cohort_month_timezone"] == "America/Sao_Paulo"

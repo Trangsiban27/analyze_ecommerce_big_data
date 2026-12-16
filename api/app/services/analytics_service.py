@@ -31,6 +31,9 @@ from app.research_views import (
 from app.schemas.models import PredictRequest
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
 
+COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"
+COMMERCE_BATCH_COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"
+
 
 async def fetch_collection_items(
     db: AsyncDatabase,
@@ -938,6 +941,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "message": "Chưa có kết quả PySpark/R Commerce batch.",
         "run_id": None,
         "generated_at": None,
+        "cohort_month_timezone": None,
         "online_quality_status": "NOT_EVALUABLE_YET",
         "risk_coverage": None,
         "label_maturity": None,
@@ -971,6 +975,14 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     maturity = _safe_load_json(run_dir / "label_maturity.json")
     risk = risk if isinstance(risk, dict) else {}
     maturity = maturity if isinstance(maturity, dict) else {}
+    drift = manifest.get("drift_protocol")
+    drift = drift if isinstance(drift, dict) else {}
+    cohort_month_timezone = manifest.get("cohort_month_timezone")
+    current_cohort_protocol = (
+        drift.get("version") == COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION
+        and drift.get("cohort_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE
+        and cohort_month_timezone == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE
+    )
 
     r_outputs = (
         "commerce_kpi_by_month.csv",
@@ -988,8 +1000,11 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     except OSError:
         marker_lines = set()
     r_report_available = (
-        f"run_id={run_dir.name}" in marker_lines
+        current_cohort_protocol
+        and f"run_id={run_dir.name}" in marker_lines
         and "status=COMPLETE" in marker_lines
+        and f"protocol_version={COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION}" in marker_lines
+        and f"cohort_month_timezone={COMMERCE_BATCH_COHORT_MONTH_TIMEZONE}" in marker_lines
         and all(f"output={filename}" in marker_lines for filename in r_outputs)
         and all((run_dir / filename).is_file() for filename in r_outputs)
     )
@@ -1030,7 +1045,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     feature_drift = []
     for row in _read_batch_csv(
         run_dir / "commerce_feature_drift_by_month.csv",
-        ("placed_month", "input_kind", "reference_baseline", "reference_status", "protocol_version",
+        ("placed_month", "input_kind", "cohort_month_timezone", "reference_baseline", "reference_status", "protocol_version",
          "feature", "feature_type", "metric_status", "eligibility_reason", "n_cohort", "n_reference",
          "psi", "smd", "smd_status", "bin_count", "smoothing_alpha", "interpretation"),
     ) if r_report_available else []:
@@ -1103,7 +1118,6 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
             "scope_input_kind", "by_input_kind", "excluded_technical_fixture_labels",
         )
     }
-    drift = manifest.get("drift_protocol")
     reference = manifest.get("reference_baseline")
     approval = drift.get("approval_record") if isinstance(drift, dict) else None
     approved_kinds = drift.get("approved_input_kinds", []) if isinstance(drift, dict) else []
@@ -1150,15 +1164,20 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
             and isinstance(approval.get("sha256"), str)
             and re.fullmatch(r"[0-9a-fA-F]{64}", approval["sha256"]) is not None
             and approval.get("reference_sha256") == reference_sha256
+            and approval.get("protocol_version") == COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION
+            and approval.get("cohort_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE
         )
     provenance_status = "LEGACY_LINEAGE_UNAVAILABLE"
-    if isinstance(drift, dict) and drift.get("version") == "E19_COMMERCE_DRIFT_V2":
+    if drift.get("version") == "E19_COMMERCE_DRIFT_V2":
+        provenance_status = "LEGACY_TIMEZONE_UNSPECIFIED"
+    elif drift.get("version") == COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION:
         provenance_status = (
             "APPROVED"
-            if reference_is_valid and source_lineage_is_valid and approved_kinds_are_valid and approval_is_valid
+            if current_cohort_protocol and reference_is_valid and source_lineage_is_valid
+            and approved_kinds_are_valid and approval_is_valid
             else "INVALID"
         )
-    elif isinstance(drift, dict) and drift.get("version") != "E19_COMMERCE_DRIFT_V1":
+    elif drift.get("version") != "E19_COMMERCE_DRIFT_V1":
         provenance_status = "INVALID"
     if provenance_status != "APPROVED":
         reference_source_lineage = None
@@ -1170,14 +1189,18 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     safe_approved_kinds = approved_kinds if provenance_status == "APPROVED" and approved_kinds else []
     safe_approval = approval if provenance_status == "APPROVED" and isinstance(approval, dict) else None
     drift_protocol = {
-        "version": drift.get("version") if isinstance(drift, dict) else None,
-        "status": drift.get("status") if isinstance(drift, dict) else None,
-        "minimum_complete_cohort_n": drift.get("minimum_complete_cohort_n") if isinstance(drift, dict) else None,
+        "version": drift.get("version"),
+        "status": drift.get("status"),
+        "cohort_month_timezone": drift.get("cohort_month_timezone"),
+        "minimum_complete_cohort_n": drift.get("minimum_complete_cohort_n"),
         "reference_provenance_status": provenance_status,
         "approved_input_kinds": safe_approved_kinds,
         "approval_record": {
             key: safe_approval[key]
-            for key in ("approval_id", "reviewed_at", "sha256", "reference_sha256")
+            for key in (
+                "approval_id", "reviewed_at", "sha256", "reference_sha256",
+                "protocol_version", "cohort_month_timezone",
+            )
             if isinstance(safe_approval, dict) and isinstance(safe_approval.get(key), str)
         } if isinstance(safe_approval, dict) else None,
         "reference_id": reference.get("reference_id") if isinstance(reference, dict) else None,
@@ -1190,6 +1213,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "message": "Đã nạp kết quả aggregate-only từ Commerce batch.",
         "run_id": run_dir.name,
         "generated_at": manifest.get("generated_at"),
+        "cohort_month_timezone": cohort_month_timezone,
         "online_quality_status": "NOT_EVALUABLE_YET",
         "risk_coverage": risk_summary,
         "label_maturity": maturity_summary,

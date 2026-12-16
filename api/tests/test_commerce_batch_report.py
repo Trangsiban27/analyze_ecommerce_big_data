@@ -29,6 +29,7 @@ def make_run(root: Path) -> Path:
     (run_dir / "run_manifest.json").write_text(json.dumps({
         "run_id": run_dir.name,
         "generated_at": "2026-12-16T00:00:00+00:00",
+        "cohort_month_timezone": "America/Sao_Paulo",
         "reference_baseline": {
             "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V3",
             "status": "DRAFT_REFERENCE",
@@ -43,8 +44,9 @@ def make_run(root: Path) -> Path:
             },
         },
         "drift_protocol": {
-            "version": "E19_COMMERCE_DRIFT_V2",
+            "version": "E19_COMMERCE_DRIFT_V3",
             "status": "PRE_REGISTERED_DESCRIPTIVE_ONLY",
+            "cohort_month_timezone": "America/Sao_Paulo",
             "minimum_complete_cohort_n": 500,
             "approved_input_kinds": ["COMMERCE_DEMO"],
             "approval_record": {
@@ -52,6 +54,8 @@ def make_run(root: Path) -> Path:
                 "reviewed_at": "2026-12-16T08:00:00+07:00",
                 "sha256": "b" * 64,
                 "reference_sha256": "a" * 64,
+                "protocol_version": "E19_COMMERCE_DRIFT_V3",
+                "cohort_month_timezone": "America/Sao_Paulo",
                 "internal_note": "must not be exposed",
             },
         },
@@ -123,6 +127,8 @@ def test_incomplete_r_run_does_not_expose_partial_r_tables(tmp_path):
         "reviewed_at": "2026-12-16T08:00:00+07:00",
         "sha256": "b" * 64,
         "reference_sha256": "a" * 64,
+        "protocol_version": "E19_COMMERCE_DRIFT_V3",
+        "cohort_month_timezone": "America/Sao_Paulo",
     }
     assert report["drift_protocol"]["reference_source_lineage"]["source_approval_status"] == "APPROVED"
     assert report["risk_coverage"]["by_input_kind"][0]["input_kind"] == "SIMULATED_INPUT"
@@ -139,6 +145,8 @@ def test_complete_r_marker_exposes_allowlisted_aggregates_and_source_scope(tmp_p
     (run_dir / "r_complete.txt").write_text(
         "status=COMPLETE\n"
         f"run_id={run_dir.name}\n"
+        "protocol_version=E19_COMMERCE_DRIFT_V3\n"
+        "cohort_month_timezone=America/Sao_Paulo\n"
         + "".join(f"output={filename}\n" for filename in R_OUTPUTS),
         encoding="utf-8",
     )

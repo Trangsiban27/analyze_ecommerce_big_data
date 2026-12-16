@@ -1063,7 +1063,10 @@ export function CommerceMonitoringPage() {
           : !batchResult.data?.available ? <Alert tone="info">{batchResult.data?.message ?? 'Chưa có kết quả Commerce batch.'}</Alert>
             : <>
               {!batchResult.data.r_report_available &&
-                <Alert tone="warning">Run này chưa có bảng R. Hãy chạy bước R sau PySpark để cập nhật thống kê.</Alert>}
+                <Alert tone="warning">{batchResult.data.drift_protocol?.version === 'E19_COMMERCE_DRIFT_V3'
+                  && batchResult.data.cohort_month_timezone === 'America/Sao_Paulo'
+                  ? 'Run này chưa có bảng R. Hãy chạy bước R sau PySpark để cập nhật thống kê.'
+                  : 'Run lịch sử chưa chốt múi giờ cohort theo E19 v3; cần chạy lại PySpark và R trước khi hiển thị bảng tháng. Kết quả cũ được giữ nguyên.'}</Alert>}
               {batchResult.data.risk_coverage?.by_input_kind &&
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {batchResult.data.risk_coverage.by_input_kind.map((row) => <article key={row.input_kind} className="rounded-lg border border-[var(--border-color)] p-3">
@@ -1104,7 +1107,7 @@ export function CommerceMonitoringPage() {
                 </AdminTable>
                 <Alert tone="info">Protocol drift yêu cầu tối thiểu 500 snapshot A_core hoàn chỉnh mỗi tháng/nguồn và loại nhóm mô phỏng. PSI/SMD là thống kê mô tả, không có ngưỡng phát hành; baseline {batchResult.data.feature_coverage_by_month[0]?.reference_baseline ?? 'chưa xác thực'} vẫn là bản nháp.</Alert>
                 {batchResult.data.drift_protocol && <p className="m-0 break-all text-xs text-[var(--text-muted)]">
-                  Protocol {batchResult.data.drift_protocol.version ?? '—'} · provenance: {batchResult.data.drift_protocol.reference_provenance_status === 'APPROVED' ? 'nguồn đã duyệt' : batchResult.data.drift_protocol.reference_provenance_status === 'INVALID' ? 'không hợp lệ, drift đã ẩn' : 'artifact lịch sử chưa có lineage'} · nguồn được duyệt: {batchResult.data.drift_protocol.approved_input_kinds.join(', ') || 'chưa có'} · tham chiếu: {batchResult.data.drift_protocol.reference_id ?? '—'} ({batchResult.data.drift_protocol.reference_status ?? 'chưa rõ'}), SHA-256 {batchResult.data.drift_protocol.reference_sha256 ?? '—'}
+                  Protocol {batchResult.data.drift_protocol.version ?? '—'} · tháng cohort: {batchResult.data.drift_protocol.cohort_month_timezone ?? 'chưa ghi'} · provenance: {batchResult.data.drift_protocol.reference_provenance_status === 'APPROVED' ? 'nguồn đã duyệt' : batchResult.data.drift_protocol.reference_provenance_status === 'INVALID' ? 'không hợp lệ, drift đã ẩn' : batchResult.data.drift_protocol.reference_provenance_status === 'LEGACY_TIMEZONE_UNSPECIFIED' ? 'artifact lịch sử chưa chốt timezone, drift đã ẩn' : 'artifact lịch sử chưa có lineage'} · nguồn được duyệt: {batchResult.data.drift_protocol.approved_input_kinds.join(', ') || 'chưa có'} · tham chiếu: {batchResult.data.drift_protocol.reference_id ?? '—'} ({batchResult.data.drift_protocol.reference_status ?? 'chưa rõ'}), SHA-256 {batchResult.data.drift_protocol.reference_sha256 ?? '—'}
                   {batchResult.data.drift_protocol.approval_record && <> · hồ sơ {batchResult.data.drift_protocol.approval_record.approval_id}, SHA-256 hồ sơ {batchResult.data.drift_protocol.approval_record.sha256}, SHA-256 baseline được duyệt {batchResult.data.drift_protocol.approval_record.reference_sha256 ?? '—'}</>}
                   {batchResult.data.drift_protocol.reference_source_lineage && <> · nguồn dữ liệu {batchResult.data.drift_protocol.reference_source_lineage.source_data_version ?? '—'} / {batchResult.data.drift_protocol.reference_source_lineage.source_run_id ?? '—'} ({batchResult.data.drift_protocol.reference_source_lineage.source_approval_status ?? 'chưa rõ'})</>}
                 </p>}

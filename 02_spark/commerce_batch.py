@@ -32,8 +32,9 @@ REFERENCE_FEATURES = {
     "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
 }
 DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v3.json"
-DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V2"
+DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"
 DRIFT_PROTOCOL_STATUS = "PRE_REGISTERED_DESCRIPTIVE_ONLY"
+COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"
 DRIFT_MINIMUM_COHORT_N = 500
 DRIFT_PSI_ALPHA = 0.5
 
@@ -172,7 +173,9 @@ def order_snapshot(events: DataFrame, horizon_days: int) -> DataFrame:
     )
     snapshot = summary.filter(
         (F.col("source_system") == COMMERCE_SOURCE) & F.col("placed_at").isNotNull()
-    ).withColumn("placed_month", F.date_format("placed_at", "yyyy-MM"))
+    ).withColumn(
+        "local_placed_at", F.from_utc_timestamp("placed_at", COHORT_MONTH_TIMEZONE)
+    ).withColumn("placed_month", F.date_format("local_placed_at", "yyyy-MM"))
     snapshot = snapshot.withColumn("has_valid_zip_prefix", F.col("has_valid_zip_prefix") == 1)
     valid_review_delay = (
         F.col("delivered_at").isNotNull() & F.col("review_answer_ts").isNotNull()
@@ -350,6 +353,8 @@ def load_drift_approval(reference_id: str, reference_sha256: str) -> dict:
         return {
             "input_kinds": [], "record_id": None, "reviewed_at": None,
             "sha256": None, "reference_sha256": None,
+            "protocol_version": DRIFT_PROTOCOL_VERSION,
+            "cohort_month_timezone": COHORT_MONTH_TIMEZONE,
         }
     if not approval_reference:
         raise ValueError("COMMERCE_DRIFT_APPROVAL_REFERENCE must point to a reviewed approval JSON record")
@@ -370,6 +375,8 @@ def load_drift_approval(reference_id: str, reference_sha256: str) -> dict:
         or not approval["reviewer"].strip()
         or not isinstance(approval.get("source_provenance"), str)
         or not approval["source_provenance"].strip()
+        or approval.get("protocol_version") != DRIFT_PROTOCOL_VERSION
+        or approval.get("cohort_month_timezone") != COHORT_MONTH_TIMEZONE
         or approval.get("reference_id") != reference_id
         or approval.get("reference_sha256") != reference_sha256
         or not isinstance(approval.get("reviewed_at"), str)
@@ -391,6 +398,8 @@ def load_drift_approval(reference_id: str, reference_sha256: str) -> dict:
         "reviewed_at": approval["reviewed_at"],
         "sha256": hashlib.sha256(approval_bytes).hexdigest(),
         "reference_sha256": reference_sha256,
+        "protocol_version": DRIFT_PROTOCOL_VERSION,
+        "cohort_month_timezone": COHORT_MONTH_TIMEZONE,
     }
 
 
@@ -534,6 +543,7 @@ def feature_drift_records(
             records.append({
                 "placed_month": placed_month,
                 "input_kind": input_kind,
+                "cohort_month_timezone": COHORT_MONTH_TIMEZONE,
                 "reference_baseline": baseline["reference_id"],
                 "reference_status": reference_status,
                 "protocol_version": DRIFT_PROTOCOL_VERSION,
@@ -561,6 +571,7 @@ def write_feature_drift(spark: SparkSession, records: list[dict], output_path: P
     schema = StructType([
         StructField("placed_month", StringType(), True),
         StructField("input_kind", StringType(), True),
+        StructField("cohort_month_timezone", StringType(), True),
         StructField("reference_baseline", StringType(), True),
         StructField("reference_status", StringType(), True),
         StructField("protocol_version", StringType(), True),
@@ -717,7 +728,6 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         brazil_states = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split()
         feature_orders = (
             orders
-            .withColumn("local_placed_at", F.from_utc_timestamp("placed_at", "America/Sao_Paulo"))
             .withColumn("purchase_month", F.month("local_placed_at"))
             .withColumn("purchase_weekday", F.pmod(F.dayofweek("local_placed_at") + F.lit(5), F.lit(7)))
             .withColumn("total_price", F.col("items_total_minor").cast("double") / F.lit(100.0))
@@ -891,6 +901,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             "input_event_count_after_deduplication": input_event_count,
             "commerce_placed_order_count": order_count,
             "horizon_days": horizon_days,
+            "cohort_month_timezone": COHORT_MONTH_TIMEZONE,
             "reference_baseline": {
                 "reference_id": reference_baseline["reference_id"],
                 "status": reference_baseline["status"],
@@ -903,6 +914,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             "drift_protocol": {
                 "version": DRIFT_PROTOCOL_VERSION,
                 "status": DRIFT_PROTOCOL_STATUS,
+                "cohort_month_timezone": COHORT_MONTH_TIMEZONE,
                 "minimum_complete_cohort_n": DRIFT_MINIMUM_COHORT_N,
                 "psi_alpha": DRIFT_PSI_ALPHA,
                 "state_min_reference_share": reference_baseline[
@@ -913,6 +925,8 @@ def run(output_dir: Path, horizon_days: int) -> Path:
                     "reviewed_at": drift_approval["reviewed_at"],
                     "sha256": drift_approval["sha256"],
                     "reference_sha256": drift_approval["reference_sha256"],
+                    "protocol_version": drift_approval["protocol_version"],
+                    "cohort_month_timezone": drift_approval["cohort_month_timezone"],
                 } if drift_approval["record_id"] else None,
                 "technical_fixture_evidence_excluded": True,
             },

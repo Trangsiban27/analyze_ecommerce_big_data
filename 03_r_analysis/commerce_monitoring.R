@@ -4,6 +4,19 @@ if (length(args) != 1) {
 }
 
 run_dir <- normalizePath(args[[1]], mustWork = TRUE)
+manifest_path <- file.path(run_dir, "run_manifest.json")
+run_manifest <- tryCatch(
+  jsonlite::fromJSON(manifest_path, simplifyVector = FALSE),
+  error = function(error) stop("Commerce run manifest is missing or invalid JSON")
+)
+protocol_version <- run_manifest$drift_protocol$version
+cohort_month_timezone <- run_manifest$drift_protocol$cohort_month_timezone
+if (!identical(run_manifest$run_id, basename(run_dir)) ||
+    !identical(protocol_version, "E19_COMMERCE_DRIFT_V3") ||
+    !identical(cohort_month_timezone, "America/Sao_Paulo") ||
+    !identical(run_manifest$cohort_month_timezone, cohort_month_timezone)) {
+  stop("Commerce batch must use E19 v3 and the America/Sao_Paulo cohort-month timezone")
+}
 completion_marker <- file.path(run_dir, "r_complete.txt")
 if (file.exists(completion_marker)) {
   unlink(completion_marker)
@@ -102,7 +115,7 @@ if (length(drift_parts) != 1) {
 }
 feature_drift <- read.csv(drift_parts[[1]], stringsAsFactors = FALSE, check.names = FALSE)
 required_drift <- c(
-  "placed_month", "input_kind", "reference_baseline", "reference_status", "protocol_version",
+  "placed_month", "input_kind", "cohort_month_timezone", "reference_baseline", "reference_status", "protocol_version",
   "feature", "feature_type", "metric_status", "eligibility_reason", "n_cohort", "n_reference",
   "excluded_technical_fixture_orders", "bin_count", "smoothing_alpha", "reference_bin_counts",
   "cohort_bin_counts", "reference_mean", "reference_sample_stddev", "cohort_sum", "cohort_sum_sq",
@@ -111,6 +124,14 @@ required_drift <- c(
 missing_drift <- setdiff(required_drift, names(feature_drift))
 if (length(missing_drift) > 0) {
   stop(paste("Missing expected feature-drift columns:", paste(missing_drift, collapse = ", ")))
+}
+if (nrow(feature_drift) > 0 && any(
+  is.na(feature_drift$cohort_month_timezone) |
+    is.na(feature_drift$protocol_version) |
+    feature_drift$cohort_month_timezone != cohort_month_timezone |
+    feature_drift$protocol_version != protocol_version
+)) {
+  stop("Feature drift rows do not match the run manifest protocol/timezone")
 }
 
 parse_bin_counts <- function(value) {
@@ -241,6 +262,8 @@ write.csv(by_input_kind, file.path(run_dir, "commerce_kpi_by_input_kind.csv"), r
 
 writeLines(c(
   paste0("run_id=", basename(run_dir)),
+  paste0("protocol_version=", protocol_version),
+  paste0("cohort_month_timezone=", cohort_month_timezone),
   "status=DESCRIPTIVE_ONLY",
   "online_quality_status=NOT_EVALUABLE_YET",
   "inference=NOT_PERFORMED",
@@ -262,6 +285,8 @@ complete_outputs <- c(
 writeLines(c(
   "status=COMPLETE",
   paste0("run_id=", basename(run_dir)),
+  paste0("protocol_version=", protocol_version),
+  paste0("cohort_month_timezone=", cohort_month_timezone),
   paste0("output=", complete_outputs)
 ), completion_marker)
 cat("Commerce R KPI tables written to", run_dir, "\n")

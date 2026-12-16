@@ -174,6 +174,7 @@ export interface CommerceBatchReport {
   message: string
   run_id: string | null
   generated_at: string | null
+  cohort_month_timezone: string | null
   online_quality_status: 'NOT_EVALUABLE_YET'
   risk_coverage: {
     commerce_placed_orders: number | null
@@ -218,10 +219,14 @@ export interface CommerceBatchReport {
   drift_protocol: {
     version: string | null
     status: string | null
+    cohort_month_timezone: string | null
     minimum_complete_cohort_n: number | null
-    reference_provenance_status: 'APPROVED' | 'LEGACY_LINEAGE_UNAVAILABLE' | 'INVALID'
+    reference_provenance_status: 'APPROVED' | 'LEGACY_LINEAGE_UNAVAILABLE' | 'LEGACY_TIMEZONE_UNSPECIFIED' | 'INVALID'
     approved_input_kinds: string[]
-    approval_record: { approval_id: string; reviewed_at: string; sha256: string; reference_sha256?: string } | null
+    approval_record: {
+      approval_id: string; reviewed_at: string; sha256: string; reference_sha256?: string
+      protocol_version?: string; cohort_month_timezone?: string
+    } | null
     reference_id: string | null
     reference_status: string | null
     reference_sha256: string | null
@@ -261,6 +266,7 @@ export interface CommerceBatchReport {
   feature_drift_by_month: Array<{
     placed_month: string
     input_kind: string
+    cohort_month_timezone: string
     reference_baseline: string
     reference_status: string
     protocol_version: string
