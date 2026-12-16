@@ -17,13 +17,17 @@ SERVICE_FILES = [
     ROOT / "services/order/main.py",
     ROOT / "services/payment/main.py",
 ]
+SERVICE_ROUTER_FILES = [
+    ROOT / "services/catalog/checkout.py",
+    ROOT / "services/order/risk.py",
+]
 COMMON_SOURCE = ROOT / "services/common/commerce.py"
 LOGIN_PAGE_SOURCE = ROOT / "web/src/pages/LoginPage.tsx"
 APP_SOURCE = ROOT / "web/src/App.tsx"
 ROLE_GUARDS_SOURCE = ROOT / "web/src/components/RoleGuards.tsx"
 SHOP_PORTAL_SOURCE = ROOT / "web/src/pages/ShopPortalPage.tsx"
 COMMERCE_STOREFRONT_SOURCE = ROOT / "web-user/src/main.tsx"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v10"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v11"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -38,6 +42,14 @@ MANUAL_POLICIES = {
 }
 
 REQUIRED_GUARDS = {
+    ("POST", "/internal/checkout/offers"): {"service_token:catalog.checkout.offers.read"},
+    ("POST", "/internal/reservations"): {"service_token:catalog.inventory.reservation.create"},
+    ("POST", "/internal/reservations/{order_id}/consume"): {"service_token:catalog.inventory.reservation.consume"},
+    ("POST", "/internal/reservations/{order_id}/release"): {"service_token:catalog.inventory.reservation.release"},
+    ("POST", "/internal/reservations/{order_id}/restore"): {"service_token:catalog.inventory.reservation.restore"},
+    ("GET", "/api/admin/monitoring"): {"permission:risk.read_full"},
+    ("GET", "/api/admin/risk-assessments"): {"permission:risk.read_full"},
+    ("GET", "/api/admin/orders/{order_id}/risk"): {"permission:risk.read_full"},
     ("GET", "/api/admin/products"): {"permission:catalog.manage", "permission:inventory.manage"},
     ("GET", "/api/admin/products/options"): {"permission:catalog.manage"},
     ("POST", "/api/admin/products"): {"permission:catalog.manage", "permission:inventory.manage"},
@@ -168,9 +180,27 @@ def function_guards(node: ast.FunctionDef | ast.AsyncFunctionDef, aliases: dict[
     return guards
 
 
+def router_defaults(tree: ast.Module, aliases: dict[str, set[str]]) -> tuple[str, set[str]]:
+    for node in tree.body:
+        if not isinstance(node, ast.Assign) or not any(
+            isinstance(target, ast.Name) and target.id == "router" for target in node.targets
+        ) or not isinstance(node.value, ast.Call) or call_name(node.value.func) != "APIRouter":
+            continue
+        prefix = ""
+        guards: set[str] = set()
+        for keyword in node.value.keywords:
+            if keyword.arg == "prefix":
+                prefix = literal_string(keyword.value) or ""
+            elif keyword.arg == "dependencies":
+                guards.update(dependency_guards(keyword.value, aliases))
+        return prefix, guards
+    return "", set()
+
+
 def route_records(path: Path) -> list[dict]:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     aliases = module_aliases(tree)
+    router_prefix, router_guards = router_defaults(tree, aliases)
     records: list[dict] = []
     for node in tree.body:
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -178,12 +208,16 @@ def route_records(path: Path) -> list[dict]:
         for decorator in node.decorator_list:
             if not isinstance(decorator, ast.Call) or not isinstance(decorator.func, ast.Attribute):
                 continue
-            if not isinstance(decorator.func.value, ast.Name) or decorator.func.value.id != "app":
+            if not isinstance(decorator.func.value, ast.Name) or decorator.func.value.id not in {"app", "router"}:
                 continue
             path_value = literal_string(decorator.args[0]) if decorator.args else None
             if path_value is None:
                 continue
             guards = function_guards(node, aliases)
+            target = decorator.func.value.id
+            if target == "router":
+                path_value = f"{router_prefix.rstrip('/')}/{path_value.lstrip('/')}"
+                guards.update(router_guards)
             for keyword in decorator.keywords:
                 if keyword.arg == "dependencies":
                     guards.update(dependency_guards(keyword.value, aliases))
@@ -230,7 +264,7 @@ def function_source(path: Path, function_name: str) -> str:
 
 def main() -> int:
     records = sorted(
-        (record for path in SERVICE_FILES for record in route_records(path)),
+        (record for path in [*SERVICE_FILES, *SERVICE_ROUTER_FILES] for record in route_records(path)),
         key=lambda record: (record["service"], record["path"], record["method"]),
     )
     by_key = {(record["method"], record["path"]): record for record in records}
@@ -387,10 +421,14 @@ def main() -> int:
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v10",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v11",
         "created_at_utc": datetime.now(UTC).isoformat(),
-        "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
+        "scope": "Static AST inventory of Commerce routes declared in four service main.py files and the two APIRouter modules mounted by Catalog and Order; includes effective router prefixes and router-level dependencies; no service or database access.",
         "route_count": len(records),
+        "direct_main_route_count": sum(record["handler"].split(":", 1)[0].endswith("/main.py") for record in records),
+        "included_router_route_count": sum(record["handler"].split(":", 1)[0] in {
+            "services/catalog/checkout.py", "services/order/risk.py",
+        } for record in records),
         "guarded_route_count": sum(record["status"] == "GUARDED" for record in records),
         "explicit_manual_policy_route_count": sum(record["status"] == "EXPLICIT_MANUAL_POLICY" for record in records),
         "unclassified_route_count": sum(record["status"] == "UNCLASSIFIED" for record in records),
@@ -420,9 +458,11 @@ def main() -> int:
         "",
         f"**Status:** `{audit['status']}`",
         "",
-        "**Scope:** AST inventory of Catalog, Customer, Order, and Payment route declarations. No service, MongoDB, or browser was contacted.",
+        "**Scope:** AST inventory of route declarations in four Commerce service `main.py` files plus the Catalog checkout and Order risk `APIRouter` modules mounted by those services. Effective router prefixes and router-level dependencies are included. No service, MongoDB, or browser was contacted.",
         "",
         f"- Routes inventoried: {len(records)}",
+        f"- Direct service `main.py` routes: {audit['direct_main_route_count']}",
+        f"- Routes from mounted Catalog/Order `APIRouter` modules: {audit['included_router_route_count']}",
         f"- Routes with permission, session-role, or service-token guards: {audit['guarded_route_count']}",
         f"- Explicit public/handler-policy routes: {audit['explicit_manual_policy_route_count']}",
         f"- Unclassified routes: {audit['unclassified_route_count']}",
@@ -435,7 +475,7 @@ def main() -> int:
         "- Shop portal additive-role navigation contracts checked: 1",
         "- Deployed Commerce storefront full-role-set navigation contracts checked: 1",
         "",
-        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards, Shop Portal navigation, and the deployed Commerce storefront recognize the complete additive role set just as backend role checks do, while each signed-in role retains a visible session/logout state. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "The inventory includes mounted Catalog checkout/reservation service-token routes and Order risk Admin routes, applying APIRouter prefixes and router-level dependencies. Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards, Shop Portal navigation, and the deployed Commerce storefront recognize the complete additive role set just as backend role checks do, while each signed-in role retains a visible session/logout state. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
         "",
         "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
         "",
@@ -443,7 +483,7 @@ def main() -> int:
         "",
     ]
     (OUTPUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
-    sources = [*SERVICE_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE,
+    sources = [*SERVICE_FILES, *SERVICE_ROUTER_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE,
                SHOP_PORTAL_SOURCE, COMMERCE_STOREFRONT_SOURCE, Path(__file__)]
     (OUTPUT / "manifest.json").write_text(json.dumps({
         "audit_id": audit["audit_id"],
