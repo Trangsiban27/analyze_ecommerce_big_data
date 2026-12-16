@@ -11,11 +11,12 @@ Spark validates the E19 approval allowlist against `COMMERCE_DEMO`, and marks un
 
 - R now requires the v3 manifest to declare approved input kinds as an array containing only the currently supported kind, `COMMERCE_DEMO`.
 - R labels simulated cohorts `EXCLUDED_SIMULATED`, unapproved cohorts `PROVENANCE_NOT_APPROVED`, and calculates PSI/SMD only for approved rows already marked eligible by Spark.
+- R normalizes null, blank, or whitespace-only `input_kind` values from intermediate CSVs to `UNKNOWN` before writing KPI, feature coverage, drift, score-operation, and review-delay outputs. Unknown provenance therefore remains visible in an explicit bucket and cannot become E19-eligible.
 - R feature-coverage output no longer describes unapproved cohorts as reference-ready.
 - The Admin API independently clears PSI/SMD and outside-reference-range counts for rows whose input kind is outside the validated batch approval. It exposes an explicit exclusion status instead.
 
 ## Verification and limits
 
-- Python AST parsing, R source parsing, and `git diff --check` passed.
+- R source parsing and `git diff --check` passed for this follow-up. No tests, build, Spark batch, R execution, Mongo access, or browser/runtime request was performed.
 - No tests, build, Spark batch, R run, Mongo access, or browser/runtime request was performed.
 - Existing output artifacts are not regenerated. E19 remains runtime `NOT_VERIFIED` until a current approved run is produced and reconciled.

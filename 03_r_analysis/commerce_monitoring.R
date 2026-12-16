@@ -43,6 +43,12 @@ if (!identical(run_manifest$run_id, basename(run_dir)) ||
     !identical(run_manifest$cohort_month_timezone, cohort_month_timezone)) {
   stop("Commerce batch must use E19 v3 and the America/Sao_Paulo cohort-month timezone")
 }
+normalize_input_kind <- function(value) {
+  normalized <- trimws(as.character(value))
+  missing <- is.na(normalized) | !nzchar(normalized)
+  normalized[missing] <- "UNKNOWN"
+  normalized
+}
 r_lock <- filelock::lock(file.path(run_dir, ".commerce-monitoring.lock"), timeout = 0)
 if (is.null(r_lock)) {
   stop("Another Commerce R process is already writing this batch run")
@@ -78,6 +84,7 @@ missing <- setdiff(required, names(funnel))
 if (length(missing) > 0) {
   stop(paste("Missing expected Spark columns:", paste(missing, collapse = ", ")))
 }
+funnel$input_kind <- normalize_input_kind(funnel$input_kind)
 
 metrics <- data.frame(
   metric = c("confirmed_per_placed", "payment_succeeded_per_placed",
@@ -133,6 +140,7 @@ missing_features <- setdiff(required_features, names(feature_coverage))
 if (length(missing_features) > 0) {
   stop(paste("Missing expected feature-coverage columns:", paste(missing_features, collapse = ", ")))
 }
+feature_coverage$input_kind <- normalize_input_kind(feature_coverage$input_kind)
 placed_features <- as.numeric(feature_coverage$placed_orders)
 complete_features <- as.numeric(feature_coverage$complete_core_snapshots)
 feature_coverage$complete_snapshot_rate <- ifelse(
@@ -174,6 +182,7 @@ missing_drift <- setdiff(required_drift, names(feature_drift))
 if (length(missing_drift) > 0) {
   stop(paste("Missing expected feature-drift columns:", paste(missing_drift, collapse = ", ")))
 }
+feature_drift$input_kind <- normalize_input_kind(feature_drift$input_kind)
 if (nrow(feature_drift) > 0 && any(
   is.na(feature_drift$cohort_month_timezone) |
     is.na(feature_drift$protocol_version) |
@@ -273,6 +282,7 @@ missing_score <- setdiff(required_score, names(score_operations))
 if (length(missing_score) > 0) {
   stop(paste("Missing expected score-operation columns:", paste(missing_score, collapse = ", ")))
 }
+score_operations$input_kind <- normalize_input_kind(score_operations$input_kind)
 placed <- as.numeric(score_operations$placed_orders)
 scored <- as.numeric(score_operations$scored_orders)
 latency_n <- as.numeric(score_operations$latency_observed_orders)
@@ -300,6 +310,7 @@ missing_delay <- setdiff(required_delay, names(review_delay))
 if (length(missing_delay) > 0) {
   stop(paste("Missing expected review-delay columns:", paste(missing_delay, collapse = ", ")))
 }
+review_delay$input_kind <- normalize_input_kind(review_delay$input_kind)
 review_delay$interpretation <- ifelse(
   as.numeric(review_delay$valid_review_delay_orders) > 0,
   "DESCRIPTIVE_ONLY",
