@@ -1632,6 +1632,14 @@ components:
         mongodb:
           type: string
           title: Mongodb
+        mongo_authenticated:
+          type: boolean
+          title: Mongo Authenticated
+          default: false
+        mongo_read_only_principal:
+          type: boolean
+          title: Mongo Read Only Principal
+          default: false
         redis:
           type: string
           title: Redis
@@ -1645,7 +1653,7 @@ components:
         read_only:
           type: boolean
           title: Read Only
-          default: true
+          default: false
       type: object
       required:
       - status
