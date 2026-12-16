@@ -10,6 +10,7 @@ from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 from pyspark.storagelevel import StorageLevel
 
+from child_arrays import explode_valid_items, explode_valid_payments
 from repair import normalize_city_col, normalize_zip
 from spark_session import MONGO_DATABASE, create_spark_session, read
 
@@ -151,24 +152,18 @@ def _item_features_from_frames(
     variant: str = "raw",
     geo_city_df: DataFrame | None = None,
 ) -> DataFrame:
+    buyer = delivered_orders.select(
+        "order_id",
+        F.trim(F.col("customer.state").cast("string")).alias("buyer_state"),
+        F.col("customer.city").alias("buyer_city"),
+        F.col("customer.zip_code_prefix").alias("buyer_zip_code_prefix"),
+    )
     exploded = (
-        delivered_orders.select(
-            "order_id",
-            F.trim(F.col("customer.state").cast("string")).alias("buyer_state"),
-            F.col("customer.city").alias("buyer_city"),
-            F.col("customer.zip_code_prefix").alias("buyer_zip_code_prefix"),
-            F.explode("items").alias("item"),
-        )
+        explode_valid_items(delivered_orders)
+        .join(buyer, on="order_id", how="inner")
         .select(
-            "order_id",
-            "buyer_state",
-            "buyer_city",
-            "buyer_zip_code_prefix",
-            F.col("item.order_item_id").cast("int").alias("order_item_id"),
-            F.col("item.product_id").cast("string").alias("product_id"),
-            F.col("item.seller_id").cast("string").alias("seller_id"),
-            F.col("item.price").cast("double").alias("item_price"),
-            F.col("item.freight_value").cast("double").alias("freight_value"),
+            "order_id", "buyer_state", "buyer_city", "buyer_zip_code_prefix",
+            "order_item_id", "product_id", "seller_id", "item_price", "freight_value",
         )
     )
 
@@ -274,7 +269,7 @@ def _item_features_from_frames(
     ).withColumn("_same_state_item", same_state_item)
 
     item_aggregates = joined.groupBy("order_id").agg(
-        F.count(F.lit(1)).cast("int").alias("item_count"),
+        F.countDistinct("order_item_id").cast("int").alias("item_count"),
         F.countDistinct("seller_id").cast("int").alias("seller_count"),
         F.sum("item_price").alias("total_price"),
         F.sum("freight_value").alias("total_freight"),
@@ -349,19 +344,7 @@ def _latest_review_features(
 
 
 def _payment_features(delivered_orders: DataFrame) -> DataFrame:
-    payment_rows = (
-        delivered_orders.select(
-            "order_id", F.explode_outer("payments").alias("payment")
-        )
-        .select(
-            "order_id",
-            F.col("payment.payment_type").alias("payment_type"),
-            F.col("payment.payment_value").cast("double").alias("payment_value"),
-            F.col("payment.payment_installments")
-            .cast("int")
-            .alias("payment_installments"),
-        )
-    )
+    payment_rows = explode_valid_payments(delivered_orders)
     max_installments = payment_rows.groupBy("order_id").agg(
         F.max("payment_installments").alias("max_installments")
     )

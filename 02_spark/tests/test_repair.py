@@ -686,6 +686,40 @@ def test_clean_features_r1_13_fallback_and_new_columns(spark: SparkSession, tmp_
                     "estimated_delivery": _utc(2018, 5, 10),
                 },
             },
+            {
+                "_id": "o_null_children",
+                "order_id": "o_null_children",
+                "customer_id": "c3",
+                "customer": {"customer_id": "c3", "customer_unique_id": "u3", "zip_code_prefix": "01001", "city": "sao paulo", "state": "SP"},
+                "order_status": "delivered",
+                "items": None,
+                "payments": None,
+                "reviews": [],
+                "timestamps": {
+                    "purchase": _utc(2018, 5, 1),
+                    "approved": _utc(2018, 5, 1, 13),
+                    "delivered_carrier": _utc(2018, 5, 2),
+                    "delivered_customer": _utc(2018, 5, 6),
+                    "estimated_delivery": _utc(2018, 5, 10),
+                },
+            },
+            {
+                "_id": "o_placeholder_children",
+                "order_id": "o_placeholder_children",
+                "customer_id": "c4",
+                "customer": {"customer_id": "c4", "customer_unique_id": "u4", "zip_code_prefix": "01001", "city": "sao paulo", "state": "SP"},
+                "order_status": "delivered",
+                "items": [None, {"order_item_id": None}, _item(1, "p_cheap", "s_sp", 7.0, 2.0)],
+                "payments": [None, {"payment_sequential": None}, _payment(1, "credit_card", 1, 9.0)],
+                "reviews": [],
+                "timestamps": {
+                    "purchase": _utc(2018, 5, 1),
+                    "approved": _utc(2018, 5, 1, 13),
+                    "delivered_carrier": _utc(2018, 5, 2),
+                    "delivered_customer": _utc(2018, 5, 6),
+                    "estimated_delivery": _utc(2018, 5, 10),
+                },
+            },
         ],
         ORDER_SCHEMA,
     )
@@ -722,6 +756,17 @@ def test_clean_features_r1_13_fallback_and_new_columns(spark: SparkSession, tmp_
     row2 = by_id["o_zero_price"]
     assert row2["freight_ratio"] is None
     assert row2["max_distance_km"] == pytest.approx(0.0)
+
+    row3 = by_id["o_null_children"]
+    assert row3["item_count"] == 0
+    assert row3["total_price"] == 0.0 and row3["total_freight"] == 0.0
+    assert row3["main_payment_method"] is None and row3["max_installments"] is None
+
+    row4 = by_id["o_placeholder_children"]
+    assert row4["item_count"] == 1
+    assert row4["total_price"] == pytest.approx(7.0)
+    assert row4["total_freight"] == pytest.approx(2.0)
+    assert row4["main_payment_method"] == "credit_card" and row4["max_installments"] == 1
 
 
 def test_clean_orders_parquet_schema_uniqueness_no_leakage() -> None:

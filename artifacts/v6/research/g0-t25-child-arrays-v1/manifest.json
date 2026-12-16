@@ -1,0 +1,20 @@
+{
+  "audit_id": "v6-t25-child-arrays-audit-v1",
+  "status": "PASS_TECHNICAL_FIXTURE",
+  "spark_version": "3.5.9",
+  "audit_code_sha256": "992b4b1a530a3df55ea59c1be0b3f759fcd4054c5ab03af19f0d608c3a289b89",
+  "code_sha256": {
+    "02_spark/child_arrays.py": "d077fafe4ec1d02234750a2192f78736279cbf67cbeae917b7dbbdad0418eb1a",
+    "02_spark/features.py": "6d1a00a8a2831c34b228bd3289cfa8c9553570bdc9273f6ba04241b99bdd2374",
+    "02_spark/precompute_views.py": "221b8abbaba87b46c655df846e2d28b6fc69c5a370521e7317e79ff0f2e0999d",
+    "02_spark/tests/v6_t25_fixture.py": "ebc07b93b857d7442b273d18bef7103d4491309e65b36b26f54671f26ffc0bcb",
+    "02_spark/tests/test_v6_t25_child_arrays.py": "27a7725b4c81c0e6ab266a43d71037b9120a994939951ace7dd0128b2afea3ca",
+    "02_spark/tests/test_repair.py": "f69cefc613c0a8d801f42d935a6ca18d0190f42fba1640a2353410c3fef28a54",
+    "02_spark/run_v6_t25_child_arrays_audit.py": "992b4b1a530a3df55ea59c1be0b3f759fcd4054c5ab03af19f0d608c3a289b89"
+  },
+  "artifact_sha256": {
+    "case_results.json": "e1545eab5646653a6a2a97ce983942bd7c7f87440a7298f82b2861ca6df8d4f7",
+    "test_output.txt": "7fd044c166910815cc5250ff380ce45e16d3b09d25e219415675df1bedb98831",
+    "report.md": "685ccb14f05e45d54c60eb8729d9e566b5cf4ebcec86c55c879767f4c1cf8a80"
+  }
+}

@@ -36,6 +36,7 @@ for _p in (str(SPARK_DIR), str(PROJECT_DIR)):
 from features.calibration import apply_platt_array  # noqa: E402
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
+from child_arrays import explode_valid_items  # noqa: E402
 from mapreduce_rdd import ensure_pyspark_python314_compat  # noqa: E402
 from repair import normalize_city_col, normalize_zip  # noqa: E402
 from spark_session import MONGO_DATABASE, URI, create_spark_session, read  # noqa: E402
@@ -444,19 +445,15 @@ def build_agg_sellers_df(
     """Aggregate seller-level volume, revenue, rating, and delivery KPIs."""
     delivered = orders_df.filter(F.lower(F.trim(F.col("order_status"))) == "delivered")
     exploded = (
-        delivered.select(
-            F.col("order_id").cast("string").alias("order_id"),
-            F.explode("items").alias("item"),
-        )
+        explode_valid_items(delivered)
         .select(
-            "order_id",
-            F.col("item.seller_id").cast("string").alias("seller_id"),
-            F.coalesce(F.col("item.price").cast("double"), F.lit(0.0)).alias("price"),
+            "order_id", "order_item_id", "seller_id",
+            F.coalesce(F.col("item_price"), F.lit(0.0)).alias("price"),
         )
         .filter(F.col("seller_id").isNotNull())
     )
     seller_order_agg = exploded.groupBy("seller_id", "order_id").agg(
-        F.count(F.lit(1)).cast("long").alias("item_count"),
+        F.countDistinct("order_item_id").cast("long").alias("item_count"),
         F.sum("price").alias("gross_revenue"),
     )
 

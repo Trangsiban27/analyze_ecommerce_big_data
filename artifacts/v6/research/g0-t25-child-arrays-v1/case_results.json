@@ -1,0 +1,21 @@
+{
+  "input_order_count": 4,
+  "valid_item_rows": 2,
+  "valid_item_ids": [
+    1,
+    2
+  ],
+  "item_rows_by_order": {
+    "mixed": 2
+  },
+  "valid_payment_rows": 2,
+  "valid_payment_sequences": [
+    1,
+    2
+  ],
+  "payment_rows_by_order": {
+    "mixed": 2
+  },
+  "duplicate_item_id_rejected": true,
+  "duplicate_error": "Duplicate (order_id, order_item_id) in item array: {'order_id': 'duplicate', 'order_item_id': 1, 'count': 2}"
+}
