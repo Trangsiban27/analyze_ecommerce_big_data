@@ -525,7 +525,7 @@ def sanitize_week7_artifact(document: Any) -> dict[str, Any] | None:
                 e3.get("groups"),
                 ("group", "remaining_feature_count", "ap_low", "delta_ap_low", "delta_roc_auc", "shap_group_mean_abs", "ablation_rank", "shap_rank"),
             ),
-            **_pick(e3, ("shap_vs_ablation_spearman_rho", "most_critical_group")),
+            **_pick(e3, ("shap_reference_available", "shap_vs_ablation_spearman_rho", "most_critical_group")),
         }
 
     e4 = document.get("e4_leakage_demo")

@@ -52,28 +52,46 @@ from evaluate import compute_metrics, select_best_threshold  # noqa: E402
 from features.calibration import apply_platt_array, fit_platt_calibration  # noqa: E402
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint, save_pt_checkpoint  # noqa: E402
 from features.transform import FeatureTransformer  # noqa: E402
+from train_spark import _resolve_training_source_metadata  # noqa: E402
 
 
 DEFAULT_WEEK7_OUT = DEFAULT_ML_OUTPUT_DIR / "week7_ml_experiments.json"
 DEFAULT_SHAP_SUMMARY = DEFAULT_ML_OUTPUT_DIR / "shap_summary.json"
 DEFAULT_EXPERIMENTS_JSON = DEFAULT_ML_OUTPUT_DIR / "experiment_results.json"
+SOURCE_METADATA_FIELDS = (
+    "source_lineage", "feature_run_ids", "feature_run_id", "repair_run_id",
+    "splits_artifact_sha256",
+)
 
 
-def load_tuned_xgb_params(models_dir: Path = DEFAULT_MODELS_DIR) -> dict[str, Any]:
-    """Read tuned Scenario A M0 clean XGB hyperparameters from `metadata.json`."""
+def _matches_source_metadata(payload: Any, source_metadata: Mapping[str, Any] | None) -> bool:
+    return (
+        isinstance(payload, dict)
+        and isinstance(source_metadata, Mapping)
+        and all(payload.get(field) == source_metadata.get(field) for field in SOURCE_METADATA_FIELDS)
+    )
+
+
+def load_tuned_xgb_params(
+    models_dir: Path = DEFAULT_MODELS_DIR,
+    *,
+    source_metadata: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Read tuned parameters only when their metadata matches the active source generation."""
     meta_path = models_dir / "xgb_scenario_a_m0_clean" / "metadata.json"
     if meta_path.is_file():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        hp = dict(meta.get("hyperparameters", {}))
-        return {
-            "learning_rate": float(hp.get("learning_rate", 0.03)),
-            "max_depth": int(hp.get("max_depth", 6)),
-            "min_child_weight": int(hp.get("min_child_weight", 5)),
-            "subsample": float(hp.get("subsample", 0.9)),
-            "colsample_bytree": float(hp.get("colsample_bytree", 0.9)),
-            "reg_lambda": float(hp.get("reg_lambda", 1.5)),
-            "reg_alpha": float(hp.get("reg_alpha", 1.0)),
-        }
+        if source_metadata is None or _matches_source_metadata(meta, source_metadata):
+            hp = dict(meta.get("hyperparameters", {}))
+            return {
+                "learning_rate": float(hp.get("learning_rate", 0.03)),
+                "max_depth": int(hp.get("max_depth", 6)),
+                "min_child_weight": int(hp.get("min_child_weight", 5)),
+                "subsample": float(hp.get("subsample", 0.9)),
+                "colsample_bytree": float(hp.get("colsample_bytree", 0.9)),
+                "reg_lambda": float(hp.get("reg_lambda", 1.5)),
+                "reg_alpha": float(hp.get("reg_alpha", 1.0)),
+            }
     return {
         "learning_rate": 0.05,
         "max_depth": 6,
@@ -119,11 +137,16 @@ def _fit_xgb_with_params(
     return clf, y_prob_val, np.zeros(0), elapsed
 
 
-def _load_shap_feature_importance(shap_summary_path: Path) -> dict[str, float]:
-    """Load global grouped mean(|SHAP|) per logical feature from `shap_summary.json`."""
+def _load_shap_feature_importance(
+    shap_summary_path: Path,
+    source_metadata: Mapping[str, Any] | None = None,
+) -> dict[str, float]:
+    """Load SHAP importance only when the artifact matches the active source generation."""
     if not shap_summary_path.is_file():
         return {}
     raw = json.loads(shap_summary_path.read_text(encoding="utf-8"))
+    if source_metadata is not None and not _matches_source_metadata(raw, source_metadata):
+        return {}
     items = raw.get("global_importance", []) if isinstance(raw, dict) else []
     return {
         str(row["feature"]): float(row["mean_abs_shap"])
@@ -151,6 +174,7 @@ def run_e3_ablation(
     xgb_params: Mapping[str, Any],
     *,
     shap_summary_path: Path = DEFAULT_SHAP_SUMMARY,
+    source_metadata: Mapping[str, Any] | None = None,
     seed: int = 42,
     n_estimators: int = 1000,
     early_stopping_rounds: int = 50,
@@ -200,7 +224,12 @@ def run_e3_ablation(
         pos_weight=pos_weight,
     )
 
-    shap_map = _load_shap_feature_importance(shap_summary_path)
+    shap_map = _load_shap_feature_importance(shap_summary_path, source_metadata)
+    shap_complete = bool(shap_map) and all(
+        feature in shap_map
+        for logical_features in ABLATION_GROUPS.values()
+        for feature in logical_features
+    )
     group_rows: list[dict[str, Any]] = []
     for group_name, logical_features in ABLATION_GROUPS.items():
         cols = resolve_feature_names(artifacts, "A", ablation_drop=group_name)
@@ -239,7 +268,7 @@ def run_e3_ablation(
             ablation_drop=group_name,
         )
 
-        shap_group_sum = sum(shap_map.get(f, 0.0) for f in logical_features)
+        shap_group_sum = sum(shap_map[f] for f in logical_features) if shap_complete else None
         ap_drop = float(base_rec["ap_low"]) - float(rec_g["ap_low"])
         group_rows.append(
             {
@@ -256,25 +285,32 @@ def run_e3_ablation(
                 "delta_roc_auc": round(float(rec_g["roc_auc"]) - float(base_rec["roc_auc"]), 6),
                 "delta_f1_low": round(float(rec_g["f1_low"]) - float(base_rec["f1_low"]), 6),
                 "ap_drop": round(ap_drop, 6),
-                "shap_group_mean_abs": round(shap_group_sum, 6),
+                "shap_group_mean_abs": round(shap_group_sum, 6) if shap_group_sum is not None else None,
                 "train_seconds": round(sec_g, 4),
             }
         )
 
     # Rank groups by AP drop (1 = largest performance drop when omitted) and SHAP importance
     ablation_ranked = sorted(group_rows, key=lambda r: r["ap_drop"], reverse=True)
-    shap_ranked = sorted(group_rows, key=lambda r: r["shap_group_mean_abs"], reverse=True)
+    shap_ranked = sorted(
+        group_rows,
+        key=lambda r: float(r["shap_group_mean_abs"] or 0.0),
+        reverse=True,
+    ) if shap_complete else []
     ab_rank_map = {r["group"]: idx + 1 for idx, r in enumerate(ablation_ranked)}
     sh_rank_map = {r["group"]: idx + 1 for idx, r in enumerate(shap_ranked)}
     for row in group_rows:
         row["ablation_rank"] = ab_rank_map[row["group"]]
-        row["shap_rank"] = sh_rank_map[row["group"]]
+        row["shap_rank"] = sh_rank_map[row["group"]] if shap_complete else None
 
     group_rows.sort(key=lambda r: r["ablation_rank"])
-    rho, p_val = _safe_spearman(
-        [r["ap_drop"] for r in group_rows],
-        [r["shap_group_mean_abs"] for r in group_rows],
-    )
+    if shap_complete:
+        rho, p_val = _safe_spearman(
+            [r["ap_drop"] for r in group_rows],
+            [r["shap_group_mean_abs"] for r in group_rows],
+        )
+    else:
+        rho, p_val = None, None
 
     return {
         "baseline": {
@@ -287,8 +323,9 @@ def run_e3_ablation(
             "brier": base_rec["brier"],
         },
         "groups": group_rows,
-        "shap_vs_ablation_spearman_rho": round(rho, 6),
-        "shap_vs_ablation_p_value": float(p_val),
+        "shap_reference_available": shap_complete,
+        "shap_vs_ablation_spearman_rho": round(rho, 6) if rho is not None else None,
+        "shap_vs_ablation_p_value": float(p_val) if p_val is not None else None,
         "most_critical_group": group_rows[0]["group"] if group_rows else None,
     }
 
@@ -297,9 +334,19 @@ def extract_leakage_signals_from_mongo(
     mongo_uri: str | None = None,
     mongo_db: str | None = None,
     orders_collection: str = "clean_orders",
+    source_lineage: Mapping[str, Any] | None = None,
 ) -> pd.DataFrame:
-    """Fetch `review_comment_length` and primary `seller_id` per order_id from MongoDB."""
+    """Fetch leakage fields only from clean orders in the approved source run."""
     from pymongo import MongoClient
+
+    if (
+        not isinstance(source_lineage, Mapping)
+        or not isinstance(source_lineage.get("source_run_id"), str)
+        or not source_lineage.get("source_run_id")
+        or not isinstance(source_lineage.get("source_data_version"), str)
+        or not source_lineage.get("source_data_version")
+    ):
+        raise ValueError("Approved source lineage is required for Week 7 leakage reads.")
 
     uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
     db_name = mongo_db or os.getenv("MONGO_DATABASE", "olist")
@@ -307,7 +354,11 @@ def extract_leakage_signals_from_mongo(
     with MongoClient(uri, serverSelectionTimeoutMS=5_000) as client:
         coll = client[db_name][orders_collection]
         cursor = coll.find(
-            {"order_status": "delivered"},
+            {
+                "order_status": "delivered",
+                "source_run_id": source_lineage["source_run_id"],
+                "data_version": source_lineage["source_data_version"],
+            },
             {
                 "_id": 0,
                 "order_id": 1,
@@ -354,6 +405,7 @@ def run_e4_leakage_demo(
     leakage_lookup_df: pd.DataFrame | None = None,
     mongo_uri: str | None = None,
     mongo_db: str | None = None,
+    source_lineage: Mapping[str, Any] | None = None,
     seed: int = 42,
     n_estimators: int = 1000,
     early_stopping_rounds: int = 50,
@@ -368,8 +420,10 @@ def run_e4_leakage_demo(
 
     if leakage_lookup_df is None:
         leakage_lookup_df = extract_leakage_signals_from_mongo(
-            mongo_uri=mongo_uri, mongo_db=mongo_db
+            mongo_uri=mongo_uri, mongo_db=mongo_db, source_lineage=source_lineage
         )
+    if leakage_lookup_df.empty:
+        raise RuntimeError("No approved clean-order rows were found for the Week 7 leakage experiment.")
 
     lk = leakage_lookup_df.copy()
     lk["order_id"] = lk["order_id"].astype(str)
@@ -515,18 +569,26 @@ def run_e4_leakage_demo(
 def _build_3tier_literature_table(
     m1_runs: Sequence[Mapping[str, Any]],
     experiments_json_path: Path = DEFAULT_EXPERIMENTS_JSON,
+    source_metadata: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Package Spec §6.3 3-tier internal + external literature comparison table."""
     m0_runs: list[dict[str, Any]] = []
-    if experiments_json_path.is_file():
+    if experiments_json_path.is_file() and source_metadata is not None:
         raw = json.loads(experiments_json_path.read_text(encoding="utf-8"))
-        m0_runs = [
-            r
-            for r in raw.get("experiments", [])
-            if isinstance(r, dict)
-            and r.get("variant") == "clean"
-            and r.get("split_mode") == "stratified"
-        ]
+        rows = raw.get("experiments") if isinstance(raw, dict) else None
+        feature_run_ids = source_metadata.get("feature_run_ids")
+        rows_match = isinstance(rows, list) and isinstance(feature_run_ids, Mapping) and all(
+            isinstance(row, dict)
+            and row.get("source_lineage") == source_metadata.get("source_lineage")
+            and row.get("feature_run_id") == feature_run_ids.get(str(row.get("variant", "")).lower())
+            and row.get("repair_run_id") == source_metadata.get("repair_run_id")
+            for row in rows
+        )
+        if _matches_source_metadata(raw, source_metadata) and rows_match:
+            m0_runs = [
+                row for row in rows
+                if row.get("variant") == "clean" and row.get("split_mode") == "stratified"
+            ]
 
     def _find_m0(scen: str, model: str) -> dict[str, Any] | None:
         return next(
@@ -648,6 +710,7 @@ def run_e6_m1_and_literature(
     spark_output_dir: Path = DEFAULT_SPARK_OUTPUT_DIR,
     splits_path: Path = DEFAULT_SPLITS_PATH,
     experiments_json_path: Path = DEFAULT_EXPERIMENTS_JSON,
+    source_metadata: Mapping[str, Any] | None = None,
     feature_df_override: pd.DataFrame | None = None,
     splits_df_override: pd.DataFrame | None = None,
     seed: int = 42,
@@ -823,6 +886,15 @@ def run_e6_m1_and_literature(
         )
         m1_runs.append(rec_xgb)
 
+    if source_metadata is not None:
+        for record in m1_runs:
+            record.update({
+                "source_lineage": source_metadata["source_lineage"],
+                "feature_run_id": source_metadata["feature_run_ids"]["clean"],
+                "repair_run_id": source_metadata["repair_run_id"],
+                "data_version": source_metadata["source_lineage"]["source_data_version"],
+            })
+
     # Compact summary without giant PR curves for Mongo/UI legibility
     compact_runs = [
         {k: v for k, v in rec.items() if k not in {"pr_curve", "calibration_bins"}}
@@ -832,7 +904,9 @@ def run_e6_m1_and_literature(
         "split_summary": split_summary,
         "m1_runs": compact_runs,
         "literature_3tier": _build_3tier_literature_table(
-            compact_runs, experiments_json_path=experiments_json_path
+            compact_runs,
+            experiments_json_path=experiments_json_path,
+            source_metadata=source_metadata,
         ),
     }
 
@@ -862,6 +936,7 @@ def _predict_with_serving_or_fit(
     *,
     models_dir: Path,
     xgb_params: Mapping[str, Any],
+    source_metadata: Mapping[str, Any] | None = None,
     seed: int = 42,
     n_estimators: int = 1000,
     early_stopping_rounds: int = 50,
@@ -873,24 +948,27 @@ def _predict_with_serving_or_fit(
 
         preprocess = json.loads((bundle_dir / "preprocess.json").read_text(encoding="utf-8"))
         meta = json.loads((bundle_dir / "metadata.json").read_text(encoding="utf-8"))
-        transformer = FeatureTransformer(preprocess, scenario="A")
-        booster = xgb.Booster()
-        booster.load_model(str(bundle_dir / "model.json"))
-        best_iter = meta.get("hyperparameters", {}).get("best_iteration")
-        iter_range = (0, int(best_iter) + 1) if best_iter is not None else None
-        kw = {"iteration_range": iter_range} if iter_range is not None else {}
+        if source_metadata is not None and not _matches_source_metadata(meta, source_metadata):
+            meta = {}
+        if meta:
+            transformer = FeatureTransformer(preprocess, scenario="A")
+            booster = xgb.Booster()
+            booster.load_model(str(bundle_dir / "model.json"))
+            best_iter = meta.get("hyperparameters", {}).get("best_iteration")
+            iter_range = (0, int(best_iter) + 1) if best_iter is not None else None
+            kw = {"iteration_range": iter_range} if iter_range is not None else {}
 
-        X_val = transformer.transform_batch(val_df.to_dict(orient="records"))
-        X_test = transformer.transform_batch(test_df.to_dict(orient="records"))
-        p_val = np.asarray(
-            booster.predict(xgb.DMatrix(X_val, feature_names=transformer.feature_names), **kw),
-            dtype=np.float64,
-        )
-        p_test = np.asarray(
-            booster.predict(xgb.DMatrix(X_test, feature_names=transformer.feature_names), **kw),
-            dtype=np.float64,
-        )
-        return np.clip(p_val, 0.0, 1.0), np.clip(p_test, 0.0, 1.0), "xgb_scenario_a_m0_clean"
+            X_val = transformer.transform_batch(val_df.to_dict(orient="records"))
+            X_test = transformer.transform_batch(test_df.to_dict(orient="records"))
+            p_val = np.asarray(
+                booster.predict(xgb.DMatrix(X_val, feature_names=transformer.feature_names), **kw),
+                dtype=np.float64,
+            )
+            p_test = np.asarray(
+                booster.predict(xgb.DMatrix(X_test, feature_names=transformer.feature_names), **kw),
+                dtype=np.float64,
+            )
+            return np.clip(p_val, 0.0, 1.0), np.clip(p_test, 0.0, 1.0), "xgb_scenario_a_m0_clean"
 
     artifacts = fit_variant_preprocess_artifacts(train_df, "clean")
     cols = resolve_feature_names(artifacts, "A")
@@ -921,6 +999,7 @@ def run_e7_threshold_and_calibration(
     *,
     models_dir: Path = DEFAULT_MODELS_DIR,
     xgb_params: Mapping[str, Any],
+    source_metadata: Mapping[str, Any] | None = None,
     seed: int = 42,
     n_estimators: int = 1000,
     early_stopping_rounds: int = 50,
@@ -935,6 +1014,7 @@ def run_e7_threshold_and_calibration(
         test_df,
         models_dir=models_dir,
         xgb_params=xgb_params,
+        source_metadata=source_metadata,
         seed=seed,
         n_estimators=n_estimators,
         early_stopping_rounds=early_stopping_rounds,
@@ -1067,6 +1147,8 @@ def apply_platt_to_serving_bundle(
     e7_result: Mapping[str, Any],
     *,
     models_dir: Path = DEFAULT_MODELS_DIR,
+    source_metadata: Mapping[str, Any] | None = None,
+    expected_model_id: str | None = None,
     extra_pt_paths: Sequence[Path] = (PROJECT_DIR / "04_ml" / "best.pt",),
 ) -> dict[str, Any]:
     """Persist val-fitted Platt calibration into the active serving bundle and `.pt` checkpoints."""
@@ -1098,6 +1180,17 @@ def apply_platt_to_serving_bundle(
             pass
 
     bundle_dir = models_dir / active_model_name
+    if source_metadata is not None:
+        bundle_metadata_path = bundle_dir / "metadata.json"
+        bundle_metadata = (
+            json.loads(bundle_metadata_path.read_text(encoding="utf-8"))
+            if bundle_metadata_path.is_file() else None
+        )
+        if (
+            (expected_model_id is not None and active_model_name != expected_model_id)
+            or not _matches_source_metadata(bundle_metadata, source_metadata)
+        ):
+            raise RuntimeError("Refusing to apply Week 7 calibration to a serving bundle from another generation.")
     threshold_path = bundle_dir / "threshold.json"
     updated_files: list[str] = []
 
@@ -1143,6 +1236,8 @@ def apply_platt_to_serving_bundle(
         seen_pt.add(resolved)
         ckpt = load_pt_checkpoint(pt_path)
         if ckpt.get("format_version") != CHECKPOINT_FORMAT_VERSION:
+            continue
+        if source_metadata is not None and not _matches_source_metadata(ckpt, source_metadata):
             continue
         thr_block = dict(ckpt.get("threshold") or {})
         raw_t_pt = float(thr_block.get("raw_threshold", thr_block.get("threshold", raw_threshold_existing)))
@@ -1194,7 +1289,15 @@ def run_all_week7_experiments(
 ) -> dict[str, Any]:
     """Execute E3, E4, E6, E7 end-to-end and persist JSON + optional MongoDB document."""
     t0 = time.perf_counter()
-    xgb_params = load_tuned_xgb_params(models_dir)
+    active_mongo_uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
+    active_database = mongo_db or os.getenv("MONGO_DATABASE", "olist")
+    source_metadata = _resolve_training_source_metadata(
+        active_mongo_uri,
+        active_database,
+        spark_output_dir,
+        splits_path,
+    )
+    xgb_params = load_tuned_xgb_params(models_dir, source_metadata=source_metadata)
 
     train_df, val_df, test_df, _ = load_joined_dataset(
         variant="clean",
@@ -1213,6 +1316,7 @@ def run_all_week7_experiments(
         artifacts,
         xgb_params,
         shap_summary_path=ml_output_dir / "shap_summary.json",
+        source_metadata=source_metadata,
         seed=seed,
     )
     e4 = run_e4_leakage_demo(
@@ -1223,6 +1327,7 @@ def run_all_week7_experiments(
         xgb_params,
         mongo_uri=mongo_uri,
         mongo_db=mongo_db,
+        source_lineage=source_metadata["source_lineage"],
         seed=seed,
     )
     e6 = run_e6_m1_and_literature(
@@ -1230,6 +1335,7 @@ def run_all_week7_experiments(
         spark_output_dir=spark_output_dir,
         splits_path=splits_path,
         experiments_json_path=ml_output_dir / "experiment_results.json",
+        source_metadata=source_metadata,
         seed=seed,
     )
     e7 = run_e7_threshold_and_calibration(
@@ -1238,16 +1344,34 @@ def run_all_week7_experiments(
         test_df,
         models_dir=models_dir,
         xgb_params=xgb_params,
+        source_metadata=source_metadata,
         seed=seed,
     )
 
     if apply_platt_to_serving:
-        serving_update = apply_platt_to_serving_bundle(e7, models_dir=models_dir)
+        if e7.get("model_source") != "xgb_scenario_a_m0_clean":
+            raise RuntimeError("Week 7 calibration was fit on a temporary model; serving bundle update was skipped.")
+        serving_update = apply_platt_to_serving_bundle(
+            e7,
+            models_dir=models_dir,
+            source_metadata=source_metadata,
+            expected_model_id=str(e7["model_source"]),
+        )
     else:
         serving_update = {"applied": False}
 
+    confirmed_metadata = _resolve_training_source_metadata(
+        active_mongo_uri,
+        active_database,
+        spark_output_dir,
+        splits_path,
+    )
+    if confirmed_metadata != source_metadata:
+        raise RuntimeError("Approved source, feature, or split generation changed during Week 7; outputs were not published.")
+
     payload = {
         "_id": "week7_ml_experiments",
+        **source_metadata,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "elapsed_seconds": round(time.perf_counter() - t0, 2),
         "scenario_reference": "A_M0_clean",

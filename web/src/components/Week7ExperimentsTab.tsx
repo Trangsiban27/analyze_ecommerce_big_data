@@ -83,7 +83,9 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
           name: 'Tổng mean(|SHAP|) nhóm',
           type: 'bar',
           xAxisIndex: 1,
-          data: ordered.map((g) => Number(Number(g.shap_group_mean_abs ?? 0).toFixed(4))),
+          data: ordered.map((g) =>
+            g.shap_group_mean_abs == null ? null : Number(Number(g.shap_group_mean_abs).toFixed(4)),
+          ),
           itemStyle: { color: '#0284c7', borderRadius: [0, 4, 4, 0] },
         },
       ],
@@ -254,7 +256,9 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
           </div>
           <div className="text-xl font-bold font-mono">{String(e3.most_critical_group ?? '—')}</div>
           <p className="text-xs text-[var(--text-muted)] m-0 tabular-nums">
-            Spearman vs SHAP: ρ = {Number(e3.shap_vs_ablation_spearman_rho ?? 0).toFixed(3)}
+            {e3.shap_reference_available
+              ? `Spearman vs SHAP: ρ = ${Number(e3.shap_vs_ablation_spearman_rho).toFixed(3)}`
+              : 'Chưa có SHAP cùng generation để đối chiếu'}
           </p>
         </article>
 
@@ -315,7 +319,9 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <EChartBox
             title="So sánh mức giảm AP_low (×1000) và SHAP nhóm"
-            caption="Loại bỏ từng nhóm biến trên mô hình chuẩn (Kịch bản A · M0)."
+            caption={e3.shap_reference_available
+              ? 'Loại bỏ từng nhóm biến trên mô hình chuẩn (Kịch bản A · M0).'
+              : 'AP_low theo ablation; SHAP ẩn vì chưa có artifact cùng generation.'}
             option={e3Option}
             height={320}
           />
@@ -351,9 +357,11 @@ export function Week7ExperimentsTab({ week7Data }: Week7ExperimentsTabProps) {
                       {Number(g.delta_roc_auc ?? 0) >= 0 ? '+' : ''}
                       {Number(g.delta_roc_auc ?? 0).toFixed(4)}
                     </td>
-                    <td className="tabular-nums">{Number(g.shap_group_mean_abs ?? 0).toFixed(4)}</td>
                     <td className="tabular-nums">
-                      #{String(g.ablation_rank)} / #{String(g.shap_rank)}
+                      {g.shap_group_mean_abs == null ? '—' : Number(g.shap_group_mean_abs).toFixed(4)}
+                    </td>
+                    <td className="tabular-nums">
+                      #{String(g.ablation_rank)} / {g.shap_rank == null ? '—' : `#${String(g.shap_rank)}`}
                     </td>
                   </tr>
                 ))}

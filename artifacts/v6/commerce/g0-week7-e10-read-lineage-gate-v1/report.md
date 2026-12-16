@@ -13,13 +13,13 @@
 
 ## Remaining limits
 
-- Existing `week7_ml_experiments.json`/`week7_experiments` and `e10_pipeline_benchmarks.json`/`pipeline_benchmarks` artifacts are unavailable until their producers write the required lineage metadata.
+- Existing Week 7 and E10 artifacts without required metadata remain hidden until their producers regenerate them.
 - No approved source snapshot, runtime Mongo privilege, experiment/benchmark run, test/build, or browser acceptance was verified in this phase.
 - Source lineage does not establish protocol-specific namespace approval or anonymity.
 
 ## Follow-up
 
-The E10 producer dependency was addressed in [E10 producer lineage v1](../g0-e10-producer-lineage-v1/report.md). Its runner now reads the active clean-feature generation and writes matching metadata. Week 7 producer lineage remains open; historical E10 artifacts also remain hidden until regenerated.
+The E10 producer dependency was addressed in [E10 producer lineage v1](../g0-e10-producer-lineage-v1/report.md). Week 7's E3/E4/E6/E7 runner now validates and records the source generation; see [Week 7 producer lineage v1](../g0-week7-producer-lineage-v1/report.md). Historical Week 7/E10 artifacts remain hidden until regenerated.
 
 ## Changed areas
 

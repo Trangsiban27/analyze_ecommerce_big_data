@@ -14,12 +14,14 @@
 
 - Existing `experiment_results` Mongo rows, JSON, and checkpoint summaries without matching metadata are hidden.
 - `train_spark.py` and its output writers must bind feature/split inputs to the approved source and emit this metadata before results are available again.
-- Week 7 E6 uses prior experiment summaries; that reference must be generation-checked before the combined Week 7 output can be safely published.
+- Historical Week 7 output remains hidden until regenerated through its source-bound producer.
 - No approved source snapshot, runtime Mongo privilege, training run, test/build, or browser acceptance was verified in this phase.
 
 ## Follow-up
 
 The primary training producer was updated in [Experiment results producer lineage v1](../g0-experiment-producer-lineage-v1/report.md). It now validates active raw/clean feature Parquets and split provenance, then writes matching source, feature, and repair metadata. Stored historical outputs are still hidden until retrained.
+
+Week 7's E6 reference to these experiment summaries is now generation-checked by the [Week 7 producer lineage phase](../g0-week7-producer-lineage-v1/report.md).
 
 ## Changed areas
 
