@@ -5,7 +5,7 @@
 
 ## Current behavior
 
-- `research_principal` resolves the Commerce session and `require_permission` grants `research.read` / `research.run` from the `RESEARCHER` role. An Admin gains those permissions only when the identity also carries `RESEARCHER`.
+- `research_principal` resolves the Commerce session and derives the shared `olist-approved` scope only when the verified roles include `RESEARCHER`; `require_permission` requires both that scope and the matching `research.read` / `research.run` role permission. An Admin gains the scope only when also assigned `RESEARCHER`.
 - Research reads resolve one global Olist registry pointer and fail closed unless its source manifest is approved, ready, and unlocked. A caller may select from the fixed Olist view set (`auto`, `orders`, `clean_orders`, `repaired`, `orders_view`); each selected view is checked against that global registry and its lineage.
 - Neither the identity claims nor the source resolver bind the requesting account to an individual namespace, protocol, or subset of those views. All accounts with `RESEARCHER` share the same active approved Olist view set.
 
