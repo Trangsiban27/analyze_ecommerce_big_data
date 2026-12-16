@@ -1,0 +1,9 @@
+catalog_stock_and_public_product_integrity: PASS
+cart_sku_quantity_and_stock_guards: PASS
+internal_offer_uses_active_listing_and_authoritative_price: PASS
+checkout_quote_rechecks_stock_and_snapshots_price: PASS
+smoke_test_covers_invalid_and_valid_catalog_cart_paths: PASS
+gateway_health_probe: NOT_AVAILABLE
+runtime_smoke: NOT_RUN
+fixture_size: 0
+scope: source and smoke-scenario inspection only; no HTTP acceptance claimed

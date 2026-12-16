@@ -1,0 +1,17 @@
+{
+  "audit_id": "v6-t30-catalog-cart-audit-v1",
+  "status": "PARTIAL_V6",
+  "audit_code_sha256": "0de3b71fd842d99a90611ac9608870c3e7c26d742ac5fb9982d53cf7ad436817",
+  "code_sha256": {
+    "services/catalog/main.py": "290a60b697dee524e78a3e9842ee9dc8af7ae809b6b2ba81e54bd8aae190c1fd",
+    "services/catalog/checkout.py": "e3adc2ca08155fb2110754a0d9291ede1f1704c00b75a0a9bb6aeaf24eeb909b",
+    "services/order/main.py": "67892bb47c5835e26e275cec61e3649b1976a0c9a703b1a2a1cc8dc930fdc2ce",
+    "scripts/smoke_commerce_checkout.py": "1b06889072e1431c8c7c97b4c789b1f1d598d4d4e556c06c7908e0c2b932fcc3",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "d372fd43bf020e111bf5ac5f6d94099ff4a2490d04eb36ff10e8dc29a10d3003"
+  },
+  "artifact_sha256": {
+    "t30_audit.json": "6645621a73cc09353ff45ec30247c6c6f898dd11679d34b0ed291bbfdacc77ab",
+    "audit_output.txt": "dec326434612cb197217afd4a0eaee8ec3fc4fc4654d197aaf4a14c1c4136417",
+    "report.md": "aedef5c967e8db407401133a097b19375aef5ef3521bb35026500334cd67042a"
+  }
+}

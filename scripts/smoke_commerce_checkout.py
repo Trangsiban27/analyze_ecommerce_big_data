@@ -27,9 +27,30 @@ def create_customer():
 def prepare(session, address_id, sku):
     cart, _ = smoke.api(session, f"/api/user/cart/items/{sku}", method="PUT", payload={"qty": 1})
     assert cart["items"][0]["qty"] == 1
+    assert cart["items"][0]["sku"] == sku
+    assert cart["items"][0]["available"] >= 1
+    assert cart["items"][0]["price_minor"] > 0
     quote, _ = smoke.api(session, "/api/user/checkout/quote", 201, method="POST", payload={"address_id": address_id})
     assert quote["total_minor"] == quote["items_total_minor"] + quote["shipping_minor"]
     return quote
+
+
+def verify_catalog_cart_boundaries(guest, customer, product_id, sku):
+    product, _ = smoke.api(guest, f"/api/user/catalog/products/{product_id}")
+    offer = next(row for row in product["offers"] if row["sku"] == sku)
+    assert offer["available"] == 1 and offer["price_minor"] > 0
+    smoke.api(guest, "/api/user/catalog/products/nonexistent-product-for-smoke", 404)
+
+    for qty in (0, -1):
+        error, _ = smoke.api(customer, f"/api/user/cart/items/{sku}", 400, method="PUT", payload={"qty": qty})
+        assert error["error"]["code"] == "VALIDATION_ERROR"
+
+    missing, _ = smoke.api(customer, "/api/user/cart/items/nonexistent-sku-for-smoke", 409,
+                           method="PUT", payload={"qty": 1})
+    assert missing["error"]["code"] == "STOCK_UNAVAILABLE"
+    insufficient, _ = smoke.api(customer, f"/api/user/cart/items/{sku}", 409,
+                                method="PUT", payload={"qty": offer["available"] + 1})
+    assert insufficient["error"]["code"] == "STOCK_UNAVAILABLE"
 
 
 def place(session, quote, method="SANDBOX_SUCCESS", status=202, *, key=None):
@@ -77,6 +98,7 @@ def main():
     assert available() == 1
     smoke.api(guest, "/api/user/cart", 401)
     first, first_address = create_customer()
+    verify_catalog_cart_boundaries(guest, first, product_id, sku)
     second, second_address = create_customer()
     admin = smoke.client()
     smoke.login(admin, "admin", "admin.ops@olist.demo", "COMMERCE_ADMIN_PASSWORD")

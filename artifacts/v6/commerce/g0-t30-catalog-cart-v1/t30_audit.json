@@ -1,0 +1,74 @@
+{
+  "audit_id": "v6-t30-catalog-cart-audit-v1",
+  "spec_test_id": "T30",
+  "priority": "P0-C",
+  "status": "PARTIAL_V6",
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 5,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "catalog_stock_and_public_product_integrity",
+        "status": "PASS",
+        "file": "services/catalog/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "cart_sku_quantity_and_stock_guards",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "internal_offer_uses_active_listing_and_authoritative_price",
+        "status": "PASS",
+        "file": "services/catalog/checkout.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "checkout_quote_rechecks_stock_and_snapshots_price",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "smoke_test_covers_invalid_and_valid_catalog_cart_paths",
+        "status": "PASS",
+        "file": "scripts/smoke_commerce_checkout.py",
+        "required_fragments": 8,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "scenarios_present": true,
+    "reason": "The local Commerce gateway is unavailable in this environment."
+  },
+  "covered_acceptance_conditions": {
+    "public_product_detail_and_missing_product": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "catalog_stock_and_positive_price": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "zero_and_negative_cart_quantity_rejected": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "unknown_sku_rejected": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "quantity_above_available_stock_rejected": "SMOKE_SCENARIO_PRESENT_NOT_RUN",
+    "cart_price_and_availability_come_from_catalog_service": "IMPLEMENTED_SOURCE_REVIEWED"
+  },
+  "fixture_size": 0,
+  "error_count": 0,
+  "limitations": [
+    "Source inspection and smoke-script coverage do not prove the deployed service behavior.",
+    "Catalog/cart runtime acceptance remains pending a running Commerce stack and seeded one-unit SKU."
+  ]
+}
