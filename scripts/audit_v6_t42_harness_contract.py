@@ -15,7 +15,8 @@ HARNESS = ROOT / "scripts/smoke_commerce_checkout.py"
 SEED = ROOT / "services/catalog/seed.py"
 README = ROOT / "README.md"
 SPEC = ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t42-smoke-evidence-v3"
+GITIGNORE = ROOT / ".gitignore"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t42-smoke-evidence-v4"
 
 
 CONTRACTS: tuple[tuple[str, Path, tuple[str, ...]], ...] = (
@@ -113,6 +114,21 @@ CONTRACTS: tuple[tuple[str, Path, tuple[str, ...]], ...] = (
         ),
     ),
     (
+        "Harness binds the run to a verified clean source commit before the first request",
+        HARNESS,
+        (
+            '["git", "rev-parse", "HEAD"]',
+            '["git", "status", "--porcelain"]',
+            "commit = current_commit()\n        evidence.source_tree_clean_at_start = True\n        run_scenario(args, evidence)",
+            '"source_tree_clean_at_start": self.source_tree_clean_at_start',
+        ),
+    ),
+    (
+        "Default T42 report output is ignored so it does not fail the next clean-tree preflight",
+        GITIGNORE,
+        ("artifacts/v6/commerce/t42-smoke-runs/",),
+    ),
+    (
         "V6 evidence contract keeps unrun T42 acceptance NOT_VERIFIED",
         SPEC,
         (
@@ -160,9 +176,9 @@ def main() -> int:
         print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
         return 2
     OUTPUT.mkdir(parents=True)
-    sources = sorted({path for _, path, _ in CONTRACTS} | {Path(__file__)})
+    sources = sorted({path for _, path, _ in CONTRACTS} | {Path(__file__), GITIGNORE})
     audit = {
-        "audit_id": "v6-t42-smoke-evidence-source-contract-v3",
+        "audit_id": "v6-t42-smoke-evidence-source-contract-v4",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "scope": "Static source-contract and Python AST syntax audit of the T42 smoke harness, its seeded fixture identifiers, README run instructions, and V6 acceptance wording. Does not execute the harness or contact Commerce services, MongoDB, Docker, or a browser.",
@@ -188,9 +204,11 @@ def main() -> int:
         f"- Contracts failed: {audit['checks_failed']}",
         "- T42 runtime acceptance: `NOT_VERIFIED`",
         "",
-        "The source audit checks the dedicated one-unit fixture contract, seed output identifiers, required request correlation capture, event/audit reconciliation for the final order, structured report fields, atomic report writing on success or failure, and README instructions. Python AST parsing is applied to the harness and catalog seed source; no module is imported or executed.",
+        "The source audit checks the dedicated one-unit fixture contract, seed output identifiers, required request correlation capture, event/audit reconciliation for the final order, structured report fields, atomic report writing on success or failure, clean-commit preflight, ignored default report output, and README instructions. Python AST parsing is applied to the harness and catalog seed source; no module is imported or executed.",
         "",
         "The README command now passes `smoke_sku` and `smoke_product_id` emitted by the isolated Compose seed. The harness consumes that one unit and changes payment, order, inventory, fulfillment, and review state, so runtime acceptance still requires a dedicated isolated stack and a reconciled run report.",
+        "",
+        "The harness records the HEAD commit and refuses to send a request when Git status is dirty or unverifiable. Its default report directory is ignored by Git so a completed run does not block the next clean-tree preflight.",
         "",
         "This is source-level evidence only. No test harness, service, Docker stack, MongoDB, or browser was run; T42 remains `NOT_VERIFIED`.",
         "",

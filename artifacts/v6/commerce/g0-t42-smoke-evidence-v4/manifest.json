@@ -1,0 +1,16 @@
+{
+  "audit_id": "v6-t42-smoke-evidence-source-contract-v4",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    ".gitignore": "529c91d8ac9ebfa0a8af6e5239a5aa1e55c85b3071578f0f1b45de3593364b2d",
+    "README.md": "3578e9a5eac02735d169f6e97a8de9969eaab42a56e70320c9d3cc83431bb24c",
+    "scripts/audit_v6_t42_harness_contract.py": "a75eb25fa4f4a7185a764b12a03da8d783829e05127b8e07326d94d0b06267fc",
+    "scripts/smoke_commerce_checkout.py": "befc9070399b24643e213656232ef2a651a8751ae38fae07a0f85a1ce7602f0d",
+    "services/catalog/seed.py": "2016491dda09b4ead3577378d074c9633dfcaa279b25f4c15a08da6f1619e87d",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "5309aa2bb52d3d2524ac7674d5344e4f01c22f298f782edffe1e20df337c852c"
+  },
+  "artifact_sha256": {
+    "t42_harness_contract_audit.json": "aac53b2c39db6441dd944fa5ffcfbab63a337a9d97ea97187562c792d494484d",
+    "report.md": "504071db676f687ede23494bb6c35a99844d6a47a14c564173c42e4488bc330a"
+  }
+}
