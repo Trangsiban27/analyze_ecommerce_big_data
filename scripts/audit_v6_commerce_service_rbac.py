@@ -18,7 +18,7 @@ SERVICE_FILES = [
     ROOT / "services/payment/main.py",
 ]
 COMMON_SOURCE = ROOT / "services/common/commerce.py"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v1"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v2"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -73,6 +73,21 @@ REQUIRED_GUARDS = {
     },
     ("PUT", "/internal/payments/{order_id}"): {"service_token:payment.intent.write"},
     ("POST", "/internal/payments/{order_id}/refund"): {"service_token:payment.refund"},
+}
+
+PERMISSION_ROLE_CONTRACTS = {
+    "USER": {
+        "catalog.read_public", "cart.read_own", "cart.write_own", "order.create_own",
+        "order.read_own", "review.create_own_delivered",
+    },
+    "STAFF": {
+        "order.read_assigned", "fulfillment.transition_assigned", "risk.read_assigned_summary",
+    },
+    "ADMIN": {
+        "catalog.manage", "inventory.manage", "order.admin.read", "fulfillment.admin.transition",
+        "fulfillment.assignment.manage", "risk.read_full", "audit.read", "identity.roles.manage",
+    },
+    "RESEARCHER": {"research.read", "research.run"},
 }
 
 
@@ -237,13 +252,32 @@ def main() -> int:
         failures.append(f"route uses permission absent from all service role bundles: {permission}")
     if not {"USER", "STAFF", "ADMIN", "RESEARCHER"}.issubset(role_bundles):
         failures.append("shared role bundle map is missing one or more core roles")
+    role_contract_checks: list[dict[str, str]] = []
+    for expected_role, expected_permissions in PERMISSION_ROLE_CONTRACTS.items():
+        actual = role_bundles.get(expected_role, set())
+        missing = expected_permissions - actual
+        misplaced = {
+            permission: sorted(role for role, grants in role_bundles.items()
+                               if role != expected_role and permission in grants)
+            for permission in expected_permissions
+        }
+        misplaced = {permission: roles for permission, roles in misplaced.items() if roles}
+        status = "PASS" if not missing and not misplaced else "FAIL"
+        role_contract_checks.append({
+            "role": expected_role,
+            "status": status,
+            "missing_permissions": ",".join(sorted(missing)),
+            "misplaced_permissions": json.dumps(misplaced, sort_keys=True),
+        })
+        if status != "PASS":
+            failures.append(f"role bundle does not match {expected_role} permission contract")
 
     if OUTPUT.exists():
         print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v1",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v2",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
         "route_count": len(records),
@@ -252,6 +286,7 @@ def main() -> int:
         "unclassified_route_count": sum(record["status"] == "UNCLASSIFIED" for record in records),
         "required_guard_contract_count": len(REQUIRED_GUARDS),
         "role_bundles": {role: sorted(permissions) for role, permissions in sorted(role_bundles.items())},
+        "role_contract_checks": role_contract_checks,
         "route_permissions_missing_from_role_bundles": sorted(used_permissions - assigned_permissions),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "failures": failures,
@@ -278,8 +313,9 @@ def main() -> int:
         f"- Unclassified routes: {audit['unclassified_route_count']}",
         f"- Sensitive route contracts checked: {len(REQUIRED_GUARDS)}",
         f"- Route permissions missing from shared role bundles: {len(used_permissions - assigned_permissions)}",
+        f"- Role-specific permission bundle contracts checked: {len(role_contract_checks)}",
         "",
-        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
         "",
         "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
         "",
