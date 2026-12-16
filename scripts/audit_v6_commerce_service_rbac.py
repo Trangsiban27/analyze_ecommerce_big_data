@@ -18,7 +18,7 @@ SERVICE_FILES = [
     ROOT / "services/payment/main.py",
 ]
 COMMON_SOURCE = ROOT / "services/common/commerce.py"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v2"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v3"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -271,13 +271,29 @@ def main() -> int:
         })
         if status != "PASS":
             failures.append(f"role bundle does not match {expected_role} permission contract")
+    customer_tree = ast.parse(SERVICE_FILES[1].read_text(encoding="utf-8"), filename=str(SERVICE_FILES[1]))
+    issue_session_node = next((
+        node for node in customer_tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "issue_session"
+    ), None)
+    issue_session_source = ast.unparse(issue_session_node) if issue_session_node is not None else ""
+    researcher_login_check = {
+        "check": "admin portal permits ADMIN or RESEARCHER while shop stays USER-only",
+        "status": "PASS" if (
+            "bool({'ADMIN', 'RESEARCHER'}.intersection(roles))" in issue_session_source
+            and "else 'USER' in roles" in issue_session_source
+            and "if not portal_allowed" in issue_session_source
+        ) else "FAIL",
+    }
+    if researcher_login_check["status"] != "PASS":
+        failures.append(f"login portal role contract failed: {researcher_login_check['check']}")
 
     if OUTPUT.exists():
         print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v2",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v3",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
         "route_count": len(records),
@@ -287,6 +303,7 @@ def main() -> int:
         "required_guard_contract_count": len(REQUIRED_GUARDS),
         "role_bundles": {role: sorted(permissions) for role, permissions in sorted(role_bundles.items())},
         "role_contract_checks": role_contract_checks,
+        "login_portal_contract_check": researcher_login_check,
         "route_permissions_missing_from_role_bundles": sorted(used_permissions - assigned_permissions),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "failures": failures,
@@ -314,8 +331,9 @@ def main() -> int:
         f"- Sensitive route contracts checked: {len(REQUIRED_GUARDS)}",
         f"- Route permissions missing from shared role bundles: {len(used_permissions - assigned_permissions)}",
         f"- Role-specific permission bundle contracts checked: {len(role_contract_checks)}",
+        "- Researcher login portal contract checked: 1",
         "",
-        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. The login contract permits a Researcher-only account to open the shared frontend shell while the Admin page/API guards remain in effect. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
         "",
         "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
         "",
