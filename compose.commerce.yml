@@ -120,6 +120,7 @@ services:
     environment:
       <<: *auth-settings
       COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
+      COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET: ${COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://customer_service:${CUSTOMER_DB_PASSWORD:?}@mongo:27017/commerce_customers?replicaSet=commerce
       CURSOR_SECRET: ${CURSOR_SECRET:?}
       COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
@@ -138,6 +139,7 @@ services:
       <<: *auth-settings
       COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
       COMMERCE_ORDER_PAYMENT_TOKEN_SECRET: ${COMMERCE_ORDER_PAYMENT_TOKEN_SECRET:?Run scripts/configure_commerce.py}
+      COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET: ${COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://order_service:${ORDER_DB_PASSWORD:?}@mongo:27017/commerce_orders?replicaSet=commerce
       COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
       COMMERCE_CUSTOMER_INTERNAL_URL: http://customer:8000

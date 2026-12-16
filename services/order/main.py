@@ -355,7 +355,7 @@ def quote(payload: QuoteRequest, request: Request, claims: dict = Depends(custom
         raise ApiError(409, "CART_EMPTY", "Giỏ hàng chưa có sản phẩm.")
     address = service_request("customer", "GET",
                               f"/internal/customers/{UUID(customer_id)}/addresses/{payload.address_id}",
-                              request.state.correlation_id)
+                              request.state.correlation_id, action="customer.address.read")
     offers = offers_for(items, request)
     snapshot = []
     for sku, qty in items.items():
@@ -702,7 +702,7 @@ def change_assignment(order_id: UUID, payload: AssignmentChange, request: Reques
             raise ApiError(400, "INVALID_ASSIGNMENT", "Thời điểm hết hạn phải nằm trong tương lai.")
         try:
             verified = service_request("customer", "GET", f"/internal/auth/staff/{staff_id}",
-                                       request.state.correlation_id)
+                                       request.state.correlation_id, action="customer.staff.read")
         except ApiError as exc:
             if exc.status == 404:
                 raise ApiError(422, "STAFF_NOT_ELIGIBLE", "Tài khoản nhận đơn không còn role STAFF đang hoạt động.") from exc

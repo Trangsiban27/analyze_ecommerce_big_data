@@ -19,7 +19,7 @@ from commerce import (
     SESSION_COOKIE, ApiError, PageNumber, admin, application, customer, database, require_permission,
     apply_role_change, decode_cursor, encode_cursor, expected_origin, mongo, mutation_origin, normalize_account_roles,
     now, page_offset, principal, public,
-    read_session_token, require_internal_auth, unauthenticated,
+    read_session_token, require_internal_auth, require_service_auth, unauthenticated,
 )
 
 app = application("customer")
@@ -305,7 +305,7 @@ def internal_session(claims: dict = Depends(local_principal)):
     return claims
 
 
-@app.get("/internal/auth/staff/{account_id}", dependencies=[Depends(require_internal_auth)])
+@app.get("/internal/auth/staff/{account_id}", dependencies=[Depends(require_service_auth("customer", "customer.staff.read"))])
 def internal_staff(account_id: UUID):
     ident = str(account_id)
     db = database()
@@ -372,7 +372,7 @@ def change_account_role(account_id: str, payload: RoleChange, request: Request,
 
 
 @app.get("/internal/customers/{customer_id}/addresses/{address_id}", response_model=Address,
-         dependencies=[Depends(require_internal_auth)])
+         dependencies=[Depends(require_service_auth("customer", "customer.address.read"))])
 def checkout_address(customer_id: str, address_id: str):
     doc = database().addresses.find_one({"_id": address_id, "customer_id": customer_id})
     if not doc:
