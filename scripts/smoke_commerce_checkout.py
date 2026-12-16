@@ -84,7 +84,7 @@ class RunEvidence:
             "status": self.result,
             "error_count": 0 if self.result == "PASS" else 1,
             "error_count_semantics": "one count per top-level scenario failure; expected denial/conflict checks are not errors",
-            "evidence_sources": [
+            "evidence_sources_expected": [
                 "storefront quote and order detail",
                 "catalog offer availability",
                 "Admin order event timeline",
