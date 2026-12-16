@@ -33,9 +33,17 @@ PAYMENT_SERVICE_SCOPES = frozenset({
     "payment.events.read", "payment.webhook_monitor.read",
 })
 CUSTOMER_SERVICE_SCOPES = frozenset({"customer.address.read", "customer.staff.read"})
+CATALOG_SERVICE_SCOPES = frozenset({
+    "catalog.checkout.offers.read",
+    "catalog.inventory.reservation.create",
+    "catalog.inventory.reservation.consume",
+    "catalog.inventory.reservation.release",
+    "catalog.inventory.reservation.restore",
+})
 SERVICE_SCOPES = {
     "payment": PAYMENT_SERVICE_SCOPES,
     "customer": CUSTOMER_SERVICE_SCOPES,
+    "catalog": CATALOG_SERVICE_SCOPES,
 }
 SERVICE_TOKEN_TTL_SECONDS = 60
 
@@ -250,6 +258,7 @@ def service_token_secret(audience: str) -> bytes:
     secret_names = {
         "payment": "COMMERCE_ORDER_PAYMENT_TOKEN_SECRET",
         "customer": "COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET",
+        "catalog": "COMMERCE_ORDER_CATALOG_TOKEN_SECRET",
     }
     env_name = secret_names.get(audience)
     if env_name is None:

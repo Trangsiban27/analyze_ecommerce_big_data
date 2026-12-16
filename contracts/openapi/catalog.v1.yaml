@@ -45,14 +45,9 @@ paths:
       - checkout
       summary: Checkout Offers
       operationId: checkout_offers_internal_checkout_offers_post
-      parameters:
-      - name: x-service-token
-        in: header
-        required: false
-        schema:
-          type: string
-          default: ''
-          title: X-Service-Token
+      description: Requires an Order service token with audience catalog and scope catalog.checkout.offers.read.
+      security:
+      - ServiceToken: []
       requestBody:
         required: true
         content:
@@ -87,14 +82,9 @@ paths:
       - checkout
       summary: Reserve
       operationId: reserve_internal_reservations_post
-      parameters:
-      - name: x-service-token
-        in: header
-        required: false
-        schema:
-          type: string
-          default: ''
-          title: X-Service-Token
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.create.
+      security:
+      - ServiceToken: []
       requestBody:
         required: true
         content:
@@ -120,12 +110,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
-  /internal/reservations/{order_id}/{action}:
+  /internal/reservations/{order_id}/consume:
     post:
       tags:
       - checkout
-      summary: Update Reservation
-      operationId: update_reservation_internal_reservations__order_id___action__post
+      summary: Consume Reservation
+      operationId: consume_reservation_internal_reservations__order_id__consume_post
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.consume.
       parameters:
       - name: order_id
         in: path
@@ -134,23 +125,80 @@ paths:
           type: string
           format: uuid
           title: Order Id
-      - name: action
+      security:
+      - ServiceToken: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResult'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /internal/reservations/{order_id}/release:
+    post:
+      tags:
+      - checkout
+      summary: Release Reservation
+      operationId: release_reservation_internal_reservations__order_id__release_post
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.release.
+      parameters:
+      - name: order_id
         in: path
         required: true
         schema:
-          enum:
-          - consume
-          - release
-          - restore
           type: string
-          title: Action
-      - name: x-service-token
-        in: header
-        required: false
+          format: uuid
+          title: Order Id
+      security:
+      - ServiceToken: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResult'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /internal/reservations/{order_id}/restore:
+    post:
+      tags:
+      - checkout
+      summary: Restore Reservation
+      operationId: restore_reservation_internal_reservations__order_id__restore_post
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.restore.
+      parameters:
+      - name: order_id
+        in: path
+        required: true
         schema:
           type: string
-          default: ''
-          title: X-Service-Token
+          format: uuid
+          title: Order Id
+      security:
+      - ServiceToken: []
       responses:
         '200':
           description: Successful Response
@@ -778,6 +826,10 @@ components:
           type: string
           format: uuid
   securitySchemes:
+    ServiceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
     APIKeyCookie:
       type: apiKey
       in: cookie

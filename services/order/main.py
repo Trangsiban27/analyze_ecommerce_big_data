@@ -299,7 +299,7 @@ def offers_for(items, request):
     if not items:
         return {}
     offers = service_request("catalog", "POST", "/internal/checkout/offers", request.state.correlation_id,
-                             payload={"skus": list(items)})
+                             payload={"skus": list(items)}, action="catalog.checkout.offers.read")
     return {offer["sku"]: offer for offer in offers}
 
 

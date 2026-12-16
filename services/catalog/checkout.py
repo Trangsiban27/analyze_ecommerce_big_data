@@ -6,9 +6,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from commerce import ApiError, database, mongo, now, require_internal_auth
+from commerce import ApiError, database, mongo, now, require_service_auth
 
-router = APIRouter(prefix="/internal", dependencies=[Depends(require_internal_auth)], tags=["checkout"])
+router = APIRouter(prefix="/internal", tags=["checkout"])
 Sku = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
 
 
@@ -53,7 +53,8 @@ class ReservationResult(BaseModel):
     reason: str | None = None
 
 
-@router.post("/checkout/offers", response_model=list[CheckoutOffer])
+@router.post("/checkout/offers", response_model=list[CheckoutOffer],
+             dependencies=[Depends(require_service_auth("catalog", "catalog.checkout.offers.read"))])
 def checkout_offers(payload: OfferRequest):
     db = database()
     stock = {doc["_id"]: doc for doc in db.inventory.find({"_id": {"$in": payload.skus}})}
@@ -84,7 +85,8 @@ def rejection(db, session, items):
     return None
 
 
-@router.post("/reservations", response_model=ReservationResult)
+@router.post("/reservations", response_model=ReservationResult,
+             dependencies=[Depends(require_service_auth("catalog", "catalog.inventory.reservation.create"))])
 def reserve(payload: ReservationRequest):
     db = database()
     order_id = str(payload.order_id)
@@ -109,8 +111,7 @@ def reserve(payload: ReservationRequest):
         return session.with_transaction(write)
 
 
-@router.post("/reservations/{order_id}/{action}", response_model=ReservationResult)
-def update_reservation(order_id: UUID, action: Literal["consume", "release", "restore"]):
+def _update_reservation(order_id: UUID, action: Literal["consume", "release", "restore"]):
     db = database()
     initial, final = {
         "consume": ("RESERVED", "CONSUMED"),
@@ -147,3 +148,21 @@ def update_reservation(order_id: UUID, action: Literal["consume", "release", "re
 
     with mongo().start_session() as session:
         return session.with_transaction(write)
+
+
+@router.post("/reservations/{order_id}/consume", response_model=ReservationResult,
+             dependencies=[Depends(require_service_auth("catalog", "catalog.inventory.reservation.consume"))])
+def consume_reservation(order_id: UUID):
+    return _update_reservation(order_id, "consume")
+
+
+@router.post("/reservations/{order_id}/release", response_model=ReservationResult,
+             dependencies=[Depends(require_service_auth("catalog", "catalog.inventory.reservation.release"))])
+def release_reservation(order_id: UUID):
+    return _update_reservation(order_id, "release")
+
+
+@router.post("/reservations/{order_id}/restore", response_model=ReservationResult,
+             dependencies=[Depends(require_service_auth("catalog", "catalog.inventory.reservation.restore"))])
+def restore_reservation(order_id: UUID):
+    return _update_reservation(order_id, "restore")

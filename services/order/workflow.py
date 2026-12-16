@@ -120,7 +120,8 @@ def process_order(order):
     if state == "PENDING_RESERVATION":
         items = [{key: line[key] for key in ("sku", "qty", "price_minor", "price_version")}
                  for line in order["items"]]
-        reserved = call("catalog", "POST", "/internal/reservations", {"order_id": order_id, "items": items})
+        reserved = call("catalog", "POST", "/internal/reservations", {"order_id": order_id, "items": items},
+                        action="catalog.inventory.reservation.create")
         if reserved["status"] == "REJECTED":
             transition(order, "CANCELLED", "OrderCancelled", work_token=order["work_token"],
                        failure_reason=reserved["reason"])
@@ -136,7 +137,8 @@ def process_order(order):
         payment = call("payment", "POST", f"/internal/payments/{order_id}/refund", action="payment.refund")
         if payment["status"] != "REFUNDED":
             raise ApiError(409, "PAYMENT_CONFLICT", "Cần đối soát hoàn tiền.")
-        call("catalog", "POST", f"/internal/reservations/{order_id}/restore")
+        call("catalog", "POST", f"/internal/reservations/{order_id}/restore",
+             action="catalog.inventory.reservation.restore")
         transition(order, "CANCELLED", "OrderCancelled", work_token=order["work_token"],
                    correlation_id=workflow_correlation_id, payment_status="REFUNDED")
         return
@@ -161,7 +163,8 @@ def process_order(order):
         raise ApiError(503, "PAYMENT_UNRESOLVED", "Đang đối soát kết quả thanh toán.")
     succeeded = payment["status"] == "SUCCEEDED"
     action = "consume" if succeeded else "release"
-    call("catalog", "POST", f"/internal/reservations/{order_id}/{action}")
+    call("catalog", "POST", f"/internal/reservations/{order_id}/{action}",
+         action=f"catalog.inventory.reservation.{action}")
     transition(order, "CONFIRMED" if succeeded else "PAYMENT_FAILED",
                "OrderConfirmed" if succeeded else "OrderPaymentFailed",
                work_token=order["work_token"], payment_status=payment["status"], payment_id=payment["payment_id"])

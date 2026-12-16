@@ -107,6 +107,7 @@ services:
     environment:
       <<: *auth-settings
       COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
+      COMMERCE_ORDER_CATALOG_TOKEN_SECRET: ${COMMERCE_ORDER_CATALOG_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://catalog_service:${CATALOG_DB_PASSWORD:?}@mongo:27017/commerce_catalog?replicaSet=commerce
       REDIS_URL: redis://redis-catalog:6379/0
       CURSOR_SECRET: ${CURSOR_SECRET:?}
@@ -140,6 +141,7 @@ services:
       COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
       COMMERCE_ORDER_PAYMENT_TOKEN_SECRET: ${COMMERCE_ORDER_PAYMENT_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET: ${COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET:?Run scripts/configure_commerce.py}
+      COMMERCE_ORDER_CATALOG_TOKEN_SECRET: ${COMMERCE_ORDER_CATALOG_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://order_service:${ORDER_DB_PASSWORD:?}@mongo:27017/commerce_orders?replicaSet=commerce
       COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
       COMMERCE_CUSTOMER_INTERNAL_URL: http://customer:8000
