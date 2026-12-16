@@ -39,7 +39,7 @@ from features.transform import FeatureTransformer  # noqa: E402
 from child_arrays import explode_valid_items  # noqa: E402
 from mapreduce_rdd import ensure_pyspark_python314_compat  # noqa: E402
 from repair import normalize_city_col, normalize_zip  # noqa: E402
-from spark_session import MONGO_DATABASE, URI, create_spark_session, read  # noqa: E402
+from spark_session import MONGO_DATABASE, URI, create_spark_session  # noqa: E402
 
 BRAZIL_LAT_MIN = -34.0
 BRAZIL_LAT_MAX = 5.5
@@ -50,6 +50,10 @@ ORDERS_VIEW_FIELDS: tuple[str, ...] = (
     "_id",
     "order_id",
     "source_collection",
+    "source_run_id",
+    "data_version",
+    "source_manifest_sha256",
+    "feature_run_id",
     "order_status",
     "customer_state",
     "purchase_timestamp",
@@ -85,6 +89,10 @@ RISK_POPULATION_LABELS = {
     "M1": "M1/Y_main · review 1–2 sao so với 3–5 sao",
     "Y_main": "Y_main · review 1–2 sao so với 3–5 sao",
 }
+
+SOURCE_MANIFESTS = "source_manifests"
+SOURCE_MANIFEST_REGISTRY = "source_manifest_registry"
+PRECOMPUTE_OUTPUTS = ("orders_view", "route_matrix", "agg_sellers", "geo_grid")
 
 
 def _scoring_bundle_hash(
@@ -683,15 +691,338 @@ def _replace_mongo_collection(
     return len(records)
 
 
+def _claim_precompute_source(
+    db: Any,
+    *,
+    variant: str,
+    features_collection: str,
+) -> dict[str, Any]:
+    """Claim the registered raw/clean feature run before building shared read models."""
+    registry = db[SOURCE_MANIFEST_REGISTRY]
+    pointer = registry.find_one({"_id": "olist"})
+    if not isinstance(pointer, dict):
+        raise RuntimeError("Olist source registry is unavailable; refusing precompute.")
+
+    source_run_id = pointer.get("run_id")
+    data_version = pointer.get("data_version")
+    manifest_sha256 = pointer.get("source_manifest_sha256")
+    base_stage = pointer.get("stage_status")
+    allowed_stages = {"RAW_READY", "REPAIRED"} if variant == "raw" else {"REPAIRED"}
+    if (
+        pointer.get("status") != "BUILDING"
+        or pointer.get("scope") != "RAW_DATASET"
+        or pointer.get("approval_status") != "PENDING_REVIEW"
+        or base_stage not in allowed_stages
+        or not isinstance(source_run_id, str)
+        or not isinstance(data_version, str)
+        or not isinstance(manifest_sha256, str)
+    ):
+        raise RuntimeError(f"Olist registry is not ready for {variant} precompute.")
+
+    manifest = db[SOURCE_MANIFESTS].find_one(
+        {
+            "_id": source_run_id,
+            "build_status": "READY",
+            "scope": "RAW_DATASET",
+            "data_version": data_version,
+            "approval_status": "PENDING_REVIEW",
+            "source_manifest_sha256": manifest_sha256,
+        }
+    )
+    raw_counts = manifest.get("output_collection_counts") if isinstance(manifest, dict) else None
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("output_collections")
+        != ["orders", "products", "sellers", "geo_zip", "geolocation_raw"]
+        or not isinstance(raw_counts, dict)
+        or raw_counts != pointer.get("output_collection_counts")
+    ):
+        raise RuntimeError("The current READY raw source manifest is missing or inconsistent.")
+
+    feature_record = pointer.get("feature_outputs", {}).get(variant)
+    expected_feature_collection = (
+        "order_features_orders" if variant == "raw" else "order_features_clean_orders"
+    )
+    if (
+        not isinstance(feature_record, dict)
+        or feature_record.get("run_id") != source_run_id
+        or feature_record.get("data_version") != data_version
+        or feature_record.get("source_manifest_sha256") != manifest_sha256
+        or feature_record.get("source_collection")
+        != ("orders" if variant == "raw" else "clean_orders")
+        or feature_record.get("output_collection") != expected_feature_collection
+        or features_collection != expected_feature_collection
+        or not isinstance(feature_record.get("feature_run_id"), str)
+        or type(feature_record.get("row_count")) is not int
+        or not isinstance(feature_record.get("feature_code_sha256"), str)
+    ):
+        raise RuntimeError("A current, lineage-matched feature output is required for precompute.")
+
+    if variant == "raw":
+        source_collections = ("orders", "sellers", "geo_zip")
+        source_counts = raw_counts
+        repair_run_id = None
+    else:
+        source_collections = (
+            "clean_orders",
+            "clean_sellers",
+            "clean_geo_zip",
+            "clean_geo_city",
+        )
+        source_counts = pointer.get("repair_output_collection_counts")
+        repair_run_id = pointer.get("repair_run_id")
+        if (
+            not isinstance(source_counts, dict)
+            or not isinstance(repair_run_id, str)
+            or not isinstance(pointer.get("repair_code_sha256"), str)
+        ):
+            raise RuntimeError("Repaired source lineage is missing for clean precompute.")
+
+    if any(type(source_counts.get(name)) is not int for name in source_collections):
+        raise RuntimeError("Precompute source collection counts are incomplete.")
+
+    precompute_run_id = uuid4().hex
+    claimed = registry.update_one(
+        {
+            "_id": "olist",
+            "status": "BUILDING",
+            "scope": "RAW_DATASET",
+            "approval_status": "PENDING_REVIEW",
+            "stage_status": base_stage,
+            "run_id": source_run_id,
+            "data_version": data_version,
+            "source_manifest_sha256": manifest_sha256,
+            f"feature_outputs.{variant}.run_id": source_run_id,
+            f"feature_outputs.{variant}.data_version": data_version,
+            f"feature_outputs.{variant}.source_manifest_sha256": manifest_sha256,
+            f"feature_outputs.{variant}.feature_run_id": feature_record["feature_run_id"],
+            "writer_lock_owner": {"$exists": False},
+        },
+        {
+            "$set": {
+                "stage_status": "PRECOMPUTE_BUILDING",
+                "writer_lock_owner": precompute_run_id,
+                "writer_lock_acquired_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc),
+            },
+        },
+    )
+    if claimed.matched_count != 1:
+        raise RuntimeError("Olist source changed or another writer holds the lock; refusing precompute.")
+
+    for name in source_collections:
+        expected = source_counts[name]
+        total = int(db[name].count_documents({}))
+        matching = int(
+            db[name].count_documents(
+                {"source_run_id": source_run_id, "data_version": data_version}
+            )
+        )
+        if total != expected or matching != total:
+            raise RuntimeError(f"Precompute input {name!r} does not match the current source run.")
+
+    feature_collection = db[expected_feature_collection]
+    feature_total = int(feature_collection.count_documents({}))
+    feature_matching = int(
+        feature_collection.count_documents(
+            {
+                "source_run_id": source_run_id,
+                "data_version": data_version,
+                "source_manifest_sha256": manifest_sha256,
+                "feature_run_id": feature_record["feature_run_id"],
+            }
+        )
+    )
+    if feature_total != feature_record["row_count"] or feature_matching != feature_total:
+        raise RuntimeError("Feature collection changed after its registry output was published.")
+
+    return {
+        "source_run_id": source_run_id,
+        "precompute_run_id": precompute_run_id,
+        "data_version": data_version,
+        "source_manifest_sha256": manifest_sha256,
+        "feature_run_id": feature_record["feature_run_id"],
+        "feature_collection": expected_feature_collection,
+        "feature_row_count": feature_record["row_count"],
+        "feature_code_sha256": feature_record["feature_code_sha256"],
+        "variant": variant,
+        "base_stage": base_stage,
+        "source_collections": source_collections,
+        "source_counts": source_counts,
+        "repair_run_id": repair_run_id,
+    }
+
+
+def _read_precompute_input(
+    spark: SparkSession,
+    collection: str,
+    database: str,
+    context: dict[str, Any],
+    expected_count: int,
+    *,
+    is_feature: bool = False,
+) -> DataFrame:
+    """Read one collection and retain only rows bound to the claimed source run."""
+    dataframe = (
+        spark.read.format("mongodb")
+        .option("database", database)
+        .option("collection", collection)
+        .option("sampleSize", 20_000)
+        .load()
+    )
+    required = {"source_run_id", "data_version"}
+    if is_feature:
+        required.update({"source_manifest_sha256", "feature_run_id"})
+    if not required.issubset(dataframe.columns):
+        raise RuntimeError(f"Precompute input {collection!r} is missing lineage columns.")
+    predicate = (
+        (F.col("source_run_id") == F.lit(context["source_run_id"]))
+        & (F.col("data_version") == F.lit(context["data_version"]))
+    )
+    if is_feature:
+        predicate = (
+            predicate
+            & (F.col("source_manifest_sha256") == F.lit(context["source_manifest_sha256"]))
+            & (F.col("feature_run_id") == F.lit(context["feature_run_id"]))
+        )
+    current = dataframe.filter(predicate)
+    actual_count = current.count()
+    if actual_count != expected_count:
+        raise RuntimeError(
+            f"Precompute input {collection!r} has {actual_count} current rows; expected {expected_count}."
+        )
+    return current
+
+
+def _stamp_precompute_lineage(dataframe: DataFrame, context: dict[str, Any]) -> DataFrame:
+    return (
+        dataframe.withColumn("source_run_id", F.lit(context["source_run_id"]))
+        .withColumn("data_version", F.lit(context["data_version"]))
+        .withColumn("source_manifest_sha256", F.lit(context["source_manifest_sha256"]))
+        .withColumn("feature_run_id", F.lit(context["feature_run_id"]))
+    )
+
+
+def _verify_precompute_outputs(
+    db: Any,
+    output_counts: dict[str, int],
+    context: dict[str, Any],
+) -> None:
+    lineage = {
+        "source_run_id": context["source_run_id"],
+        "data_version": context["data_version"],
+        "source_manifest_sha256": context["source_manifest_sha256"],
+        "feature_run_id": context["feature_run_id"],
+    }
+    for name in PRECOMPUTE_OUTPUTS:
+        total = int(db[name].count_documents({}))
+        matching = int(db[name].count_documents(lineage))
+        if total != output_counts[name] or matching != total:
+            raise RuntimeError(f"Precompute output {name!r} does not match the current source lineage.")
+
+
+def _release_precompute_claim(db: Any, context: dict[str, Any]) -> None:
+    result = db[SOURCE_MANIFEST_REGISTRY].update_one(
+        {
+            "_id": "olist",
+            "status": "BUILDING",
+            "scope": "RAW_DATASET",
+            "approval_status": "PENDING_REVIEW",
+            "stage_status": "PRECOMPUTE_BUILDING",
+            "run_id": context["source_run_id"],
+            "data_version": context["data_version"],
+            "source_manifest_sha256": context["source_manifest_sha256"],
+            f"feature_outputs.{context['variant']}.feature_run_id": context["feature_run_id"],
+            "writer_lock_owner": context["precompute_run_id"],
+        },
+        {
+            "$set": {
+                "stage_status": context["base_stage"],
+                "updated_at": datetime.now(timezone.utc),
+            },
+            "$unset": {"writer_lock_owner": "", "writer_lock_acquired_at": ""},
+        },
+    )
+    if result.matched_count != 1:
+        raise RuntimeError("Precompute lock could not be safely released; registry remains unavailable.")
+
+
+def _invalidate_precompute_outputs(db: Any, context: dict[str, Any]) -> None:
+    result = db[SOURCE_MANIFEST_REGISTRY].update_one(
+        {
+            "_id": "olist",
+            "status": "BUILDING",
+            "scope": "RAW_DATASET",
+            "approval_status": "PENDING_REVIEW",
+            "stage_status": "PRECOMPUTE_BUILDING",
+            "run_id": context["source_run_id"],
+            "data_version": context["data_version"],
+            "source_manifest_sha256": context["source_manifest_sha256"],
+            f"feature_outputs.{context['variant']}.feature_run_id": context["feature_run_id"],
+            "writer_lock_owner": context["precompute_run_id"],
+        },
+        {
+            "$unset": {"precompute_outputs": ""},
+            "$set": {"updated_at": datetime.now(timezone.utc)},
+        },
+    )
+    if result.matched_count != 1:
+        raise RuntimeError("Precompute output pointer could not be invalidated under the claimed lock.")
+
+
+def _publish_precompute_ready(
+    db: Any,
+    context: dict[str, Any],
+    output_counts: dict[str, int],
+) -> None:
+    record = {
+        "run_id": context["source_run_id"],
+        "data_version": context["data_version"],
+        "source_manifest_sha256": context["source_manifest_sha256"],
+        "feature_run_id": context["feature_run_id"],
+        "feature_code_sha256": context["feature_code_sha256"],
+        "precompute_run_id": context["precompute_run_id"],
+        "repair_run_id": context["repair_run_id"],
+        "variant": context["variant"],
+        "output_collection_counts": output_counts,
+        "precompute_code_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "ready_at": datetime.now(timezone.utc),
+    }
+    result = db[SOURCE_MANIFEST_REGISTRY].update_one(
+        {
+            "_id": "olist",
+            "status": "BUILDING",
+            "scope": "RAW_DATASET",
+            "approval_status": "PENDING_REVIEW",
+            "stage_status": "PRECOMPUTE_BUILDING",
+            "run_id": context["source_run_id"],
+            "data_version": context["data_version"],
+            "source_manifest_sha256": context["source_manifest_sha256"],
+            f"feature_outputs.{context['variant']}.feature_run_id": context["feature_run_id"],
+            "writer_lock_owner": context["precompute_run_id"],
+        },
+        {
+            "$set": {
+                "stage_status": context["base_stage"],
+                "precompute_outputs": record,
+                "updated_at": datetime.now(timezone.utc),
+            },
+            "$unset": {"writer_lock_owner": "", "writer_lock_acquired_at": ""},
+        },
+    )
+    if result.matched_count != 1:
+        raise RuntimeError("Current Olist source changed before precompute output could be published.")
+
+
 def run_precompute(
     *,
     mongo_uri: str = URI,
     database: str = MONGO_DATABASE,
     orders_collection: str = "clean_orders",
     features_collection: str = "order_features_clean_orders",
-    sellers_collection: str = "clean_sellers",
-    geo_zip_collection: str = "clean_geo_zip",
-    geo_city_collection: str = "clean_geo_city",
+    sellers_collection: str | None = None,
+    geo_zip_collection: str | None = None,
+    geo_city_collection: str | None = None,
     models_dir: Path = PROJECT_DIR / "04_ml" / "models",
     write_mongo: bool = False,
     dry_run: bool = False,
@@ -703,83 +1034,163 @@ def run_precompute(
     }
     if (orders_collection, features_collection) not in supported_pairs:
         raise ValueError("orders and feature collections must use one matching Olist source pair")
+    variant = "raw" if orders_collection == "orders" else "clean"
+    expected_dimensions = (
+        ("sellers", "geo_zip", None)
+        if variant == "raw"
+        else ("clean_sellers", "clean_geo_zip", "clean_geo_city")
+    )
+    supplied_dimensions = (sellers_collection, geo_zip_collection, geo_city_collection)
+    if any(
+        supplied is not None and supplied != expected
+        for supplied, expected in zip(supplied_dimensions, expected_dimensions)
+    ):
+        raise ValueError("Seller and geo collections must match the selected Olist source pair.")
+    sellers_collection, geo_zip_collection, geo_city_collection = expected_dimensions
 
     t0 = time.perf_counter()
     ensure_pyspark_python314_compat()
-    spark = create_spark_session("olist-precompute-views")
+    client = MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000)
     try:
-        features_df = read(spark, features_collection).persist(StorageLevel.MEMORY_AND_DISK)
-        orders_df = read(spark, orders_collection).persist(StorageLevel.MEMORY_AND_DISK)
-        sellers_df = read(spark, sellers_collection)
-        geo_zip_df = read(spark, geo_zip_collection)
-        try:
-            geo_city_df: DataFrame | None = read(spark, geo_city_collection)
-            _ = geo_city_df.limit(1).count()
-        except Exception:
-            geo_city_df = None
-
-        orders_view_sdf = build_orders_view_df(features_df, source_collection=orders_collection)
-        route_matrix_sdf = build_route_matrix_df(features_df, source_collection=orders_collection)
-        agg_sellers_sdf = build_agg_sellers_df(orders_df, features_df, sellers_df)
-        geo_grid_sdf = build_geo_grid_df(
-            features_df, orders_df, geo_zip_df, geo_city_df=geo_city_df
+        client.admin.command("ping")
+        db = client[database]
+        context = _claim_precompute_source(
+            db, variant=variant, features_collection=features_collection
         )
+        context["expected_source_counts"] = {
+            name: context["source_counts"][name] for name in context["source_collections"]
+        }
+        spark = create_spark_session("olist-precompute-views")
+        try:
+            spark.conf.set("spark.mongodb.read.connection.uri", mongo_uri)
+            spark.conf.set("spark.mongodb.write.connection.uri", mongo_uri)
+            features_df = _read_precompute_input(
+                spark,
+                features_collection,
+                database,
+                context,
+                context["feature_row_count"],
+                is_feature=True,
+            ).persist(StorageLevel.MEMORY_AND_DISK)
+            orders_df = _read_precompute_input(
+                spark,
+                orders_collection,
+                database,
+                context,
+                context["expected_source_counts"][orders_collection],
+            ).persist(StorageLevel.MEMORY_AND_DISK)
+            sellers_df = _read_precompute_input(
+                spark,
+                sellers_collection,
+                database,
+                context,
+                context["expected_source_counts"][sellers_collection],
+            )
+            geo_zip_df = _read_precompute_input(
+                spark,
+                geo_zip_collection,
+                database,
+                context,
+                context["expected_source_counts"][geo_zip_collection],
+            )
+            geo_city_df: DataFrame | None = None
+            if geo_city_collection is not None:
+                geo_city_df = _read_precompute_input(
+                    spark,
+                    geo_city_collection,
+                    database,
+                    context,
+                    context["expected_source_counts"][geo_city_collection],
+                )
 
-        if dry_run:
-            summary = {
-                "dry_run": True,
-                "write_mongo": False,
-                "counts": {
-                    "orders_view": int(orders_view_sdf.count()),
-                    "route_matrix": int(route_matrix_sdf.count()),
-                    "agg_sellers": int(agg_sellers_sdf.count()),
-                    "geo_grid": int(geo_grid_sdf.count()),
-                },
-                "elapsed_seconds": round(time.perf_counter() - t0, 2),
+            orders_view_sdf = build_orders_view_df(
+                features_df, source_collection=orders_collection
+            )
+            route_matrix_sdf = build_route_matrix_df(
+                features_df, source_collection=orders_collection
+            )
+            agg_sellers_sdf = build_agg_sellers_df(orders_df, features_df, sellers_df)
+            geo_grid_sdf = build_geo_grid_df(
+                features_df, orders_df, geo_zip_df, geo_city_df=geo_city_df
+            )
+
+            if dry_run:
+                summary = {
+                    "dry_run": True,
+                    "write_mongo": False,
+                    "source_run_id": context["source_run_id"],
+                    "data_version": context["data_version"],
+                    "variant": variant,
+                    "counts": {
+                        "orders_view": int(orders_view_sdf.count()),
+                        "route_matrix": int(route_matrix_sdf.count()),
+                        "agg_sellers": int(agg_sellers_sdf.count()),
+                        "geo_grid": int(geo_grid_sdf.count()),
+                    },
+                    "elapsed_seconds": round(time.perf_counter() - t0, 2),
+                }
+                _release_precompute_claim(db, context)
+                return summary
+
+            orders_pdf = orders_view_sdf.toPandas()
+            risk_scores, alerts, scoring_info = score_orders_batch(orders_pdf, models_dir=models_dir)
+            orders_pdf["risk_score"] = risk_scores
+            orders_pdf["risk_model_id"] = scoring_info.get("model_id")
+            orders_pdf["risk_bundle_hash"] = scoring_info.get("bundle_hash")
+            orders_pdf["risk_feature_version"] = scoring_info.get("feature_version")
+            orders_pdf["risk_data_version"] = scoring_info.get("data_version")
+            orders_pdf["risk_target"] = scoring_info.get("target")
+            orders_pdf["risk_population_label"] = scoring_info.get("population_label")
+            orders_pdf["risk_evidence"] = scoring_info.get("evidence")
+            orders_pdf["alert"] = alerts
+            orders_pdf["source_run_id"] = context["source_run_id"]
+            orders_pdf["data_version"] = context["data_version"]
+            orders_pdf["source_manifest_sha256"] = context["source_manifest_sha256"]
+            orders_pdf["feature_run_id"] = context["feature_run_id"]
+            orders_pdf = orders_pdf[list(ORDERS_VIEW_FIELDS)]
+
+            lineage_frames = {
+                "route": _stamp_precompute_lineage(route_matrix_sdf),
+                "sellers": _stamp_precompute_lineage(agg_sellers_sdf),
+                "geo_grid": _stamp_precompute_lineage(geo_grid_sdf),
             }
-            return summary
+            route_pdf = lineage_frames["route"].toPandas()
+            sellers_pdf = lineage_frames["sellers"].toPandas()
+            geo_grid_pdf = lineage_frames["geo_grid"].toPandas()
+        finally:
+            spark.stop()
 
-        orders_pdf = orders_view_sdf.toPandas()
-        risk_scores, alerts, scoring_info = score_orders_batch(orders_pdf, models_dir=models_dir)
-        orders_pdf["risk_score"] = risk_scores
-        orders_pdf["risk_model_id"] = scoring_info.get("model_id")
-        orders_pdf["risk_bundle_hash"] = scoring_info.get("bundle_hash")
-        orders_pdf["risk_feature_version"] = scoring_info.get("feature_version")
-        orders_pdf["risk_data_version"] = scoring_info.get("data_version")
-        orders_pdf["risk_target"] = scoring_info.get("target")
-        orders_pdf["risk_population_label"] = scoring_info.get("population_label")
-        orders_pdf["risk_evidence"] = scoring_info.get("evidence")
-        orders_pdf["alert"] = alerts
-        orders_pdf = orders_pdf[list(ORDERS_VIEW_FIELDS)]
+        orders_records = _df_to_clean_records(
+            orders_pdf,
+            int_cols=(
+                "item_count",
+                "seller_count",
+                "same_state_flag",
+                "delay_days",
+                "is_late",
+                "review_score",
+                "low_score_m0",
+                "low_score_m1",
+                "max_installments",
+            ),
+        )
+        route_records = _df_to_clean_records(route_pdf, int_cols=("order_count",))
+        seller_records = _df_to_clean_records(sellers_pdf, int_cols=("order_count", "item_count"))
+        grid_records = _df_to_clean_records(geo_grid_pdf, int_cols=("order_count",))
+        output_counts = {
+            "orders_view": len(orders_records),
+            "route_matrix": len(route_records),
+            "agg_sellers": len(seller_records),
+            "geo_grid": len(grid_records),
+        }
 
-        route_pdf = route_matrix_sdf.toPandas()
-        sellers_pdf = agg_sellers_sdf.toPandas()
-        geo_grid_pdf = geo_grid_sdf.toPandas()
-    finally:
-        spark.stop()
-
-    orders_records = _df_to_clean_records(
-        orders_pdf,
-        int_cols=(
-            "item_count",
-            "seller_count",
-            "same_state_flag",
-            "delay_days",
-            "is_late",
-            "review_score",
-            "low_score_m0",
-            "low_score_m1",
-            "max_installments",
-        ),
-    )
-    route_records = _df_to_clean_records(route_pdf, int_cols=("order_count",))
-    seller_records = _df_to_clean_records(sellers_pdf, int_cols=("order_count", "item_count"))
-    grid_records = _df_to_clean_records(geo_grid_pdf, int_cols=("order_count",))
-
-    if write_mongo:
-        with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
-            client.admin.command("ping")
-            db = client[database]
+        if write_mongo:
+            _invalidate_precompute_outputs(db, context)
+            lineage_index = [
+                ("source_run_id", ASCENDING),
+                ("data_version", ASCENDING),
+                ("feature_run_id", ASCENDING),
+            ]
             _replace_mongo_collection(
                 db,
                 "orders_view",
@@ -803,6 +1214,7 @@ def run_precompute(
                     ),
                     ([("order_id", ASCENDING)], {"unique": True}),
                     ([("purchase_timestamp", DESCENDING), ("_id", DESCENDING)], {}),
+                    (lineage_index, {}),
                 ],
             )
             _replace_mongo_collection(
@@ -812,6 +1224,7 @@ def run_precompute(
                 indexes=[
                     ([("order_count", DESCENDING)], {}),
                     ([("seller_state", ASCENDING), ("customer_state", ASCENDING)], {"unique": True}),
+                    (lineage_index, {}),
                 ],
             )
             _replace_mongo_collection(
@@ -822,6 +1235,7 @@ def run_precompute(
                     ([("order_count", DESCENDING), ("seller_id", DESCENDING)], {}),
                     ([("seller_state", ASCENDING), ("order_count", DESCENDING)], {}),
                     ([("seller_id", ASCENDING)], {"unique": True}),
+                    (lineage_index, {}),
                 ],
             )
             _replace_mongo_collection(
@@ -832,22 +1246,27 @@ def run_precompute(
                     ([("order_count", DESCENDING)], {}),
                     ([("dominant_state", ASCENDING), ("order_count", DESCENDING)], {}),
                     ([("lat_bin", ASCENDING), ("lng_bin", ASCENDING)], {"unique": True}),
+                    (lineage_index, {}),
                 ],
             )
+            _verify_precompute_outputs(db, output_counts, context)
+            _publish_precompute_ready(db, context, output_counts)
+        else:
+            _release_precompute_claim(db, context)
 
-    return {
-        "dry_run": False,
-        "write_mongo": bool(write_mongo),
-        "database": database,
-        "scoring": scoring_info,
-        "counts": {
-            "orders_view": len(orders_records),
-            "route_matrix": len(route_records),
-            "agg_sellers": len(seller_records),
-            "geo_grid": len(grid_records),
-        },
-        "elapsed_seconds": round(time.perf_counter() - t0, 2),
-    }
+        return {
+            "dry_run": False,
+            "write_mongo": bool(write_mongo),
+            "database": database,
+            "source_run_id": context["source_run_id"],
+            "data_version": context["data_version"],
+            "variant": variant,
+            "scoring": scoring_info,
+            "counts": output_counts,
+            "elapsed_seconds": round(time.perf_counter() - t0, 2),
+        }
+    finally:
+        client.close()
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:

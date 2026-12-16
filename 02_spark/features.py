@@ -118,7 +118,10 @@ def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
                 "writer_lock_acquired_at": datetime.now(timezone.utc),
                 "updated_at": datetime.now(timezone.utc),
             },
-            "$unset": {f"feature_outputs.{variant}": ""},
+            "$unset": {
+                f"feature_outputs.{variant}": "",
+                "precompute_outputs": "",
+            },
         },
     )
     if claimed.matched_count != 1:

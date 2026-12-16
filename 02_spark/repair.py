@@ -163,7 +163,11 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
                 "writer_lock_owner": repair_run_id,
                 "writer_lock_acquired_at": datetime.now(timezone.utc),
                 "updated_at": datetime.now(timezone.utc),
-            }
+            },
+            "$unset": {
+                "feature_outputs.clean": "",
+                "precompute_outputs": "",
+            },
         },
     )
     if claimed.matched_count != 1:
