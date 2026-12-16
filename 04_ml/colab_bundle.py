@@ -191,21 +191,71 @@ def import_best_pt(
         exps = exp_data.get("experiments", [])
         uri = os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
         db_name = os.getenv("MONGO_DATABASE", "olist")
+        from train_spark import _resolve_training_source_metadata
+
+        source_metadata = _resolve_training_source_metadata(
+            uri,
+            db_name,
+            PROJECT_DIR / "02_spark" / "output",
+            PROJECT_DIR / "04_ml" / "output" / "splits.parquet",
+        )
+        metadata_fields = (
+            "source_lineage", "feature_run_ids", "feature_run_id", "repair_run_id",
+            "splits_artifact_sha256",
+        )
+        if not isinstance(exp_data, dict) or any(
+            exp_data.get(field) != source_metadata.get(field) for field in metadata_fields
+        ):
+            raise ValueError("Refusing Mongo import of experiment results from another source generation.")
+        feature_run_ids = source_metadata["feature_run_ids"]
+        if not isinstance(exps, list) or any(
+            not isinstance(row, dict)
+            or row.get("source_lineage") != source_metadata["source_lineage"]
+            or row.get("feature_run_id") != feature_run_ids.get(str(row.get("variant", "")).lower())
+            or row.get("repair_run_id") != source_metadata["repair_run_id"]
+            for row in exps
+        ):
+            raise ValueError("Refusing Mongo import of unbound or mixed experiment rows.")
+        pred_pq = output_dir / "predictions.parquet"
+        pred_df = pd.read_parquet(pred_pq) if pred_pq.is_file() else None
+        if pred_df is not None and not pred_df.empty:
+            required_prediction_fields = {
+                "variant", "source_run_id", "data_version", "source_manifest_sha256",
+                "feature_run_id", "repair_run_id",
+            }
+            expected_prediction_features = pred_df.get("variant", pd.Series(dtype="string")).astype(
+                str
+            ).str.lower().map(feature_run_ids)
+            if (
+                not required_prediction_fields.issubset(pred_df.columns)
+                or expected_prediction_features.isna().any()
+                or not pred_df["source_run_id"].astype(str).eq(
+                    str(source_metadata["source_lineage"]["source_run_id"])
+                ).all()
+                or not pred_df["data_version"].astype(str).eq(
+                    str(source_metadata["source_lineage"]["source_data_version"])
+                ).all()
+                or not pred_df["source_manifest_sha256"].astype(str).eq(
+                    str(source_metadata["source_lineage"]["source_manifest_sha256"])
+                ).all()
+                or not pred_df["feature_run_id"].astype(str).eq(expected_prediction_features.astype(str)).all()
+                or not pred_df["repair_run_id"].astype(str).eq(
+                    str(source_metadata["repair_run_id"])
+                ).all()
+            ):
+                raise ValueError("Refusing Mongo import of predictions without matching source lineage.")
         with MongoClient(uri, serverSelectionTimeoutMS=5000) as client:
             db = client[db_name]
             if exps:
                 db["experiment_results"].drop()
                 db["experiment_results"].insert_many([{**doc} for doc in exps])
-            pred_pq = output_dir / "predictions.parquet"
-            if pred_pq.is_file():
-                pred_df = pd.read_parquet(pred_pq)
-                if not pred_df.empty:
-                    db["predictions"].drop()
-                    recs = pred_df.to_dict(orient="records")
-                    for idx in range(0, len(recs), 10_000):
-                        db["predictions"].insert_many(recs[idx : idx + 10_000])
-                    db["predictions"].create_index([("order_id", 1), ("run_id", 1)])
-                    db["predictions"].create_index([("order_id", 1), ("scenario", 1), ("variant", 1)])
+            if pred_df is not None and not pred_df.empty:
+                db["predictions"].drop()
+                recs = pred_df.to_dict(orient="records")
+                for idx in range(0, len(recs), 10_000):
+                    db["predictions"].insert_many(recs[idx : idx + 10_000])
+                db["predictions"].create_index([("order_id", 1), ("run_id", 1)])
+                db["predictions"].create_index([("order_id", 1), ("scenario", 1), ("variant", 1)])
 
     return {
         "imported": True,

@@ -589,9 +589,7 @@ def write_experiment_outputs(
         "experiments": merged_experiments,
         "pairwise_comparisons": merged_pairwise,
     }
-    exp_json_path.write_text(
-        json.dumps(json_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    json_text = json.dumps(json_payload, indent=2, ensure_ascii=False) + "\n"
 
     flat_rows = [
         {
@@ -600,7 +598,7 @@ def write_experiment_outputs(
         }
         for rec in merged_experiments
     ]
-    pd.DataFrame(flat_rows).to_parquet(exp_parquet_path, index=False)
+    exp_parquet_df = pd.DataFrame(flat_rows)
 
     new_pred_df = (
         pd.concat(predictions_frames, ignore_index=True)
@@ -609,13 +607,63 @@ def write_experiment_outputs(
             columns=["order_id", "run_id", "model_name", "split", "target", "scenario", "variant", "y_true", "risk_score", "y_pred", "alert", "threshold"]
         )
     )
+    if source_metadata is not None and not new_pred_df.empty:
+        if "variant" not in new_pred_df.columns:
+            raise ValueError("Prediction output is missing its feature variant.")
+        feature_run_ids = source_metadata.get("feature_run_ids")
+        if not isinstance(feature_run_ids, dict):
+            raise ValueError("Prediction output is missing the approved feature run mapping.")
+        variants = new_pred_df.get("variant", pd.Series(dtype="string")).astype(str).str.lower()
+        prediction_feature_ids = variants.map(feature_run_ids)
+        if prediction_feature_ids.isna().any():
+            raise ValueError("Prediction output contains a variant without an approved feature run.")
+        source_lineage = source_metadata.get("source_lineage")
+        if not isinstance(source_lineage, dict):
+            raise ValueError("Prediction output is missing approved source lineage.")
+        new_pred_df = new_pred_df.copy()
+        new_pred_df["source_run_id"] = source_lineage["source_run_id"]
+        new_pred_df["data_version"] = source_lineage["source_data_version"]
+        new_pred_df["source_manifest_sha256"] = source_lineage["source_manifest_sha256"]
+        new_pred_df["feature_run_id"] = prediction_feature_ids.to_numpy()
+        new_pred_df["repair_run_id"] = source_metadata["repair_run_id"]
     if append and pred_parquet_path.is_file() and not new_pred_df.empty:
         prev_pred_df = pd.read_parquet(pred_parquet_path)
+        if source_metadata is not None:
+            feature_run_ids = source_metadata["feature_run_ids"]
+            required_columns = {
+                "source_run_id", "data_version", "source_manifest_sha256",
+                "feature_run_id", "repair_run_id", "variant",
+            }
+            if not required_columns.issubset(prev_pred_df.columns):
+                raise ValueError("Cannot append legacy predictions without complete lineage metadata.")
+            expected_feature_ids = prev_pred_df["variant"].astype(str).str.lower().map(feature_run_ids)
+            if (
+                expected_feature_ids.isna().any()
+                or not prev_pred_df["source_run_id"].astype(str).eq(
+                    str(source_metadata["source_lineage"]["source_run_id"])
+                ).all()
+                or not prev_pred_df["data_version"].astype(str).eq(
+                    str(source_metadata["source_lineage"]["source_data_version"])
+                ).all()
+                or not prev_pred_df["source_manifest_sha256"].astype(str).eq(
+                    str(source_metadata["source_lineage"]["source_manifest_sha256"])
+                ).all()
+                or not prev_pred_df["feature_run_id"].astype(str).eq(
+                    expected_feature_ids.astype(str)
+                ).all()
+                or not prev_pred_df["repair_run_id"].astype(str).eq(
+                    str(source_metadata["repair_run_id"])
+                ).all()
+            ):
+                raise ValueError("Cannot append predictions from a different source generation.")
         new_run_ids = set(new_pred_df["run_id"].astype(str).tolist())
         prev_pred_df = prev_pred_df[~prev_pred_df["run_id"].astype(str).isin(new_run_ids)]
         pred_df = pd.concat([prev_pred_df, new_pred_df], ignore_index=True)
     else:
         pred_df = new_pred_df
+
+    exp_json_path.write_text(json_text, encoding="utf-8")
+    exp_parquet_df.to_parquet(exp_parquet_path, index=False)
     pred_df.to_parquet(pred_parquet_path, index=False)
 
     if write_mongo and merged_experiments:

@@ -15,9 +15,11 @@
 
 - Existing `experiment_results` Mongo rows, JSON, and `best.pt` summaries remain hidden until regenerated through the source-bound training path.
 - The runner validates source provenance and split membership metadata, but does not establish release approval or independent test-cohort readiness.
-- `predictions.parquet` is not covered by this phase's artifact API gate and still needs a separate field/purpose and lineage review.
-- Week 7 E6 references historical experiment output; its combined producer remains blocked until that dependency is generation-checked.
+- Per-order prediction output is handled in [Prediction artifact lineage v1](../g0-predictions-lineage-v1/report.md); the local Parquet and Mongo collection still contain raw order IDs and labels for restricted research use.
+- At the time of this phase, Week 7 E6 still referenced historical experiment output without a generation check.
 - No approved source snapshot, runtime Mongo permissions, model training, test/build, or browser acceptance was verified in this phase.
+
+The E6 dependency was later generation-checked by [Week 7 producer lineage v1](../g0-week7-producer-lineage-v1/report.md).
 
 ## Changed areas
 

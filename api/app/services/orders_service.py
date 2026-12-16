@@ -77,6 +77,31 @@ ORDER_LIST_PROJECTION = {
     "alert": 1,
 }
 
+PREDICTION_DETAIL_PROJECTION = {
+    "_id": 0,
+    "order_id": 1,
+    "run_id": 1,
+    "model_id": 1,
+    "model_name": 1,
+    "model_family": 1,
+    "split": 1,
+    "target": 1,
+    "scenario": 1,
+    "variant": 1,
+    "risk_score": 1,
+    "raw_risk_score": 1,
+    "y_pred": 1,
+    "alert": 1,
+    "threshold": 1,
+    "brier_score": 1,
+    "bundle_hash": 1,
+    "risk_bundle_hash": 1,
+    "feature_version": 1,
+    "risk_feature_version": 1,
+    "data_version": 1,
+    "risk_data_version": 1,
+}
+
 
 def encode_cursor(
     sort_value: Any,
@@ -1040,7 +1065,13 @@ async def get_order_detail(
     )
 
     prediction = None
-    if "predictions" in names:
+    repair_run_id = source_context.get("repair_run_id")
+    prediction_filter = (
+        combine_filters(feature_filter, {"repair_run_id": repair_run_id})
+        if isinstance(repair_run_id, str) and repair_run_id
+        else None
+    )
+    if "predictions" in names and prediction_filter is not None:
         pred_candidates: list[dict[str, Any]] = [
             {"order_id": order_id, "scenario": "A", "variant": "clean", "target": "M0"},
             {"order_id": order_id, "scenario": "A"},
@@ -1061,7 +1092,7 @@ async def get_order_detail(
         pred_doc = None
         for q in pred_candidates:
             pred_doc = await db["predictions"].find_one(
-                combine_filters(q, feature_filter), {"_id": 0}, max_time_ms=max_time_ms
+                combine_filters(q, prediction_filter), PREDICTION_DETAIL_PROJECTION, max_time_ms=max_time_ms
             )
             if pred_doc:
                 break
