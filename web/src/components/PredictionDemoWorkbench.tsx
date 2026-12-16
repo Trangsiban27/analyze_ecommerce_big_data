@@ -6,7 +6,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { PAYMENT_OPTIONS } from '../lib/labels'
 import type { PredictRequest } from '../types/api'
@@ -98,6 +98,10 @@ export function PredictionDemoWorkbench({
   subtitle,
   showAnalyticsLink = false,
 }: PredictionDemoWorkbenchProps) {
+  const location = useLocation()
+  const analyticsOverview = location.pathname.startsWith('/research/')
+    ? '/research/analytics/ml-r'
+    : '/analytics/ml-r'
   const uid = useId()
   const catListId = `${uid}-categories`
   const tableCapId = `${uid}-shap-cap`
@@ -228,7 +232,7 @@ export function PredictionDemoWorkbench({
             </span>
             {showAnalyticsLink && (
               <Link
-                to="/analytics/ml-r"
+                to={analyticsOverview}
                 className="text-xs font-medium text-[var(--accent)] hover:underline"
               >
                 Chi tiết mô hình →

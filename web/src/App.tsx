@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { COMMERCE } from './api/commerce'
 import { AppShell } from './components/AppShell'
-import { RequireAdmin } from './components/RoleGuards'
+import { RequireAdmin, RequireResearcher } from './components/RoleGuards'
 import { AuthProvider } from './context/AuthContext'
 import { AnalyticsRoadmapPage } from './pages/AnalyticsRoadmapPage'
 import { DashboardPage } from './pages/DashboardPage'
@@ -54,6 +54,21 @@ function AdminRoutes() {
   )
 }
 
+function ResearchRoutes() {
+  return (
+    <RequireResearcher>
+      <AppShell workspace="research">
+        <Routes>
+          <Route index element={<Navigate to="/research/analytics/ml-r" replace />} />
+          <Route path="analytics" element={<Navigate to="/research/analytics/ml-r" replace />} />
+          <Route path="analytics/:section" element={<AnalyticsRoadmapPage />} />
+          <Route path="*" element={<Navigate to="/research/analytics/ml-r" replace />} />
+        </Routes>
+      </AppShell>
+    </RequireResearcher>
+  )
+}
+
 export default function App() {
   const onCanonicalLogin = COMMERCE && window.location.pathname === '/login'
   return (
@@ -63,6 +78,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             {!COMMERCE && <Route path="/shop/*" element={<ShopPortalPage />} />}
+            <Route path="/research/*" element={<ResearchRoutes />} />
             <Route path="/*" element={<AdminRoutes />} />
           </Routes>
         </BrowserRouter>

@@ -27,14 +27,25 @@ const NAV_ITEMS = [
   { to: '/source-review', label: 'Duyệt nguồn Olist', icon: Database },
 ] as const
 
-export function AppShell({ children }: { children: ReactNode }) {
+const RESEARCH_NAV_ITEMS = [
+  { to: '/research/analytics/ml-r', label: 'Tổng quan nghiên cứu', icon: ChartNoAxesCombined },
+  { to: '/research/analytics/validation', label: 'Kiểm chứng & Hiệu chỉnh', icon: Activity },
+  { to: '/research/analytics/xai', label: 'Giải thích SHAP', icon: Database },
+  { to: '/research/analytics/mapreduce', label: 'Phân tích MapReduce', icon: PackageSearch },
+  { to: '/research/analytics/benchmarks', label: 'Hiệu năng hệ thống', icon: ShoppingBag },
+  { to: '/research/analytics/demo', label: 'Demo dự đoán rủi ro', icon: UserCheck },
+] as const
+
+export function AppShell({ children, workspace = 'admin' }: { children: ReactNode; workspace?: 'admin' | 'research' }) {
   const navigate = useNavigate()
   const { theme, toggleTheme, session, logout } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const isResearchWorkspace = workspace === 'research'
+  const navItems = isResearchWorkspace ? RESEARCH_NAV_ITEMS : NAV_ITEMS
 
   useEffect(() => {
-    document.title = 'Olist Seller Center — Quản trị vận hành'
-  }, [])
+    document.title = isResearchWorkspace ? 'Olist — Không gian nghiên cứu' : 'Olist Seller Center — Quản trị vận hành'
+  }, [isResearchWorkspace])
 
   const healthQuery = useQuery({
     queryKey: ['health'],
@@ -56,7 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-[var(--border-color)] bg-[var(--bg-surface)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            {COMMERCE && (
+            {(COMMERCE || isResearchWorkspace) && (
               <button
                 type="button"
                 className="inline-flex lg:hidden items-center justify-center rounded-lg border border-[var(--border-color)] p-2 min-h-[40px] min-w-[40px]"
@@ -73,14 +84,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             )}
 
-            <NavLink to="/" className="flex items-center gap-2.5 no-underline text-inherit">
+            <NavLink to={isResearchWorkspace ? '/research/analytics/ml-r' : '/'} className="flex items-center gap-2.5 no-underline text-inherit">
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold">
                 OL
               </span>
               <div>
                 <div className="text-sm font-bold leading-tight">Olist Seller Center</div>
                 <div className="text-xs text-[var(--text-muted)]">
-                  Quản trị vận hành &amp; đơn hàng
+                  {isResearchWorkspace ? 'Không gian nghiên cứu & phân tích' : 'Quản trị vận hành & đơn hàng'}
                 </div>
               </div>
             </NavLink>
@@ -118,15 +129,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               )
             })()}
 
-            {COMMERCE ? (
+            {!isResearchWorkspace && COMMERCE ? (
               <a href="/shop/" className="sh-btn sh-btn-outline hidden sm:inline-flex text-xs no-underline">
                 <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" /> Xem cửa hàng
               </a>
-            ) : (
+            ) : !isResearchWorkspace ? (
               <Link to="/shop" className="sh-btn sh-btn-outline hidden sm:inline-flex text-xs no-underline">
                 <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" /> Xem cửa hàng
               </Link>
-            )}
+            ) : null}
 
             {session ? (
               <div className="inline-flex items-center gap-1.5">
@@ -141,7 +152,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     if (COMMERCE) window.location.replace(commerceLoginUrl('admin'))
                     else navigate('/login?portal=admin', { replace: true })
                   }}
-                  aria-label="Đăng xuất khỏi phiên Quản trị"
+                  aria-label={isResearchWorkspace ? 'Đăng xuất khỏi phiên Nghiên cứu' : 'Đăng xuất khỏi phiên Quản trị'}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium min-h-[36px] cursor-pointer hover:bg-[var(--bg-subtle)]"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -174,16 +185,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 sm:px-6">
-        {COMMERCE && (
+        {(COMMERCE || isResearchWorkspace) && (
           <aside
             id="primary-navigation"
             className={`${
               mobileMenuOpen ? 'block fixed inset-x-4 top-[68px] z-40 shadow-xl' : 'hidden'
             } lg:block lg:static lg:w-60 lg:shrink-0`}
           >
-            <nav aria-label="Điều hướng chính" className="surface-card p-2.5 sticky top-[84px]">
+            <nav aria-label={isResearchWorkspace ? 'Điều hướng nghiên cứu' : 'Điều hướng chính'} className="surface-card p-2.5 sticky top-[84px]">
               <ul className="m-0 list-none space-y-1 p-0">
-                {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+                {navItems.map(({ to, label, icon: Icon }) => (
                   <li key={to}>
                     <NavLink
                       to={to}
