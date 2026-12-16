@@ -1,5 +1,5 @@
 import { ApiRequestError, buildQueryString } from './client'
-import type { AuthUser, PortalTarget } from '../types/api'
+import type { AuthRole, AuthUser, PortalTarget } from '../types/api'
 
 export const COMMERCE = import.meta.env.VITE_COMMERCE === 'true'
 
@@ -522,6 +522,13 @@ export const commerceApi = {
   ),
   customers: (page: number, limit: number, status = '') =>
     commerceFetch<Page<Profile>>('/admin/customers' + buildQueryString({ page, limit, status })),
+  changeAccountRole: (accountId: string, payload: {
+    role: 'STAFF' | 'RESEARCHER'; action: 'grant' | 'revoke'; reason: string
+  }) => commerceFetch<{
+    account_id: string; roles: AuthRole[]; changed: boolean; revoked_sessions: number
+  }>('/admin/accounts/' + encodeURIComponent(accountId) + '/roles', {
+    method: 'POST', body: JSON.stringify(payload),
+  }),
   profile: () => commerceFetch<Profile>('/user/me'),
   updateProfile: (name: string) => commerceFetch<Profile>('/user/me', { method: 'PATCH', body: JSON.stringify({ name }) }),
   addresses: () => commerceFetch<Address[]>('/user/me/addresses'),

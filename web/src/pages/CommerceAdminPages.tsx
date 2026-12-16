@@ -411,7 +411,7 @@ export function CommerceCustomersPage() {
       </label>
       {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
         : items.length === 0 ? <p>Chưa có khách hàng phù hợp.</p> :
-          <AdminTable title="Danh sách khách hàng" fields={['Khách hàng', 'Email', 'Mã khách hàng', 'Trạng thái']}>
+          <AdminTable title="Danh sách khách hàng" fields={['Khách hàng', 'Email', 'Mã khách hàng', 'Trạng thái', 'Role tài khoản']}>
             {items.map((item) => <tr key={item.customer_id}>
               <th scope="row" className="sticky left-0 min-w-40 bg-[var(--bg-surface)] px-4 py-3">{item.name}</th>
               <td className="px-4 py-3">{item.email}</td>
@@ -419,10 +419,60 @@ export function CommerceCustomersPage() {
               <td className="whitespace-nowrap px-4 py-3"><Badge tone={item.account_status === 'ACTIVE' ? 'success' : 'warning'}>
                 {item.account_status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
               </Badge></td>
+              <td className="min-w-72 px-4 py-3"><AccountRoleForm accountId={item.customer_id} /></td>
             </tr>)}
           </AdminTable>}
       <PageControls pagination={pagination} total={result.data?.total_matching} />
     </section>
+  )
+}
+
+function AccountRoleForm({ accountId }: { accountId: string }) {
+  const [role, setRole] = useState<'STAFF' | 'RESEARCHER'>('RESEARCHER')
+  const [action, setAction] = useState<'grant' | 'revoke'>('grant')
+  const [reason, setReason] = useState('')
+  const change = useMutation({
+    mutationFn: () => commerceApi.changeAccountRole(accountId, { role, action, reason }),
+    onSuccess: () => setReason(''),
+  })
+
+  return (
+    <details className="max-w-sm">
+      <summary className="cursor-pointer text-sm font-semibold text-[var(--accent)]">Quản lý role</summary>
+      <form className="mt-3 space-y-2" onSubmit={(event) => {
+        event.preventDefault()
+        change.mutate()
+      }}>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs font-semibold">
+            Role
+            <select className="sh-input mt-1" value={role} onChange={(event) => setRole(event.target.value as 'STAFF' | 'RESEARCHER')}>
+              <option value="RESEARCHER">RESEARCHER</option>
+              <option value="STAFF">STAFF</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold">
+            Thao tác
+            <select className="sh-input mt-1" value={action} onChange={(event) => setAction(event.target.value as 'grant' | 'revoke')}>
+              <option value="grant">Cấp</option>
+              <option value="revoke">Thu hồi</option>
+            </select>
+          </label>
+        </div>
+        <label className="block text-xs font-semibold">
+          Lý do (8–500 ký tự)
+          <Input value={reason} onChange={(event) => setReason(event.target.value)} minLength={8} maxLength={500} required />
+        </label>
+        <Button type="submit" size="sm" disabled={change.isPending || reason.trim().length < 8}>
+          {change.isPending ? 'Đang lưu…' : `${action === 'grant' ? 'Cấp' : 'Thu hồi'} ${role}`}
+        </Button>
+        {change.isError && <p role="alert" className="m-0 text-xs text-rose-700">Không đổi được role. Kiểm tra quyền quản lý role, tài khoản và lý do.</p>}
+        {change.data && <p role="status" className="m-0 text-xs text-[var(--success)]">
+          {change.data.changed ? 'Đã cập nhật role.' : 'Role không thay đổi.'}
+          {change.data.revoked_sessions > 0 && ` Đã thu hồi ${change.data.revoked_sessions} phiên; người dùng cần đăng nhập lại.`}
+        </p>}
+      </form>
+    </details>
   )
 }
 
