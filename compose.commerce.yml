@@ -139,7 +139,7 @@ services:
       dockerfile: services/order/Dockerfile
     environment:
       <<: *auth-settings
-      COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?Run scripts/configure_commerce.py}
+      COMMERCE_SERVICE_ID: order
       COMMERCE_ORDER_PAYMENT_TOKEN_SECRET: ${COMMERCE_ORDER_PAYMENT_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET: ${COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       COMMERCE_ORDER_CATALOG_TOKEN_SECRET: ${COMMERCE_ORDER_CATALOG_TOKEN_SECRET:?Run scripts/configure_commerce.py}

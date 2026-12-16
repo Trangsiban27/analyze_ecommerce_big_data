@@ -52,7 +52,9 @@ SERVICE_SCOPES = {
 SERVICE_ISSUER_SCOPES = {
     "order": {
         "payment": PAYMENT_SERVICE_SCOPES,
-        "customer": frozenset({"customer.address.read", "customer.staff.read"}),
+        "customer": frozenset({
+            "customer.address.read", "customer.staff.read", "customer.session.resolve",
+        }),
         "catalog": CATALOG_SERVICE_SCOPES,
         "risk": RISK_SERVICE_SCOPES,
     },
@@ -198,10 +200,15 @@ def principal(request: Request, token: str | None = Depends(read_session_token))
     if not token:
         raise unauthenticated()
     try:
+        service_id = os.environ.get("COMMERCE_SERVICE_ID", "")
+        if service_id == "order":
+            service_token = issue_service_token("customer", "customer.session.resolve")
+        else:
+            service_token = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
         result = session_client().get(
             f'{os.environ["COMMERCE_AUTH_INTERNAL_URL"]}/internal/auth/session',
             headers={"Authorization": f"Bearer {token}",
-                     "X-Service-Token": os.environ["COMMERCE_AUTH_INTERNAL_KEY"],
+                     "X-Service-Token": service_token,
                      "X-Correlation-Id": request.state.correlation_id},
         )
         if result.status_code == 401:
@@ -335,14 +342,22 @@ def require_service_auth(audience: str, scope: str, issuer: str = "order"):
             raise ApiError(403, "FORBIDDEN", "Token dịch vụ không hợp lệ hoặc hết hạn.")
 
 
-def require_internal_or_service_auth(audience: str, scope: str, issuer: str):
-    scoped_guard = require_service_auth(audience, scope, issuer)
+def require_internal_or_service_auth(audience: str, scope: str, issuers: str | tuple[str, ...]):
+    issuer_names = (issuers,) if isinstance(issuers, str) else issuers
+    scoped_guards = tuple(require_service_auth(audience, scope, issuer) for issuer in issuer_names)
 
     def guard(x_service_token: str = Header(default="")):
         expected = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
         if x_service_token.isascii() and hmac.compare_digest(expected, x_service_token):
             return
-        return scoped_guard(x_service_token)
+        for scoped_guard in scoped_guards:
+            try:
+                scoped_guard(x_service_token)
+                return
+            except ApiError as exc:
+                if exc.status != 403:
+                    raise
+        raise ApiError(403, "FORBIDDEN", "Yêu cầu dịch vụ nội bộ không hợp lệ.")
 
     return guard
 
@@ -355,9 +370,7 @@ def service_request(service: str, method: str, path: str, correlation_id: str, *
             raise ApiError(500, "SERVICE_SCOPE_REQUIRED", "Thiếu phạm vi gọi dịch vụ nội bộ.")
         service_token = issue_service_token(service, action)
     else:
-        if action is not None:
-            raise ApiError(500, "SERVICE_SCOPE_INVALID", "Phạm vi gọi dịch vụ nội bộ không hợp lệ.")
-        service_token = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
+        raise ApiError(500, "SERVICE_SCOPE_INVALID", "Dịch vụ nội bộ chưa có phạm vi được cấp.")
     try:
         response = session_client().request(method, url + path, json=payload, headers={
             "X-Service-Token": service_token,

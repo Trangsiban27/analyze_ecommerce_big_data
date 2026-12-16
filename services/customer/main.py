@@ -302,7 +302,7 @@ def auth_me(request: Request, claims: dict = Depends(local_principal)):
 
 
 @app.get("/internal/auth/session", dependencies=[Depends(
-    require_internal_or_service_auth("customer", "customer.session.resolve", "analytics")
+    require_internal_or_service_auth("customer", "customer.session.resolve", ("analytics", "order"))
 )])
 def internal_session(claims: dict = Depends(local_principal)):
     return claims

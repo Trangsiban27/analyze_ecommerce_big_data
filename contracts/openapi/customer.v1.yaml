@@ -241,7 +241,7 @@ paths:
     get:
       summary: Internal Session
       operationId: internal_session_internal_auth_session_get
-      description: Accepts the legacy internal service key or an Analytics audience/scope token for customer.session.resolve; the user session remains in the cookie or bearer credential.
+      description: Accepts the legacy internal key for Catalog or scoped Order/Analytics tokens for customer.session.resolve; the user session remains in the cookie or bearer credential.
       security:
       - APIKeyCookie: []
         CommerceServiceToken: []
