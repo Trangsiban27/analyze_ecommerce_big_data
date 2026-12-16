@@ -16,7 +16,12 @@ from cryptography.fernet import Fernet, InvalidToken
 from pymongo import ASCENDING, DESCENDING
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.db import resolve_feature_collection, resolve_orders_collection, serialize_bson
+from app.db import (
+    resolve_feature_collection,
+    resolve_orders_collection,
+    resolve_research_collections,
+    serialize_bson,
+)
 from app.ml.predictor import ServingBundle, predict_record_with_shap
 from app.pseudonym import order_reference, validate_pseudonym_config
 
@@ -937,8 +942,7 @@ async def get_order_detail(
     max_time_ms: int = 10_000,
     serving_bundle: ServingBundle | None = None,
 ) -> dict[str, Any] | None:
-    orders_coll = await resolve_orders_collection(db, source)
-    feature_coll, _ = await resolve_feature_collection(db, source)
+    orders_coll, feature_coll, _ = await resolve_research_collections(db, source)
     names = set(await db.list_collection_names())
 
     doc = await db[orders_coll].find_one({"_id": order_id}, max_time_ms=max_time_ms)
@@ -990,19 +994,11 @@ async def get_order_detail(
             }
         )
 
-    raw_feat_coll = "order_features_orders" if orders_coll == "orders" else "order_features_clean_orders"
-    if raw_feat_coll in names:
-        feat_doc = await db[raw_feat_coll].find_one(
-            {"$or": [{"_id": order_id}, {"order_id": order_id}]},
-            {"_id": 0},
-            max_time_ms=max_time_ms,
-        )
-    else:
-        feat_doc = await db[feature_coll].find_one(
-            {"$or": [{"_id": order_id}, {"order_id": order_id}]},
-            {"_id": 0},
-            max_time_ms=max_time_ms,
-        )
+    feat_doc = await db[feature_coll].find_one(
+        {"$or": [{"_id": order_id}, {"order_id": order_id}]},
+        {"_id": 0},
+        max_time_ms=max_time_ms,
+    )
 
     prediction = None
     if "predictions" in names:

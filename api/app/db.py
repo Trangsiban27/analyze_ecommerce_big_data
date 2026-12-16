@@ -214,3 +214,47 @@ async def resolve_orders_collection(db: AsyncDatabase, source: str | None) -> st
             detail=f"Nguồn dữ liệu '{label}' chưa được chuẩn bị.",
         )
     return collection
+
+
+async def resolve_research_collections(
+    db: AsyncDatabase, source: str | None
+) -> tuple[str, str, str]:
+    """Resolve one consistent (raw, feature, label) source pair for research reads."""
+    feature_collection, label = await resolve_feature_collection(db, source)
+    names = set(await db.list_collection_names())
+    if feature_collection not in names:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nguồn feature '{label}' chưa được chuẩn bị.",
+        )
+    if await db[feature_collection].estimated_document_count() == 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nguồn feature '{label}' hiện chưa có bản ghi.",
+        )
+    if feature_collection == "orders_view":
+        source_collections = await db["orders_view"].distinct("source_collection")
+        if (
+            len(source_collections) != 1
+            or not isinstance(source_collections[0], str)
+            or source_collections[0] not in {"orders", "clean_orders"}
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Không thể xác định một nguồn thô duy nhất cho 'orders_view'.",
+            )
+        raw_collection = source_collections[0]
+    else:
+        raw_collection = "clean_orders" if label == "clean_orders" else "orders"
+
+    if raw_collection not in names:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nguồn dữ liệu '{raw_collection}' chưa được chuẩn bị.",
+        )
+    if await db[raw_collection].estimated_document_count() == 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nguồn dữ liệu '{raw_collection}' hiện chưa có bản ghi.",
+        )
+    return raw_collection, feature_collection, label

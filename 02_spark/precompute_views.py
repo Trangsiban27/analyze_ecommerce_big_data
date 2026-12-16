@@ -390,7 +390,9 @@ def build_orders_view_df(
     )
 
 
-def build_route_matrix_df(features_df: DataFrame) -> DataFrame:
+def build_route_matrix_df(
+    features_df: DataFrame, source_collection: str | None = None
+) -> DataFrame:
     """Aggregate seller_state -> customer_state delivery and rating KPIs."""
     eligible = features_df.filter(
         F.col("seller_state").isNotNull() & F.col("customer_state").isNotNull()
@@ -405,7 +407,7 @@ def build_route_matrix_df(features_df: DataFrame) -> DataFrame:
             F.when(F.col("review_score").isNotNull() & (F.col("review_score") <= 2), 1).otherwise(0)
         ).alias("_low_reviews"),
     )
-    return (
+    routes = (
         grouped.withColumn(
             "_id",
             F.concat(F.col("seller_state"), F.lit("->"), F.col("customer_state")),
@@ -435,6 +437,9 @@ def build_route_matrix_df(features_df: DataFrame) -> DataFrame:
         )
         .orderBy(F.col("order_count").desc(), F.col("seller_state").asc(), F.col("customer_state").asc())
     )
+    if source_collection:
+        routes = routes.withColumn("source_collection", F.lit(source_collection))
+    return routes
 
 
 def build_agg_sellers_df(
@@ -692,6 +697,13 @@ def run_precompute(
     dry_run: bool = False,
 ) -> dict[str, Any]:
     """Compute all 4 precomputed read models via Spark and optionally persist to MongoDB."""
+    supported_pairs = {
+        ("orders", "order_features_orders"),
+        ("clean_orders", "order_features_clean_orders"),
+    }
+    if (orders_collection, features_collection) not in supported_pairs:
+        raise ValueError("orders and feature collections must use one matching Olist source pair")
+
     t0 = time.perf_counter()
     ensure_pyspark_python314_compat()
     spark = create_spark_session("olist-precompute-views")
@@ -707,7 +719,7 @@ def run_precompute(
             geo_city_df = None
 
         orders_view_sdf = build_orders_view_df(features_df, source_collection=orders_collection)
-        route_matrix_sdf = build_route_matrix_df(features_df)
+        route_matrix_sdf = build_route_matrix_df(features_df, source_collection=orders_collection)
         agg_sellers_sdf = build_agg_sellers_df(orders_df, features_df, sellers_df)
         geo_grid_sdf = build_geo_grid_df(
             features_df, orders_df, geo_zip_df, geo_city_df=geo_city_df

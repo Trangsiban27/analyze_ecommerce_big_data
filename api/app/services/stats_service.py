@@ -7,7 +7,7 @@ from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.db import resolve_feature_collection, resolve_orders_collection, serialize_bson
+from app.db import resolve_feature_collection, resolve_research_collections, serialize_bson
 
 SPARK_SQL_CATALOG: tuple[tuple[str, str, str], ...] = (
     ("monthly_revenue", "agg_monthly_revenue", "Doanh thu và số đơn theo tháng"),
@@ -63,8 +63,7 @@ async def fetch_overview_kpis(
     category: str | None = None,
     max_time_ms: int = 10_000,
 ) -> dict[str, Any]:
-    feature_coll, resolved_source = await resolve_feature_collection(db, source)
-    orders_coll = await resolve_orders_collection(db, source)
+    orders_coll, feature_coll, resolved_source = await resolve_research_collections(db, source)
     match = build_feature_match(date_from=date_from, date_to=date_to, state=state, category=category)
     has_filters = bool(match)
 

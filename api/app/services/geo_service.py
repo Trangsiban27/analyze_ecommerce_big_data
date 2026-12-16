@@ -6,7 +6,7 @@ from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.db import resolve_feature_collection, resolve_orders_collection
+from app.db import resolve_research_collections
 
 
 async def fetch_geo_overview(
@@ -15,7 +15,7 @@ async def fetch_geo_overview(
     max_time_ms: int = 10_000,
 ) -> dict[str, Any]:
     names = set(await db.list_collection_names())
-    feature_coll, resolved_source = await resolve_feature_collection(db, source)
+    orders_coll, feature_coll, resolved_source = await resolve_research_collections(db, source)
     geo_coll = "clean_geo_zip" if "clean_geo_zip" in names else "geo_zip"
 
     # Weighted state centroids directly from geo_zip coordinates
@@ -94,10 +94,17 @@ async def fetch_geo_overview(
 
     routes: list[dict[str, Any]] = []
     if "route_matrix" in names and await db["route_matrix"].estimated_document_count() > 0:
-        async for doc in db["route_matrix"].find({}, {"_id": 0}, max_time_ms=max_time_ms).sort("order_count", -1).limit(150):
-            routes.append(doc)
-    else:
-        orders_coll = await resolve_orders_collection(db, source)
+        route_sources = set(await db["route_matrix"].distinct("source_collection"))
+        if orders_coll in route_sources:
+            async for doc in (
+                db["route_matrix"]
+                .find({"source_collection": orders_coll}, {"_id": 0}, max_time_ms=max_time_ms)
+                .sort("order_count", -1)
+                .limit(150)
+            ):
+                routes.append(doc)
+
+    if not routes:
         route_pipeline = [
             {"$match": {"order_status": "delivered", "customer.state": {"$ne": None}}},
             {
