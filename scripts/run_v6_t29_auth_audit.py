@@ -16,7 +16,7 @@ ORDER = ROOT / "services/order/main.py"
 AUTH_SMOKE = ROOT / "scripts/smoke_commerce.py"
 ORDER_SMOKE = ROOT / "scripts/smoke_commerce_checkout.py"
 SPEC = ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t29-auth-rbac-v1"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t29-auth-rbac-v2"
 
 
 def sha256(path: Path) -> str:
@@ -99,14 +99,16 @@ def main() -> None:
             'samesite="lax"',
         )),
         check_source("role_enforcement_and_logout_revocation", CUSTOMER, (
-            'account["role"] != ("ADMIN" if payload.portal == "admin" else "USER")',
+            'bool({"ADMIN", "RESEARCHER"}.intersection(roles))',
+            'else "USER" in roles',
+            "if not portal_allowed:",
             'db.sessions.delete_one({"_id": session_key(token)})',
             "response.delete_cookie(SESSION_COOKIE",
             'app.get("/internal/auth/admin", dependencies=[Depends(admin)])',
         )),
         check_source("shared_role_guards", COMMON, (
-            'if claims.get("role") != "ADMIN":',
-            'if claims.get("role") != "USER":',
+            'if not has_role(claims, "ADMIN"):',
+            'if not has_role(claims, "USER"):',
         )),
         check_source("order_list_and_detail_ownership", ORDER, (
             'return list_orders("user_orders", {"customer_id": claims["sub"]}, limit, cursor, page)',
@@ -145,7 +147,7 @@ def main() -> None:
     (OUTPUT / "audit_output.txt").write_text(test_output, encoding="utf-8")
 
     audit = {
-        "audit_id": "v6-t29-auth-rbac-audit-v1",
+        "audit_id": "v6-t29-auth-rbac-audit-v2",
         "spec_test_id": "T29",
         "priority": "P0-C",
         "status": "PARTIAL_V6",
@@ -160,7 +162,7 @@ def main() -> None:
             "status": "NOT_RUN",
             "gateway_health_probe": probe,
             "smoke_scenarios_present": True,
-            "reason": "The local Commerce gateway is unavailable in this environment.",
+            "reason": "Authenticated smoke workflows and database fixture operations were not run by this audit.",
         },
         "covered_acceptance_conditions": {
             "registration_and_password_hashing": "IMPLEMENTED_SOURCE_REVIEWED",
@@ -182,9 +184,9 @@ def main() -> None:
 
 **Result:** `PARTIAL_V6` — implementation guards and runtime smoke scenarios are present; runtime acceptance was not run.
 
-The source review passed {len(checks)}/{len(checks)} checks. Customer registration validates a 12-character minimum password, normalizes email, stores only an Argon2 hash, and relies on a unique email index. Login creates a random server-side session, sends it in an HttpOnly/SameSite cookie, and logout deletes the stored session and expires the cookie. Shared dependencies distinguish `USER` and `ADMIN`. Customer order-list queries include the authenticated `customer_id`; order detail applies the same owner filter and returns 404 for an unmatched order. Admin order endpoints depend on the admin guard.
+The source review passed {len(checks)}/{len(checks)} checks. Customer registration validates a 12-character minimum password, normalizes email, stores only an Argon2 hash, and relies on a unique email index. Login creates a random server-side session, sends it in an HttpOnly/SameSite cookie, and logout deletes the stored session and expires the cookie. Portal eligibility and shared dependencies evaluate the primary plus additive role set; the shop portal still requires `USER`, while the Admin/Researcher portal accepts either `ADMIN` or `RESEARCHER`. Customer order-list queries include the authenticated `customer_id`; order detail applies the same owner filter and returns 404 for an unmatched order. Admin order endpoints depend on the Admin guard.
 
-Existing smoke scripts cover successful registration/login, customer denial at admin routes (403), previous-session rejection after logout (401), and another customer's order detail denial (404). These scenarios were not executed in this audit. The local gateway health probe returned `{probe['status']}`, so no service request or database fixture was created; fixture size is 0.
+Existing smoke scripts cover successful registration/login, customer denial at admin routes (403), previous-session rejection after logout (401), and another customer's order detail denial (404). These scenarios were not executed in this audit. A read-only gateway health probe returned `{probe['status']}`; no authenticated API workflow or database fixture was used, and fixture size is 0.
 
 T29 remains `NOT_VERIFIED` at runtime until the Commerce stack is available and both smoke scripts pass against it. Source presence alone is not a runtime PASS.
 
@@ -201,7 +203,7 @@ See [machine-readable audit](t29_audit.json), [captured source checks](audit_out
         "code_sha256": {path.relative_to(ROOT).as_posix(): sha256(path) for path in code_files},
         "artifact_sha256": {name: sha256(OUTPUT / name) for name in evidence},
     })
-    print(f"T29 {audit['status']}: {len(checks)}/{len(checks)} source checks; runtime {probe['status']} → {OUTPUT}")
+    print(f"T29 {audit['status']}: {len(checks)}/{len(checks)} source checks; health probe {probe['status']}; runtime smoke NOT_RUN → {OUTPUT}")
 
 
 if __name__ == "__main__":

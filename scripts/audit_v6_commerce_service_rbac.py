@@ -30,7 +30,8 @@ COMMERCE_STOREFRONT_SOURCE = ROOT / "web-user/src/main.tsx"
 STOREFRONT_ROLE_ACCESS_SOURCE = ROOT / "web-user/src/roleAccess.ts"
 STOREFRONT_CHECKOUT_SOURCE = ROOT / "web-user/src/CheckoutPages.tsx"
 STOREFRONT_STAFF_SOURCE = ROOT / "web-user/src/StaffPages.tsx"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v13"
+T29_AUTH_AUDIT_SOURCE = ROOT / "scripts/run_v6_t29_auth_audit.py"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v14"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -337,6 +338,21 @@ def main() -> int:
     if researcher_login_check["status"] != "PASS":
         failures.append(f"login portal role contract failed: {researcher_login_check['check']}")
 
+    t29_auth_audit_source = T29_AUTH_AUDIT_SOURCE.read_text(encoding="utf-8")
+    t29_auth_audit_role_check = {
+        "check": "T29 auth audit generator checks additive-role portal and shared guards",
+        "status": "PASS" if (
+            "g0-t29-auth-rbac-v2" in t29_auth_audit_source
+            and 'bool({"ADMIN", "RESEARCHER"}.intersection(roles))' in t29_auth_audit_source
+            and 'else "USER" in roles' in t29_auth_audit_source
+            and 'if not has_role(claims, "ADMIN"):' in t29_auth_audit_source
+            and 'if not has_role(claims, "USER"):' in t29_auth_audit_source
+            and 'account["role"] != ("ADMIN" if payload.portal == "admin" else "USER")' not in t29_auth_audit_source
+        ) else "FAIL",
+    }
+    if t29_auth_audit_role_check["status"] != "PASS":
+        failures.append(f"T29 auth audit generator contract failed: {t29_auth_audit_role_check['check']}")
+
     account_claims_source = function_source(SERVICE_FILES[1], "account_claims")
     internal_staff_source = function_source(SERVICE_FILES[1], "internal_staff")
     active_staff_source = function_source(SERVICE_FILES[2], "active_staff")
@@ -456,7 +472,7 @@ def main() -> int:
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v13",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v14",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce routes declared in four service main.py files and the two APIRouter modules mounted by Catalog and Order; includes effective router prefixes and router-level dependencies; no service or database access.",
         "route_count": len(records),
@@ -471,6 +487,7 @@ def main() -> int:
         "role_bundles": {role: sorted(permissions) for role, permissions in sorted(role_bundles.items())},
         "role_contract_checks": role_contract_checks,
         "login_portal_contract_check": researcher_login_check,
+        "t29_auth_audit_generator_role_check": t29_auth_audit_role_check,
         "identity_status_contract_checks": identity_status_checks,
         "researcher_navigation_contract_check": researcher_navigation_check,
         "shop_role_navigation_contract_check": shop_role_navigation_check,
@@ -506,6 +523,7 @@ def main() -> int:
         f"- Route permissions missing from shared role bundles: {len(used_permissions - assigned_permissions)}",
         f"- Role-specific permission bundle contracts checked: {len(role_contract_checks)}",
         "- Researcher login portal contract checked: 1",
+        "- T29 auth audit generator additive-role compatibility contracts checked: 1",
         f"- Identity-status fail-closed contracts checked: {len(identity_status_checks)}",
         "- Researcher portal navigation contracts checked: 1",
         "- Shop portal additive-role navigation contracts checked: 1",
@@ -522,7 +540,7 @@ def main() -> int:
     (OUTPUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
     sources = [*SERVICE_FILES, *SERVICE_ROUTER_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE,
                SHOP_PORTAL_SOURCE, COMMERCE_STOREFRONT_SOURCE, STOREFRONT_ROLE_ACCESS_SOURCE,
-               STOREFRONT_CHECKOUT_SOURCE, STOREFRONT_STAFF_SOURCE, Path(__file__)]
+               STOREFRONT_CHECKOUT_SOURCE, STOREFRONT_STAFF_SOURCE, T29_AUTH_AUDIT_SOURCE, Path(__file__)]
     (OUTPUT / "manifest.json").write_text(json.dumps({
         "audit_id": audit["audit_id"],
         "status": audit["status"],
