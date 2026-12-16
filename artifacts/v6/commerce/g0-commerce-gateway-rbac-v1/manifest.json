@@ -1,0 +1,13 @@
+{
+  "audit_id": "v6-commerce-gateway-rbac-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "infra/commerce/gateway.conf": "ff019d8f93f7b7ef5fbfc36501d34a5a6e32812420f3af73d094440f066aaa24",
+    "infra/commerce/proxy-headers.conf": "81d3b63d46a486e9f9d2a32dbd52481d1f7e7041665656e320f8b08db727d39a",
+    "scripts/audit_v6_commerce_gateway_rbac.py": "37cfd23dec87f433d554a059836430f502f09a1896c235206147f586ed84f61b"
+  },
+  "artifact_sha256": {
+    "gateway_rbac_audit.json": "386c1cbbf8597fcc255d99f71b53f990ac758ce53e6abf9c754d1591c7741727",
+    "report.md": "a5f7da8a7c648b9355cc0ccfac20f3321f1a5cf827e23563133d62190f6e7849"
+  }
+}

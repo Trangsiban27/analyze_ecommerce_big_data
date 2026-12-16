@@ -1,0 +1,118 @@
+{
+  "audit_id": "v6-commerce-gateway-rbac-v1",
+  "created_at_utc": "2026-12-16T17:57:25.041146+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static inspection of NGINX location and upstream directives only; no NGINX parser, container, service, or browser was started.",
+  "location_count": 38,
+  "checks_passed": 17,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "Admin-only analytics exception uses the matching Analytics path",
+      "location": "= /api/admin/analytics/stats/commerce-batch",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Admin-only analytics exception uses the matching Analytics path",
+      "location": "= /api/admin/analytics/system/cache-stats",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Admin-only analytics exception uses the matching Analytics path",
+      "location": "= /api/admin/analytics/system/mongo-overview",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Source-manifest review uses the Admin session gate and Analytics upstream",
+      "location": "prefix /api/admin/source-manifests/",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Research analytics prefix uses Researcher gate and Analytics upstream",
+      "location": "prefix /api/admin/analytics/",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Analytics internal paths are denied before the Researcher proxy",
+      "location": "^~ /api/admin/analytics/internal/",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Researcher verification endpoint is NGINX-internal and strips request body",
+      "location": "= /_verify_researcher",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Admin verification endpoint is NGINX-internal and strips request body",
+      "location": "= /_verify_admin",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/admin/accounts/",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/admin/customers",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/admin/products",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/admin/inventory/",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/admin/orders",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/staff/orders",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/user/cart",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/user/checkout/",
+      "status": "PASS",
+      "missing_directives": ""
+    },
+    {
+      "check": "Service route prefix maps to its RBAC-enforcing upstream",
+      "location": "prefix /api/user/orders",
+      "status": "PASS",
+      "missing_directives": ""
+    }
+  ],
+  "limitations": [
+    "Exact directive checks do not replace nginx -t or runtime route acceptance.",
+    "Backend permission behavior is covered separately by Commerce/API route source audits.",
+    "Proxy headers are passed through NGINX defaults; this audit checks only the explicit gate and upstream directives."
+  ]
+}
