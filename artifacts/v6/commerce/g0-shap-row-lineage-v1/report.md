@@ -4,6 +4,7 @@
 
 - `shap_batch.py` now carries the serving bundle identity into each Mongo/Parquet per-order SHAP record: approved source lineage, raw/clean feature run IDs, selected feature run, repair run, split artifact hash, `model_id`, scenario/target/variant, API-compatible `bundle_hash`, and `feature_version`.
 - The batch producer computes the same bundle hash and transform version contract used by API serving. Legacy or synthetic bundles missing the complete Olist metadata do not get per-row lineage fields, so the API will not treat those rows as current-generation evidence.
+- Mongo publication is restricted to A/M0 runs without in-memory overrides. Before computing and again immediately before writing, the producer validates the bundle against the active approved source, registered raw/clean features, repair run, and split artifact. Details and the remaining check-to-write race are recorded in the [publication guard follow-up](../g0-shap-mongo-publication-guard-v1/report.md).
 - `/explain/{id}` only reads a persisted SHAP row when its complete source/feature/repair/split and bundle identity matches the active serving bundle. If no matching row exists, it computes SHAP live with that same bound bundle. If the bundle is unavailable or mismatched, the endpoint returns unavailable. Its cache key includes the bundle hash and feature version.
 - Olist order detail applies the same exact bundle filter before reusing stored SHAP. Its SHAP projection excludes `y_true`, outcome group, raw order ID, and internal lineage fields.
 

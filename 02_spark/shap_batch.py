@@ -195,6 +195,48 @@ def _shap_lineage_fields(bundle: Mapping[str, Any]) -> dict[str, Any]:
         "variant": str(bundle.get("variant", "")).strip().lower(),
     }
 
+
+def _validate_shap_mongo_write(
+    *,
+    bundle: Mapping[str, Any],
+    mongo_uri: str,
+    mongo_db: str,
+    spark_output_dir: Path,
+    splits_path: Path,
+    feature_df_override: pd.DataFrame | None,
+    splits_df_override: pd.DataFrame | None,
+) -> None:
+    """Prevent a stale or synthetic SHAP run from replacing current Mongo rows."""
+    if bundle.get("scenario") != "A" or bundle.get("target") != "M0":
+        raise RuntimeError("Mongo SHAP publication only accepts the active serving scenario A / target M0.")
+    if feature_df_override is not None or splits_df_override is not None:
+        raise RuntimeError("Mongo SHAP publication does not accept in-memory feature or split overrides.")
+    artifact_fields = _shap_lineage_fields(bundle)
+    if not artifact_fields:
+        raise RuntimeError("Mongo SHAP publication requires a fully lineage-bound serving bundle.")
+
+    train_dir = str(PROJECT_DIR / "04_ml")
+    if train_dir not in sys.path:
+        sys.path.insert(0, train_dir)
+    from train_spark import _resolve_training_source_metadata
+
+    active_metadata = _resolve_training_source_metadata(
+        mongo_uri,
+        mongo_db,
+        spark_output_dir,
+        splits_path,
+    )
+    variant = str(bundle.get("variant", "")).strip().lower()
+    if (
+        artifact_fields["source_lineage"] != active_metadata["source_lineage"]
+        or artifact_fields["feature_run_ids"] != active_metadata["feature_run_ids"]
+        or artifact_fields["feature_run_id"] != active_metadata["feature_run_ids"].get(variant)
+        or artifact_fields["repair_run_id"] != active_metadata["repair_run_id"]
+        or artifact_fields["splits_artifact_sha256"] != active_metadata["splits_artifact_sha256"]
+        or str(bundle.get("data_version", "")) != active_metadata["source_lineage"]["source_data_version"]
+    ):
+        raise RuntimeError("Serving bundle lineage is stale relative to the active Olist training generation.")
+
 RAW_MINIMAL_REQUIRED_A: tuple[str, ...] = (
     "customer_state",
     "most_expensive_item_category",
@@ -1411,6 +1453,18 @@ def run_shap_batch(
     resolved_scenario = bundle["scenario"]
     resolved_target = bundle["target"]
     resolved_variant = bundle["variant"]
+    active_mongo_uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
+    active_mongo_db = mongo_db or os.getenv("MONGO_DATABASE", "olist")
+    if write_mongo:
+        _validate_shap_mongo_write(
+            bundle=bundle,
+            mongo_uri=active_mongo_uri,
+            mongo_db=active_mongo_db,
+            spark_output_dir=spark_output_dir,
+            splits_path=splits_path,
+            feature_df_override=feature_df_override,
+            splits_df_override=splits_df_override,
+        )
     feature_names = tuple(
         preprocess["scenario_b_features"]
         if resolved_scenario == "B"
@@ -1551,13 +1605,20 @@ def run_shap_batch(
 
     mongo_stats: dict[str, int] | None = None
     if write_mongo:
-        uri = mongo_uri or os.getenv("MONGO_URI", "mongodb://127.0.0.1:27017")
-        db_name = mongo_db or os.getenv("MONGO_DATABASE", "olist")
+        _validate_shap_mongo_write(
+            bundle=bundle,
+            mongo_uri=active_mongo_uri,
+            mongo_db=active_mongo_db,
+            spark_output_dir=spark_output_dir,
+            splits_path=splits_path,
+            feature_df_override=feature_df_override,
+            splits_df_override=splits_df_override,
+        )
         mongo_stats = _write_mongo_collections(
             shap_records=shap_records,
             summary_docs=summary_docs,
-            mongo_uri=uri,
-            mongo_db=db_name,
+            mongo_uri=active_mongo_uri,
+            mongo_db=active_mongo_db,
         )
 
     return {
