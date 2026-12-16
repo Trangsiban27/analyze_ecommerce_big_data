@@ -15,6 +15,7 @@ from fastapi import Depends, HTTPException, Request
 from app.config import Settings
 from app.deps import get_settings_dep
 from app.routers.auth import verify_access_token
+from app.research_scope import RESEARCH_NAMESPACE, RESEARCHER_SCOPES
 
 
 COMMERCE_SESSION_COOKIE = "olist_commerce_session"
@@ -29,6 +30,7 @@ ROLE_PERMISSIONS = {
     }),
     "RESEARCHER": frozenset({"research.read", "research.run"}),
 }
+RESEARCH_PERMISSIONS = frozenset({"research.read", "research.run"})
 
 
 def roles_from_claims(claims: dict) -> frozenset[str]:
@@ -40,7 +42,15 @@ def roles_from_claims(claims: dict) -> frozenset[str]:
     return frozenset(normalized)
 
 
+def research_scopes_from_claims(claims: dict) -> frozenset[str]:
+    return RESEARCHER_SCOPES if "RESEARCHER" in roles_from_claims(claims) else frozenset()
+
+
 def has_permission(claims: dict, permission: str) -> bool:
+    if permission in RESEARCH_PERMISSIONS:
+        scopes = claims.get("research_scopes")
+        if not isinstance(scopes, (list, tuple, set, frozenset)) or RESEARCH_NAMESPACE not in scopes:
+            return False
     return any(permission in ROLE_PERMISSIONS.get(role, ()) for role in roles_from_claims(claims))
 
 
@@ -121,6 +131,7 @@ async def research_principal(
 
     if claims.get("account_status") == "BLOCKED":
         raise HTTPException(status_code=403, detail="Tài khoản đang bị khóa.")
+    claims = {**claims, "research_scopes": sorted(research_scopes_from_claims(claims))}
     return claims
 
 

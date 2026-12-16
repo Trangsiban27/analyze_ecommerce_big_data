@@ -1,7 +1,7 @@
 # Research namespace and data-view RBAC gap
 
 **Date:** 2026-12-16  
-**Status:** Source review only; no policy or authorization code changed.
+**Status:** User selected one shared approved Olist scope for the MVP; source policy is now explicit and enforced. Per-account view grants are intentionally not part of this deployment.
 
 ## Current behavior
 
@@ -13,14 +13,11 @@
 
 The current single-source deployment has one global approved Olist context, so role plus global registry approval does prevent access to unapproved source generations. It does not provide per-account data-view isolation if additional namespaces, research protocols, or purpose-specific views are introduced. The V6 permission table describes scoped access, while the source currently implements shared Olist scope.
 
-Two compatible policies are available:
+Decision: use one shared `olist-approved` namespace. The API derives this scope only from a verified `RESEARCHER` role, requires it for `research.read`/`research.run`, resolves only the global approved Olist registry, and limits source selection to the fixed Olist view set. Cache identities now include the namespace. Admin without the additional `RESEARCHER` role receives no scope. New datasets or views remain blocked until explicitly added to policy.
 
-1. **One shared Olist research scope:** explicitly define the approved Olist registry and fixed view set as the only research namespace; every `RESEARCHER` receives that same scope. This matches the current single-project deployment and needs no account-grant workflow.
-2. **Per-account view grants:** store namespace/view/protocol grants per Researcher, manage them through an audited Admin flow, and filter every API query and cache key using the resolved grants. This supports future multi-project access but changes the identity and authorization model.
-
-Recommendation: choose option 1 for the current Olist-only MVP and block newly introduced namespaces/views unless they are explicitly added to the policy. Adopt option 2 only when separate datasets, projects, or researcher groups are in scope.
+Per-account/protocol grants are intentionally out of scope while the project has one shared Olist research dataset. Revisit only if separate datasets, projects, protocols, or researcher groups are introduced.
 
 ## Verification
 
-- Read `api/app/authz.py`, `api/app/db.py`, research route dependencies, and the V6 permission/status sections.
-- No tests, build, database access, or runtime requests were performed.
+- Read `api/app/authz.py`, `api/app/db.py`, research route dependencies, and the V6 permission/status sections; implemented the selected shared-scope policy in `api/app/research_scope.py` and the two gate modules.
+- Python AST parse and `git diff --check` passed. No tests, build, database access, or runtime requests were performed.

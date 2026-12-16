@@ -12,6 +12,8 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
+from app.research_scope import OLIST_RESEARCH_VIEWS, OLIST_SOURCE_DATASET, RESEARCH_NAMESPACE
+
 
 RAW_SOURCE_COLLECTIONS = {
     "orders",
@@ -138,13 +140,12 @@ async def resolve_approved_source_context(
     # Keep read-path integrity verification aligned with the reviewed source-manifest contract.
     from app.source_manifest_contract import SHA256_RE, validate_source_manifest_pair
 
-    allowed = {"auto", "orders", "clean_orders", "repaired", "orders_view"}
-    if selected not in allowed:
+    if selected not in OLIST_RESEARCH_VIEWS:
         raise HTTPException(status_code=400, detail=_source_gate_error("invalid").detail)
 
     try:
         names = set(await db.list_collection_names())
-        pointer = await db["source_manifest_registry"].find_one({"_id": "olist"})
+        pointer = await db["source_manifest_registry"].find_one({"_id": OLIST_SOURCE_DATASET})
     except PyMongoError as exc:
         raise _source_gate_error() from exc
     if not isinstance(pointer, dict):
@@ -182,7 +183,7 @@ async def resolve_approved_source_context(
     output_collections = manifest.get("output_collections") if isinstance(manifest, dict) else None
     if (
         not isinstance(manifest, dict)
-        or manifest.get("dataset") != "olist"
+        or manifest.get("dataset") != OLIST_SOURCE_DATASET
         or manifest.get("run_id") != run_id
         or manifest.get("scope") != "RAW_DATASET"
         or manifest.get("build_status") != "READY"
@@ -297,9 +298,8 @@ async def resolve_approved_source_context(
         "precompute_run_id": precompute_record.get("precompute_run_id") if precompute_record else None,
         "precompute_outputs": precompute_record,
         "repair_run_id": pointer.get("repair_run_id"),
-        "cache_identity": ":".join(
-            str(value or "")
-            for value in (
+        "cache_identity": f"{RESEARCH_NAMESPACE}:" + ":".join(
+            str(value or "") for value in (
                 run_id,
                 data_version,
                 manifest_sha256,
