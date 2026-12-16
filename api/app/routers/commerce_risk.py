@@ -1,7 +1,12 @@
 """Private scoring route for the Order worker."""
 
-from hmac import compare_digest
+import base64
+import binascii
+import hmac
+import json
+import time
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Security
 from fastapi.security import APIKeyHeader
@@ -57,23 +62,51 @@ class BundleStatus(BaseModel):
 ScoreResponse = Annotated[ScoreAvailable | ScoreUnavailable, Field(discriminator="status")]
 
 
-def require_service_token(
-    x_service_token: str | None = Security(service_token),
-    settings: Settings = Depends(get_settings_dep),
-) -> None:
-    expected = settings.commerce_service_token
-    if not expected or not x_service_token or not compare_digest(expected.encode(), x_service_token.encode()):
-        raise HTTPException(403, "This route requires service credentials.")
+def require_service_token(scope: str):
+    def guard(
+        x_service_token: str | None = Security(service_token),
+        settings: Settings = Depends(get_settings_dep),
+    ) -> None:
+        try:
+            secret = settings.commerce_order_risk_token_secret.encode()
+            if len(secret) < 32 or not x_service_token or len(x_service_token) > 2048 or not x_service_token.isascii():
+                raise ValueError("Missing or malformed service token.")
+            body, supplied_signature = x_service_token.split(".", 1)
+            payload = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
+            signature = base64.urlsafe_b64decode(supplied_signature + "=" * (-len(supplied_signature) % 4))
+            def encode(value: bytes) -> str:
+                return base64.urlsafe_b64encode(value).decode().rstrip("=")
+
+            if encode(payload) != body or encode(signature) != supplied_signature:
+                raise ValueError("Noncanonical token encoding.")
+            expected = hmac.digest(secret, body.encode("ascii"), "sha256")
+            if not hmac.compare_digest(expected, signature):
+                raise ValueError("Signature mismatch.")
+            claims = json.loads(payload)
+            issued_at, expires_at = claims.get("iat"), claims.get("exp")
+            timestamp = int(time.time())
+            if (not isinstance(claims, dict) or claims.get("iss") != "order" or claims.get("sub") != "order"
+                    or claims.get("aud") != "risk" or claims.get("scope") != scope
+                    or not isinstance(issued_at, int) or isinstance(issued_at, bool)
+                    or not isinstance(expires_at, int) or isinstance(expires_at, bool)
+                    or issued_at > timestamp + 5 or expires_at <= timestamp or expires_at <= issued_at
+                    or expires_at - issued_at > 60 or not isinstance(claims.get("jti"), str)):
+                raise ValueError("Claims mismatch or token expired.")
+            UUID(claims["jti"])
+        except (ValueError, TypeError, AttributeError, UnicodeError, binascii.Error, json.JSONDecodeError):
+            raise HTTPException(403, "This route requires a valid scoped service token.")
+
+    return guard
 
 
 @router.post("/internal/commerce-risk/score", response_model=ScoreResponse,
-             dependencies=[Depends(require_service_token)])
+             dependencies=[Depends(require_service_token("risk.score.run"))])
 def score(snapshot: CheckoutSnapshot, settings: Settings = Depends(get_settings_dep)) -> dict:
     return score_checkout(snapshot, settings.commerce_risk_bundle_dir, settings.commerce_risk_bundle_sha256)
 
 
 @router.get("/internal/commerce-risk/status", response_model=BundleStatus,
-            dependencies=[Depends(require_service_token)])
+            dependencies=[Depends(require_service_token("risk.bundle.status.read"))])
 def bundle_status(settings: Settings = Depends(get_settings_dep)) -> dict:
     path = settings.commerce_risk_bundle_dir
     expected = settings.commerce_risk_bundle_sha256

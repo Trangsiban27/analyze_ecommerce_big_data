@@ -167,7 +167,8 @@ def evaluate(event: dict) -> ScoreResult:
         return ScoreResult(status="UNAVAILABLE", reason_code="INVALID_SNAPSHOT")
     try:
         data = service_request("risk", "POST", "/internal/commerce-risk/score", event["correlation_id"],
-                               payload={**event["payload"], "occurred_at": event["occurred_at"]})
+                               payload={**event["payload"], "occurred_at": event["occurred_at"]},
+                               action="risk.score.run")
         result = ScoreResult.model_validate(data)
         if (result.status == "EXPERIMENTAL"
                 and result.feature_version != event["payload"].get("snapshot_version")):
@@ -322,6 +323,7 @@ def commerce_monitoring(request: Request):
     try:
         bundle = service_request(
             "risk", "GET", "/internal/commerce-risk/status", request.state.correlation_id,
+            action="risk.bundle.status.read",
         )
         bundle_status = BundleStatus.model_validate(bundle)
         scoring_bundle_status = bundle_status.status

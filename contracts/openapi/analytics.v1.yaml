@@ -11,6 +11,7 @@ paths:
       - commerce-risk
       summary: Score
       operationId: score_internal_commerce_risk_score_post
+      description: Requires an Order service token with audience risk and scope risk.score.run.
       requestBody:
         content:
           application/json:
@@ -38,10 +39,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+        '403':
+          description: Invalid or unauthorized service token
       security:
       - CommerceServiceToken: []
     servers:
     - url: http://analytics-api:8000
+  /internal/commerce-risk/status:
+    get:
+      tags:
+      - commerce-risk
+      summary: Bundle Status
+      operationId: bundle_status_internal_commerce_risk_status_get
+      description: Requires an Order service token with audience risk and scope risk.bundle.status.read.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BundleStatus'
+        '403':
+          description: Invalid or unauthorized service token
+      security:
+      - CommerceServiceToken: []
   /health:
     get:
       tags:
@@ -1115,6 +1136,35 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    BundleStatus:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - NOT_CONFIGURED
+          - INVALID
+          - CONFIGURED
+        model_id:
+          type: [string, 'null']
+        bundle_hash:
+          type: [string, 'null']
+        feature_version:
+          anyOf:
+          - type: string
+            const: A_CORE_CHECKOUT_V1
+          - type: 'null'
+        data_version:
+          type: [string, 'null']
+        evidence:
+          anyOf:
+          - type: string
+            enum:
+            - EVALUATED_V6
+            - TECHNICAL_FIXTURE
+          - type: 'null'
     ArtifactStatusResponse:
       properties:
         module:

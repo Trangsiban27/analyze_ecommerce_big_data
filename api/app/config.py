@@ -34,6 +34,7 @@ class Settings(BaseModel):
     commerce_risk_bundle_dir: Path | None = Path(RISK_BUNDLE_DIR) if RISK_BUNDLE_DIR else None
     commerce_risk_bundle_sha256: str | None = os.getenv("COMMERCE_RISK_BUNDLE_SHA256") or None
     commerce_service_token: str = os.getenv("COMMERCE_AUTH_INTERNAL_KEY", "")
+    commerce_order_risk_token_secret: str = os.getenv("COMMERCE_ORDER_RISK_TOKEN_SECRET", "")
     commerce_auth_internal_url: str = os.getenv("COMMERCE_AUTH_INTERNAL_URL", "").rstrip("/")
     ml_output_dir: Path = Path(
         os.getenv("ML_OUTPUT_DIR", str(PROJECT_ROOT / "04_ml" / "output"))

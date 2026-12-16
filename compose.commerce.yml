@@ -142,6 +142,7 @@ services:
       COMMERCE_ORDER_PAYMENT_TOKEN_SECRET: ${COMMERCE_ORDER_PAYMENT_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET: ${COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       COMMERCE_ORDER_CATALOG_TOKEN_SECRET: ${COMMERCE_ORDER_CATALOG_TOKEN_SECRET:?Run scripts/configure_commerce.py}
+      COMMERCE_ORDER_RISK_TOKEN_SECRET: ${COMMERCE_ORDER_RISK_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://order_service:${ORDER_DB_PASSWORD:?}@mongo:27017/commerce_orders?replicaSet=commerce
       COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
       COMMERCE_CUSTOMER_INTERNAL_URL: http://customer:8000
@@ -223,6 +224,7 @@ services:
       PROFILE_REPORT_PATH: /app/profile_report.csv
       MODELS_DIR: /app/04_ml/models
       COMMERCE_AUTH_INTERNAL_KEY: ${COMMERCE_AUTH_INTERNAL_KEY:?}
+      COMMERCE_ORDER_RISK_TOKEN_SECRET: ${COMMERCE_ORDER_RISK_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       COMMERCE_AUTH_INTERNAL_URL: http://customer:8000
       COMMERCE_RISK_BUNDLE_DIR: ${COMMERCE_RISK_BUNDLE_DIR:-}
       COMMERCE_RISK_BUNDLE_SHA256: ${COMMERCE_RISK_BUNDLE_SHA256:-}

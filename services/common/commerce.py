@@ -40,10 +40,12 @@ CATALOG_SERVICE_SCOPES = frozenset({
     "catalog.inventory.reservation.release",
     "catalog.inventory.reservation.restore",
 })
+RISK_SERVICE_SCOPES = frozenset({"risk.score.run", "risk.bundle.status.read"})
 SERVICE_SCOPES = {
     "payment": PAYMENT_SERVICE_SCOPES,
     "customer": CUSTOMER_SERVICE_SCOPES,
     "catalog": CATALOG_SERVICE_SCOPES,
+    "risk": RISK_SERVICE_SCOPES,
 }
 SERVICE_TOKEN_TTL_SECONDS = 60
 
@@ -259,6 +261,7 @@ def service_token_secret(audience: str) -> bytes:
         "payment": "COMMERCE_ORDER_PAYMENT_TOKEN_SECRET",
         "customer": "COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET",
         "catalog": "COMMERCE_ORDER_CATALOG_TOKEN_SECRET",
+        "risk": "COMMERCE_ORDER_RISK_TOKEN_SECRET",
     }
     env_name = secret_names.get(audience)
     if env_name is None:

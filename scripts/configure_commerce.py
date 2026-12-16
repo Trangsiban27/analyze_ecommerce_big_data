@@ -11,6 +11,7 @@ keys = ("MONGO_ROOT_PASSWORD", "CATALOG_DB_PASSWORD", "CUSTOMER_DB_PASSWORD",
         "CURSOR_SECRET", "COMMERCE_USER_PASSWORD", "COMMERCE_ADMIN_PASSWORD", "COMMERCE_AUTH_INTERNAL_KEY",
         "COMMERCE_ORDER_PAYMENT_TOKEN_SECRET", "COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET",
         "COMMERCE_ORDER_CATALOG_TOKEN_SECRET",
+        "COMMERCE_ORDER_RISK_TOKEN_SECRET",
         "COMMERCE_PAYMENT_WEBHOOK_SECRET",
         "COMMERCE_ANALYTICS_DB_PASSWORD", "RESEARCH_PSEUDONYM_SECRET")
 env_path = ROOT / ".env.commerce"
@@ -20,6 +21,7 @@ if not env_path.exists():
                       "COMMERCE_ORDER_PAYMENT_TOKEN_SECRET",
                       "COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET",
                       "COMMERCE_ORDER_CATALOG_TOKEN_SECRET",
+                      "COMMERCE_ORDER_RISK_TOKEN_SECRET",
                       "RESEARCH_PSEUDONYM_SECRET",
                   } else 16
               )
@@ -51,6 +53,9 @@ else:
     if not settings.get("COMMERCE_ORDER_CATALOG_TOKEN_SECRET"):
         with env_path.open("a") as stream:
             stream.write(f"\nCOMMERCE_ORDER_CATALOG_TOKEN_SECRET={secrets.token_hex(32)}\n")
+    if not settings.get("COMMERCE_ORDER_RISK_TOKEN_SECRET"):
+        with env_path.open("a") as stream:
+            stream.write(f"\nCOMMERCE_ORDER_RISK_TOKEN_SECRET={secrets.token_hex(32)}\n")
     if not settings.get("COMMERCE_ANALYTICS_DB_PASSWORD"):
         with env_path.open("a") as stream:
             stream.write(f"COMMERCE_ANALYTICS_DB_PASSWORD={secrets.token_hex(32)}\n")
