@@ -2,11 +2,84 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import hashlib
+import json
+import platform
 import secrets
+import subprocess
+import sys
+from pathlib import Path
 from time import monotonic, sleep
 from uuid import uuid4
 
 import smoke_commerce as smoke
+
+
+class RunEvidence:
+    def __init__(self, report_dir):
+        self.run_id = str(uuid4())
+        self.started_at = datetime.now(timezone.utc)
+        self.started_monotonic = monotonic()
+        self.report_dir = Path(report_dir)
+        self.result = "FAIL"
+        self.error = None
+        self.fixture_sha256 = None
+        self.order_id = None
+        self.payment_id = None
+        self.correlation_ids = {}
+        self.events = []
+        self.audit = []
+        self.reconciliation = None
+
+    def capture(self, action, headers):
+        correlation_id = headers.get("X-Correlation-Id")
+        if not correlation_id:
+            raise AssertionError(f"{action} response is missing X-Correlation-Id")
+        self.correlation_ids[action] = correlation_id
+        return correlation_id
+
+    def write(self, commit):
+        finished_at = datetime.now(timezone.utc)
+        report = {
+            "test_id": "T42",
+            "run_id": self.run_id,
+            "commit": commit,
+            "environment": {
+                "gateway_origin": smoke.ORIGIN,
+                "platform": platform.platform(),
+                "python": sys.version.split()[0],
+            },
+            "started_at": self.started_at.isoformat(),
+            "finished_at": finished_at.isoformat(),
+            "duration_seconds": round(monotonic() - self.started_monotonic, 3),
+            "fixture_sha256": self.fixture_sha256,
+            "result": self.result,
+            "order_id": self.order_id,
+            "receipt_id": self.order_id,
+            "payment_id": self.payment_id,
+            "correlation_ids": self.correlation_ids,
+            "events": self.events,
+            "audit": self.audit,
+            "reconciliation": self.reconciliation,
+            "error": self.error,
+        }
+        self.report_dir.mkdir(parents=True, exist_ok=True)
+        report_path = self.report_dir / f"t42-{self.run_id}.json"
+        temporary_path = report_path.with_suffix(".json.tmp")
+        temporary_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary_path.replace(report_path)
+        print(f"T42 {self.result}: {report_path}")
+
+
+def current_commit():
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=smoke.ROOT, check=True,
+            capture_output=True, text=True, timeout=5,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "UNKNOWN"
 
 
 def create_customer():
@@ -79,10 +152,12 @@ def customer_order_ids(session):
     return page["total_matching"], [order["order_id"] for order in page["items"]]
 
 
-def place(session, quote, method="SANDBOX_SUCCESS", status=202, *, key=None):
-    order, _ = smoke.api(session, "/api/user/orders", status, method="POST",
-                         payload={"quote_id": quote["quote_id"], "payment_method": method},
-                         headers={"Idempotency-Key": key or quote["quote_id"]})
+def place(session, quote, method="SANDBOX_SUCCESS", status=202, *, key=None, evidence=None, action=None):
+    order, headers = smoke.api(session, "/api/user/orders", status, method="POST",
+                               payload={"quote_id": quote["quote_id"], "payment_method": method},
+                               headers={"Idempotency-Key": key or quote["quote_id"]})
+    if evidence is not None:
+        evidence.capture(action or "place_order", headers)
     return order
 
 
@@ -96,15 +171,14 @@ def await_state(session, order_id, *states):
     raise AssertionError(f"Order {order_id} did not reach {states}. Last state: {order['status']}")
 
 
-def admin_action(admin, order_id, action):
-    return smoke.api(admin, f"/api/admin/orders/{order_id}/{action}", method="POST")[0]
+def admin_action(admin, order_id, action, *, evidence=None, trace_name=None):
+    result, headers = smoke.api(admin, f"/api/admin/orders/{order_id}/{action}", method="POST")
+    if evidence is not None:
+        evidence.capture(trace_name or f"admin_{action}", headers)
+    return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8088)
-    parser.add_argument("--sku", help="Use a dedicated fixture SKU with exactly one available unit.")
-    args = parser.parse_args()
+def run_scenario(args, evidence):
     smoke.ORIGIN = f"http://127.0.0.1:{args.port}"
     guest = smoke.client()
     catalog, _ = smoke.api(guest, "/api/user/catalog/products?limit=80")
@@ -116,6 +190,19 @@ def main():
         product_id = sku.split("-", 1)[0]
     else:
         product_id = selected["product_id"]
+
+    fixture_product, _ = smoke.api(guest, f"/api/user/catalog/products/{product_id}")
+    fixture_offer = next(offer for offer in fixture_product["offers"] if offer["sku"] == sku)
+    fixture_metadata = {
+        "product_id": product_id,
+        "sku": sku,
+        "currency": fixture_offer.get("currency"),
+        "price_minor": fixture_offer["price_minor"],
+        "initial_available": fixture_offer["available"],
+    }
+    evidence.fixture_sha256 = hashlib.sha256(
+        json.dumps(fixture_metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
 
     def available():
         product, _ = smoke.api(guest, f"/api/user/catalog/products/{product_id}")
@@ -173,14 +260,20 @@ def main():
 
     # The replay returns the same order while processing can continue in the worker.
     final_quote = prepare(first, first_address, sku)
-    final_order = place(first, final_quote)
+    final_order = place(first, final_quote, evidence=evidence, action="shipment_order_create")
     assert place(first, final_quote)["order_id"] == final_order["order_id"]
     shipment_id = final_order["order_id"]
+    evidence.order_id = shipment_id
     await_state(first, shipment_id, "CONFIRMED")
+    shipment_detail, _ = smoke.api(first, f"/api/user/orders/{shipment_id}")
+    evidence.payment_id = shipment_detail.get("payment_id")
+    assert evidence.payment_id
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/deliver", 409, method="POST")
+    assert admin_action(admin, shipment_id, "ship", evidence=evidence,
+                        trace_name="shipment_ship")["status"] == "SHIPPED"
     assert admin_action(admin, shipment_id, "ship")["status"] == "SHIPPED"
-    assert admin_action(admin, shipment_id, "ship")["status"] == "SHIPPED"
-    delivered = admin_action(admin, shipment_id, "deliver")
+    delivered = admin_action(admin, shipment_id, "deliver", evidence=evidence,
+                             trace_name="shipment_deliver")
     assert delivered["status"] == "DELIVERED" and delivered["delivered_at"]
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/ship", 409, method="POST")
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/cancel", 409, method="POST")
@@ -189,12 +282,66 @@ def main():
     assert {("CONFIRMED", "SHIPPED"), ("SHIPPED", "DELIVERED")} <= transitions
     review_path = f"/api/user/orders/{shipment_id}/reviews"
     payload = {"score": 5, "comment": "Smoke test"}
-    review, _ = smoke.api(first, review_path, method="POST", payload=payload)
+    review, review_headers = smoke.api(first, review_path, method="POST", payload=payload)
+    evidence.capture("shipment_review", review_headers)
+    assert review.get("review_id")
     replay, _ = smoke.api(first, review_path, method="POST", payload=payload)
     assert review == replay
     smoke.api(first, review_path, 409, method="POST", payload={**payload, "score": 1})
     assert available() == 0
-    print("PASS: checkout, last-SKU race, replay, payment failure, refund, ownership, fulfillment and review")
+    raw_events, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}/events")
+    raw_audit, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}/audit")
+    evidence.events = [{
+        key: row[key]
+        for key in ("event_id", "event_type", "aggregate_version", "occurred_at", "correlation_id")
+    } for row in raw_events]
+    evidence.audit = [{
+        key: row[key]
+        for key in ("audit_id", "occurred_at", "correlation_id", "actor_role", "action", "from_status", "to_status")
+        if key in row
+    } for row in raw_audit]
+    required_events = {
+        "OrderCreated", "OrderPlaced", "OrderConfirmed", "OrderShipped", "OrderDelivered", "ReviewSubmitted",
+    }
+    event_types = {row["event_type"] for row in evidence.events}
+    assert required_events <= event_types, f"Missing order events: {sorted(required_events - event_types)}"
+    expected_audit_transitions = {("CONFIRMED", "SHIPPED"), ("SHIPPED", "DELIVERED")}
+    audit_transitions = {(row.get("from_status"), row.get("to_status")) for row in evidence.audit}
+    assert expected_audit_transitions <= audit_transitions
+    expected_correlations = set(evidence.correlation_ids.values())
+    unmatched_events = [row for row in evidence.events if row["correlation_id"] not in expected_correlations]
+    unmatched_audit = [row for row in evidence.audit if row["correlation_id"] not in expected_correlations]
+    assert not unmatched_events, "Order/payment event correlation IDs do not reconcile with traced requests"
+    assert not unmatched_audit, "Audit correlation IDs do not reconcile with traced requests"
+    evidence.reconciliation = {
+        "order_id_matches_receipt_id": evidence.order_id == shipment_id,
+        "payment_id_present": bool(evidence.payment_id),
+        "required_events_present": sorted(required_events),
+        "audit_transitions_present": [list(item) for item in sorted(expected_audit_transitions)],
+        "event_correlations_match_traced_requests": True,
+        "audit_correlations_match_traced_requests": True,
+    }
+    print("PASS: checkout, last-SKU race, replay, payment failure, refund, ownership, fulfillment, review and event/audit reconciliation")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8088)
+    parser.add_argument("--sku", help="Use a dedicated fixture SKU with exactly one available unit.")
+    parser.add_argument("--report-dir", type=Path,
+                        default=smoke.ROOT / "artifacts/v6/commerce/t42-smoke-runs",
+                        help="Directory for structured T42 run reports.")
+    args = parser.parse_args()
+    evidence = RunEvidence(args.report_dir)
+    commit = current_commit()
+    try:
+        run_scenario(args, evidence)
+        evidence.result = "PASS"
+    except Exception as exc:
+        evidence.error = {"type": type(exc).__name__, "message": str(exc)[:500]}
+        raise
+    finally:
+        evidence.write(commit)
 
 
 if __name__ == "__main__":
