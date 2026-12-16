@@ -73,6 +73,8 @@ docker compose --env-file .env.commerce -f compose.commerce.yml -p olist-v6-demo
 python3 scripts/smoke_commerce_checkout.py --port 8090
 ```
 
+Luồng chấm điểm trực tiếp dùng cùng quy tắc provenance: chỉ `COMMERCE_DEMO` và `SIMULATED_INPUT` được nhận diện; nguồn thiếu/lạ thành `UNKNOWN`, được hiển thị riêng và scorer trả `UNAVAILABLE/UNKNOWN_INPUT_KIND` trước inference. `UNKNOWN` không được tính vào mature/eligible review hoặc E19.
+
 ### Chấm điểm thử nghiệm đơn Commerce V6
 
 [Rủi ro đơn Commerce](http://127.0.0.1:8088/admin/commerce-risk) hiển thị kết quả từ snapshot `OrderPlaced`. Worker xử lý độc lập với thanh toán, ghi kết quả theo mã đơn và thử lại tối đa tổng cộng ba lần khi dịch vụ chấm điểm gián đoạn. Bảng quản trị sắp xếp theo điểm giảm dần, các đơn chưa có điểm nằm cuối. API và dữ liệu của màn hình này thuộc Commerce.
