@@ -17,6 +17,7 @@ import pandas as pd
 from pyspark.sql import SparkSession, functions as F
 
 from preflight_v6 import write_json
+from v6_development_protocol import validate_source_lineage
 from v6_exposure import sha_file
 
 
@@ -40,6 +41,10 @@ def verify_hashes(root: Path, expected: dict[str, str]) -> None:
 def prepare_input(g0: Path, output: Path) -> tuple[pd.DataFrame, dict]:
     protocol = load_json(g0 / "protocol_manifest.json")
     verify_hashes(g0, protocol["artifacts_sha256"])
+    source_lineage = validate_source_lineage(protocol.get("source_lineage"), "G0 protocol")
+    split_manifest = load_json(g0 / "split_manifest.json")
+    if validate_source_lineage(split_manifest.get("source_lineage"), "G0 split manifest") != source_lineage:
+        raise ValueError("G0 split manifest source lineage differs from its protocol.")
     features = pd.read_parquet(g0 / "development_a_core.parquet")
     labels = pd.read_parquet(g0 / "development_labels.parquet")
     memberships = pd.read_parquet(g0 / "development_membership.parquet",
@@ -70,7 +75,8 @@ def prepare_input(g0: Path, output: Path) -> tuple[pd.DataFrame, dict]:
           "n_incomplete_revenue_orders": int((task["total_price_minor"].isna() | task["total_freight_minor"].isna()).sum()),
           "source_price_freight_minor": {"price": int(task["total_price_minor"].sum()),
                                           "freight": int(task["total_freight_minor"].sum())},
-          "H_primary_days": 60, "split_scope": "G0 development only; train + val_tune + val_calibrate"}
+          "H_primary_days": 60, "split_scope": "G0 development only; train + val_tune + val_calibrate",
+          "source_lineage": source_lineage}
     task.to_parquet(output, index=False)
     return task, {**qa, "input_sha256": sha_file(output), "input_bytes": output.stat().st_size}
 
@@ -249,6 +255,7 @@ def run(g0: Path, output: Path, repeats: int = 3) -> None:
                    "scope": "P0 E10-lite; same monthly-by-state aggregation; local single machine",
                    "task": "order count, gross revenue for rows with both price and freight observed, matured orders, labeled orders and low-review orders by purchase year-month and customer state",
                    "data_scope": "G0 development only; H=60 membership; no test records",
+                   "source_lineage": input_audit["source_lineage"],
                    "n_input_orders": input_audit["n_orders"], "n_output_groups": parity["n_groups"],
                    "input_audit": input_audit, "output_parity": parity, "engine_summary": summaries,
                    "spark_startup_seconds_excluded_from_timed_runs": spark_start_seconds,
@@ -273,7 +280,8 @@ def run(g0: Path, output: Path, repeats: int = 3) -> None:
                       for index in range(len(diff))]).to_csv(artifact / "parity_detail.csv", index=False)
         write_json(artifact / "e10_summary.json", summary)
         (artifact / "report.md").write_text(report_text(summary, pd.DataFrame(runs)), encoding="utf-8")
-        code_files = [Path(__file__), ROOT / "04_ml/preflight_v6.py", ROOT / "04_ml/v6_exposure.py"]
+        code_files = [Path(__file__), ROOT / "04_ml/preflight_v6.py",
+                      ROOT / "04_ml/v6_development_protocol.py", ROOT / "04_ml/v6_exposure.py"]
         manifest = {**summary,
                     "v6_spec_sha256": sha_file(ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"),
                     "code_sha256": {str(path.relative_to(ROOT)): sha_file(path) for path in code_files},

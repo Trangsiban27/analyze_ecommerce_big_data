@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import UTC, datetime
+from hashlib import sha256
 import json
 from pathlib import Path
 import platform
@@ -22,6 +23,7 @@ from features.calibration import apply_platt_array
 from features.spark_transform import transform_a_core_spark
 from features.transform import FeatureTransformer
 from v6_core_data import audit_core_data, require_unique
+from v6_development_protocol import validate_source_lineage
 from v6_exposure import sha_file
 
 DEFAULT_SOURCE = ROOT / "dataset"
@@ -56,11 +58,27 @@ def run(source: Path, g1: Path, e1: Path, g2: Path, output: Path) -> None:
     protocol = read_json(e1 / "evaluation_protocol.json")
     e1_run = read_json(e1 / "results/retrospective_run.json")
     g1_run = read_json(g1 / "development_run.json")
+    g1_protocol = read_json(g1 / "protocol_manifest.json")
+    g1_metadata = read_json(g1 / "xgb_bundle/metadata.json")
     g2_manifest = read_json(g2 / "g2_parity_manifest.json")
     if (g1_run["scope"] != "DEVELOPMENT_ONLY" or g1_run["test_metrics_computed"] is not False
             or e1_run["evaluation_status"] != "MEASURED_RETROSPECTIVE"
             or g2_manifest["status"] != "MEASURED_TECHNICAL_FIXTURE"):
         raise ValueError("Expected the sealed E1 retrospective and G2 technical fixture inputs.")
+    source_lineage = validate_source_lineage(protocol.get("source_lineage"), "E1 protocol")
+    for value, role in (
+        (e1_run.get("source_lineage"), "E1 run record"),
+        (g1_protocol.get("source_lineage"), "G1 protocol"),
+        (g1_run.get("source_lineage"), "G1 run record"),
+        (g1_metadata.get("source_lineage"), "G1 bundle metadata"),
+        (g2_manifest.get("source_lineage"), "G2 manifest"),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from E1.")
+    if (sha_file(g1 / "development_run.json") != protocol["g1_run_sha256"] or
+            protocol["g1_artifacts_sha256"] != g1_run["artifact_sha256"]):
+        raise ValueError("Supplied G1 artifacts differ from the G1 run sealed by E1.")
+    verify_hashes(g1, protocol["g1_artifacts_sha256"])
     verify_hashes(g1, g1_run["artifact_sha256"])
     verify_hashes(g1 / "xgb_bundle", g1_run["bundle"]["files_sha256"])
     verify_hashes(e1 / "results", e1_run["artifact_sha256"])
@@ -71,10 +89,16 @@ def run(source: Path, g1: Path, e1: Path, g2: Path, output: Path) -> None:
         "parity_scores.csv": g2_manifest["parity_scores_sha256"],
     })
     for name, expected in g2_manifest["input_sha256"].items():
-        if name == "source_manifest_sha256":
+        if name in {"source_manifest_sha256", "source_csv_digest_map_sha256"}:
+            actual = sha256(json.dumps(protocol["source_sha256"], sort_keys=True,
+                                       separators=(",", ":")).encode()).hexdigest()
+            if expected != actual:
+                raise ValueError("G2 CSV digest-map hash differs from the sealed E1 source hashes.")
             continue
         path = {
             "g1_development_run": g1 / "development_run.json",
+            "g1_protocol": g1 / "protocol_manifest.json",
+            "g1_bundle_metadata": g1 / "xgb_bundle/metadata.json",
             "e1_evaluation_protocol": e1 / "evaluation_protocol.json",
             "e1_retrospective_run": e1 / "results/retrospective_run.json",
             "e1_test_predictions": e1 / "results/test_predictions.parquet",
@@ -189,6 +213,7 @@ def run(source: Path, g1: Path, e1: Path, g2: Path, output: Path) -> None:
     })
     result.to_csv(output / "spark_parity_scores.csv", index=False)
     summary = {
+        "source_lineage": source_lineage,
         "status": "PASS_TECHNICAL_FIXTURE",
         "source": "G2 technical fixture derived from G1 DEVELOPMENT_ONLY booster and E1 retrospective test",
         "n_rows": len(rows), "n_features": len(feature_names), "feature_names_exact": True,
@@ -235,6 +260,7 @@ def run(source: Path, g1: Path, e1: Path, g2: Path, output: Path) -> None:
     }
     manifest = {
         "run_id": "v6-t11-spark-api-parity-r1", "status": summary["status"],
+        "source_lineage": source_lineage,
         "input_sha256": input_hashes,
         "code_sha256": {
             "04_ml/run_v6_t11_spark_parity.py": sha_file(Path(__file__)),
@@ -242,6 +268,7 @@ def run(source: Path, g1: Path, e1: Path, g2: Path, output: Path) -> None:
             "features/transform.py": sha_file(ROOT / "features/transform.py"),
             "features/calibration.py": sha_file(ROOT / "features/calibration.py"),
             "04_ml/v6_core_data.py": sha_file(ROOT / "04_ml/v6_core_data.py"),
+            "04_ml/v6_development_protocol.py": sha_file(ROOT / "04_ml/v6_development_protocol.py"),
         },
         "summary_sha256": sha_file(output / "summary.json"),
         "report_sha256": sha_file(output / "report.md"),

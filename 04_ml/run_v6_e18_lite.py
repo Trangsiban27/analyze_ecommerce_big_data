@@ -17,8 +17,11 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from features.transform import FeatureTransformer
+from v6_development_protocol import validate_source_lineage
 
 DEFAULT_G0 = ROOT / "artifacts/v6/research/g0-development-probe"
+DEFAULT_G1 = ROOT / "artifacts/v6/research/g1-development-h60-v1"
+DEFAULT_E1 = ROOT / "artifacts/v6/research/e1-retrospective-h60-v1"
 DEFAULT_G2 = ROOT / "artifacts/v6/research/g2-serving-parity-fixture-v1"
 DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/e18-lite-commerce-fixture-v1"
 DEFAULT_INPUT = DEFAULT_OUTPUT / "commerce_orderplaced.json"
@@ -53,6 +56,13 @@ POST_ORDER_PREFIXES = ("review_", "low_score_", "label_", "payment_", "payments_
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def bundle_digest(bundle: Path) -> str:
+    names = ("metadata.json", "model.json", "preprocess.json", "threshold.json")
+    hashes = {name: sha256(bundle / name) for name in names}
+    canonical = json.dumps(hashes, separators=(",", ":"), sort_keys=True).encode()
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def verified_g0_file(g0: Path, manifest: dict, name: str) -> Path:
@@ -212,12 +222,19 @@ def git_state() -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--g0-dir", type=Path, default=DEFAULT_G0)
+    parser.add_argument("--g1-dir", type=Path, default=DEFAULT_G1)
+    parser.add_argument("--e1-dir", type=Path, default=DEFAULT_E1)
     parser.add_argument("--g2-dir", type=Path, default=DEFAULT_G2)
     parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
 
     g0_manifest = json.loads((args.g0_dir / "protocol_manifest.json").read_text(encoding="utf-8"))
+    g0_split_path = verified_g0_file(args.g0_dir, g0_manifest, "split_manifest.json")
+    g0_split_manifest = json.loads(g0_split_path.read_text(encoding="utf-8"))
+    source_lineage = validate_source_lineage(g0_manifest.get("source_lineage"), "G0 protocol")
+    if validate_source_lineage(g0_split_manifest.get("source_lineage"), "G0 split manifest") != source_lineage:
+        raise ValueError("G0 split manifest source lineage differs from its protocol.")
     feature_path = verified_g0_file(args.g0_dir, g0_manifest, "development_a_core.parquet")
     membership_path = verified_g0_file(args.g0_dir, g0_manifest, "development_membership.parquet")
     contract_path = verified_g0_file(args.g0_dir, g0_manifest, "feature_contract.json")
@@ -252,8 +269,84 @@ def main() -> None:
         raise ValueError("Commerce sample contains invalid Brazil state/ZIP values.")
 
     bundle_manifest = json.loads((args.g2_dir / "g2_parity_manifest.json").read_text(encoding="utf-8"))
+    g1_run_path = args.g1_dir / "development_run.json"
+    g1_protocol_path = args.g1_dir / "protocol_manifest.json"
+    g1_metadata_path = args.g1_dir / "xgb_bundle/metadata.json"
+    e1_protocol_path = args.e1_dir / "evaluation_protocol.json"
+    e1_run_path = args.e1_dir / "results/retrospective_run.json"
+    e1_predictions_path = args.e1_dir / "results/test_predictions.parquet"
+    e1_membership_path = args.e1_dir / "results/test_membership.parquet"
+    e1_protocol = json.loads(e1_protocol_path.read_text(encoding="utf-8"))
+    e1_run = json.loads(e1_run_path.read_text(encoding="utf-8"))
+    g1_run = json.loads(g1_run_path.read_text(encoding="utf-8"))
+    g1_protocol = json.loads(g1_protocol_path.read_text(encoding="utf-8"))
+    g1_metadata = json.loads(g1_metadata_path.read_text(encoding="utf-8"))
+    e1_protocol_sha256 = sha256(e1_protocol_path)
+    g2_input_paths = {
+        "g1_development_run": g1_run_path,
+        "g1_protocol": g1_protocol_path,
+        "g1_bundle_metadata": g1_metadata_path,
+        "e1_evaluation_protocol": e1_protocol_path,
+        "e1_retrospective_run": e1_run_path,
+        "e1_test_predictions": e1_predictions_path,
+        "e1_test_membership": e1_membership_path,
+    }
+    for name, path in g2_input_paths.items():
+        if sha256(path) != bundle_manifest["input_sha256"][name]:
+            raise ValueError(f"G2 upstream input hash mismatch: {name}.")
+    csv_digest_map = hashlib.sha256(json.dumps(
+        e1_protocol["source_sha256"], sort_keys=True, separators=(",", ":"),
+    ).encode()).hexdigest()
+    if (bundle_manifest["protocol_sha256"] != e1_protocol_sha256 or
+            bundle_manifest["input_sha256"]["source_csv_digest_map_sha256"] != csv_digest_map or
+            e1_run["evaluation_protocol_sha256"] != e1_protocol_sha256 or
+            sha256(args.g0_dir / "protocol_manifest.json") != e1_protocol["g0_protocol_sha256"] or
+            e1_protocol["source_sha256"] != g0_manifest["data_sha256"] or
+            sha256(g1_run_path) != e1_protocol["g1_run_sha256"] or
+            g1_run["artifact_sha256"] != e1_protocol["g1_artifacts_sha256"] or
+            g1_protocol["ref_g0_protocol_sha256"] != e1_protocol["g0_protocol_sha256"]):
+        raise ValueError("G2 upstream artifacts do not match the sealed G0/G1/E1 lineage.")
+    for name, expected in e1_protocol["g1_artifacts_sha256"].items():
+        if sha256(args.g1_dir / name) != expected:
+            raise ValueError(f"G1 artifact hash mismatch while validating G2 input: {name}.")
+    for name, expected in e1_protocol["xgb_bundle_files_sha256"].items():
+        if sha256(args.g1_dir / "xgb_bundle" / name) != expected:
+            raise ValueError(f"G1 bundle hash mismatch while validating G2 input: {name}.")
+    for name, expected in e1_run["artifact_sha256"].items():
+        if sha256(args.e1_dir / "results" / name) != expected:
+            raise ValueError(f"E1 result hash mismatch while validating G2 input: {name}.")
+    for name, value in (
+        ("E1 protocol", e1_protocol.get("source_lineage")),
+        ("E1 run record", e1_run.get("source_lineage")),
+        ("G1 protocol", g1_protocol.get("source_lineage")),
+        ("G1 run record", g1_run.get("source_lineage")),
+        ("G1 bundle metadata", g1_metadata.get("source_lineage")),
+    ):
+        if validate_source_lineage(value, name) != source_lineage:
+            raise ValueError(f"{name} source lineage differs from G0.")
+    g2_summary_path = args.g2_dir / "g2_parity_summary.json"
+    g2_report_path = args.g2_dir / "report.md"
+    g2_scores_path = args.g2_dir / "parity_scores.csv"
+    for path, key in (
+        (g2_summary_path, "parity_summary_sha256"),
+        (g2_report_path, "report_sha256"),
+        (g2_scores_path, "parity_scores_sha256"),
+    ):
+        if sha256(path) != bundle_manifest[key]:
+            raise ValueError(f"G2 artifact hash mismatch: {path.name}.")
+    for relative, expected in bundle_manifest["code_sha256"].items():
+        if sha256(ROOT / relative) != expected:
+            raise ValueError(f"G2 code hash mismatch: {relative}.")
     metadata_path = args.g2_dir / "technical_fixture_bundle/metadata.json"
+    bundle_path = args.g2_dir / "technical_fixture_bundle"
+    actual_bundle_hash = bundle_digest(bundle_path)
+    if actual_bundle_hash != bundle_manifest["technical_fixture_bundle_sha256"]:
+        raise ValueError("G2 technical fixture bundle hash mismatch.")
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if validate_source_lineage(bundle_manifest.get("source_lineage"), "G2 manifest") != source_lineage:
+        raise ValueError("G2 technical fixture source lineage differs from G0.")
+    if validate_source_lineage(metadata.get("source_lineage"), "G2 bundle metadata") != source_lineage:
+        raise ValueError("G2 bundle source lineage differs from G0.")
     preprocess_path = args.g2_dir / "technical_fixture_bundle/preprocess.json"
     preprocess = json.loads(preprocess_path.read_text(encoding="utf-8"))
     bundle_ranges = metadata["commerce_ranges"]
@@ -284,6 +377,7 @@ def main() -> None:
             "n": int(len(reference)), "labels_or_predictions_used": False,
             "feature_contract_status": contract["status"],
         },
+        "source_lineage": source_lineage,
         "currency_counts": {str(k): int(v) for k, v in currency_counts.items()},
         "state_counts": {str(k): int(v) for k, v in state_counts.items()},
         "zip_prefix_counts": {str(k): int(v) for k, v in zip_counts.items()},
@@ -386,14 +480,35 @@ def main() -> None:
     input_paths = {
         "commerce_orderplaced.json": args.input,
         "g0_protocol_manifest.json": args.g0_dir / "protocol_manifest.json",
+        "g0_split_manifest.json": g0_split_path,
         "g0_feature_contract.json": contract_path,
         "g0_development_a_core.parquet": feature_path,
         "g0_development_membership.parquet": membership_path,
+        "g1_protocol_manifest.json": g1_protocol_path,
+        "g1_development_run.json": g1_run_path,
+        "g1_bundle_metadata.json": g1_metadata_path,
+        "e1_evaluation_protocol.json": e1_protocol_path,
+        "e1_retrospective_run.json": e1_run_path,
+        "e1_test_predictions.parquet": e1_predictions_path,
+        "e1_test_membership.parquet": e1_membership_path,
+        **{f"g1_artifact:{name}": args.g1_dir / name
+           for name in e1_protocol["g1_artifacts_sha256"]},
+        **{f"g1_bundle_artifact:{name}": args.g1_dir / "xgb_bundle" / name
+           for name in e1_protocol["xgb_bundle_files_sha256"]},
+        **{f"e1_result:{name}": args.e1_dir / "results" / name
+           for name in e1_run["artifact_sha256"]},
         "g2_manifest.json": args.g2_dir / "g2_parity_manifest.json",
+        "g2_summary.json": g2_summary_path,
+        "g2_report.md": g2_report_path,
+        "g2_parity_scores.csv": g2_scores_path,
         "technical_fixture_metadata.json": metadata_path,
+        "technical_fixture_model.json": bundle_path / "model.json",
         "technical_fixture_preprocess.json": preprocess_path,
+        "technical_fixture_threshold.json": bundle_path / "threshold.json",
         "order_workflow.py": ROOT / "services/order/workflow.py",
         "runner.py": Path(__file__),
+        "source_lineage_validator.py": ROOT / "04_ml/v6_development_protocol.py",
+        **{f"g2_code:{name}": ROOT / name for name in bundle_manifest["code_sha256"]},
     }
     generated = [args.output / "commerce_features.csv", args.output / "feature_comparison.csv", summary_path, report_path]
     manifest = {

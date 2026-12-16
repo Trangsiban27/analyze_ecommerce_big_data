@@ -25,6 +25,7 @@ from audit_v6 import ORDERS, PURCHASE, ROOT, development_data, parse_columns
 from preflight_v6 import development_membership, write_json
 from run_v6_development import fit_preprocess
 from v6_core_data import audit_core_data, require_unique
+from v6_development_protocol import validate_source_lineage
 from v6_exposure import hash_ids, sha_file
 
 from features.calibration import apply_platt_array, fit_platt_calibration
@@ -400,10 +401,26 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, legacy_dir: Path,
     protocol_sha = sha_file(lock)
     protocol = load_json(lock)
     e1_run = load_json(e1 / "results/retrospective_run.json")
+    g0_manifest = load_json(g0 / "protocol_manifest.json")
+    g0_split_manifest = load_json(g0 / "split_manifest.json")
     g1_run = load_json(g1 / "development_run.json")
     g1_protocol = load_json(g1 / "protocol_manifest.json")
+    g1_bundle_metadata = load_json(g1 / "xgb_bundle/metadata.json")
     if e1_run["evaluation_protocol_sha256"] != protocol_sha:
         raise ValueError("E1 result does not match its protocol hash.")
+    if sha_file(g0 / "split_manifest.json") != g0_manifest["artifacts_sha256"]["split_manifest.json"]:
+        raise ValueError("G0 split manifest hash differs from its protocol.")
+    source_lineage = validate_source_lineage(g0_manifest.get("source_lineage"), "G0")
+    for value, role in (
+        (g0_split_manifest.get("source_lineage"), "G0 split manifest"),
+        (g1_protocol.get("source_lineage"), "G1 protocol"),
+        (g1_run.get("source_lineage"), "G1 run record"),
+        (g1_bundle_metadata.get("source_lineage"), "G1 bundle metadata"),
+        (protocol.get("source_lineage"), "E1 protocol"),
+        (e1_run.get("source_lineage"), "E1 run record"),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from G0.")
     if sha_file(g0 / "protocol_manifest.json") != protocol["g0_protocol_sha256"] or \
             g1_protocol["ref_g0_protocol_sha256"] != protocol["g0_protocol_sha256"]:
         raise ValueError("G0 protocol lineage differs from the E1/G1 record.")
@@ -474,6 +491,7 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, legacy_dir: Path,
         raise ValueError("Random split has overlapping model partitions.")
     predictors = protocol["feature_columns"]
     random_predictions, random_model_protocol = random_fit_predict(train, calibrate, test, predictors, g1)
+    random_model_protocol["source_lineage"] = source_lineage
     for model, group in random_predictions.groupby("model", sort=True):
         if set(group["order_id"]) != set(test["order_id"].astype(str)):
             raise ValueError(f"Random test prediction membership differs for model {model}.")
@@ -559,6 +577,7 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, legacy_dir: Path,
                    for value in random_model_protocol["model_status"].values()) else "PARTIAL_ENVIRONMENT"),
         "formal_protocol_lock_status": protocol["formal_protocol_lock_status"],
         "test_independence_status": protocol["test_independence_status"],
+        "source_lineage": source_lineage,
         "H_primary_days": int(protocol["H_primary_days"]), "observation_end": observation_end.isoformat(),
         "label_policy": protocol["label_policy"], "scope": protocol["scope"],
         "boundaries_b0_to_b4": protocol["boundaries_b0_to_b4"],
@@ -582,7 +601,10 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, legacy_dir: Path,
             "e1_predictions": sha_file(e1 / "results/test_predictions.parquet"),
             "e1_membership": sha_file(e1 / "results/test_membership.parquet"),
             "g0_protocol": sha_file(g0 / "protocol_manifest.json"),
+            "g0_split_manifest": sha_file(g0 / "split_manifest.json"),
+            "g1_protocol": sha_file(g1 / "protocol_manifest.json"),
             "g1_run": sha_file(g1 / "development_run.json"),
+            "g1_bundle_metadata": sha_file(g1 / "xgb_bundle/metadata.json"),
             "g1_trials": sha_file(g1 / "development_trials.json"),
         },
     }

@@ -12,8 +12,15 @@ from datetime import UTC, datetime
 import hashlib
 import json
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+if str(ROOT / "04_ml") not in sys.path:
+    sys.path.insert(0, str(ROOT / "04_ml"))
+from v6_development_protocol import validate_source_lineage
+
 DEFAULT_G2 = ROOT / "artifacts/v6/research/g2-serving-parity-fixture-v1"
 DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/g0-t12-shap-audit-v1"
 GROUP_TOLERANCE = 1e-6
@@ -58,6 +65,11 @@ def run(g2: Path, output: Path) -> None:
     if actual_bundle_hash != g2_manifest["technical_fixture_bundle_sha256"]:
         raise ValueError("G2 technical fixture bundle hash mismatch.")
     metadata = json.loads((bundle_path / "metadata.json").read_text(encoding="utf-8"))
+    source_lineage = validate_source_lineage(g2_manifest.get("source_lineage"), "G2 manifest")
+    if validate_source_lineage(summary.get("source_lineage"), "G2 summary") != source_lineage:
+        raise ValueError("G2 summary source lineage differs from its manifest.")
+    if validate_source_lineage(metadata.get("source_lineage"), "G2 bundle metadata") != source_lineage:
+        raise ValueError("G2 technical bundle source lineage differs from its manifest.")
     expected_model_id = metadata["model_id"]
 
     required = {
@@ -128,6 +140,7 @@ def run(g2: Path, output: Path) -> None:
     result = {
         "run_id": "v6-t12-shap-audit-r1",
         "status": "PASS_TECHNICAL_FIXTURE",
+        "source_lineage": source_lineage,
         "n_rows": len(rows),
         "unique_order_ids": True,
         "model_id": expected_model_id,
@@ -176,6 +189,7 @@ Nguồn ledger và lần chạy batch/API: [G2 report](../g2-serving-parity-fixt
     code_files = (
         "04_ml/run_v6_t12_shap_audit.py",
         "04_ml/run_v6_g2_serving_parity.py",
+        "04_ml/v6_development_protocol.py",
         "api/app/ml/commerce_risk.py",
         "api/app/ml/explainers.py",
         "api/app/ml/predictor.py",
@@ -194,6 +208,7 @@ Nguồn ledger và lần chạy batch/API: [G2 report](../g2-serving-parity-fixt
     write_json(output / "manifest.json", {
         "run_id": result["run_id"],
         "status": result["status"],
+        "source_lineage": source_lineage,
         "input_sha256": input_hashes,
         "code_sha256": {name: sha_file(ROOT / name) for name in code_files},
         "summary_sha256": sha_file(output / "summary.json"),

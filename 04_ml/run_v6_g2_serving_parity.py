@@ -30,6 +30,7 @@ if str(API_ROOT) not in sys.path:
 from audit_v6 import ORDERS
 from preflight_v6 import write_json
 from v6_core_data import audit_core_data, require_unique
+from v6_development_protocol import validate_source_lineage
 from v6_exposure import sha_file
 
 from features.calibration import apply_platt_array
@@ -163,6 +164,8 @@ def run(g1: Path, e1: Path, source: Path, output: Path) -> None:
         raise FileExistsError(f"Use a fresh output directory: {output}")
 
     g1_run = load_json(g1 / "development_run.json")
+    g1_protocol = load_json(g1 / "protocol_manifest.json")
+    g1_metadata = load_json(g1 / "xgb_bundle/metadata.json")
     if g1_run["scope"] != "DEVELOPMENT_ONLY" or g1_run["test_metrics_computed"]:
         raise ValueError("G1 bundle must remain development-only with no test evaluation.")
     verify_hashes(g1, g1_run["artifact_sha256"])
@@ -174,8 +177,21 @@ def run(g1: Path, e1: Path, source: Path, output: Path) -> None:
     e1_run = load_json(e1 / "results/retrospective_run.json")
     if e1_run["evaluation_protocol_sha256"] != protocol_sha:
         raise ValueError("E1 results do not match the sealed retrospective protocol.")
+    if (sha_file(g1 / "development_run.json") != protocol["g1_run_sha256"] or
+            protocol["g1_artifacts_sha256"] != g1_run["artifact_sha256"]):
+        raise ValueError("Supplied G1 artifacts differ from the G1 run sealed by E1.")
+    verify_hashes(g1, protocol["g1_artifacts_sha256"])
     verify_hashes(e1 / "results", e1_run["artifact_sha256"])
     verify_hashes(source, protocol["source_sha256"])
+    source_lineage = validate_source_lineage(protocol.get("source_lineage"), "E1 protocol")
+    for value, role in (
+        (e1_run.get("source_lineage"), "E1 run record"),
+        (g1_protocol.get("source_lineage"), "G1 protocol"),
+        (g1_run.get("source_lineage"), "G1 run record"),
+        (g1_metadata.get("source_lineage"), "G1 bundle metadata"),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from the sealed E1 protocol.")
 
     membership = pd.read_parquet(e1 / "results/test_membership.parquet")
     cohort = membership.loc[
@@ -350,6 +366,7 @@ def run(g1: Path, e1: Path, source: Path, output: Path) -> None:
         near_boundary |= gap <= 0.01
 
     parity_summary = {
+        "source_lineage": source_lineage,
         "source_cohort": "E1 primary H60 S_A retrospective test",
         "n_source_test_labeled": int(len(rows)),
         "n_api_scored": int(len(scored)),
@@ -436,16 +453,19 @@ See [summary](g2_parity_summary.json), [sample score ledger](parity_scores.csv),
     (output / "report.md").write_text(report, encoding="utf-8")
     input_hashes = {
         "g1_development_run": sha_file(g1 / "development_run.json"),
+        "g1_protocol": sha_file(g1 / "protocol_manifest.json"),
+        "g1_bundle_metadata": sha_file(g1 / "xgb_bundle/metadata.json"),
         "e1_evaluation_protocol": protocol_sha,
         "e1_retrospective_run": sha_file(e1 / "results/retrospective_run.json"),
         "e1_test_predictions": sha_file(e1 / "results/test_predictions.parquet"),
         "e1_test_membership": sha_file(e1 / "results/test_membership.parquet"),
-        "source_manifest_sha256": sha256(
+        "source_csv_digest_map_sha256": sha256(
             json.dumps(protocol["source_sha256"], sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest(),
     }
     code_files = [
         "04_ml/run_v6_g2_serving_parity.py", "04_ml/v6_core_data.py", "04_ml/v6_exposure.py",
+        "04_ml/v6_development_protocol.py",
         "api/app/ml/commerce_risk.py", "api/app/ml/explainers.py", "api/app/ml/predictor.py", "api/app/routers/commerce_risk.py",
         "features/transform.py", "features/calibration.py", "services/order/risk.py",
     ]
@@ -456,6 +476,7 @@ See [summary](g2_parity_summary.json), [sample score ledger](parity_scores.csv),
         "protocol_sha256": protocol_sha,
         "v6_spec_sha256": sha_file(ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"),
         "g1_development_only": True,
+        "source_lineage": source_lineage,
         "technical_fixture_bundle_sha256": bundle_digest,
         "input_sha256": input_hashes,
         "code_sha256": {name: sha_file(ROOT / name) for name in code_files},
