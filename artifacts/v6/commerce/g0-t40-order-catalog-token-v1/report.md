@@ -21,3 +21,7 @@
 
 - `git diff --check`: passed.
 - Tests, build, runtime, and Compose: not run.
+
+## Later rollout follow-up — 2026-12-17
+
+The unmigrated-call and configuration notes above reflect this early phase. Later phases moved Catalog's Customer session call and the remaining Order/Analytics callers to registered issuer/audience/scope-bound tokens and removed `COMMERCE_AUTH_INTERNAL_KEY` from source and Compose configuration. No unregistered internal service call is accepted. Individual `jti` denylisting and deployed token, secret-rotation, Mongo and mixed-version acceptance remain open. See [Catalog session-token migration](../g0-t40-catalog-customer-session-token-v1/report.md), [session credential binding](../g0-t40-session-credential-token-v1/report.md), and [current T40 security audit](../g0-t40-security-audit-v1/report.md).

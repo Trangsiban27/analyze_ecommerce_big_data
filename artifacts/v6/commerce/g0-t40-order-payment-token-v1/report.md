@@ -14,3 +14,7 @@
 - This is not a full service-mesh token migration. Order→Catalog/Customer/Analytics and Analytics→Customer still use the shared internal key.
 - Revocation is pair-wide key rotation; there is no individual `jti` denylist. A captured token may be replayed until its short expiry, while Payment intent and refund operations retain their existing idempotent/order-state checks.
 - Route scope allow/deny behavior, expiration, key rotation, checkout/refund/events/monitoring flows, and deployed secret isolation remain `NOT_VERIFIED` until focused regressions and Compose acceptance are recorded. T40 remains `PARTIAL_V6`.
+
+## Later rollout follow-up — 2026-12-17
+
+Later phases completed the source-level migration of registered internal service calls to issuer/audience/scope-bound tokens, added resource/body binding to sensitive calls, and removed `COMMERCE_AUTH_INTERNAL_KEY` from the service configuration. The individual `jti` denylist remains unimplemented; pair-secret rotation revokes outstanding tokens. Deployed token allow/deny, rotation, secret isolation, service ownership and Mongo privilege acceptance remain `NOT_VERIFIED`. See [session credential binding](../g0-t40-session-credential-token-v1/report.md), [risk request binding](../g0-t40-risk-body-token-v1/report.md), and [current T40 security audit](../g0-t40-security-audit-v1/report.md).
