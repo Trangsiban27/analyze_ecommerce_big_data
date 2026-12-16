@@ -1,0 +1,19 @@
+{
+  "audit_id": "v6-t38-risk-isolation-audit-v1",
+  "status": "PARTIAL_V6",
+  "code_sha256": {
+    "services/order/risk.py": "c9575c385f86d1187dc2e45622f256548e807542291fe4b7aa07bbeb64915ec9",
+    "services/order/tests/test_risk_admin.py": "8d4b1bb3f921cbaf7be91d78fe0919c9586a8196794cbacd9689f1abea4893c8",
+    "services/order/main.py": "67892bb47c5835e26e275cec61e3649b1976a0c9a703b1a2a1cc8dc930fdc2ce",
+    "web/src/pages/CommerceAdminPages.tsx": "3b9ada4ef109fa38834dde243b3552ae420a635bb85c2886e5a4513cf0b11622",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "3e341133b2b45a77a6ff8b5e3a846328a88a7d26944f913e6b88c9ab913fd2df",
+    "scripts/run_v6_t38_risk_isolation_audit.py": "aa80caef229b96b684c64eec8ec9e2eeece257d2cc55daf22bee613fbb9968df"
+  },
+  "artifact_sha256": {
+    "t38_audit.json": "cbd30a4d3dbdfa9333edb78db0121fd7db14ec94f951c6bec722ca734b0ec2a8",
+    "audit_output.txt": "64e87ccb953098b9e99db315f6ea8bfee0246ceabfef6abb02c752b235308356",
+    "test_output.txt": "18d15dc5947d22dc1ce84b00da625c9fbaf5746e71fe1975fc55c3aa4b907095",
+    "order_payment_suite_output.txt": "8d635a620807b492f62c008d16a78f91a6dce83b13e13be360d1a365a9b3af8d",
+    "report.md": "68e383ed6917ce0161ff73de0b9539677aed34626ffaf952a7803fdece93fb11"
+  }
+}

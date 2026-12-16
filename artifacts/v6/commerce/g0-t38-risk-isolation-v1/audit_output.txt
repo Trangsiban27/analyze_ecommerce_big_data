@@ -1,0 +1,14 @@
+all_risk_routes_require_admin: PASS
+risk_queue_filters_count_and_rows_to_commerce: PASS
+risk_queue_has_deterministic_order_and_page_offset: PASS
+risk_detail_uses_commerce_source_guard: PASS
+focused_http_regression_covers_source_ties_null_pages_and_roles: PASS
+customer_and_admin_order_routes_have_distinct_scope: PASS
+commerce_risk_ui_keeps_status_filter_and_page_state: PASS
+focused_http_regression: PASS (4 passed, 1 warning in 0.27s)
+order_payment_regression_suite: PASS (34 passed, 1 warning in 0.24s)
+fixture_size: 7 risk rows (5 commerce, 2 research)
+fixture_sha256: 8d4b1bb3f921cbaf7be91d78fe0919c9586a8196794cbacd9689f1abea4893c8
+gateway_health_probe: NOT_AVAILABLE
+runtime_browser_and_mongo_reconciliation: NOT_RUN
+persistence: in-memory fake collections; no Commerce/Mongo records written

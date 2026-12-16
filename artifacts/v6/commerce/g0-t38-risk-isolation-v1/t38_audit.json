@@ -1,0 +1,113 @@
+{
+  "audit_id": "v6-t38-risk-isolation-audit-v1",
+  "spec_test_id": "T38",
+  "priority": "P0-C",
+  "run_id": "v6-t38-synthetic-admin-risk-r1",
+  "created_at_utc": "2026-12-16T02:14:12.738460+00:00",
+  "environment": {
+    "interpreter": ".venv/bin/python",
+    "pytest": "HTTP route regression over in-memory fakes",
+    "persistence": "no external database writes"
+  },
+  "fixture": {
+    "size": 7,
+    "commerce_rows": 5,
+    "research_rows": 2
+  },
+  "fixture_sha256": "8d4b1bb3f921cbaf7be91d78fe0919c9586a8196794cbacd9689f1abea4893c8",
+  "status": "PARTIAL_V6",
+  "focused_http_regression": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "4 passed, 1 warning in 0.27s",
+    "test_output_sha256": "18d15dc5947d22dc1ce84b00da625c9fbaf5746e71fe1975fc55c3aa4b907095"
+  },
+  "order_payment_regression_suite": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "34 passed, 1 warning in 0.24s",
+    "test_output_sha256": "8d635a620807b492f62c008d16a78f91a6dce83b13e13be360d1a365a9b3af8d"
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 7,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "all_risk_routes_require_admin",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "risk_queue_filters_count_and_rows_to_commerce",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "risk_queue_has_deterministic_order_and_page_offset",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 2,
+        "missing_fragments": []
+      },
+      {
+        "check": "risk_detail_uses_commerce_source_guard",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 1,
+        "missing_fragments": []
+      },
+      {
+        "check": "focused_http_regression_covers_source_ties_null_pages_and_roles",
+        "status": "PASS",
+        "file": "services/order/tests/test_risk_admin.py",
+        "required_fragments": 7,
+        "missing_fragments": []
+      },
+      {
+        "check": "customer_and_admin_order_routes_have_distinct_scope",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "commerce_risk_ui_keeps_status_filter_and_page_state",
+        "status": "PASS",
+        "file": "web/src/pages/CommerceAdminPages.tsx",
+        "required_fragments": 4,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "covered_acceptance_conditions": {
+    "commerce_only_source_filter_and_denominator": "PASS_SYNTHETIC",
+    "status_filter": "PASS_SYNTHETIC",
+    "risk_descending_tie_by_order_id_null_last": "PASS_SYNTHETIC",
+    "multi_page_no_duplicate_or_missing_rows": "PASS_SYNTHETIC",
+    "foreign_source_detail_not_disclosed": "PASS_SYNTHETIC",
+    "anonymous_and_customer_denied_admin_risk_routes": "PASS_SYNTHETIC",
+    "admin_can_access_commerce_risk_queue_and_detail": "PASS_SYNTHETIC",
+    "runtime_browser_mongo_and_gateway_acceptance": "NOT_VERIFIED",
+    "customer_cross_owner_smoke": "NOT_VERIFIED"
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "reason": "Synthetic HTTP tests use in-memory fakes; the local Commerce gateway is unavailable."
+  },
+  "error_count": 0,
+  "limitations": [
+    "Ordering and pagination regressions exercise route behavior using an in-memory Mongo-like cursor, not a MongoDB server.",
+    "Browser pagination and full Compose role/session behavior remain unverified.",
+    "Customer ownership smoke remains pending under T29; this audit verifies that USER sessions cannot access Admin risk routes."
+  ]
+}
