@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUTERS = ROOT / "api/app/routers"
 AUTHZ_SOURCE = ROOT / "api/app/authz.py"
 RESEARCH_SCOPE_SOURCE = ROOT / "api/app/research_scope.py"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-api-route-guard-coverage-v2"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-api-route-guard-coverage-v3"
 
 # These endpoints intentionally authenticate in their function body, serve health,
 # or implement stateless logout. Any new unguarded endpoint must be reviewed here.
@@ -291,7 +291,7 @@ def main() -> int:
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-api-route-guard-coverage-v2",
+        "audit_id": "v6-api-route-guard-coverage-v3",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of api/app/routers; no FastAPI import, service call, or runtime claim.",
         "route_count": len(records),
