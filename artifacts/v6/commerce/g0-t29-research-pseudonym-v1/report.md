@@ -21,3 +21,7 @@
 ## Changed areas
 
 API schemas/services/routes and pseudonym helper; Orders and seller recent-orders UI; environment examples, Compose wiring and local secret setup scripts; V6 specification and operations documentation.
+
+## Later source follow-ups — 2026-12-17
+
+The open source items above were addressed in later phases: Research reads now require the shared `olist-approved` namespace and fixed Olist view allowlist; source-backed routes require an approved, unlocked manifest; and the client has a Researcher-only workspace guard. The user selected one global Olist scope for the MVP, so per-account/protocol grants remain intentionally out of scope. These follow-ups are still source-level; runtime/browser acceptance remains `NOT_VERIFIED`. See [scope decision and implementation](../g0-research-dataview-rbac-gap-v1/report.md), [source approval](../g0-source-approval-rbac-v1/report.md), and [Researcher workspace](../g0-researcher-workspace-v1/report.md).

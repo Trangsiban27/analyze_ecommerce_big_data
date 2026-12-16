@@ -33,3 +33,7 @@
 ## Files changed
 
 `api/app/authz.py`, API settings/auth/schema and research routers, `services/customer/main.py`, `infra/commerce/gateway.conf`, `compose.commerce.yml`, `web/src/api/client.ts`, and `spec/De_Cuong_Nghien_Cuu_Olist_V6.md`.
+
+## Later source follow-ups — 2026-12-17
+
+The source gaps recorded above were closed in later phases: the verified `RESEARCHER` role now derives one shared `olist-approved` namespace, research source selection is restricted to the fixed Olist view set and approved registry/manifest, and a Researcher-only browser workspace is present. `research.order_detail` and `research.export` remain absent from role bundles. These follow-ups do not change the original source-review snapshot; all route, session, Mongo, and browser runtime acceptance remains `NOT_VERIFIED`. See [scope decision and implementation](../g0-research-dataview-rbac-gap-v1/report.md), [source approval](../g0-source-approval-rbac-v1/report.md), and [Researcher workspace](../g0-researcher-workspace-v1/report.md).
