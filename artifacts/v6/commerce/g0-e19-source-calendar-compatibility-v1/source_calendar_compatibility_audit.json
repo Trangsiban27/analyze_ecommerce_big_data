@@ -1,0 +1,32 @@
+{
+  "audit_id": "v6-e19-source-calendar-compatibility-v1",
+  "created_at_utc": "2026-12-16T19:41:30.356227+00:00",
+  "status": "BLOCKED_SOURCE_COMPATIBILITY",
+  "scope": "Static source and checked-in manifest review only. No source CSV, model run, Spark, R, API, MongoDB, or browser was accessed.",
+  "cohort_month_timezone": "America/Sao_Paulo",
+  "checks": [
+    {
+      "check": "Olist training derives purchase_month from the source calendar without timezone conversion",
+      "status": "CONFIRMED"
+    },
+    {
+      "check": "Current G0/G1/E1 evidence marks the source timezone unverified",
+      "status": "CONFIRMED"
+    },
+    {
+      "check": "Commerce batch and online scoring derive months in America/Sao_Paulo",
+      "status": "CONFIRMED"
+    },
+    {
+      "check": "Reference builder does not gate on verified source timezone",
+      "status": "CONFIRMED"
+    }
+  ],
+  "finding": "Commerce v3 cohort and serving months are internally aligned to America/Sao_Paulo, but the G0/G1 Olist reference purchase_month preserves a naive source calendar whose timezone is explicitly unverified. Matching feature names do not establish matching calendar semantics. The reference builder also does not currently require verified timezone metadata.",
+  "recommendation": "Keep the approved Commerce cohort timezone. Before approving or publishing E19 comparison against G0, establish the Olist timestamp calendar from authoritative source provenance. If it differs, regenerate source-derived G0 features and affected research artifacts under a separately approved protocol; do not rewrite historical artifacts in place.",
+  "limitations": [
+    "No Olist CSV bytes were read, so this audit does not determine the actual timestamp timezone.",
+    "This report does not change the E19 estimator, G0/G1 model artifacts, or historical results.",
+    "E19 already remains NOT_EVALUABLE_YET because the approved reference, provenance record, and eligible cohort are unavailable."
+  ]
+}

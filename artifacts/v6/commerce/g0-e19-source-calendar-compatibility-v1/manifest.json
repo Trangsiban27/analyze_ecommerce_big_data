@@ -1,0 +1,21 @@
+{
+  "audit_id": "v6-e19-source-calendar-compatibility-v1",
+  "status": "BLOCKED_SOURCE_COMPATIBILITY",
+  "source_sha256": {
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+    "04_ml/audit_v6.py": "4003bbf2ccf7ee914cb85a9832b13609b1c3d96903fd31589ebc359ab4c0bd8a",
+    "artifacts/v6/research/g0-development-probe/protocol_manifest.json": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+    "artifacts/v6/research/g0-development-probe/feature_contract.json": "657d9a6b81bd5bffa3edef0912fecd53183c44d3ae63d82e9cc3b900cf428e02",
+    "artifacts/v6/research/g1-development-h60-v1/protocol_manifest.json": "4a498bda7d57ac5cde4fbae395c04ea2467c997cf2fd66d216c1b655e77adc4c",
+    "artifacts/v6/research/e1-retrospective-h60-v1/evaluation_protocol.json": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+    "04_ml/run_v6_commerce_reference_distribution.py": "ff62c25c52dfba4ec9bddb777a20a7051a938ba6400841436d5cc23aa94fa3e9",
+    "api/app/ml/commerce_risk.py": "04296eac4963aeebe73a04403ad27f457d8fd751d6b72b17fe29e20d0223d0fe",
+    "02_spark/commerce_batch.py": "ac744372c286b3086722de7001ddd5c958b82a681542f6a96f657eea29aac9db",
+    "artifacts/v6/research/e19-commerce-drift-protocol-v3.md": "f8dbc86b311a8926abcc395915fe4e454c44c6d719847e41f8d652c7246db3bf",
+    "scripts/audit_v6_e19_source_calendar_compatibility.py": "6e9caface0428902c47dd93d897a4c27c6658be7c520b4348263055ac7c24531"
+  },
+  "artifact_sha256": {
+    "source_calendar_compatibility_audit.json": "cca01388e8af6c5aaf4503168672f6240a28c3e48f0148f81726aa46fb67d971",
+    "report.md": "41ab207994dada7164133ed93b3ac0af287f4842ed782a86f29746fa2ce7e295"
+  }
+}
