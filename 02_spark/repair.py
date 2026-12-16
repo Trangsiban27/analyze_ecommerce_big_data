@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import unicodedata
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from pymongo import MongoClient
 from pyspark.sql import Column, DataFrame, SparkSession, Window
@@ -29,6 +32,23 @@ CATEGORY_TRANSLATION_OVERRIDES: dict[str, str] = {
 
 _TRANSLATE_SRC = "áàâãäåéèêëíìîïóòôõöøúùûüçñýÿšž´º³ª²¹"
 _TRANSLATE_DST = "aaaaaaeeeeiiiioooooouuuucnyysz o3a21"
+
+RAW_SOURCE_COLLECTIONS = (
+    "orders",
+    "products",
+    "sellers",
+    "geo_zip",
+    "geolocation_raw",
+)
+CLEAN_OUTPUT_COLLECTIONS = (
+    "clean_orders",
+    "clean_products",
+    "clean_sellers",
+    "clean_geo_zip",
+    "clean_geo_city",
+)
+SOURCE_MANIFESTS = "source_manifests"
+SOURCE_MANIFEST_REGISTRY = "source_manifest_registry"
 
 
 def normalize_zip(value: Column) -> Column:
@@ -83,6 +103,175 @@ def _make_log_entry(
         "details": details,
         "executed_at": executed_at or datetime.now(timezone.utc),
     }
+
+
+def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
+    """Claim the current raw source run before reading or replacing clean outputs."""
+    registry = database[SOURCE_MANIFEST_REGISTRY]
+    pointer = registry.find_one({"_id": "olist"})
+    if not isinstance(pointer, dict):
+        raise RuntimeError("Olist raw source registry is unavailable; refusing repair.")
+    source_run_id = pointer.get("run_id")
+    data_version = pointer.get("data_version")
+    manifest_sha256 = pointer.get("source_manifest_sha256")
+    if (
+        pointer.get("status") != "BUILDING"
+        or pointer.get("scope") != "RAW_DATASET"
+        or pointer.get("stage_status") != "RAW_READY"
+        or not isinstance(source_run_id, str)
+        or not isinstance(data_version, str)
+        or not isinstance(manifest_sha256, str)
+    ):
+        raise RuntimeError("Olist registry is not at RAW_READY for a complete raw dataset.")
+
+    manifest = database[SOURCE_MANIFESTS].find_one(
+        {
+            "_id": source_run_id,
+            "build_status": "READY",
+            "scope": "RAW_DATASET",
+            "data_version": data_version,
+            "source_manifest_sha256": manifest_sha256,
+        }
+    )
+    if not isinstance(manifest, dict):
+        raise RuntimeError("The current raw source manifest is missing or does not match the registry.")
+    if set(manifest.get("output_collections", [])) != set(RAW_SOURCE_COLLECTIONS):
+        raise RuntimeError("The current raw source manifest does not cover every required collection.")
+    expected_counts = manifest.get("output_collection_counts")
+    if (
+        not isinstance(expected_counts, dict)
+        or pointer.get("output_collection_counts") != expected_counts
+        or any(type(expected_counts.get(name)) is not int for name in RAW_SOURCE_COLLECTIONS)
+    ):
+        raise RuntimeError("The current raw source manifest has incomplete or inconsistent collection counts.")
+
+    repair_run_id = uuid4().hex
+    claimed = registry.update_one(
+        {
+            "_id": "olist",
+            "status": "BUILDING",
+            "scope": "RAW_DATASET",
+            "stage_status": "RAW_READY",
+            "run_id": source_run_id,
+            "data_version": data_version,
+            "source_manifest_sha256": manifest_sha256,
+            "writer_lock_owner": {"$exists": False},
+        },
+        {
+            "$set": {
+                "stage_status": "REPAIR_BUILDING",
+                "writer_lock_owner": repair_run_id,
+                "writer_lock_acquired_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc),
+            }
+        },
+    )
+    if claimed.matched_count != 1:
+        raise RuntimeError("Olist source changed or another writer holds the lock; refusing repair.")
+
+    for name in RAW_SOURCE_COLLECTIONS:
+        expected = expected_counts.get(name)
+        total = int(database[name].count_documents({}))
+        matching = int(
+            database[name].count_documents(
+                {"source_run_id": source_run_id, "data_version": data_version}
+            )
+        )
+        if not isinstance(expected, int) or total != expected or matching != total:
+            raise RuntimeError(
+                f"Raw collection {name!r} does not match source run {source_run_id}."
+            )
+    return {
+        "source_run_id": source_run_id,
+        "repair_run_id": repair_run_id,
+        "data_version": data_version,
+        "source_manifest_sha256": manifest_sha256,
+        "raw_collection_counts": expected_counts,
+    }
+
+
+def _filter_source_frame(
+    dataframe: DataFrame,
+    *,
+    collection: str,
+    source_run_id: str,
+    data_version: str,
+    expected_count: int,
+) -> DataFrame:
+    required = {"source_run_id", "data_version"}
+    if not required.issubset(dataframe.columns):
+        raise RuntimeError(f"Spark source {collection!r} is missing provenance columns.")
+    current = dataframe.filter(
+        (F.col("source_run_id") == F.lit(source_run_id))
+        & (F.col("data_version") == F.lit(data_version))
+    )
+    actual_count = current.count()
+    if actual_count != expected_count:
+        raise RuntimeError(
+            f"Spark source {collection!r} has {actual_count} rows for this run; expected {expected_count}."
+        )
+    return current
+
+
+def _stamp_source_lineage(
+    dataframe: DataFrame, source_run_id: str, data_version: str
+) -> DataFrame:
+    return dataframe.withColumn("source_run_id", F.lit(source_run_id)).withColumn(
+        "data_version", F.lit(data_version)
+    )
+
+
+def _verify_clean_outputs(
+    database: Any, written_counts: dict[str, int], source_run_id: str, data_version: str
+) -> dict[str, int]:
+    verified: dict[str, int] = {}
+    for name in CLEAN_OUTPUT_COLLECTIONS:
+        total = int(database[name].count_documents({}))
+        matching = int(
+            database[name].count_documents(
+                {"source_run_id": source_run_id, "data_version": data_version}
+            )
+        )
+        if total != written_counts[name] or matching != total:
+            raise RuntimeError(f"Repaired collection {name!r} is not bound to the current source run.")
+        verified[name] = total
+    repair_log_total = int(database["repair_log"].count_documents({}))
+    repair_log_count = int(
+        database["repair_log"].count_documents(
+            {"source_run_id": source_run_id, "data_version": data_version}
+        )
+    )
+    if repair_log_total != written_counts["repair_log"] or repair_log_count != repair_log_total:
+        raise RuntimeError("Repair log provenance does not match the current source run.")
+    return {**verified, "repair_log": repair_log_count}
+
+
+def _publish_repair_ready(database: Any, context: dict[str, Any], output_counts: dict[str, int]) -> None:
+    result = database[SOURCE_MANIFEST_REGISTRY].update_one(
+        {
+            "_id": "olist",
+            "status": "BUILDING",
+            "stage_status": "REPAIR_BUILDING",
+            "run_id": context["source_run_id"],
+            "source_manifest_sha256": context["source_manifest_sha256"],
+            "writer_lock_owner": context["repair_run_id"],
+        },
+        {
+            "$set": {
+                "status": "BUILDING",
+                "stage_status": "REPAIRED",
+                "approval_status": "PENDING_REVIEW",
+                "repair_run_id": context["repair_run_id"],
+                "repair_code_sha256": context["repair_code_sha256"],
+                "repair_output_collection_counts": output_counts,
+                "repair_ready_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc),
+            },
+            "$unset": {"writer_lock_owner": "", "writer_lock_acquired_at": ""},
+        },
+    )
+    if result.matched_count != 1:
+        raise RuntimeError("Current Olist source changed before repair could publish; registry remains unavailable.")
 
 
 def _existing_flag(df: DataFrame, flag_name: str) -> Column:
@@ -766,6 +955,7 @@ def _write_mongo(dataframe: DataFrame, collection: str) -> int:
 
 def create_clean_indexes(database: Any) -> None:
     """Create MongoDB indexes on repaired collections."""
+    database.clean_orders.create_index("source_run_id")
     database.clean_orders.create_index("order_status")
     database.clean_orders.create_index("timestamps.purchase")
     database.clean_orders.create_index("customer.customer_unique_id")
@@ -774,24 +964,72 @@ def create_clean_indexes(database: Any) -> None:
     database.clean_orders.create_index("reviews.review_id")
     database.clean_products.create_index("category.name_en")
     database.clean_products.create_index("category.name_pt")
+    database.clean_products.create_index("source_run_id")
     database.clean_sellers.create_index([("state", 1), ("city", 1)])
     database.clean_sellers.create_index("zip_code_prefix")
+    database.clean_sellers.create_index("source_run_id")
     database.clean_geo_zip.create_index([("location", "2dsphere")])
     database.clean_geo_zip.create_index("state")
     database.clean_geo_zip.create_index([("state", 1), ("city", 1)])
+    database.clean_geo_zip.create_index("source_run_id")
     database.clean_geo_city.create_index([("location", "2dsphere")])
     database.clean_geo_city.create_index([("state", 1), ("city", 1)])
+    database.clean_geo_city.create_index("source_run_id")
     database.repair_log.create_index("rule_id")
+    database.repair_log.create_index("source_run_id")
 
 
 def run_repair(spark: SparkSession, mongo_uri: str = URI) -> list[dict[str, Any]]:
-    """Run Tier R1 repair reading raw collections and writing clean collections + repair_log."""
-    executed_at = datetime.now(timezone.utc)
+    """Repair only the currently registered raw run and hold its writer lock."""
+    # Keep the Spark connector on the same Mongo deployment whose registry and
+    # output collections are checked through PyMongo below.
+    spark.conf.set("spark.mongodb.read.connection.uri", mongo_uri)
+    spark.conf.set("spark.mongodb.write.connection.uri", mongo_uri)
+    with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
+        client.admin.command("ping")
+        database = client[MONGO_DATABASE]
+        context = _claim_raw_source_for_repair(database)
+        context["repair_code_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        return _run_repair_locked(spark, database, context)
 
-    orders_df = read(spark, "orders")
-    products_df = read(spark, "products")
-    sellers_df = read(spark, "sellers")
-    geo_raw_df = read(spark, "geolocation_raw")
+
+def _run_repair_locked(
+    spark: SparkSession, database: Any, context: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Run transformations and publish repaired outputs while the shared lock is held."""
+    executed_at = datetime.now(timezone.utc)
+    source_run_id = context["source_run_id"]
+    data_version = context["data_version"]
+    expected_counts = context["raw_collection_counts"]
+
+    orders_df = _filter_source_frame(
+        read(spark, "orders"),
+        collection="orders",
+        source_run_id=source_run_id,
+        data_version=data_version,
+        expected_count=expected_counts["orders"],
+    )
+    products_df = _filter_source_frame(
+        read(spark, "products"),
+        collection="products",
+        source_run_id=source_run_id,
+        data_version=data_version,
+        expected_count=expected_counts["products"],
+    )
+    sellers_df = _filter_source_frame(
+        read(spark, "sellers"),
+        collection="sellers",
+        source_run_id=source_run_id,
+        data_version=data_version,
+        expected_count=expected_counts["sellers"],
+    )
+    geo_raw_df = _filter_source_frame(
+        read(spark, "geolocation_raw"),
+        collection="geolocation_raw",
+        source_run_id=source_run_id,
+        data_version=data_version,
+        expected_count=expected_counts["geolocation_raw"],
+    )
 
     clean_orders, order_logs, orders_city_changed = repair_orders(
         orders_df, executed_at=executed_at
@@ -803,6 +1041,12 @@ def run_repair(spark: SparkSession, mongo_uri: str = URI) -> list[dict[str, Any]
     clean_geo_zip, clean_geo_city, geo_logs, geo_zip_city_changed, geo_rows_changed = (
         repair_geolocation(geo_raw_df, executed_at=executed_at)
     )
+
+    clean_orders = _stamp_source_lineage(clean_orders, source_run_id, data_version)
+    clean_products = _stamp_source_lineage(clean_products, source_run_id, data_version)
+    clean_sellers = _stamp_source_lineage(clean_sellers, source_run_id, data_version)
+    clean_geo_zip = _stamp_source_lineage(clean_geo_zip, source_run_id, data_version)
+    clean_geo_city = _stamp_source_lineage(clean_geo_city, source_run_id, data_version)
 
     clean_orders = clean_orders.persist(StorageLevel.MEMORY_AND_DISK)
     clean_sellers = clean_sellers.persist(StorageLevel.MEMORY_AND_DISK)
@@ -852,6 +1096,15 @@ def run_repair(spark: SparkSession, mongo_uri: str = URI) -> list[dict[str, Any]
         [*order_logs, *product_logs, *geo_logs, r1_13_log, r1_14_log],
         key=lambda entry: (int(entry["rule_id"].split(".")[1]), entry["rule_id"]),
     )
+    all_logs = [
+        {
+            **entry,
+            "source_run_id": source_run_id,
+            "data_version": data_version,
+            "source_manifest_sha256": context["source_manifest_sha256"],
+        }
+        for entry in all_logs
+    ]
 
     written_counts = {
         "clean_orders": _write_mongo(clean_orders, "clean_orders"),
@@ -868,12 +1121,12 @@ def run_repair(spark: SparkSession, mongo_uri: str = URI) -> list[dict[str, Any]
     clean_geo_city.unpersist()
     spark.catalog.clearCache()
 
-    with MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000) as client:
-        client.admin.command("ping")
-        database = client[MONGO_DATABASE]
-        database.drop_collection("repair_log")
-        database.repair_log.insert_many(all_logs)
-        create_clean_indexes(database)
+    database.drop_collection("repair_log")
+    database.repair_log.insert_many(all_logs)
+    written_counts["repair_log"] = len(all_logs)
+    verified_counts = _verify_clean_outputs(database, written_counts, source_run_id, data_version)
+    create_clean_indexes(database)
+    _publish_repair_ready(database, context, verified_counts)
 
     print("Written repaired collections:")
     for coll_name, doc_count in written_counts.items():
