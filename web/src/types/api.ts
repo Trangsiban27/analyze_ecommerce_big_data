@@ -473,7 +473,6 @@ export interface PredictResponse {
 export interface SparkHistoryServerInfo {
   reachable: boolean;
   url: string;
-  api_url: string;
   app_count: number | null;
   source_mode: string;
 }
@@ -501,7 +500,6 @@ export interface SparkStageItem {
   shuffle_write_records: number;
   memory_spilled_bytes: number;
   disk_spilled_bytes: number;
-  failure_reason: string | null;
 }
 
 export interface SparkJobItem {
@@ -518,11 +516,9 @@ export interface SparkJobItem {
 export interface SparkSQLExecutionItem {
   execution_id: number;
   description: string;
-  details: string;
   start_time_ms: number | null;
   end_time_ms: number | null;
   duration_ms: number | null;
-  physical_plan: string;
   operators: string[];
 }
 
@@ -530,7 +526,6 @@ export interface SparkApplicationSummary {
   app_id: string;
   app_name: string;
   spark_version: string | null;
-  user: string | null;
   status: string;
   start_time_ms: number | null;
   end_time_ms: number | null;
@@ -543,8 +538,6 @@ export interface SparkApplicationSummary {
   output_bytes: number;
   shuffle_read_bytes: number;
   shuffle_write_bytes: number;
-  event_log_file: string;
-  event_log_size_bytes: number;
   history_ui_url: string;
 }
 
@@ -568,7 +561,6 @@ export interface SparkHistoryOverviewSummary {
 
 export interface SparkHistoryListResponse {
   available: boolean;
-  event_log_dir: string;
   history_server: SparkHistoryServerInfo;
   summary: SparkHistoryOverviewSummary;
   applications: SparkApplicationSummary[];

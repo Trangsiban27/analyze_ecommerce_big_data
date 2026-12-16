@@ -41,6 +41,6 @@ async def spark_history_detail(
     if result is None:
         raise HTTPException(
             status_code=404,
-            detail=f"Không tìm thấy Spark application `{app_id}` trong `{settings.spark_events_dir}`.",
+            detail="Không tìm thấy Spark application trong Event Log đã cấu hình.",
         )
     return result

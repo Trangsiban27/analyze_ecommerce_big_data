@@ -417,7 +417,6 @@ export function SparkHistoryPage() {
                     <span>
                       Tasks: <strong className="text-[var(--text-primary)] tabular-nums">{formatNumber(activeDetail.task_count)}</strong>
                     </span>
-                    {activeDetail.user && <span>User: {activeDetail.user}</span>}
                   </div>
                 </div>
 
@@ -441,7 +440,7 @@ export function SparkHistoryPage() {
                   [
                     ['stages', `Stages & I/O (${activeDetail.stages.length})`],
                     ['jobs', `Jobs (${activeDetail.jobs.length})`],
-                    ['sql', `SQL & Physical Plan (${activeDetail.sql_executions.length})`],
+                    ['sql', `SQL & Operators (${activeDetail.sql_executions.length})`],
                     ['config', `Cấu hình Spark (${Object.keys(activeDetail.spark_properties).length})`],
                   ] as const
                 ).map(([tabId, label]) => (
@@ -620,12 +619,15 @@ export function SparkHistoryPage() {
 
               {detailTab === 'sql' && (
                 <div role="tabpanel" className="space-y-4">
+                  <p className="m-0 text-xs text-[var(--text-muted)]">
+                    Chỉ hiển thị operator tổng quát và thời lượng; câu SQL và physical plan chi tiết đã được ẩn.
+                  </p>
                   {activeDetail.sql_executions.length === 0 ? (
                     <p className="text-sm text-[var(--text-muted)] m-0">
                       Lần chạy này không phát sinh sự kiện Spark SQL Execution (chỉ dùng RDD hoặc khởi tạo session).
                     </p>
                   ) : (
-                    activeDetail.sql_executions.map((sq, idx) => (
+                    activeDetail.sql_executions.map((sq) => (
                       <div
                         key={sq.execution_id}
                         className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-canvas)] p-4 space-y-3"
@@ -666,14 +668,6 @@ export function SparkHistoryPage() {
                           </div>
                         )}
 
-                        {sq.physical_plan && (
-                          <details open={idx === 0}>
-                            <summary className="cursor-pointer text-xs font-semibold text-[var(--accent)] select-none">
-                              Xem Physical Plan chi tiết
-                            </summary>
-                            <pre className="code-surface mt-2 mb-0 text-xs">{sq.physical_plan}</pre>
-                          </details>
-                        )}
                       </div>
                     ))
                   )}

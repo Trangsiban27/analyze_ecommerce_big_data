@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import threading
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import anyio
 import httpx
@@ -14,24 +17,32 @@ _CACHE_LOCK = threading.Lock()
 _EVENTLOG_CACHE: dict[str, tuple[tuple[int, int, str], dict[str, Any]]] = {}
 
 _IGNORED_NAMES = {".DS_Store", ".gitkeep", "README.md"}
-_CURATED_SPARK_KEYS = (
-    "spark.app.id",
-    "spark.app.name",
+_SAFE_SPARK_PROPERTY_KEYS = (
     "spark.master",
     "spark.submit.deployMode",
     "spark.driver.memory",
-    "spark.driver.host",
     "spark.sql.session.timeZone",
     "spark.sql.shuffle.partitions",
     "spark.sql.adaptive.enabled",
     "spark.sql.execution.arrow.pyspark.enabled",
     "spark.eventLog.enabled",
-    "spark.eventLog.dir",
     "spark.eventLog.compress",
     "spark.ui.enabled",
-    "spark.jars.packages",
-    "spark.mongodb.read.connection.uri",
 )
+_SAFE_OPERATOR_LABELS = (
+    "AdaptiveSparkPlan", "WholeStageCodegen", "InputAdapter", "HashAggregate",
+    "SortAggregate", "ObjectHashAggregate", "BroadcastHashJoin", "SortMergeJoin",
+    "BroadcastExchange", "Exchange", "Project", "Filter", "Sort", "Union",
+    "Window", "Generate", "CollectLimit", "TakeOrderedAndProject", "ColumnarToRow",
+    "FileScan", "BatchScan", "Scan MongoDB", "Scan parquet", "Scan csv", "Scan json",
+    "WriteFiles", "InsertIntoHadoopFsRelationCommand", "SaveIntoDataSourceCommand",
+)
+_SECRET_ASSIGNMENT_RE = re.compile(
+    r"(?i)\b(password|passwd|secret|token|credential|connection[._-]?uri)\s*[:=]\s*[^\s,;]+"
+)
+_URI_RE = re.compile(r"(?i)\b(?:mongodb(?:\+srv)?|https?|file|s3[a-z]?|hdfs|spark)://[^\s,;]+")
+_EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+_LOCAL_PATH_RE = re.compile(r"(?:/(?:Users|home|private|tmp|var)/[^\s,;]+|[A-Za-z]:\\[^\s,;]+)")
 
 
 def _int_or_none(val: Any) -> int | None:
@@ -48,6 +59,70 @@ def _int_zero(val: Any) -> int:
     return parsed if parsed is not None else 0
 
 
+def _safe_label(value: Any, fallback: str, limit: int = 160) -> str:
+    text = " ".join(str(value or "").split())
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", text)
+    text = _SECRET_ASSIGNMENT_RE.sub(r"\1=[redacted]", text)
+    text = _URI_RE.sub("[URI]", text)
+    text = _EMAIL_RE.sub("[email]", text)
+    text = _LOCAL_PATH_RE.sub("[path]", text)
+    return text[:limit] or fallback
+
+
+def _safe_app_id(value: Any, source_name: str) -> str:
+    candidate = str(value or source_name.removesuffix(".inprogress"))
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", candidate):
+        return candidate
+    digest = hashlib.sha256(candidate.encode("utf-8", errors="replace")).hexdigest()[:20]
+    return f"eventlog-{digest}"
+
+
+def _safe_public_url(value: str) -> str:
+    try:
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            return ""
+        host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        if parts.port is not None:
+            host = f"{host}:{parts.port}"
+        return urlunsplit((parts.scheme, host, parts.path.rstrip("/"), "", ""))
+    except ValueError:
+        return ""
+
+
+def _safe_spark_property(key: str, value: Any) -> str | None:
+    if key not in _SAFE_SPARK_PROPERTY_KEYS:
+        return None
+    text = str(value or "").strip()
+    if key == "spark.master":
+        if re.fullmatch(r"local(?:\[\*\]|\[\d+\])?", text):
+            return text
+        if text.lower() in {"yarn", "k8s"}:
+            return text.lower()
+        if text.lower().startswith("spark://"):
+            return "standalone"
+        return None
+    if key == "spark.submit.deployMode":
+        return text.lower() if text.lower() in {"client", "cluster"} else None
+    if key == "spark.driver.memory":
+        return text.lower() if re.fullmatch(r"\d{1,5}[kmg]", text.lower()) else None
+    if key == "spark.sql.session.timeZone":
+        return text if re.fullmatch(r"[A-Za-z0-9_+./:-]{1,64}", text) else None
+    if key == "spark.sql.shuffle.partitions":
+        parsed = _int_or_none(text)
+        return str(parsed) if parsed is not None and 1 <= parsed <= 1_000_000 else None
+    if key in {
+        "spark.sql.adaptive.enabled",
+        "spark.sql.execution.arrow.pyspark.enabled",
+        "spark.eventLog.enabled",
+        "spark.eventLog.compress",
+        "spark.ui.enabled",
+    }:
+        normalized = text.lower()
+        return normalized if normalized in {"true", "false"} else None
+    return None
+
+
 def _collect_sql_operators(plan_info: Any, out: list[str] | None = None) -> list[str]:
     """Extract an ordered bottom-up/top-down operator label list from SparkPlanInfo."""
     if out is None:
@@ -58,10 +133,17 @@ def _collect_sql_operators(plan_info: Any, out: list[str] | None = None) -> list
     for child in children:
         _collect_sql_operators(child, out)
     node_name = str(plan_info.get("nodeName") or "").strip()
-    if node_name:
+    safe_node_name = next(
+        (
+            label for label in _SAFE_OPERATOR_LABELS
+            if node_name == label or node_name.startswith(f"{label} ") or node_name.startswith(f"{label}(")
+        ),
+        None,
+    )
+    if safe_node_name:
         # Collapse repetitive WholeStageCodegen wrappers when adjacent, keep distinct nodes concise
-        if not out or out[-1] != node_name:
-            out.append(node_name)
+        if not out or out[-1] != safe_node_name:
+            out.append(safe_node_name)
     return out
 
 
@@ -108,6 +190,7 @@ def _parse_eventlog_files(
     history_public_url: str,
 ) -> dict[str, Any] | None:
     """Parse one Spark application's event log into summary + full detail dict."""
+    history_public_url = _safe_public_url(history_public_url)
     total_size = 0
     max_mtime_ns = 0
     for fpath in files:
@@ -125,7 +208,6 @@ def _parse_eventlog_files(
     app_id: str | None = None
     app_name: str | None = None
     spark_version: str | None = None
-    user: str | None = None
     start_time_ms: int | None = None
     end_time_ms: int | None = None
     latest_ts_ms: int | None = None
@@ -162,7 +244,6 @@ def _parse_eventlog_files(
                 "shuffle_write_records": 0,
                 "memory_spilled_bytes": 0,
                 "disk_spilled_bytes": 0,
-                "failure_reason": None,
             }
             stages[key] = rec
         return rec
@@ -191,9 +272,8 @@ def _parse_eventlog_files(
                         spark_version = str(ev.get("Spark Version") or "") or spark_version
 
                     elif ev_name == "SparkListenerApplicationStart":
-                        app_id = str(ev.get("App ID") or source_name)
-                        app_name = str(ev.get("App Name") or source_name)
-                        user = str(ev.get("User") or "") or None
+                        app_id = _safe_app_id(ev.get("App ID"), source_name)
+                        app_name = _safe_label(ev.get("App Name"), "Spark application")
                         start_time_ms = _int_or_none(ev.get("Timestamp"))
                         _touch_ts(start_time_ms)
 
@@ -204,10 +284,11 @@ def _parse_eventlog_files(
                     elif ev_name == "SparkListenerEnvironmentUpdate":
                         props = ev.get("Spark Properties")
                         if isinstance(props, dict):
-                            for k, v in props.items():
-                                ks = str(k)
-                                if ks.startswith("spark."):
-                                    spark_props[ks] = str(v)
+                            for key in _SAFE_SPARK_PROPERTY_KEYS:
+                                if key in props:
+                                    safe_value = _safe_spark_property(key, props[key])
+                                    if safe_value is not None:
+                                        spark_props[key] = safe_value
 
                     elif ev_name == "SparkListenerJobStart":
                         jid = _int_or_none(ev.get("Job ID"))
@@ -231,7 +312,7 @@ def _parse_eventlog_files(
                             ntasks = _int_zero(st_info.get("Number of Tasks"))
                             task_total += ntasks
                             st_rec = _ensure_stage(sid, aid)
-                            st_rec["name"] = str(st_info.get("Stage Name") or st_rec["name"])
+                            st_rec["name"] = _safe_label(st_info.get("Stage Name"), f"Stage {sid}")
                             st_rec["num_tasks"] = max(st_rec["num_tasks"], ntasks)
                         jobs[jid] = {
                             "job_id": jid,
@@ -278,7 +359,7 @@ def _parse_eventlog_files(
                             continue
                         aid = _int_zero(st_info.get("Stage Attempt ID"))
                         st_rec = _ensure_stage(sid, aid)
-                        st_rec["name"] = str(st_info.get("Stage Name") or st_rec["name"])
+                        st_rec["name"] = _safe_label(st_info.get("Stage Name"), f"Stage {sid}")
                         st_rec["num_tasks"] = max(st_rec["num_tasks"], _int_zero(st_info.get("Number of Tasks")))
                         sub_ts = _int_or_none(st_info.get("Submission Time"))
                         comp_ts = _int_or_none(st_info.get("Completion Time"))
@@ -295,7 +376,6 @@ def _parse_eventlog_files(
                         failure_reason = st_info.get("Failure Reason")
                         if failure_reason:
                             st_rec["status"] = "Failed"
-                            st_rec["failure_reason"] = str(failure_reason)
                         elif ev_name == "SparkListenerStageCompleted":
                             st_rec["status"] = "Succeeded"
                         elif st_rec["status"] == "Pending":
@@ -347,21 +427,16 @@ def _parse_eventlog_files(
                         plan_info = ev.get("sparkPlanInfo")
                         sql_execs[eid] = {
                             "execution_id": eid,
-                            "description": str(ev.get("description") or f"SQL Execution #{eid}"),
-                            "details": str(ev.get("details") or ""),
+                            "description": f"SQL Execution #{eid}",
                             "start_time_ms": ts,
                             "end_time_ms": None,
                             "duration_ms": None,
-                            "physical_plan": str(ev.get("physicalPlanDescription") or ""),
                             "operators": _collect_sql_operators(plan_info),
                         }
 
                     elif ev_name == "org.apache.spark.sql.execution.ui.SparkListenerSQLAdaptiveExecutionUpdate":
                         eid = _int_or_none(ev.get("executionId"))
                         if eid is not None and eid in sql_execs:
-                            desc = str(ev.get("physicalPlanDescription") or "")
-                            if desc:
-                                sql_execs[eid]["physical_plan"] = desc
                             if ev.get("sparkPlanInfo") is not None:
                                 sql_execs[eid]["operators"] = _collect_sql_operators(ev.get("sparkPlanInfo"))
 
@@ -380,8 +455,8 @@ def _parse_eventlog_files(
     if app_id is None and not jobs and not stages:
         return None
 
-    resolved_id = app_id or source_name.removesuffix(".inprogress")
-    resolved_name = app_name or resolved_id
+    resolved_id = _safe_app_id(app_id, source_name)
+    resolved_name = _safe_label(app_name, "Spark application")
     is_completed = end_time_ms is not None and not in_progress_hint
     status = "Completed" if is_completed else "In Progress"
 
@@ -409,20 +484,10 @@ def _parse_eventlog_files(
     total_shuffle_write = sum(s["shuffle_write_bytes"] for s in stage_list)
     total_tasks = sum(s["num_tasks"] for s in stage_list)
 
-    # Order curated properties first, then remaining sorted Spark properties.
-    ordered_props: dict[str, str] = {}
-    for k in _CURATED_SPARK_KEYS:
-        if k in spark_props:
-            ordered_props[k] = spark_props[k]
-    for k in sorted(spark_props):
-        if k not in ordered_props:
-            ordered_props[k] = spark_props[k]
-
     detail = {
         "app_id": resolved_id,
         "app_name": resolved_name,
         "spark_version": spark_version,
-        "user": user,
         "status": status,
         "start_time_ms": start_time_ms,
         "end_time_ms": end_time_ms,
@@ -435,13 +500,11 @@ def _parse_eventlog_files(
         "output_bytes": total_output_bytes,
         "shuffle_read_bytes": total_shuffle_read,
         "shuffle_write_bytes": total_shuffle_write,
-        "event_log_file": source_name,
-        "event_log_size_bytes": total_size,
         "history_ui_url": f"{history_public_url}/history/{resolved_id}/jobs/",
         "jobs": job_list,
         "stages": stage_list,
         "sql_executions": sql_list,
-        "spark_properties": ordered_props,
+        "spark_properties": spark_props,
     }
 
     with _CACHE_LOCK:
@@ -454,7 +517,6 @@ def _summary_from_detail(detail: dict[str, Any]) -> dict[str, Any]:
         "app_id": detail["app_id"],
         "app_name": detail["app_name"],
         "spark_version": detail["spark_version"],
-        "user": detail["user"],
         "status": detail["status"],
         "start_time_ms": detail["start_time_ms"],
         "end_time_ms": detail["end_time_ms"],
@@ -467,8 +529,6 @@ def _summary_from_detail(detail: dict[str, Any]) -> dict[str, Any]:
         "output_bytes": detail["output_bytes"],
         "shuffle_read_bytes": detail["shuffle_read_bytes"],
         "shuffle_write_bytes": detail["shuffle_write_bytes"],
-        "event_log_file": detail["event_log_file"],
-        "event_log_size_bytes": detail["event_log_size_bytes"],
         "history_ui_url": detail["history_ui_url"],
     }
 
@@ -507,8 +567,7 @@ async def probe_history_server(
     if not history_url:
         return {
             "reachable": False,
-            "url": history_public_url,
-            "api_url": "",
+            "url": _safe_public_url(history_public_url),
             "app_count": None,
             "source_mode": "eventlog_local",
         }
@@ -521,8 +580,7 @@ async def probe_history_server(
                 app_count = len(payload) if isinstance(payload, list) else None
                 return {
                     "reachable": True,
-                    "url": history_public_url,
-                    "api_url": api_url,
+                    "url": _safe_public_url(history_public_url),
                     "app_count": app_count,
                     "source_mode": "history_server_and_eventlog",
                 }
@@ -530,8 +588,7 @@ async def probe_history_server(
         pass
     return {
         "reachable": False,
-        "url": history_public_url,
-        "api_url": api_url,
+        "url": _safe_public_url(history_public_url),
         "app_count": None,
         "source_mode": "eventlog_local",
     }
@@ -569,7 +626,6 @@ async def fetch_spark_history_list(
 
     return {
         "available": len(summaries) > 0,
-        "event_log_dir": str(events_dir),
         "history_server": server_info,
         "summary": overview_summary,
         "applications": summaries,

@@ -367,7 +367,6 @@ class PredictResponse(BaseModel):
 class SparkHistoryServerInfo(BaseModel):
     reachable: bool
     url: str
-    api_url: str
     app_count: int | None = None
     source_mode: str
 
@@ -395,7 +394,6 @@ class SparkStageItem(BaseModel):
     shuffle_write_records: int = 0
     memory_spilled_bytes: int = 0
     disk_spilled_bytes: int = 0
-    failure_reason: str | None = None
 
 
 class SparkJobItem(BaseModel):
@@ -412,11 +410,9 @@ class SparkJobItem(BaseModel):
 class SparkSQLExecutionItem(BaseModel):
     execution_id: int
     description: str
-    details: str = ""
     start_time_ms: int | None = None
     end_time_ms: int | None = None
     duration_ms: int | None = None
-    physical_plan: str = ""
     operators: list[str] = Field(default_factory=list)
 
 
@@ -424,7 +420,6 @@ class SparkApplicationSummary(BaseModel):
     app_id: str
     app_name: str
     spark_version: str | None = None
-    user: str | None = None
     status: str
     start_time_ms: int | None = None
     end_time_ms: int | None = None
@@ -437,8 +432,6 @@ class SparkApplicationSummary(BaseModel):
     output_bytes: int = 0
     shuffle_read_bytes: int = 0
     shuffle_write_bytes: int = 0
-    event_log_file: str
-    event_log_size_bytes: int = 0
     history_ui_url: str
 
 
@@ -462,7 +455,6 @@ class SparkHistoryOverviewSummary(BaseModel):
 
 class SparkHistoryListResponse(BaseModel):
     available: bool
-    event_log_dir: str
     history_server: SparkHistoryServerInfo
     summary: SparkHistoryOverviewSummary
     applications: list[SparkApplicationSummary] = Field(default_factory=list)
