@@ -979,8 +979,10 @@ def test_dual_role_auth_endpoints_and_error_envelopes(tmp_path: Path) -> None:
             models_dir=tmp_path / "m",
             redis_url="",
             cache_mode="memory",
-            auth_token_secret="unit-test-secret",
+            auth_token_secret="unit-test-secret-that-is-at-least-32-characters",
             auth_demo_password="OlistDemo#2026",
+            auth_demo_enabled=True,
+            app_environment="test",
         )
     )
     client = TestClient(app)
@@ -1056,3 +1058,34 @@ def test_dual_role_auth_endpoints_and_error_envelopes(tmp_path: Path) -> None:
     logout_resp = client.post("/auth/logout")
     assert logout_resp.status_code == 200
     assert logout_resp.json()["ok"] is True
+
+
+def test_legacy_demo_auth_fails_closed_without_opt_in_or_strong_secrets(tmp_path: Path) -> None:
+    disabled = create_app(Settings(
+        models_dir=tmp_path / "disabled", cache_mode="memory", redis_url="",
+        auth_demo_enabled=False, auth_token_secret="", auth_demo_password="",
+    ))
+    client = TestClient(disabled)
+    payload = {"email": "admin.ops@olist.demo", "password": "OlistDemo#2026", "portal": "admin"}
+    assert client.post("/auth/login", json=payload).status_code == 404
+    assert client.post("/auth/oidc", json={"portal": "admin"}).status_code == 404
+    assert client.get("/auth/me", headers={"Authorization": "Bearer forged.token"}).status_code == 404
+    assert client.post("/auth/checkout-check", headers={"Authorization": "Bearer forged.token"}).status_code == 404
+
+    weak = create_app(Settings(
+        models_dir=tmp_path / "weak", cache_mode="memory", redis_url="",
+        auth_demo_enabled=True, app_environment="development",
+        auth_token_secret="weak", auth_demo_password="OlistDemo#2026",
+    ))
+    response = TestClient(weak).post("/auth/oidc", json={"portal": "admin"})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "AUTH_NOT_CONFIGURED"
+
+    production = create_app(Settings(
+        models_dir=tmp_path / "production", cache_mode="memory", redis_url="",
+        auth_demo_enabled=True, app_environment="production",
+        auth_token_secret="unit-test-secret-that-is-at-least-32-characters",
+        auth_demo_password="OlistDemo#2026",
+    ))
+    blocked = TestClient(production).post("/auth/oidc", json={"portal": "admin"})
+    assert blocked.status_code == 404

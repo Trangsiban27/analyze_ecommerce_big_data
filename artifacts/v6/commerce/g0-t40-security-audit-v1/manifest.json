@@ -1,0 +1,32 @@
+{
+  "audit_id": "v6-t40-security-audit-v1",
+  "status": "PARTIAL_V6",
+  "code_sha256": {
+    "api/app/config.py": "8dd18ce36ae9f08d358006030e4fdfdfc96a7e738993f6e02aa9f06701bc7c6f",
+    "api/app/routers/auth.py": "520dc98061c11de69934219b1130a67f263d87ff846f88ebf9bccd77a56c2ce4",
+    "api/tests/test_api.py": "3920852a1cc0575a19fe6a4cb4f23f49f1ad915fab94ac0fd88cdf493df8b74a",
+    "services/common/commerce.py": "5a8f268edce0656e82d84dc69d8192d352bd68e1cd9415293cad1bfbe4a57337",
+    "services/customer/main.py": "a0c993f2fc142b9d10d4ee5fe39e824d10a67a916e7018793302f60e8a68a59c",
+    "services/order/main.py": "67892bb47c5835e26e275cec61e3649b1976a0c9a703b1a2a1cc8dc930fdc2ce",
+    "services/order/workflow.py": "8859e84e158ac5ea33d13c326d9ab19ef11f53c957fc7c298ff35c4dd3cc19e9",
+    "services/order/tests/test_review_eligibility.py": "9de66cf7ca916b0939c28282c1a9f1dd0803709a1041eaa39aaa5a1abc125da7",
+    "services/order/tests/test_state_transition.py": "5215ef0fabd634c6bb468358e8d368eb5705125c2d9eb6075bd9863cbd48b578",
+    "services/order/tests/test_risk_admin.py": "8d4b1bb3f921cbaf7be91d78fe0919c9586a8196794cbacd9689f1abea4893c8",
+    "services/payment/main.py": "b01fcd0e08b471cdf9a74a1f884c63974f8424bf455e737610eecbfa5309d75b",
+    "services/payment/tests/test_webhook.py": "6aa456c982d29d73976cb79ef928e6b2c301b484452fee307bfcf183a3a5d010",
+    "services/payment/tests/test_security_logging.py": "d09fd7f1a7ca20160bf9a31f7937336b114da5ef0615da9b100dd176e9ef5547",
+    "infra/commerce/users.js": "5c7bf9c778f5915792db90c86053d4b895e417fd048c66c41eb9f09a724ec6bd",
+    "docker-compose.yml": "e7581dc55ad26da991e2d020aab5dc48fe3c052aefe6043c564756b6f1c34cc9",
+    ".env.example": "a435346cf9f877cd148e928400ae2be5799e8bdcf399ca69c093cf49cda94b82",
+    "scripts/run_v6_t40_security_audit.py": "c8be9d4de87950b3051dec406bdf27268dbb6afc5ec21d2269ebe050fc5b4946",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "d804c1a7198c822cb698810b1339be5b8e432cae75e93bc9c402a3996557521b"
+  },
+  "artifact_sha256": {
+    "t40_audit.json": "eb0c0b02bea46293494437c18a7065928a2ba35b8b62aa5c4303250a3055bfb9",
+    "audit_output.txt": "7a911e7d5db6a4b6d41c144813f1c735025aef0fb7d5f823a8fd08bd415751c5",
+    "auth_fail_closed_test_output.txt": "0e1e543746bdcb109a1270ebfd1931c50c78fde43c9b28cc1721ff742f5aed6f",
+    "payment_privacy_and_webhooks_test_output.txt": "f44a22a909fc2a309b8927548c8b75ee374b7dffa1551019542d542347f5d1dc",
+    "order_ownership_and_audit_test_output.txt": "555ec07ffaca74395539130085a6227a018fe12e41eaa7ac075528ea084824be",
+    "report.md": "3801fd34e7ccedc7a3a16c19a1a000bff6135a7e98d3a9d7277fb3510cc8a651"
+  }
+}

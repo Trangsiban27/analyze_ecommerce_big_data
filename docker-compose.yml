@@ -46,6 +46,10 @@ services:
       MODELS_DIR: /app/04_ml/models
       ML_OUTPUT_DIR: /app/04_ml/output
       R_TABLES_DIR: /app/03_r_analysis/tables
+      AUTH_DEMO_ENABLED: ${AUTH_DEMO_ENABLED:-false}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-}
+      AUTH_DEMO_PASSWORD: ${AUTH_DEMO_PASSWORD:-}
+      APP_ENV: ${APP_ENV:-production}
       V6_RESEARCH_DIR: /app/v6-research
       SPARK_EVENTLOG_DIR: /app/spark-events
       SPARK_HISTORY_URL: http://host.docker.internal:18080

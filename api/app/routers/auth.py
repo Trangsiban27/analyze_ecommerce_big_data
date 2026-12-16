@@ -28,6 +28,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 _SESSION_TTL_SHORT_SEC = 8 * 3600
 _SESSION_TTL_REMEMBER_SEC = 7 * 24 * 3600
+_DEMO_ENVIRONMENTS = {"development", "test"}
 
 _SEEDED_DIRECTORY: dict[str, dict[str, Any]] = {
     "ana.paula@olist.demo": {
@@ -99,6 +100,8 @@ def _b64url_decode(val: str) -> bytes:
 
 
 def _sign_token(user: AuthUser, ttl_seconds: int, secret: str) -> str:
+    if len(secret.encode("utf-8")) < 32:
+        raise ValueError("AUTH_TOKEN_SECRET must contain at least 32 bytes.")
     now = int(time.time())
     payload = {
         "sub": user.sub,
@@ -122,7 +125,7 @@ def _sign_token(user: AuthUser, ttl_seconds: int, secret: str) -> str:
 
 
 def verify_access_token(token: str, secret: str) -> AuthUser | None:
-    if not token or "." not in token:
+    if len(secret.encode("utf-8")) < 32 or not token or "." not in token:
         return None
     try:
         encoded_payload, encoded_sig = token.split(".", 1)
@@ -155,6 +158,10 @@ def _verify_demo_password(candidate: str, expected: str) -> bool:
     return hmac.compare_digest(cand_digest, exp_digest)
 
 
+def _demo_auth_enabled(settings: Settings) -> bool:
+    return settings.auth_demo_enabled and settings.app_environment in _DEMO_ENVIRONMENTS
+
+
 def _issue_portal_session(
     user: AuthUser,
     portal: str,
@@ -162,6 +169,13 @@ def _issue_portal_session(
     correlation_id: str,
     settings: Settings,
 ) -> AuthTokenResponse | JSONResponse:
+    if len(settings.auth_token_secret.encode("utf-8")) < 32 or not settings.auth_demo_password:
+        return error_envelope(
+            status_code=503,
+            code="AUTH_NOT_CONFIGURED",
+            message="Đăng nhập demo chưa được cấu hình an toàn.",
+            correlation_id=correlation_id,
+        )
     if portal == "admin" and user.role != "ADMIN":
         return error_envelope(
             status_code=403,
@@ -207,6 +221,10 @@ async def auth_login(
     settings: Settings = Depends(get_settings_dep),
 ):
     correlation_id = get_correlation_id(request)
+    if not _demo_auth_enabled(settings):
+        return error_envelope(404, "NOT_FOUND", "Đăng nhập demo không khả dụng.", correlation_id)
+    if not settings.auth_demo_password or len(settings.auth_token_secret.encode("utf-8")) < 32:
+        return error_envelope(503, "AUTH_NOT_CONFIGURED", "Đăng nhập demo chưa được cấu hình an toàn.", correlation_id)
     email = payload.email.strip().lower()
     record = _SEEDED_DIRECTORY.get(email)
     if not record or not _verify_demo_password(payload.password, settings.auth_demo_password):
@@ -229,6 +247,10 @@ async def auth_oidc(
     settings: Settings = Depends(get_settings_dep),
 ):
     correlation_id = get_correlation_id(request)
+    if not _demo_auth_enabled(settings):
+        return error_envelope(404, "NOT_FOUND", "Đăng nhập demo không khả dụng.", correlation_id)
+    if not settings.auth_demo_password or len(settings.auth_token_secret.encode("utf-8")) < 32:
+        return error_envelope(503, "AUTH_NOT_CONFIGURED", "Đăng nhập demo chưa được cấu hình an toàn.", correlation_id)
     default_email = "admin.ops@olist.demo" if payload.portal == "admin" else "ana.paula@olist.demo"
     target_email = (payload.hint_email or default_email).strip().lower()
     record = _SEEDED_DIRECTORY.get(target_email)
@@ -251,6 +273,8 @@ async def auth_me(
     settings: Settings = Depends(get_settings_dep),
 ):
     correlation_id = get_correlation_id(request)
+    if not _demo_auth_enabled(settings):
+        return error_envelope(404, "NOT_FOUND", "Đăng nhập demo không khả dụng.", correlation_id)
     user = _extract_bearer_user(authorization, settings)
     if not user:
         return error_envelope(
@@ -270,6 +294,8 @@ async def auth_checkout_check(
 ):
     """Verify whether the signed-in customer is allowed to place a new checkout (423 if BLOCKED)."""
     correlation_id = get_correlation_id(request)
+    if not _demo_auth_enabled(settings):
+        return error_envelope(404, "NOT_FOUND", "Đăng nhập demo không khả dụng.", correlation_id)
     user = _extract_bearer_user(authorization, settings)
     if not user:
         return error_envelope(

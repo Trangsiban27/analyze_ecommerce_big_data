@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "services/common"))
@@ -73,6 +75,7 @@ class FakeDatabase:
             "provider_event_id": EVENT_ID,
         }})
         self.payment_webhook_events = FakeCollection()
+        self.webhook_security_events = FakeCollection()
 
 
 def signed_event(monkeypatch, *, status="SUCCEEDED", total_minor=3500,
@@ -112,6 +115,49 @@ def test_signature_accepts_current_hmac_and_rejects_bad_or_stale(monkeypatch):
     with pytest.raises(payment.ApiError) as stale:
         payment.verify_webhook(raw, f"t={timestamp},v1={stale_signature}")
     assert stale.value.code == "WEBHOOK_EXPIRED"
+
+
+@pytest.mark.parametrize("field", ["card_number", "cvv", "cvc", "cardholder_name"])
+def test_sandbox_payment_contract_rejects_cardholder_data(field):
+    with pytest.raises(ValidationError):
+        payment.SandboxPayment.model_validate({
+            "total_minor": 3500, "currency": "BRL", "method": "SANDBOX_SUCCESS", field: "sensitive",
+        })
+
+    event = {
+        "provider_event_id": EVENT_ID, "order_id": ORDER_ID, "status": "SUCCEEDED",
+        "total_minor": 3500, "currency": "BRL", "provider_transaction_id": TRANSACTION_ID,
+        field: "sensitive",
+    }
+    with pytest.raises(ValidationError):
+        payment.ProviderWebhook.model_validate(event)
+
+
+def test_rejected_webhook_endpoint_records_only_safe_metadata(monkeypatch, caplog):
+    db = FakeDatabase()
+    install_database(monkeypatch, db)
+    monkeypatch.setenv("COMMERCE_PAYMENT_WEBHOOK_SECRET", SECRET.decode())
+    body = b'{"email":"private@example.test","card_number":"4111111111111111","cvv":"123"}'
+    signature = f"t={int(time.time())},v1=" + "0" * 64
+
+    response = TestClient(payment.app).post(
+        "/payments/webhooks/provider", content=body,
+        headers={"X-Sandbox-Signature": signature},
+    )
+
+    assert response.status_code == 401
+    assert len(db.webhook_security_events.inserted) == 1
+    entry = db.webhook_security_events.inserted[0]
+    assert set(entry) == {
+        "_id", "occurred_at", "correlation_id", "actor_role", "action", "reason_code", "body_size_bytes",
+    }
+    assert entry["reason_code"] == "INVALID_WEBHOOK_SIGNATURE"
+    assert entry["body_size_bytes"] == len(body)
+    assert body.decode() not in str(entry)
+    assert signature not in caplog.text
+    assert "private@example.test" not in caplog.text
+    assert "4111111111111111" not in caplog.text
+    assert db.payments.documents[ORDER_ID]["status"] == "PENDING"
 
 
 @pytest.mark.parametrize(

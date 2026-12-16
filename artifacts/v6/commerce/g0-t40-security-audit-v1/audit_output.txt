@@ -1,0 +1,23 @@
+sandbox_payment_and_webhook_schemas_reject_card_fields: PASS
+webhook_auth_replay_and_size_guards: PASS
+rejected_webhook_audit_is_metadata_only: PASS
+request_logging_is_minimal_and_path_only: PASS
+mongo_order_and_payment_audit_roles_are_append_only: PASS
+api_demo_auth_is_explicitly_opt_in_and_requires_strong_secrets: PASS
+research_api_compose_keeps_demo_auth_off_and_defaults_to_production: PASS
+demo_auth_routes_fail_closed: PASS
+commerce_session_and_owner_guards: PASS
+order_owner_admin_and_internal_route_guards: PASS
+admin_transition_audit_is_transactional_and_minimized: PASS
+regressions_cover_redaction_card_rejection_owner_scope_and_role_sync: PASS
+regressions_cover_webhook_rejection_card_data_and_cross_owner_access: PASS
+foreign_customer_order_detail_is_hidden: PASS
+api_demo_default_and_weak_secret_regression_exists: PASS
+auth_fail_closed_regression: PASS (2 passed, 9 deselected, 1 warning in 1.52s)
+payment_privacy_and_webhooks_regression: PASS (14 passed, 1 warning in 0.15s)
+order_ownership_and_audit_regression: PASS (19 passed, 1 warning in 0.26s)
+fixtures: in-memory webhook/payment/order fakes; log canaries for email/password/token/cookie/card/CVV; no database writes
+fixture_sha256: 6aa456c982d29d73976cb79ef928e6b2c301b484452fee307bfcf183a3a5d010
+gateway_health_probe: NOT_AVAILABLE
+mongo_role_privilege_runtime_probe: NOT_RUN
+commerce_auth_ownership_runtime_smoke: NOT_RUN

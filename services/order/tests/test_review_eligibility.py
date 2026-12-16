@@ -34,8 +34,10 @@ class FakeOrders:
             "status": status, "version": 7,
         }
         self.updates = []
+        self.find_queries = []
 
     def find_one(self, filters, session=None):
+        self.find_queries.append(deepcopy(filters))
         if all(self.document.get(key) == value for key, value in filters.items()):
             return deepcopy(self.document)
         return None
@@ -115,6 +117,17 @@ def test_only_order_owner_can_submit_review(monkeypatch):
     assert hidden.value.status == 404
     assert hidden.value.code == "NOT_FOUND"
     assert db.orders.updates == []
+
+
+def test_order_detail_query_hides_foreign_customer_order(monkeypatch):
+    db = FakeDatabase(customer_id=OTHER_CUSTOMER_ID)
+    monkeypatch.setattr(order_service, "database", lambda: db)
+
+    with pytest.raises(order_service.ApiError) as hidden:
+        order_service.order_details(ORDER_ID, {"sub": CUSTOMER_ID, "role": "USER"})
+
+    assert hidden.value.status == 404
+    assert db.orders.find_queries == [{"_id": str(ORDER_ID), "customer_id": CUSTOMER_ID}]
 
 
 def test_delivered_owner_review_is_timestamped_and_identical_retry_is_idempotent(monkeypatch):

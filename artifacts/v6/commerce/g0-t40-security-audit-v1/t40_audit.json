@@ -1,0 +1,174 @@
+{
+  "audit_id": "v6-t40-security-audit-v1",
+  "spec_test_id": "T40",
+  "priority": "P0-C",
+  "run_id": "v6-t40-synthetic-security-r1",
+  "created_at_utc": "2026-12-16T02:44:56.874719+00:00",
+  "environment": {
+    "interpreter": ".venv/bin/python",
+    "persistence": "in-memory and temporary fixtures only"
+  },
+  "fixtures": {
+    "sensitive_log_canaries": 6,
+    "card_fields_rejected": 4,
+    "webhook_rejection_audit_rows": 1
+  },
+  "status": "PARTIAL_V6",
+  "regressions": {
+    "auth_fail_closed": {
+      "status": "PASS_SYNTHETIC",
+      "summary": "2 passed, 9 deselected, 1 warning in 1.52s",
+      "test_output_sha256": "0e1e543746bdcb109a1270ebfd1931c50c78fde43c9b28cc1721ff742f5aed6f"
+    },
+    "payment_privacy_and_webhooks": {
+      "status": "PASS_SYNTHETIC",
+      "summary": "14 passed, 1 warning in 0.15s",
+      "test_output_sha256": "f44a22a909fc2a309b8927548c8b75ee374b7dffa1551019542d542347f5d1dc"
+    },
+    "order_ownership_and_audit": {
+      "status": "PASS_SYNTHETIC",
+      "summary": "19 passed, 1 warning in 0.26s",
+      "test_output_sha256": "555ec07ffaca74395539130085a6227a018fe12e41eaa7ac075528ea084824be"
+    }
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 15,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "sandbox_payment_and_webhook_schemas_reject_card_fields",
+        "status": "PASS",
+        "file": "services/payment/main.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "webhook_auth_replay_and_size_guards",
+        "status": "PASS",
+        "file": "services/payment/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "rejected_webhook_audit_is_metadata_only",
+        "status": "PASS",
+        "file": "services/payment/main.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "request_logging_is_minimal_and_path_only",
+        "status": "PASS",
+        "file": "services/common/commerce.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "mongo_order_and_payment_audit_roles_are_append_only",
+        "status": "PASS",
+        "file": "infra/commerce/users.js",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "api_demo_auth_is_explicitly_opt_in_and_requires_strong_secrets",
+        "status": "PASS",
+        "file": "api/app/config.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "research_api_compose_keeps_demo_auth_off_and_defaults_to_production",
+        "status": "PASS",
+        "file": "docker-compose.yml",
+        "required_fragments": 2,
+        "missing_fragments": []
+      },
+      {
+        "check": "demo_auth_routes_fail_closed",
+        "status": "PASS",
+        "file": "api/app/routers/auth.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "commerce_session_and_owner_guards",
+        "status": "PASS",
+        "file": "services/customer/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "order_owner_admin_and_internal_route_guards",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "admin_transition_audit_is_transactional_and_minimized",
+        "status": "PASS",
+        "file": "services/order/workflow.py",
+        "required_fragments": 7,
+        "missing_fragments": []
+      },
+      {
+        "check": "regressions_cover_redaction_card_rejection_owner_scope_and_role_sync",
+        "status": "PASS",
+        "file": "services/payment/tests/test_security_logging.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "regressions_cover_webhook_rejection_card_data_and_cross_owner_access",
+        "status": "PASS",
+        "file": "services/payment/tests/test_webhook.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "foreign_customer_order_detail_is_hidden",
+        "status": "PASS",
+        "file": "services/order/tests/test_review_eligibility.py",
+        "required_fragments": 2,
+        "missing_fragments": []
+      },
+      {
+        "check": "api_demo_default_and_weak_secret_regression_exists",
+        "status": "PASS",
+        "file": "api/tests/test_api.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "covered_acceptance_conditions": {
+    "card_cvv_never_accepted_by_sandbox_contract": "PASS_SYNTHETIC",
+    "webhook_hmac_expiry_replay_and_payload_binding": "PASS_SYNTHETIC",
+    "rejected_webhook_persists_safe_metadata_only": "PASS_SYNTHETIC",
+    "request_logs_omit_query_body_headers_and_sensitive_canaries": "PASS_SYNTHETIC",
+    "admin_order_audit_is_transactional_and_metadata_only": "PASS_SYNTHETIC",
+    "audit_and_webhook_event_roles_are_append_only_by_policy": "PASS_SOURCE_REVIEW",
+    "api_seeded_demo_auth_is_development_only_and_requires_opt_in_and_strong_secret": "PASS_SYNTHETIC",
+    "customer_order_and_address_owner_scoping": "PASS_SOURCE_REVIEW",
+    "runtime_mongo_privilege_enforcement_and_compose_ownership_smoke": "NOT_VERIFIED"
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "reason": "Commerce gateway unavailable; no Compose/Mongo privilege or customer ownership smoke was run."
+  },
+  "error_count": 0,
+  "limitations": [
+    "Append-only Mongo privileges are verified in bootstrap source and regression assertions, not against a live MongoDB authorization engine.",
+    "Commerce login/session/order ownership and webhook behavior have not been smoke-tested against a running stack.",
+    "The legacy API seeded demo auth is available only in development/test when explicitly enabled with a 32-byte signing secret and a configured demo password."
+  ]
+}

@@ -53,10 +53,10 @@ class Settings(BaseModel):
     spark_history_public_url: str = os.getenv(
         "SPARK_HISTORY_PUBLIC_URL", "http://127.0.0.1:18080"
     ).rstrip("/")
-    auth_token_secret: str = os.getenv(
-        "AUTH_TOKEN_SECRET", "olist-dev-signing-secret-change-in-prod"
-    )
-    auth_demo_password: str = os.getenv("AUTH_DEMO_PASSWORD", "OlistDemo#2026")
+    auth_token_secret: str = os.getenv("AUTH_TOKEN_SECRET", "")
+    auth_demo_password: str = os.getenv("AUTH_DEMO_PASSWORD", "")
+    auth_demo_enabled: bool = os.getenv("AUTH_DEMO_ENABLED", "false").strip().lower() == "true"
+    app_environment: str = os.getenv("APP_ENV", "production").strip().lower()
     cors_origins: list[str] = [
         origin.strip()
         for origin in os.getenv(
