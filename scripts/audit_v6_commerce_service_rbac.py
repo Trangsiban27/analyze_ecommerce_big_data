@@ -18,7 +18,7 @@ SERVICE_FILES = [
     ROOT / "services/payment/main.py",
 ]
 COMMON_SOURCE = ROOT / "services/common/commerce.py"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v3"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v4"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -216,6 +216,13 @@ def common_role_bundles() -> dict[str, set[str]]:
     return result
 
 
+def function_source(path: Path, function_name: str) -> str:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    node = next((item for item in tree.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                 and item.name == function_name), None)
+    return ast.unparse(node) if node is not None else ""
+
+
 def main() -> int:
     records = sorted(
         (record for path in SERVICE_FILES for record in route_records(path)),
@@ -288,12 +295,41 @@ def main() -> int:
     if researcher_login_check["status"] != "PASS":
         failures.append(f"login portal role contract failed: {researcher_login_check['check']}")
 
+    account_claims_source = function_source(SERVICE_FILES[1], "account_claims")
+    internal_staff_source = function_source(SERVICE_FILES[1], "internal_staff")
+    active_staff_source = function_source(SERVICE_FILES[2], "active_staff")
+    identity_status_checks = [
+        {
+            "check": "USER identity status is read without an ACTIVE fallback and unknown values fail closed",
+            "status": "PASS" if (
+                "customer_profile.get('account_status') if role == 'USER' else 'ACTIVE'" in account_claims_source
+                and "if account_status not in {'ACTIVE', 'BLOCKED'}:" in account_claims_source
+                and "raise ApiError(503, 'IDENTITY_STATUS_UNAVAILABLE'" in account_claims_source
+            ) else "FAIL",
+        },
+        {
+            "check": "Staff eligibility denies missing or non-ACTIVE USER profile status",
+            "status": "PASS" if (
+                "if profile.get('account_status') != 'ACTIVE':" in internal_staff_source
+            ) else "FAIL",
+        },
+        {
+            "check": "Staff service denies missing or non-ACTIVE identity status",
+            "status": "PASS" if (
+                "if claims.get('account_status') != 'ACTIVE':" in active_staff_source
+            ) else "FAIL",
+        },
+    ]
+    for check in identity_status_checks:
+        if check["status"] != "PASS":
+            failures.append(f"identity status contract failed: {check['check']}")
+
     if OUTPUT.exists():
         print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v3",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v4",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
         "route_count": len(records),
@@ -304,6 +340,7 @@ def main() -> int:
         "role_bundles": {role: sorted(permissions) for role, permissions in sorted(role_bundles.items())},
         "role_contract_checks": role_contract_checks,
         "login_portal_contract_check": researcher_login_check,
+        "identity_status_contract_checks": identity_status_checks,
         "route_permissions_missing_from_role_bundles": sorted(used_permissions - assigned_permissions),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "failures": failures,
@@ -332,8 +369,9 @@ def main() -> int:
         f"- Route permissions missing from shared role bundles: {len(used_permissions - assigned_permissions)}",
         f"- Role-specific permission bundle contracts checked: {len(role_contract_checks)}",
         "- Researcher login portal contract checked: 1",
+        f"- Identity-status fail-closed contracts checked: {len(identity_status_checks)}",
         "",
-        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. The login contract permits a Researcher-only account to open the shared frontend shell while the Admin page/API guards remain in effect. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. The login contract permits a Researcher-only account to open the shared frontend shell while the Admin page/API guards remain in effect. Identity claims and Staff eligibility now reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
         "",
         "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
         "",

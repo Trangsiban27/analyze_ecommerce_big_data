@@ -291,7 +291,7 @@ def active_customer(claims):
 
 
 def active_staff(claims):
-    if claims.get("account_status") == "BLOCKED":
+    if claims.get("account_status") != "ACTIVE":
         raise ApiError(403, "STAFF_BLOCKED", "Tài khoản nhân viên đang bị khóa.")
 
 

@@ -195,10 +195,13 @@ def session_key(token: str) -> str:
 def account_claims(record: dict) -> dict:
     role = record["role"]
     customer_profile = (database().customers.find_one({"_id": record["_id"]}) or {}) if role == "USER" else {}
+    account_status = customer_profile.get("account_status") if role == "USER" else "ACTIVE"
+    if account_status not in {"ACTIVE", "BLOCKED"}:
+        raise ApiError(503, "IDENTITY_STATUS_UNAVAILABLE", "Không thể xác minh trạng thái tài khoản.")
     roles = normalize_account_roles(record)
     return {"sub": record["_id"], "role": role, "roles": roles,
             "name": customer_profile.get("name", record["name"]),
-            "email": record["email"], "account_status": customer_profile.get("account_status", "ACTIVE")}
+            "email": record["email"], "account_status": account_status}
 
 
 def local_principal(request: Request, token: str | None = Depends(read_session_token)) -> dict:
@@ -347,7 +350,7 @@ def internal_staff(account_id: UUID):
         raise ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy nhân viên đủ điều kiện.")
     if account.get("role") == "USER":
         profile = db.customers.find_one({"_id": ident}, {"account_status": 1}) or {}
-        if profile.get("account_status", "ACTIVE") != "ACTIVE":
+        if profile.get("account_status") != "ACTIVE":
             raise ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy nhân viên đủ điều kiện.")
     return {"staff_id": ident}
 

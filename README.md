@@ -327,7 +327,7 @@ MVP gán cho mọi tài khoản có role `RESEARCHER` cùng một scope `olist-a
 
 Tài khoản `USER + RESEARCHER` có thể đăng nhập qua cổng **Quản trị / Nghiên cứu** để mở `/research`; `RequireAdmin` và API vẫn từ chối quyền Admin nếu thiếu role/permission. Cổng đăng nhập không tự cấp quyền ([Researcher portal login](artifacts/v6/commerce/g0-t29-researcher-login-v1/report.md)).
 
-Kiểm kê source hiện tại: [42 route API Research/Admin](artifacts/v6/commerce/g0-api-route-guard-coverage-v2/report.md) và [55 route khai báo trực tiếp trong bốn `main.py` của Commerce](artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v3/report.md) đều không có route chưa phân loại; hai probe health kế thừa mỗi service được audit phân loại public. Kiểm tra role bundle, route nhạy cảm và đăng nhập Researcher đạt ở mức source. Đây không phải nghiệm thu identity, gateway, token hoặc Mongo runtime; T29/T40 vẫn `NOT_VERIFIED`.
+Kiểm kê source hiện tại: [42 route API Research/Admin](artifacts/v6/commerce/g0-api-route-guard-coverage-v2/report.md) và [55 route khai báo trực tiếp trong bốn `main.py` của Commerce](artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v4/report.md) đều không có route chưa phân loại; hai probe health kế thừa mỗi service được audit phân loại public. Kiểm tra role bundle, route nhạy cảm, đăng nhập Researcher và trạng thái identity fail-closed đạt ở mức source. Đây không phải nghiệm thu identity, gateway, token hoặc Mongo runtime; T29/T40 vẫn `NOT_VERIFIED`.
 
 ## 5. Tạo báo cáo profiling
 
