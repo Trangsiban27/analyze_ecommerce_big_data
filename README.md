@@ -325,6 +325,8 @@ Trong Admin, trang **Duyệt nguồn Olist** hiển thị manifest hiện hành,
 
 MVP gán cho mọi tài khoản có role `RESEARCHER` cùng một scope `olist-approved`; API yêu cầu scope này cho `research.read`/`research.run` và cả các permission nhạy cảm `research.order_detail`/`research.export`. Detail/export hiện không được cấp cho role nào và tiếp tục bị deny-by-default. Scope chỉ trỏ tới registry Olist toàn cục đã duyệt và các view `auto`, `orders`, `clean_orders`, `repaired`, `orders_view`; view khác hoặc manifest chưa duyệt bị chặn. Chưa có quyền theo từng tài khoản hay protocol. Scope không làm artifact R legacy thành bằng chứng có lineage; `/stats/r` vẫn mang nhãn `LEGACY_UNVERIFIED`.
 
+Kiểm kê source hiện tại: [42 route API Research/Admin](artifacts/v6/commerce/g0-api-route-guard-coverage-v2/report.md) và [55 route bốn service Commerce](artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v2/report.md) đều không có route chưa phân loại; kiểm tra role bundle và route nhạy cảm đạt ở mức source. Đây không phải nghiệm thu identity, gateway, token hoặc Mongo runtime; T29/T40 vẫn `NOT_VERIFIED`.
+
 ## 5. Tạo báo cáo profiling
 
 ```bash
