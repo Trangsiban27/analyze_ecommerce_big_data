@@ -177,10 +177,10 @@ async def orders_export_csv(
     _reject_raw_order_id_search(q)
     if sort_by not in SORT_FIELDS:
         raise HTTPException(status_code=400, detail=f"Invalid sort_by: {sort_by}")
+    coll_name, resolved_source = await resolve_feature_collection(db, source)
     if sort_by == "risk_score":
         if sort_dir != "desc":
             raise HTTPException(status_code=400, detail="Risk score only supports descending order.")
-        coll_name, resolved_source = await resolve_feature_collection(db, source)
         try:
             _, risk_model_id, _, _, _, risk_bundle_hash, _, _ = await risk_sort_context(
                 db[coll_name], resolved_source, risk_model_id, risk_bundle_hash,

@@ -287,7 +287,15 @@ async def fetch_spark_sql_bundle(
     if not sources:
         sources = ["orders"]
 
-    source = requested_source if requested_source in sources else sources[0]
+    requested = (requested_source or "auto").strip().lower() or "auto"
+    if requested == "repaired":
+        requested = "clean_orders"
+    if requested in {"", "auto"}:
+        source = sources[0]
+    elif requested in sources:
+        source = requested
+    else:
+        raise ValueError("Nguồn Spark SQL chưa được chuẩn bị hoặc không hợp lệ.")
 
     latest_timings: dict[str, dict[str, Any]] = {}
     if "query_timings" in names:

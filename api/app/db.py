@@ -7,6 +7,7 @@ from typing import Any
 
 from bson import ObjectId
 from bson.decimal128 import Decimal128
+from fastapi import HTTPException
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
@@ -125,17 +126,37 @@ def serialize_bson(value: Any) -> Any:
 async def resolve_feature_collection(
     db: AsyncDatabase, source: str | None
 ) -> tuple[str, str]:
-    """Return (collection_name, resolved_source_label) for order features."""
+    """Return an available explicit feature source or the established `auto` choice."""
     names = set(await db.list_collection_names())
-    if source == "orders_view" and "orders_view" in names:
-        if await db["orders_view"].estimated_document_count() > 0:
-            return "orders_view", "orders_view"
-    if source in ("clean_orders", "repaired"):
-        if "order_features_clean_orders" in names:
-            return "order_features_clean_orders", "clean_orders"
-    if source == "orders" and "order_features_orders" in names:
-        return "order_features_orders", "orders"
-    if source in (None, "", "auto"):
+
+    selected = (source or "auto").strip().lower() or "auto"
+    explicit_sources = {
+        "orders_view": ("orders_view", "orders_view"),
+        "clean_orders": ("order_features_clean_orders", "clean_orders"),
+        "repaired": ("order_features_clean_orders", "clean_orders"),
+        "orders": ("order_features_orders", "orders"),
+    }
+    if selected != "auto":
+        resolved = explicit_sources.get(selected)
+        if resolved is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Nguồn dữ liệu không hợp lệ. Hãy chọn auto, orders, clean_orders, repaired hoặc orders_view.",
+            )
+        collection, label = resolved
+        if collection not in names:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Nguồn dữ liệu '{label}' chưa được chuẩn bị.",
+            )
+        if collection == "orders_view" and await db[collection].estimated_document_count() == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Nguồn dữ liệu 'orders_view' hiện chưa có bản ghi.",
+            )
+        return collection, label
+
+    if selected == "auto":
         for coll, label in (
             ("orders_view", "orders_view"),
             ("order_features_clean_orders", "clean_orders"),
@@ -147,11 +168,49 @@ async def resolve_feature_collection(
 
 
 async def resolve_orders_collection(db: AsyncDatabase, source: str | None) -> str:
-    """Return clean_orders if present and requested, otherwise orders."""
+    """Resolve a raw Olist collection without silently changing an explicit source."""
     names = set(await db.list_collection_names())
-    if source in ("clean_orders", "repaired") and "clean_orders" in names:
-        return "clean_orders"
-    if source in (None, "", "auto") and "clean_orders" in names:
-        if await db["clean_orders"].estimated_document_count() > 0:
-            return "clean_orders"
-    return "orders"
+
+    selected = (source or "auto").strip().lower() or "auto"
+    if selected == "auto":
+        if "clean_orders" in names:
+            if await db["clean_orders"].estimated_document_count() > 0:
+                return "clean_orders"
+        return "orders"
+
+    raw_sources = {
+        "orders": "orders",
+        "orders_view": "orders",
+        "clean_orders": "clean_orders",
+        "repaired": "clean_orders",
+    }
+    collection = raw_sources.get(selected)
+    if collection is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Nguồn dữ liệu không hợp lệ. Hãy chọn auto, orders, clean_orders, repaired hoặc orders_view.",
+        )
+    if selected == "orders_view":
+        if "orders_view" not in names or await db["orders_view"].estimated_document_count() == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Nguồn dữ liệu 'orders_view' hiện chưa có bản ghi.",
+            )
+        source_collections = await db["orders_view"].distinct("source_collection")
+        if (
+            len(source_collections) != 1
+            or not isinstance(source_collections[0], str)
+            or source_collections[0] not in {"orders", "clean_orders"}
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Không thể xác định một nguồn thô duy nhất cho 'orders_view'.",
+            )
+        collection = source_collections[0]
+    if collection not in names:
+        label = "clean_orders" if collection == "clean_orders" else selected
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nguồn dữ liệu '{label}' chưa được chuẩn bị.",
+        )
+    return collection

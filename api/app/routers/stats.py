@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.cache import CacheService
@@ -110,14 +110,17 @@ async def stats_spark_sql(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
-    data, hit = await cache.get_or_set(
-        "stats_spark_sql",
-        {"source": source},
-        ttl_seconds=3_600,
-        loader=lambda: fetch_spark_sql_bundle(
-            db, requested_source=source, max_time_ms=settings.mongo_max_time_ms
-        ),
-    )
+    try:
+        data, hit = await cache.get_or_set(
+            "stats_spark_sql",
+            {"source": source},
+            ttl_seconds=3_600,
+            loader=lambda: fetch_spark_sql_bundle(
+                db, requested_source=source, max_time_ms=settings.mongo_max_time_ms
+            ),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {**data, "cached": hit}
 
 
