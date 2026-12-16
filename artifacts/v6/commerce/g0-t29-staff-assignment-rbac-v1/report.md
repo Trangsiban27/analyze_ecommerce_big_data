@@ -34,3 +34,7 @@
 ## Files changed
 
 `services/common/commerce.py`, `services/customer/main.py`, `services/order/main.py`, `services/order/workflow.py`, `services/order/risk.py`, `infra/commerce/gateway.conf`, `web/src/api/commerce.ts`, `web/src/pages/CommerceAdminPages.tsx`, `web-user/src/main.tsx`, and `spec/De_Cuong_Nghien_Cuu_Olist_V6.md`.
+
+## Later source follow-ups — 2026-12-17
+
+The workspace and service-token statements above describe the source state when this assignment audit ran. A later phase added the Staff-only `/shop/staff` workspace with role-aware navigation and the narrow API projection. Order→Payment, Catalog, Analytics and Customer calls now use short-lived issuer/audience/scope-bound tokens, with resource or body binding where required; the earlier shared-key limitation is superseded. Deployed token allow/deny and rotation behavior, Staff authorization, and Mongo privilege acceptance remain `NOT_VERIFIED`. Legacy orders may still lack recipient contact fields, and team assignment remains out of scope. See [Staff workspace](../g0-t29-staff-workspace-v1/report.md), [Order risk token](../g0-t40-order-risk-token-v1/report.md), and [T40 security audit](../g0-t40-security-audit-v1/report.md).
