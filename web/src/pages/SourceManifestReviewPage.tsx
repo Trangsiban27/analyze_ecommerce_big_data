@@ -103,7 +103,7 @@ export function SourceManifestReviewPage() {
       <header>
         <h1 className="m-0 text-2xl font-bold">Duyệt snapshot nguồn Olist</h1>
         <p className="mb-0 mt-2 max-w-3xl text-sm text-[var(--text-muted)]">
-          Duyệt chỉ kích hoạt manifest hiện hành sau khi đối chiếu run, version, stage, counts và SHA-256.
+          Duyệt chỉ kích hoạt snapshot sau khi đối chiếu identity của manifest, file/code hash, registry, stage, counts và SHA-256.
           Thu hồi chặn các request đọc mới khi registry chuyển sang trạng thái đang thu hồi; request đã bắt đầu có thể hoàn tất. Màn hình này không hiển thị dữ liệu đơn hàng.
         </p>
       </header>
