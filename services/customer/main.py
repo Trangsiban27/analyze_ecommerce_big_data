@@ -124,6 +124,24 @@ class RoleChange(BaseModel):
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
 
 
+class IdentityRoleAuditEntry(BaseModel):
+    audit_id: str
+    actor_id: str
+    actor_role: str
+    subject_id: str
+    role: Literal["STAFF", "RESEARCHER"]
+    action: Literal["identity.role.grant", "identity.role.revoke"]
+    roles_before: list[str]
+    roles_after: list[str]
+    reason: str
+    occurred_at: datetime
+    correlation_id: str
+
+
+class IdentityRoleAuditPage(BaseModel):
+    items: list[IdentityRoleAuditEntry]
+
+
 def secure_cookie() -> bool:
     return os.environ["COMMERCE_ORIGIN"].startswith("https://")
 
@@ -374,6 +392,31 @@ def change_account_role(account_id: str, payload: RoleChange, request: Request,
     request.state.actor_id = claims["sub"]
     request.state.actor_role = claims["role"]
     return result
+
+
+@app.get("/api/admin/accounts/{account_id}/roles/audit", response_model=IdentityRoleAuditPage)
+def account_role_audit(
+    account_id: str,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    _claims: dict = Depends(require_permission("audit.read")),
+):
+    projection = {
+        "_id": 1, "actor_id": 1, "actor_role": 1, "subject_id": 1,
+        "role": 1, "action": 1, "roles_before": 1, "roles_after": 1,
+        "reason": 1, "occurred_at": 1, "correlation_id": 1,
+    }
+    docs = database().identity_role_audit.find(
+        {"subject_id": account_id}, projection
+    ).sort([("occurred_at", -1), ("_id", -1)]).limit(limit)
+    return {
+        "items": [
+            {
+                "audit_id": str(doc["_id"]),
+                **{key: doc[key] for key in projection if key != "_id" and key in doc},
+            }
+            for doc in docs
+        ]
+    }
 
 
 @app.get("/internal/customers/{customer_id}/addresses/{address_id}", response_model=Address,

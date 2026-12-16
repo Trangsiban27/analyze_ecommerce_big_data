@@ -66,6 +66,20 @@ export interface CommerceInventoryAudit {
   reason: string
 }
 
+export interface IdentityRoleAuditEntry {
+  audit_id: string
+  actor_id: string
+  actor_role: AuthRole
+  subject_id: string
+  role: 'STAFF' | 'RESEARCHER'
+  action: 'identity.role.grant' | 'identity.role.revoke'
+  roles_before: AuthRole[]
+  roles_after: AuthRole[]
+  reason: string
+  occurred_at: string
+  correlation_id: string
+}
+
 export interface Category {
   category_id: string
   name: string
@@ -529,6 +543,9 @@ export const commerceApi = {
   }>('/admin/accounts/' + encodeURIComponent(accountId) + '/roles', {
     method: 'POST', body: JSON.stringify(payload),
   }),
+  accountRoleAudit: (accountId: string, limit = 50) => commerceFetch<{ items: IdentityRoleAuditEntry[] }>(
+    '/admin/accounts/' + encodeURIComponent(accountId) + '/roles/audit' + buildQueryString({ limit }),
+  ),
   profile: () => commerceFetch<Profile>('/user/me'),
   updateProfile: (name: string) => commerceFetch<Profile>('/user/me', { method: 'PATCH', body: JSON.stringify({ name }) }),
   addresses: () => commerceFetch<Address[]>('/user/me/addresses'),

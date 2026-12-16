@@ -428,16 +428,26 @@ export function CommerceCustomersPage() {
 }
 
 function AccountRoleForm({ accountId }: { accountId: string }) {
+  const client = useQueryClient()
   const [role, setRole] = useState<'STAFF' | 'RESEARCHER'>('RESEARCHER')
   const [action, setAction] = useState<'grant' | 'revoke'>('grant')
   const [reason, setReason] = useState('')
+  const [auditOpen, setAuditOpen] = useState(false)
+  const audit = useQuery({
+    queryKey: ['commerce-account-role-audit', accountId],
+    queryFn: () => commerceApi.accountRoleAudit(accountId),
+    enabled: auditOpen,
+  })
   const change = useMutation({
     mutationFn: () => commerceApi.changeAccountRole(accountId, { role, action, reason }),
-    onSuccess: () => setReason(''),
+    onSuccess: async () => {
+      setReason('')
+      await client.invalidateQueries({ queryKey: ['commerce-account-role-audit', accountId] })
+    },
   })
 
   return (
-    <details className="max-w-sm">
+    <details className="max-w-sm" onToggle={(event) => setAuditOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer text-sm font-semibold text-[var(--accent)]">Quản lý role</summary>
       <form className="mt-3 space-y-2" onSubmit={(event) => {
         event.preventDefault()
@@ -471,6 +481,21 @@ function AccountRoleForm({ accountId }: { accountId: string }) {
           {change.data.changed ? 'Đã cập nhật role.' : 'Role không thay đổi.'}
           {change.data.revoked_sessions > 0 && ` Đã thu hồi ${change.data.revoked_sessions} phiên; người dùng cần đăng nhập lại.`}
         </p>}
+        <div className="space-y-2 border-t border-[var(--border-color)] pt-2">
+          <p className="m-0 text-xs font-semibold">Lịch sử thay đổi role</p>
+          {audit.isPending ? <p className="m-0 text-xs text-[var(--text-muted)]">Đang tải audit…</p>
+            : audit.isError ? <p role="alert" className="m-0 text-xs text-rose-700">Không tải được audit. Cần permission audit.read.</p>
+              : audit.data.items.length === 0 ? <p className="m-0 text-xs text-[var(--text-muted)]">Chưa có thay đổi role.</p>
+                : <ol className="m-0 max-h-40 list-none space-y-2 overflow-auto p-0">
+                  {audit.data.items.map((entry) => <li key={entry.audit_id} className="border-l-2 border-[var(--border-color)] pl-2 text-xs">
+                    <p className="m-0 font-semibold">{entry.action === 'identity.role.grant' ? 'Cấp' : 'Thu hồi'} {entry.role}</p>
+                    <p className="m-0 text-[var(--text-muted)]">{formatDateTime(entry.occurred_at)} · {entry.actor_role} {entry.actor_id}</p>
+                    <p className="m-0 text-[var(--text-muted)]">{entry.roles_before.join(', ')} → {entry.roles_after.join(', ')}</p>
+                    <p className="m-0 break-words text-[var(--text-muted)]">{entry.reason}</p>
+                    <p className="m-0 break-all font-mono text-[10px] text-[var(--text-muted)]">Trace {entry.correlation_id}</p>
+                  </li>)}
+                </ol>}
+        </div>
       </form>
     </details>
   )

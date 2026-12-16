@@ -21,7 +21,7 @@ ensureRuntimeRole("commerce_customers", "customer_service_runtime", [
   {resource: {db: "commerce_customers", collection: "sessions"}, actions: ["find", "insert", "remove", "createIndex", "createCollection"]},
   {resource: {db: "commerce_customers", collection: "addresses"}, actions: ["find", "insert", "update", "remove", "createIndex", "createCollection"]},
   // Role-change audit is append-only at the MongoDB privilege boundary.
-  {resource: {db: "commerce_customers", collection: "identity_role_audit"}, actions: ["insert", "createIndex", "createCollection"]}
+  {resource: {db: "commerce_customers", collection: "identity_role_audit"}, actions: ["find", "insert", "createIndex", "createCollection"]}
 ]);
 ensureRuntimeRole("commerce_catalog", "catalog_service_runtime", [
   {resource: {db: "commerce_catalog", collection: "categories"}, actions: ["find", "insert", "update", "createIndex", "createCollection"]},

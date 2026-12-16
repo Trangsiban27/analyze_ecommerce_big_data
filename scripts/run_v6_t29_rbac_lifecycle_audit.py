@@ -92,10 +92,10 @@ def main() -> None:
             'db.identity_role_audit.insert_one({', '"roles_before": before', '"roles_after": after',
             'db.sessions.delete_many({"account_id": account_id}, session=session)',
         )),
-        source_check("customer_mongo_role_is_collection_scoped_and_audit_insert_only", ROOT / "infra/commerce/users.js", (
+        source_check("customer_mongo_role_is_collection_scoped_and_audit_append_only", ROOT / "infra/commerce/users.js", (
             'ensureRuntimeRole("commerce_customers", "customer_service_runtime"',
             '{resource: {db: "commerce_customers", collection: "accounts"}',
-            '{resource: {db: "commerce_customers", collection: "identity_role_audit"}, actions: ["insert", "createIndex", "createCollection"]}',
+            '{resource: {db: "commerce_customers", collection: "identity_role_audit"}, actions: ["find", "insert", "createIndex", "createCollection"]}',
             '["customer_service", "commerce_customers", process.env.CUSTOMER_DB_PASSWORD, "readWrite", "customer_service_runtime"]',
             'target.updateUser(username, {roles: assignedRoles})',
         )),
