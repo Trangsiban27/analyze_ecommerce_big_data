@@ -30,7 +30,7 @@ COMMERCE_STOREFRONT_SOURCE = ROOT / "web-user/src/main.tsx"
 STOREFRONT_ROLE_ACCESS_SOURCE = ROOT / "web-user/src/roleAccess.ts"
 STOREFRONT_CHECKOUT_SOURCE = ROOT / "web-user/src/CheckoutPages.tsx"
 STOREFRONT_STAFF_SOURCE = ROOT / "web-user/src/StaffPages.tsx"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v12"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v13"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -342,17 +342,28 @@ def main() -> int:
     active_staff_source = function_source(SERVICE_FILES[2], "active_staff")
     identity_status_checks = [
         {
-            "check": "USER identity status is read without an ACTIVE fallback and unknown values fail closed",
+            "check": "Customer identity status is checked for USER in the normalized role union",
             "status": "PASS" if (
-                "customer_profile.get('account_status') if role == 'USER' else 'ACTIVE'" in account_claims_source
-                and "if account_status not in {'ACTIVE', 'BLOCKED'}:" in account_claims_source
+                "roles = normalize_account_roles(record)" in account_claims_source
+                and "has_user_role = 'USER' in roles" in account_claims_source
+                and "if has_user_role else {}" in account_claims_source
+                and "if has_user_role else 'ACTIVE'" in account_claims_source
+            ) else "FAIL",
+        },
+        {
+            "check": "USER identity status has no ACTIVE fallback and unknown values fail closed",
+            "status": "PASS" if (
+                "if account_status not in {'ACTIVE', 'BLOCKED'}:" in account_claims_source
                 and "raise ApiError(503, 'IDENTITY_STATUS_UNAVAILABLE'" in account_claims_source
             ) else "FAIL",
         },
         {
-            "check": "Staff eligibility denies missing or non-ACTIVE USER profile status",
+            "check": "Staff directory uses normalized roles and checks USER profile status when USER is assigned",
             "status": "PASS" if (
-                "if profile.get('account_status') != 'ACTIVE':" in internal_staff_source
+                "roles = normalize_account_roles(account)" in internal_staff_source
+                and "if 'STAFF' not in roles:" in internal_staff_source
+                and "if 'USER' in roles:" in internal_staff_source
+                and "if profile.get('account_status') != 'ACTIVE':" in internal_staff_source
             ) else "FAIL",
         },
         {
@@ -445,7 +456,7 @@ def main() -> int:
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v12",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v13",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce routes declared in four service main.py files and the two APIRouter modules mounted by Catalog and Order; includes effective router prefixes and router-level dependencies; no service or database access.",
         "route_count": len(records),

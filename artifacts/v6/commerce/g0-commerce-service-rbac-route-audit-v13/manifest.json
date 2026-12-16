@@ -1,0 +1,26 @@
+{
+  "audit_id": "v6-commerce-service-rbac-route-audit-v13",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "services/catalog/main.py": "27e5f7a1dfc39fa7ca0348c735a7a40d02541be5a98529ba9d3ce3378e3d4ae8",
+    "services/customer/main.py": "312382be83fd40b434477beedaf0531d6ae76ebcbcbe7e515d4e3c8cf2a6f158",
+    "services/order/main.py": "732e0f8762ab14e0c6767c92578270c1d51c3b44fccf35bc8822bbafe76ea635",
+    "services/payment/main.py": "796d7c4796ee5927dfbe8a53de3d68b014af090a0cbabdf9300129fe99b538fb",
+    "services/catalog/checkout.py": "eabb81eafc58332aa8cab7d5343f2d89c4cdb043eb67cc2a449473976920bebc",
+    "services/order/risk.py": "30c0de3ce822e6b0166195a055be09ddcb81bbaa9f5a603c505297afcf1301e6",
+    "services/common/commerce.py": "30fd8c5a5581719ec972669227cc93aa8d9567536cd85996c9fa1b84838fd0e1",
+    "web/src/pages/LoginPage.tsx": "442567f1dda04f971aa4e7b6033862841f808cb2e0e3a9560528ac25269898ad",
+    "web/src/App.tsx": "cfaf60dea932d05c046889001811c8c06a1d437378f37be19e9051d7bf7c51c7",
+    "web/src/components/RoleGuards.tsx": "34b340a659a2a67edfcb83f4ca41b6e1c52cd04eba66ef80b8a18a8bfaf761e2",
+    "web/src/pages/ShopPortalPage.tsx": "c054fff903eebc53c8974cb2f9ea3313bc980c4070cad61dc27020b6c0e3c29a",
+    "web-user/src/main.tsx": "0aaa574903ed57ef2dd1a69e184ef79784730ae633d1acde4cfae476eba7b9b1",
+    "web-user/src/roleAccess.ts": "cca39f4428d14abae07918e141858b973e42ada91ebdc64dd0f4dbf3ca530c8f",
+    "web-user/src/CheckoutPages.tsx": "331a187c74eaa30e236745b5959872551c9fa9f1a30f67d7f3948d1a0ad040f3",
+    "web-user/src/StaffPages.tsx": "b850fac9600ddeb38d81463bda9285b4a6603f1cd5815209b1939bfe5160416c",
+    "scripts/audit_v6_commerce_service_rbac.py": "a5f5347971b481f1d8867f18cc6da9e87df65f170e9c771d77affbb28f986419"
+  },
+  "artifact_sha256": {
+    "commerce_service_rbac_audit.json": "d3147269313eb1d69c8a8c7041308dd6186f01e3a2108281c09c5d79601af9d6",
+    "report.md": "48ffe3c1ee5c381236397d6ae0e5e6e6413d474831f162e4376366ba7b0bc89d"
+  }
+}

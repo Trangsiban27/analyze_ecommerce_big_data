@@ -194,11 +194,12 @@ def session_key(token: str) -> str:
 
 def account_claims(record: dict) -> dict:
     role = record["role"]
-    customer_profile = (database().customers.find_one({"_id": record["_id"]}) or {}) if role == "USER" else {}
-    account_status = customer_profile.get("account_status") if role == "USER" else "ACTIVE"
+    roles = normalize_account_roles(record)
+    has_user_role = "USER" in roles
+    customer_profile = (database().customers.find_one({"_id": record["_id"]}) or {}) if has_user_role else {}
+    account_status = customer_profile.get("account_status") if has_user_role else "ACTIVE"
     if account_status not in {"ACTIVE", "BLOCKED"}:
         raise ApiError(503, "IDENTITY_STATUS_UNAVAILABLE", "Không thể xác minh trạng thái tài khoản.")
-    roles = normalize_account_roles(record)
     return {"sub": record["_id"], "role": role, "roles": roles,
             "name": customer_profile.get("name", record["name"]),
             "email": record["email"], "account_status": account_status}
@@ -346,9 +347,12 @@ def internal_staff(account_id: UUID):
     ident = str(account_id)
     db = database()
     account = db.accounts.find_one({"_id": ident}, {"_id": 1, "role": 1, "roles": 1})
-    if not account or "STAFF" not in normalize_account_roles(account):
+    if not account:
         raise ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy nhân viên đủ điều kiện.")
-    if account.get("role") == "USER":
+    roles = normalize_account_roles(account)
+    if "STAFF" not in roles:
+        raise ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy nhân viên đủ điều kiện.")
+    if "USER" in roles:
         profile = db.customers.find_one({"_id": ident}, {"account_status": 1}) or {}
         if profile.get("account_status") != "ACTIVE":
             raise ApiError(404, "STAFF_NOT_FOUND", "Không tìm thấy nhân viên đủ điều kiện.")
