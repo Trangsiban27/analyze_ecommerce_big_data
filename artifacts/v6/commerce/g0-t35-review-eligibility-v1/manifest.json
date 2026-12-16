@@ -1,0 +1,17 @@
+{
+  "audit_id": "v6-t35-review-eligibility-audit-v1",
+  "status": "PARTIAL_V6",
+  "audit_code_sha256": "3640c3d2399e4d130597cf64e8f9ceb9cc78443fe4518cec0f158093b99ef1ec",
+  "code_sha256": {
+    "services/order/main.py": "67892bb47c5835e26e275cec61e3649b1976a0c9a703b1a2a1cc8dc930fdc2ce",
+    "services/order/tests/test_review_eligibility.py": "bd3f192465508b06dd9ed5ebead6091c0da6460c27b51fcb96e29eed3fd2cd55",
+    "scripts/smoke_commerce_checkout.py": "925da693de0112aa26e7863634f0ec18d95e04ef407d93c7d6ee294ada7b6c2d",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "0bce96b1afcf6f1de3648f60345b613d06fb4151b705e7bbc0a57b65cd375754"
+  },
+  "artifact_sha256": {
+    "t35_audit.json": "b064166341d9e856042e119a54d6ce19d0cdbe46b34694aafbbe769fa527b51b",
+    "audit_output.txt": "ef3e80191b9349f7a0df288d965b3d530a95c829bbe6a6116e3f57fb9da017b3",
+    "test_output.txt": "10451cf472a048760cedde8c99bb5ac550eae84b228e24f6cdb24451efbc21fe",
+    "report.md": "3c2091beed0f51d00cac985dd4e8e0e6e50c869a8abae98ebd36522f3046a4c2"
+  }
+}

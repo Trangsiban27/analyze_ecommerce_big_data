@@ -1,0 +1,9 @@
+strict_review_score_and_comment_constraints: PASS
+review_requires_owned_delivered_order: PASS
+duplicate_review_policy_and_timestamp_precision: PASS
+review_is_versioned_and_emits_metadata_only_event: PASS
+commerce_smoke_reviews_only_after_delivery_and_checks_replay: PASS
+focused_regression: PASS (11 passed in 0.25s)
+gateway_health_probe: NOT_AVAILABLE
+runtime_review_smoke: NOT_RUN
+synthetic_fixture: one in-memory order per isolated case; no persistent DB rows

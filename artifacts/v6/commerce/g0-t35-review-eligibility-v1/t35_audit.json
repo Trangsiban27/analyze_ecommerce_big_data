@@ -1,0 +1,81 @@
+{
+  "audit_id": "v6-t35-review-eligibility-audit-v1",
+  "spec_test_id": "T35",
+  "priority": "P0-C",
+  "status": "PARTIAL_V6",
+  "focused_regression": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "11 passed in 0.25s",
+    "test_output_sha256": "10451cf472a048760cedde8c99bb5ac550eae84b228e24f6cdb24451efbc21fe",
+    "fixture": "in-memory delivered/non-delivered order and review state",
+    "persistent_fixture_size": 0
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 5,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "strict_review_score_and_comment_constraints",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 2,
+        "missing_fragments": []
+      },
+      {
+        "check": "review_requires_owned_delivered_order",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "duplicate_review_policy_and_timestamp_precision",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "review_is_versioned_and_emits_metadata_only_event",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "commerce_smoke_reviews_only_after_delivery_and_checks_replay",
+        "status": "PASS",
+        "file": "scripts/smoke_commerce_checkout.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "reason": "The local Commerce gateway and order database are unavailable."
+  },
+  "covered_acceptance_conditions": {
+    "only_owner_can_review": "PASS_SYNTHETIC",
+    "delivered_only_eligibility": "PASS_SYNTHETIC",
+    "score_range_and_integer_validation": "PASS_SYNTHETIC",
+    "identical_retry_is_idempotent": "PASS_SYNTHETIC",
+    "different_retry_rejected": "PASS_SYNTHETIC",
+    "timestamp_ms_precision_and_event": "PASS_SYNTHETIC",
+    "gateway_review_flow": "NOT_VERIFIED"
+  },
+  "fixture_size": 1,
+  "error_count": 0,
+  "limitations": [
+    "The focused regression uses in-memory collections and does not verify MongoDB transaction behavior.",
+    "Review submission/replay remains unverified through the deployed gateway and persisted order database."
+  ]
+}
