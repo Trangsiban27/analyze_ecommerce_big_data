@@ -138,6 +138,7 @@ def main() -> None:
         "identity_role_endpoint_runtime: NOT_RUN",
         "mongo_role_privilege_runtime: NOT_RUN",
         "research_api_permission_guards: PASS_SOURCE_REVIEW",
+        "sensitive_research_permissions_require_shared_scope: PASS_SOURCE_REVIEW",
         "staff_assignment_scope: PASS_SOURCE_REVIEW",
     ])
     (OUTPUT / "audit_output.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -162,6 +163,7 @@ def main() -> None:
             "identity_role_change_audit_and_session_revocation": "PASS_SOURCE_REVIEW",
             "customer_mongo_collection_scope_and_append_only_role_audit": "PASS_SOURCE_REVIEW",
             "research_api_role_scope_and_approved_view_gates": "PASS_SOURCE_REVIEW",
+            "sensitive_research_permissions_require_shared_scope_and_remain_ungranted": "PASS_SOURCE_REVIEW",
             "staff_assignment_and_transition_scope": "PASS_SOURCE_REVIEW",
             "live_identity_endpoint_and_mongo_authorization": "NOT_VERIFIED",
         },
@@ -172,6 +174,7 @@ def main() -> None:
         "limitations": [
             "Focused tests cover policy helpers, not a running identity endpoint or replica-set transaction.",
             "Research API permissions, shared Olist source scope, and Staff assignment guards were reviewed from source only.",
+            "Order detail and export permissions remain absent from all role bundles; their shared-scope guard is source-reviewed only.",
             "Admin role visibility and no-op prevention were implemented in the customer-management UI but not browser-verified.",
             "T29/T40 runtime acceptance and T42 end-to-end reconciliation remain NOT_VERIFIED.",
         ],
@@ -183,9 +186,9 @@ def main() -> None:
 
 Focused policy regressions passed: {test_summary}. Role claims now support multiple roles with additive bundles. `ADMIN` does not receive research permissions by default; only `STAFF` and `RESEARCHER` may be granted through the permission-guarded identity endpoint, and the actor cannot change their own roles. A role change writes an identity audit event and deletes the subject's active sessions in the same Mongo transaction. The customer service Mongo principal now has collection-scoped privileges, with insert-only access to the identity-role audit collection.
 
-Source checks passed: {len(checks)}/{len(checks)}. The gateway probe returned `{probe['status']}`, so the identity endpoint and live Mongo privilege enforcement were not exercised. Research API scope and Staff assignment guards are present in source; Admin role visibility is also implemented but not browser-verified. T29/T40 runtime acceptance and T42 E2E remain `NOT_VERIFIED`.
+Source checks passed: {len(checks)}/{len(checks)}. The gateway probe returned `{probe['status']}`, so the identity endpoint and live Mongo privilege enforcement were not exercised. Research API scope and Staff assignment guards are present in source. `research.order_detail` and `research.export` remain absent from all role bundles and require the shared Olist scope if a future policy grants them. Admin role visibility is implemented but not browser-verified. T29/T40 runtime acceptance and T42 E2E remain `NOT_VERIFIED`.
 
-See [machine-readable audit](rbac_audit.json), [audit output](audit_output.txt), [focused regressions](../../../services/common/tests/test_rbac.py), [Researcher scope decision](../g0-research-dataview-rbac-gap-v1/report.md), and [Admin role visibility](../g0-t29-admin-role-visibility-v1/report.md).
+See [machine-readable audit](rbac_audit.json), [audit output](audit_output.txt), [focused regressions](../../../services/common/tests/test_rbac.py), [Researcher scope decision](../g0-research-dataview-rbac-gap-v1/report.md), [sensitive permission scope](../g0-t29-sensitive-research-scope-v1/report.md), and [Admin role visibility](../g0-t29-admin-role-visibility-v1/report.md).
 """
     (OUTPUT / "report.md").write_text(report, encoding="utf-8")
 
