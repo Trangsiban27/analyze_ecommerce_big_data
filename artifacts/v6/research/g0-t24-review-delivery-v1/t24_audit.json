@@ -1,0 +1,84 @@
+{
+  "audit_id": "v6-t24-review-delivery-audit-v1",
+  "status": "PASS_SYNTHETIC",
+  "horizon_days": 10,
+  "evaluation_delay_days": 15,
+  "case_count": 7,
+  "cases": [
+    {
+      "order_id": "review_before_delivery",
+      "matured": true,
+      "disposition": "S_A",
+      "eligible_b": false,
+      "late_review_observed": false,
+      "label_main": 1,
+      "label_sens": 1
+    },
+    {
+      "order_id": "review_at_delivery",
+      "matured": true,
+      "disposition": "S_A",
+      "eligible_b": false,
+      "late_review_observed": false,
+      "label_main": 0,
+      "label_sens": 0
+    },
+    {
+      "order_id": "review_after_delivery_in_h",
+      "matured": true,
+      "disposition": "S_A",
+      "eligible_b": true,
+      "late_review_observed": false,
+      "label_main": 1,
+      "label_sens": 1
+    },
+    {
+      "order_id": "review_and_delivery_at_h",
+      "matured": true,
+      "disposition": "S_A",
+      "eligible_b": false,
+      "late_review_observed": false,
+      "label_main": 0,
+      "label_sens": 0
+    },
+    {
+      "order_id": "review_after_h_observed",
+      "matured": true,
+      "disposition": "MISSING_REVIEW_IN_H",
+      "eligible_b": false,
+      "late_review_observed": true,
+      "label_main": null,
+      "label_sens": null
+    },
+    {
+      "order_id": "review_after_h_not_yet_observed",
+      "matured": true,
+      "disposition": "MISSING_REVIEW_IN_H",
+      "eligible_b": false,
+      "late_review_observed": false,
+      "label_main": null,
+      "label_sens": null
+    },
+    {
+      "order_id": "delivery_after_h",
+      "matured": true,
+      "disposition": "DELIVERED_AFTER_H",
+      "eligible_b": false,
+      "late_review_observed": false,
+      "label_main": null,
+      "label_sens": null
+    }
+  ],
+  "checks": {
+    "review_before_delivery_inside_h_is_s_a_only": true,
+    "review_equal_to_delivery_inside_h_is_s_a_not_s_b": true,
+    "review_after_delivery_inside_h_is_s_a_and_s_b": true,
+    "delivery_and_review_at_h_boundary_are_inclusive": true,
+    "review_after_h_observed_is_missing_review_with_late_flag_and_null_labels": true,
+    "review_after_h_not_observed_by_t_eval_has_no_late_observed_flag": true,
+    "delivery_after_h_keeps_label_null": true,
+    "labels_non_null_only_for_s_a": true
+  },
+  "scope": "synthetic regression only; source timezone and historical test independence are not established",
+  "created_at_utc": "2026-12-16T01:04:19+00:00"
+}

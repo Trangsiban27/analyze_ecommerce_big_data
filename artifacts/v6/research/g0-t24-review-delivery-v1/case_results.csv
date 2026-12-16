@@ -1,0 +1,8 @@
+order_id,matured,disposition,eligible_b,late_review_observed,label_main,label_sens
+review_before_delivery,True,S_A,False,False,1,1
+review_at_delivery,True,S_A,False,False,0,0
+review_after_delivery_in_h,True,S_A,True,False,1,1
+review_and_delivery_at_h,True,S_A,False,False,0,0
+review_after_h_observed,True,MISSING_REVIEW_IN_H,False,True,,
+review_after_h_not_yet_observed,True,MISSING_REVIEW_IN_H,False,False,,
+delivery_after_h,True,DELIVERED_AFTER_H,False,False,,

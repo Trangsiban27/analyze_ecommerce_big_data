@@ -1,0 +1,11 @@
+{
+  "audit_id": "v6-t24-review-delivery-audit-v1",
+  "audit_code_sha256": "836cf0694eba8065c0c3ece6813fc7b64bfe52596f9a80c71c8d7d0c4077ef85",
+  "logic_code_sha256": "20bcd4bbec4d8e3a3399e218d7503f8f0d52808d13692c9577b5fa0e10fe3581",
+  "regression_source_sha256": "4504080eeb1e6dcd54577890f50a1b4ebe56edc256cc79d622b267e48d8b0b52",
+  "artifact_sha256": {
+    "case_results.csv": "debe5c1868b3932f3061592870c5ef295ece457b57ce7d03f1c5cbdebf4a878e",
+    "t24_audit.json": "9f462bf8efa149d737d58895e64fadc16091b018e76668b6e07e90cb1b93d420",
+    "report.md": "ec99ee3031ffaf58118aca4ae6c126cef5e1ea623039398596fb1ad957223c21"
+  }
+}
