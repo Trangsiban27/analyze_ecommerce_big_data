@@ -1,0 +1,483 @@
+{
+  "audit_id": "v6-api-route-guard-coverage-v2",
+  "created_at_utc": "2026-12-16T17:34:57.904242+00:00",
+  "scope": "Static AST inventory of api/app/routers; no FastAPI import, service call, or runtime claim.",
+  "route_count": 42,
+  "guarded_route_count": 36,
+  "explicit_manual_policy_route_count": 6,
+  "unclassified_route_count": 0,
+  "required_contract_count": 14,
+  "role_bundles": {
+    "USER": [],
+    "STAFF": [
+      "fulfillment.transition_assigned",
+      "order.read_assigned",
+      "risk.read_assigned_summary"
+    ],
+    "ADMIN": [
+      "audit.read",
+      "catalog.manage",
+      "fulfillment.admin.transition",
+      "identity.roles.manage",
+      "inventory.manage",
+      "order.admin.read",
+      "research.source.approve",
+      "risk.read_full"
+    ],
+    "RESEARCHER": [
+      "research.read",
+      "research.run"
+    ]
+  },
+  "research_permissions": [
+    "research.export",
+    "research.order_detail",
+    "research.read",
+    "research.run"
+  ],
+  "rbac_contract_checks": [
+    {
+      "check": "RESEARCHER receives only base research read/run permissions",
+      "status": "PASS"
+    },
+    {
+      "check": "order detail and export are scope-bound but ungranted by every role",
+      "status": "PASS"
+    },
+    {
+      "check": "source approval is granted only to ADMIN",
+      "status": "PASS"
+    },
+    {
+      "check": "research permission evaluation requires the approved namespace",
+      "status": "PASS"
+    },
+    {
+      "check": "identity status must equal ACTIVE before deriving research scope",
+      "status": "PASS"
+    },
+    {
+      "check": "the shared Researcher namespace is the selected Olist MVP scope",
+      "status": "PASS"
+    }
+  ],
+  "status": "PASS_SOURCE_AUDIT",
+  "failures": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/admin/source-manifests/audit",
+      "handler": "api/app/routers/source_manifests.py:get_source_manifest_audit",
+      "guards": [
+        "permission:audit.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/source-manifests/current",
+      "handler": "api/app/routers/source_manifests.py:get_current_source_manifest",
+      "guards": [
+        "permission:research.source.approve"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "POST",
+      "path": "/admin/source-manifests/{run_id}/approve",
+      "handler": "api/app/routers/source_manifests.py:approve_source_manifest",
+      "guards": [
+        "permission:research.source.approve"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "POST",
+      "path": "/admin/source-manifests/{run_id}/revoke",
+      "handler": "api/app/routers/source_manifests.py:revoke_source_manifest",
+      "guards": [
+        "permission:research.source.approve"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/checkout-check",
+      "handler": "api/app/routers/auth.py:auth_checkout_check",
+      "guards": [],
+      "manual_policy": "BEARER_VERIFIED_IN_HANDLER",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "handler": "api/app/routers/auth.py:auth_login",
+      "guards": [],
+      "manual_policy": "DEMO_LOGIN_GATED_IN_HANDLER",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/logout",
+      "handler": "api/app/routers/auth.py:auth_logout",
+      "guards": [],
+      "manual_policy": "STATELESS_LOGOUT",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "method": "GET",
+      "path": "/auth/me",
+      "handler": "api/app/routers/auth.py:auth_me",
+      "guards": [],
+      "manual_policy": "BEARER_VERIFIED_IN_HANDLER",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/oidc",
+      "handler": "api/app/routers/auth.py:auth_oidc",
+      "guards": [],
+      "manual_policy": "DEMO_OIDC_GATED_IN_HANDLER",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "method": "GET",
+      "path": "/benchmarks/api-cache",
+      "handler": "api/app/routers/analytics.py:benchmarks_api_cache",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/benchmarks/pipeline",
+      "handler": "api/app/routers/analytics.py:benchmarks_pipeline",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/experiments",
+      "handler": "api/app/routers/analytics.py:experiments_list",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/experiments/week7",
+      "handler": "api/app/routers/analytics.py:experiments_week7",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/explain/{order_id}",
+      "handler": "api/app/routers/analytics.py:explain_order_endpoint",
+      "guards": [
+        "permission:research.order_detail",
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/geo/grid",
+      "handler": "api/app/routers/geo.py:geo_grid",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/geo/overview",
+      "handler": "api/app/routers/geo.py:geo_overview",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "handler": "api/app/routers/system.py:health",
+      "guards": [],
+      "manual_policy": "PUBLIC_HEALTH",
+      "status": "EXPLICIT_MANUAL_POLICY"
+    },
+    {
+      "method": "POST",
+      "path": "/internal/commerce-risk/score",
+      "handler": "api/app/routers/commerce_risk.py:score",
+      "guards": [
+        "service_token:risk.score.run"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/internal/commerce-risk/status",
+      "handler": "api/app/routers/commerce_risk.py:bundle_status",
+      "guards": [
+        "service_token:risk.bundle.status.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/mapreduce/results",
+      "handler": "api/app/routers/analytics.py:mapreduce_results",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/orders",
+      "handler": "api/app/routers/orders.py:orders_list",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/orders/export",
+      "handler": "api/app/routers/orders.py:orders_export_csv",
+      "guards": [
+        "permission:research.export",
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/orders/facets",
+      "handler": "api/app/routers/orders.py:orders_facets",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/orders/risk-models",
+      "handler": "api/app/routers/orders.py:orders_risk_models",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/orders/{order_id}",
+      "handler": "api/app/routers/orders.py:order_detail",
+      "guards": [
+        "permission:research.order_detail",
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "POST",
+      "path": "/predict",
+      "handler": "api/app/routers/analytics.py:predict_endpoint",
+      "guards": [
+        "permission:research.run"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/quality/profile",
+      "handler": "api/app/routers/quality.py:quality_profile",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/quality/repair-log",
+      "handler": "api/app/routers/quality.py:quality_repair_log",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/research/v6",
+      "handler": "api/app/routers/analytics.py:research_v6_dashboard",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/sellers",
+      "handler": "api/app/routers/sellers.py:sellers_list",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/sellers/{seller_id}",
+      "handler": "api/app/routers/sellers.py:seller_detail",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/spark/history",
+      "handler": "api/app/routers/spark_history.py:spark_history_list",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/spark/history/{app_id}",
+      "handler": "api/app/routers/spark_history.py:spark_history_detail",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/stats/commerce-batch",
+      "handler": "api/app/routers/stats.py:stats_commerce_batch",
+      "guards": [
+        "permission:order.admin.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/stats/overview",
+      "handler": "api/app/routers/stats.py:stats_overview",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/stats/r",
+      "handler": "api/app/routers/stats.py:stats_r_overview",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/stats/spark-sql",
+      "handler": "api/app/routers/stats.py:stats_spark_sql",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/stats/timeseries",
+      "handler": "api/app/routers/stats.py:stats_timeseries",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/system/cache-stats",
+      "handler": "api/app/routers/system.py:cache_stats",
+      "guards": [
+        "permission:order.admin.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/system/mongo-overview",
+      "handler": "api/app/routers/system.py:mongo_overview",
+      "guards": [
+        "permission:order.admin.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/xai/global",
+      "handler": "api/app/routers/analytics.py:xai_global",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    },
+    {
+      "method": "GET",
+      "path": "/xai/validation",
+      "handler": "api/app/routers/analytics.py:xai_validation",
+      "guards": [
+        "permission:research.read"
+      ],
+      "manual_policy": null,
+      "status": "GUARDED"
+    }
+  ],
+  "limitations": [
+    "Source declarations do not prove FastAPI dependency execution, identity-service behavior, or database authorization at runtime.",
+    "The manual-policy allowlist requires human review when endpoints are added or their semantics change."
+  ]
+}

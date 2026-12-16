@@ -15,7 +15,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 ROUTERS = ROOT / "api/app/routers"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-api-route-guard-coverage-v1"
+AUTHZ_SOURCE = ROOT / "api/app/authz.py"
+RESEARCH_SCOPE_SOURCE = ROOT / "api/app/research_scope.py"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-api-route-guard-coverage-v2"
 
 # These endpoints intentionally authenticate in their function body, serve health,
 # or implement stateless logout. Any new unguarded endpoint must be reviewed here.
@@ -154,6 +156,98 @@ def route_records(path: Path) -> list[dict]:
     return records
 
 
+def string_set(node: ast.AST) -> set[str] | None:
+    if not isinstance(node, ast.Call) or call_name(node.func) != "frozenset":
+        return None
+    if not node.args:
+        return set()
+    values = node.args[0]
+    if not isinstance(values, (ast.Set, ast.List, ast.Tuple)):
+        return None
+    if any(not isinstance(value, ast.Constant) or not isinstance(value.value, str) for value in values.elts):
+        return None
+    return {value.value for value in values.elts}
+
+
+def assigned_frozenset(tree: ast.Module, name: str) -> set[str] | None:
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
+        ):
+            return string_set(node.value)
+    return None
+
+
+def role_bundle_audit() -> tuple[dict[str, list[str]], set[str] | None, list[dict[str, str]]]:
+    source = AUTHZ_SOURCE.read_text(encoding="utf-8")
+    tree = ast.parse(source, filename=str(AUTHZ_SOURCE))
+    role_bundles: dict[str, list[str]] = {}
+    role_node = next((
+        node.value for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "ROLE_PERMISSIONS" for target in node.targets)
+    ), None)
+    if isinstance(role_node, ast.Dict):
+        for key, value in zip(role_node.keys, role_node.values):
+            role = literal_string(key)
+            permissions = string_set(value)
+            if role is not None and permissions is not None:
+                role_bundles[role] = sorted(permissions)
+    research_permissions = assigned_frozenset(tree, "RESEARCH_PERMISSIONS")
+    bundle_sets = {role: set(permissions) for role, permissions in role_bundles.items()}
+    all_granted = set().union(*bundle_sets.values()) if bundle_sets else set()
+    checks = [
+        {
+            "check": "RESEARCHER receives only base research read/run permissions",
+            "status": "PASS" if (
+                bundle_sets.get("RESEARCHER", set()) == {"research.read", "research.run"}
+                and all(not ({"research.read", "research.run"} & bundle_sets.get(role, set()))
+                        for role in ("USER", "STAFF", "ADMIN"))
+            ) else "FAIL",
+        },
+        {
+            "check": "order detail and export are scope-bound but ungranted by every role",
+            "status": "PASS" if (
+                research_permissions is not None
+                and {"research.order_detail", "research.export"}.issubset(research_permissions)
+                and not ({"research.order_detail", "research.export"} & all_granted)
+            ) else "FAIL",
+        },
+        {
+            "check": "source approval is granted only to ADMIN",
+            "status": "PASS" if (
+                "research.source.approve" in bundle_sets.get("ADMIN", set())
+                and all("research.source.approve" not in bundle_sets.get(role, set())
+                        for role in ("USER", "STAFF", "RESEARCHER"))
+            ) else "FAIL",
+        },
+        {
+            "check": "research permission evaluation requires the approved namespace",
+            "status": "PASS" if (
+                'RESEARCHER_SCOPES if "RESEARCHER" in roles_from_claims(claims) else frozenset()' in source
+                and "if permission in RESEARCH_PERMISSIONS:" in source
+                and "RESEARCH_NAMESPACE not in scopes" in source
+            ) else "FAIL",
+        },
+        {
+            "check": "identity status must equal ACTIVE before deriving research scope",
+            "status": "PASS" if (
+                'account_status = claims.get("account_status")' in source
+                and 'if account_status != "ACTIVE":' in source
+            ) else "FAIL",
+        },
+        {
+            "check": "the shared Researcher namespace is the selected Olist MVP scope",
+            "status": "PASS" if (
+                'RESEARCH_NAMESPACE = "olist-approved"' in RESEARCH_SCOPE_SOURCE.read_text(encoding="utf-8")
+                and 'RESEARCHER_SCOPES = frozenset({RESEARCH_NAMESPACE})'
+                in RESEARCH_SCOPE_SOURCE.read_text(encoding="utf-8")
+            ) else "FAIL",
+        },
+    ]
+    return role_bundles, research_permissions, checks
+
+
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -186,13 +280,18 @@ def main() -> int:
         failures.append(f"stale manual-policy entry {method} {path}")
     for method, path in sorted(actual_manual - expected_manual):
         failures.append(f"unguarded route is missing manual-policy entry {method} {path}")
+    role_bundles, research_permissions, rbac_checks = role_bundle_audit()
+    failures.extend(
+        f"RBAC contract failed: {check['check']}"
+        for check in rbac_checks if check["status"] != "PASS"
+    )
 
     if OUTPUT.exists():
         print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-api-route-guard-coverage-v1",
+        "audit_id": "v6-api-route-guard-coverage-v2",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of api/app/routers; no FastAPI import, service call, or runtime claim.",
         "route_count": len(records),
@@ -200,6 +299,9 @@ def main() -> int:
         "explicit_manual_policy_route_count": sum(record["status"] == "EXPLICIT_MANUAL_POLICY" for record in records),
         "unclassified_route_count": sum(record["status"] == "UNCLASSIFIED" for record in records),
         "required_contract_count": len(REQUIRED_ROUTE_GUARDS),
+        "role_bundles": role_bundles,
+        "research_permissions": sorted(research_permissions or set()),
+        "rbac_contract_checks": rbac_checks,
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "failures": failures,
         "routes": records,
@@ -215,6 +317,7 @@ def main() -> int:
         "# API route guard coverage · static source audit",
         "",
         "**Status:** `" + audit["status"] + "`",
+        "",
         "**Scope:** AST inventory of FastAPI route declarations in `api/app/routers/`; no service, database, or browser was contacted.",
         "",
         f"- Routes inventoried: {len(records)}",
@@ -222,8 +325,9 @@ def main() -> int:
         f"- Explicit handler/public policy entries: {audit['explicit_manual_policy_route_count']}",
         f"- Unclassified routes: {audit['unclassified_route_count']}",
         f"- Sensitive route contracts checked: {len(REQUIRED_ROUTE_GUARDS)}",
+        f"- RBAC permission/scope contracts checked: {len(rbac_checks)}",
         "",
-        "Sensitive route contracts include research order listing/detail/export, order explanation, prediction, source-manifest approval/audit, risk scoring/status, and Admin diagnostics. Research detail/export are separately guarded and remain absent from all role permission bundles.",
+        "Researcher receives only `research.read` and `research.run`; Admin, Staff, and User do not receive either permission. Order detail/export remain scope-bound but ungranted to every role. Source approval is Admin-only, and the research scope is the shared `olist-approved` namespace. Sensitive route contracts include order listing/detail/export, explanation, prediction, source-manifest approval/audit, risk scoring/status, and Admin diagnostics.",
         "",
         "The source audit does not establish live identity, session, MongoDB, or route acceptance. T29/T40 runtime status remains `NOT_VERIFIED`.",
         "",
@@ -236,7 +340,7 @@ def main() -> int:
         "status": audit["status"],
         "source_sha256": {
             path.relative_to(ROOT).as_posix(): sha256(path)
-            for path in sorted(ROUTERS.glob("*.py"))
+            for path in [*sorted(ROUTERS.glob("*.py")), AUTHZ_SOURCE, RESEARCH_SCOPE_SOURCE]
         } | {Path(__file__).relative_to(ROOT).as_posix(): sha256(Path(__file__))},
         "artifact_sha256": {
             name: sha256(OUTPUT / name)
