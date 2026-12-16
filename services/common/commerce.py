@@ -64,6 +64,7 @@ SERVICE_ISSUER_SCOPES = {
 SERVICE_RESOURCE_FIELDS = {
     ("customer", "customer.address.read"): ("customer_id", "address_id"),
     ("customer", "customer.staff.read"): ("account_id",),
+    ("customer", "customer.session.resolve"): ("session_token_sha256",),
     ("payment", "payment.status.read"): ("order_id",),
     ("payment", "payment.intent.write"): ("order_id",),
     ("payment", "payment.refund"): ("order_id",),
@@ -222,7 +223,10 @@ def principal(request: Request, token: str | None = Depends(read_session_token))
         service_id = os.environ.get("COMMERCE_SERVICE_ID", "")
         if service_id not in {"order", "catalog"}:
             raise ApiError(503, "SERVICE_AUTH_UNAVAILABLE", "Định danh dịch vụ chưa được cấu hình.")
-        service_token = issue_service_token("customer", "customer.session.resolve", issuer=service_id)
+        service_token = issue_service_token(
+            "customer", "customer.session.resolve", issuer=service_id,
+            resource={"session_token_sha256": hashlib.sha256(token.encode("ascii")).hexdigest()},
+        )
         result = session_client().get(
             f'{os.environ["COMMERCE_AUTH_INTERNAL_URL"]}/internal/auth/session',
             headers={"Authorization": f"Bearer {token}",
@@ -313,7 +317,8 @@ def issue_service_token(audience: str, scope: str, issuer: str = "order",
     resource_fields = SERVICE_RESOURCE_FIELDS.get((audience, scope))
     if resource_fields:
         if (not isinstance(resource, dict) or set(resource) != set(resource_fields)
-                or any(not isinstance(value, str) or not value or len(value) > 100 for value in resource.values())):
+                or any(not isinstance(value, str) or not value or not value.isascii() or len(value) > 100
+                       for value in resource.values())):
             raise ApiError(500, "SERVICE_RESOURCE_REQUIRED", "Thiếu phạm vi tài nguyên của token.")
     elif resource is not None:
         raise ApiError(500, "SERVICE_RESOURCE_INVALID", "Phạm vi tài nguyên không hợp lệ.")
@@ -353,7 +358,9 @@ def require_service_auth(audience: str, scope: str, issuer: str = "order"):
             resource_fields = SERVICE_RESOURCE_FIELDS.get((audience, scope))
             resource_claim = claims.get("resource")
             if resource_fields:
-                if not isinstance(resource_claim, dict) or set(resource_claim) != set(resource_fields):
+                if (not isinstance(resource_claim, dict) or set(resource_claim) != set(resource_fields)
+                        or any(not isinstance(value, str) or not value or not value.isascii() or len(value) > 100
+                               for value in resource_claim.values())):
                     raise ValueError("Missing or invalid resource binding.")
             elif resource_claim is not None:
                 raise ValueError("Unexpected resource binding.")
@@ -399,11 +406,16 @@ def require_service_auth_from_issuers(audience: str, scope: str, issuers: tuple[
     issuer_names = (issuers,) if isinstance(issuers, str) else issuers
     scoped_guards = tuple(require_service_auth(audience, scope, issuer) for issuer in issuer_names)
 
-    def guard(x_service_token: str = Header(default="")):
+    def guard(x_service_token: str = Header(default=""),
+              session_token: str | None = Depends(read_session_token)):
         for scoped_guard in scoped_guards:
             try:
-                scoped_guard(x_service_token)
-                return
+                claims = scoped_guard(x_service_token)
+                expected = hashlib.sha256(session_token.encode("ascii")).hexdigest() if session_token else ""
+                supplied = claims.get("resource", {}).get("session_token_sha256", "")
+                if not session_token or not hmac.compare_digest(supplied, expected):
+                    raise ApiError(403, "FORBIDDEN", "Token dịch vụ không được cấp cho phiên này.")
+                return claims
             except ApiError as exc:
                 if exc.status != 403:
                     raise

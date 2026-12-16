@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import hmac
 import json
 import time
@@ -55,7 +56,7 @@ def _demo_auth_enabled(settings: Settings) -> bool:
     return settings.auth_demo_enabled and settings.app_environment in {"development", "test"}
 
 
-def _customer_session_service_token(settings: Settings) -> str:
+def _customer_session_service_token(settings: Settings, session_token: str) -> str:
     secret = settings.commerce_analytics_customer_token_secret.encode()
     if len(secret) < 32:
         raise HTTPException(status_code=503, detail="Dịch vụ identity chưa được cấu hình.")
@@ -64,6 +65,7 @@ def _customer_session_service_token(settings: Settings) -> str:
         "iss": "analytics", "sub": "analytics", "aud": "customer",
         "scope": "customer.session.resolve", "iat": issued_at,
         "exp": issued_at + 60, "jti": str(uuid4()),
+        "resource": {"session_token_sha256": hashlib.sha256(session_token.encode("ascii")).hexdigest()},
     }
     body = base64.urlsafe_b64encode(
         json.dumps(claims, sort_keys=True, separators=(",", ":")).encode()
@@ -82,7 +84,9 @@ async def research_principal(
         raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để tiếp tục.")
 
     if settings.commerce_auth_internal_url:
-        service_token = _customer_session_service_token(settings)
+        if len(token) != 43 or not token.isascii():
+            raise HTTPException(status_code=401, detail="Phiên đăng nhập không hợp lệ hoặc đã hết hạn.")
+        service_token = _customer_session_service_token(settings, token)
         try:
             async with httpx.AsyncClient(timeout=2.0, trust_env=False) as client:
                 response = await client.get(

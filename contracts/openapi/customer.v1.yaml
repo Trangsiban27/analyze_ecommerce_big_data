@@ -241,7 +241,7 @@ paths:
     get:
       summary: Internal Session
       operationId: internal_session_internal_auth_session_get
-      description: Requires an Order, Catalog, or Analytics token scoped to customer.session.resolve; the user session remains in the cookie or bearer credential.
+      description: Requires an Order, Catalog, or Analytics customer.session.resolve token whose signed session_token_sha256 matches the incoming user bearer or session cookie.
       security:
       - APIKeyCookie: []
         CommerceServiceToken: []
