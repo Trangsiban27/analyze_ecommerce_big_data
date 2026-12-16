@@ -224,15 +224,10 @@ def admin_action(admin, order_id, action, *, evidence=None, trace_name=None):
 def run_scenario(args, evidence):
     smoke.ORIGIN = f"http://127.0.0.1:{args.port}"
     guest = smoke.client()
-    catalog, _ = smoke.api(guest, "/api/user/catalog/products?limit=80")
-    selected = next((row for row in catalog["items"] if row["available"] == 1), None)
-    if not args.sku and selected is None:
-        raise SystemExit("Seed a clean sandbox or specify a fixture SKU with exactly one available unit.")
-    sku = args.sku or selected["sku"]
-    if args.sku:
-        product_id = sku.split("-", 1)[0]
-    else:
-        product_id = selected["product_id"]
+    if not args.sku:
+        raise RuntimeError("T42 requires --sku for a dedicated one-unit fixture; it will consume that unit.")
+    sku = args.sku
+    product_id = sku.split("-", 1)[0]
 
     fixture_product, _ = smoke.api(guest, f"/api/user/catalog/products/{product_id}")
     fixture_offer = next(offer for offer in fixture_product["offers"] if offer["sku"] == sku)
