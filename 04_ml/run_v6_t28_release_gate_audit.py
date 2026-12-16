@@ -11,12 +11,16 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "api"
+ML = ROOT / "04_ml"
+G0 = ROOT / "artifacts/v6/research/g0-development-probe"
 G1 = ROOT / "artifacts/v6/research/g1-development-h60-v1"
 G1_BUNDLE = G1 / "xgb_bundle"
 G1_PROTOCOL = G1 / "protocol_manifest.json"
 OUTPUT = ROOT / "artifacts/v6/research/g0-t28-release-gate-v1"
 sys.path.insert(0, str(API))
+sys.path.insert(0, str(ML))
 from app.ml.commerce_risk import REQUIRED_RELEASE_GATES  # noqa: E402
+from v6_development_protocol import validate_source_lineage  # noqa: E402
 
 
 def sha256(path: Path) -> str:
@@ -34,6 +38,9 @@ def write_json(path: Path, value: object) -> None:
 def main() -> None:
     if OUTPUT.exists():
         raise FileExistsError(f"Use a fresh output directory: {OUTPUT}")
+    g0_protocol_path = G0 / "protocol_manifest.json"
+    g0_protocol = json.loads(g0_protocol_path.read_text(encoding="utf-8"))
+    source_lineage = validate_source_lineage(g0_protocol.get("source_lineage"), "G0 protocol")
     command = [sys.executable, "-m", "pytest", "-q", "api/tests/test_commerce_risk.py"]
     test_run = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, check=True)
     test_output = (test_run.stdout + test_run.stderr).strip() + "\n"
@@ -45,6 +52,32 @@ def main() -> None:
 
     metadata = json.loads((G1_BUNDLE / "metadata.json").read_text(encoding="utf-8"))
     protocol = json.loads(G1_PROTOCOL.read_text(encoding="utf-8"))
+    g1_run_path = G1 / "development_run.json"
+    g1_run = json.loads(g1_run_path.read_text(encoding="utf-8"))
+    for role, value in (
+        ("G1 protocol", protocol.get("source_lineage")),
+        ("G1 run", g1_run.get("source_lineage")),
+        ("G1 bundle metadata", metadata.get("source_lineage")),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise RuntimeError(f"{role} source lineage differs from G0.")
+    if (protocol.get("ref_g0_protocol_sha256") != sha256(g0_protocol_path) or
+            g1_run.get("artifact_sha256", {}).get("protocol_manifest.json") != sha256(G1_PROTOCOL)):
+        raise RuntimeError("G1 protocol does not bind to the current G0 protocol.")
+    for relative, expected in g1_run["artifact_sha256"].items():
+        if sha256(G1 / relative) != expected:
+            raise RuntimeError(f"G1 artifact hash mismatch: {relative}.")
+    for relative, expected in g1_run["bundle"]["files_sha256"].items():
+        if sha256(G1_BUNDLE / relative) != expected:
+            raise RuntimeError(f"G1 bundle hash mismatch: {relative}.")
+    bundle_files = g1_run["bundle"]["files_sha256"]
+    bundle_digest = hashlib.sha256(
+        json.dumps(bundle_files, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    if bundle_digest != g1_run["bundle"]["bundle_sha256"]:
+        raise RuntimeError("G1 bundle digest does not match its file hash map.")
+    if metadata.get("protocol_manifest_sha256") != sha256(G1_PROTOCOL):
+        raise RuntimeError("G1 bundle metadata references a different protocol manifest.")
     if metadata.get("evidence") != "DEVELOPMENT_ONLY" or protocol.get("protocol_lock_status") != "draft":
         raise RuntimeError("The current G1 evidence/lock status changed; review T28 release claims.")
     release_manifest_present = (G1_BUNDLE / "release_manifest.json").is_file()
@@ -61,12 +94,14 @@ def main() -> None:
     audit = {
         "audit_id": "v6-t28-release-gate-audit-v1",
         "status": "PARTIAL_V6",
+        "source_lineage": source_lineage,
         "required_gates": list(REQUIRED_RELEASE_GATES),
         "focused_test_summary": test_summary,
         "test_output_sha256": sha256(OUTPUT / "test_output.txt"),
         "synthetic_gate_behavior": "PASS",
         "current_g1_bundle": {
             "model_id": metadata["model_id"],
+            "source_lineage": source_lineage,
             "evidence": metadata["evidence"],
             "protocol_lock_status": protocol["protocol_lock_status"],
             "test_independence_status": protocol["test_independence_status"],
@@ -102,10 +137,14 @@ See [machine-readable audit](t28_audit.json), [captured API tests](test_output.t
     write_json(OUTPUT / "manifest.json", {
         "audit_id": audit["audit_id"],
         "status": audit["status"],
+        "source_lineage": source_lineage,
         "audit_code_sha256": sha256(Path(__file__)),
         "code_sha256": {name: sha256(ROOT / name) for name in code_files},
         "g1_metadata_sha256": sha256(G1_BUNDLE / "metadata.json"),
         "g1_protocol_sha256": sha256(G1_PROTOCOL),
+        "g1_run_sha256": sha256(g1_run_path),
+        "g0_protocol_sha256": sha256(g0_protocol_path),
+        "lineage_validator_sha256": sha256(ROOT / "04_ml/v6_development_protocol.py"),
         "artifact_sha256": {name: sha256(OUTPUT / name) for name in evidence},
     })
     print(f"T28 {audit['status']}: synthetic gate {test_summary}; G1 remains DEVELOPMENT_ONLY/draft → {OUTPUT}")

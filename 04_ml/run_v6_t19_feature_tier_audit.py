@@ -14,14 +14,17 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+if str(ROOT / "04_ml") not in sys.path:
+    sys.path.insert(0, str(ROOT / "04_ml"))
 
 from features.contract import validate_feature_contract  # noqa: E402
+from v6_development_protocol import validate_source_lineage  # noqa: E402
 
 E14 = ROOT / "artifacts/v6/research/e14-retrospective-h60-v1"
 E1 = ROOT / "artifacts/v6/research/e1-retrospective-h60-v1/results"
 G1 = ROOT / "artifacts/v6/research/g1-development-h60-v1"
 G0 = ROOT / "artifacts/v6/research/g0-development-probe"
-DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/g0-t19-feature-tier-v1"
+DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/g0-t19-feature-tier-v2"
 
 
 def sha256(path: Path) -> str:
@@ -42,11 +45,72 @@ def check(condition: bool, message: str) -> None:
 
 
 def run(output: Path) -> dict:
+    if output.exists():
+        raise FileExistsError(f"Refusing to overwrite a frozen audit directory: {output}")
+
     e14_manifest_path = E14 / "e14_manifest.json"
     manifest = load_json(e14_manifest_path)
     summary_path = E14 / "e14_summary.json"
     summary = load_json(summary_path)
     checks: dict[str, bool] = {}
+
+    source_lineage = validate_source_lineage(manifest.get("source_lineage"), "E14 manifest")
+    check(validate_source_lineage(summary.get("source_lineage"), "E14 summary") == source_lineage,
+          "E14 summary source lineage differs from its manifest")
+    g0_manifest = load_json(G0 / "protocol_manifest.json")
+    g0_split = load_json(G0 / "split_manifest.json")
+    e1_protocol = load_json(E1.parent / "evaluation_protocol.json")
+    e1_run = load_json(E1 / "retrospective_run.json")
+    g1_protocol = load_json(G1 / "protocol_manifest.json")
+    g1_run = load_json(G1 / "development_run.json")
+    g1_metadata = load_json(G1 / "xgb_bundle/metadata.json")
+    for role, value in (
+        ("G0 protocol", g0_manifest.get("source_lineage")),
+        ("G0 split manifest", g0_split.get("source_lineage")),
+        ("E1 protocol", e1_protocol.get("source_lineage")),
+        ("E1 run", e1_run.get("source_lineage")),
+        ("G1 protocol", g1_protocol.get("source_lineage")),
+        ("G1 run", g1_run.get("source_lineage")),
+        ("G1 bundle metadata", g1_metadata.get("source_lineage")),
+    ):
+        check(validate_source_lineage(value, role) == source_lineage,
+              f"{role} source lineage differs from E14")
+    check(sha256(G0 / "split_manifest.json") == g0_manifest["artifacts_sha256"]["split_manifest.json"],
+          "G0 split manifest hash differs from its protocol")
+    check(sha256(G0 / "protocol_manifest.json") == e1_protocol["g0_protocol_sha256"],
+          "E1 protocol references a different G0 protocol")
+    e1_protocol_sha256 = sha256(E1.parent / "evaluation_protocol.json")
+    check(e1_run["evaluation_protocol_sha256"] == e1_protocol_sha256,
+          "E1 run record does not match its evaluation protocol")
+    check(manifest["evaluation_protocol_sha256"] == e1_protocol_sha256,
+          "E14 manifest does not match the E1 evaluation protocol")
+    check(manifest["g0_protocol_sha256"] == e1_protocol["g0_protocol_sha256"],
+          "E14 manifest references a different G0 protocol")
+    check(sha256(G1 / "development_run.json") == e1_protocol["g1_run_sha256"],
+          "E1 protocol references a different G1 run")
+    check(g1_run["artifact_sha256"] == e1_protocol["g1_artifacts_sha256"],
+          "E1 protocol has a different G1 artifact map")
+    g1_bundle_files = g1_run["bundle"]["files_sha256"]
+    check(e1_protocol["xgb_bundle_files_sha256"] == g1_bundle_files,
+          "E1 protocol has a different G1 bundle file map")
+    g1_bundle_digest = hashlib.sha256(
+        json.dumps(g1_bundle_files, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    check(e1_protocol["xgb_bundle_sha256"] == g1_run["bundle"]["bundle_sha256"] == g1_bundle_digest,
+          "E1 protocol and G1 run have a different bundle digest")
+    check(g1_protocol["ref_g0_protocol_sha256"] == e1_protocol["g0_protocol_sha256"],
+          "G1 protocol references a different G0 protocol")
+    check(g1_metadata["protocol_manifest_sha256"] == sha256(G1 / "protocol_manifest.json"),
+          "G1 bundle metadata references a different protocol")
+    for relative, expected in g1_run["artifact_sha256"].items():
+        check(sha256(G1 / relative) == expected, f"G1 artifact hash mismatch: {relative}")
+    for relative, expected in g1_bundle_files.items():
+        check(sha256(G1 / "xgb_bundle" / relative) == expected, f"G1 bundle hash mismatch: {relative}")
+    for relative, expected in e1_run["artifact_sha256"].items():
+        check(sha256(E1 / relative) == expected, f"E1 artifact hash mismatch: {relative}")
+    check(manifest["source_sha256"] == e1_protocol["source_sha256"] == g0_manifest["data_sha256"],
+          "E14, E1 and G0 source CSV hash maps differ")
+    checks["source_lineage_matches_g0_e1_g1"] = True
 
     artifact_hashes = manifest["artifact_sha256"]
     for relative, expected in artifact_hashes.items():
@@ -56,10 +120,13 @@ def run(output: Path) -> dict:
     code_hashes = manifest["code_sha256"]
     code_hash_mismatches = [relative for relative, expected in code_hashes.items()
                             if sha256(ROOT / relative) != expected]
-    check(set(code_hash_mismatches) == {"04_ml/run_v6_development.py", "04_ml/run_v6_retrospective.py"},
-          f"Unexpected E14 code hash mismatches: {code_hash_mismatches}")
-    for relative in ["04_ml/run_v6_e14.py", "04_ml/v6_core_data.py", "features/transform.py",
-                     "features/calibration.py"]:
+    allowed_pipeline_drift = {
+        "04_ml/run_v6_development.py", "04_ml/run_v6_retrospective.py",
+        "04_ml/run_v6_e14.py", "04_ml/v6_development_protocol.py",
+    }
+    check(set(code_hash_mismatches).issubset(allowed_pipeline_drift),
+          f"Unexpected E14 feature-path code hash mismatches: {code_hash_mismatches}")
+    for relative in ["04_ml/v6_core_data.py", "features/transform.py", "features/calibration.py"]:
         check(sha256(ROOT / relative) == code_hashes[relative], f"E14 feature-path code hash mismatch: {relative}")
     checks["e14_feature_path_code_hashes_match_manifest"] = True
 
@@ -157,6 +224,7 @@ def run(output: Path) -> dict:
     result = {
         "audit_id": "v6-t19-feature-tier-contract-v1",
         "status": "PASS_WITH_DOCUMENTED_SCOPE",
+        "source_lineage": source_lineage,
         "created_at_local_date": "2026-12-15",
         "timezone": "Asia/Ho_Chi_Minh",
         "source_run_id": manifest["run_id"],
@@ -178,6 +246,10 @@ def run(output: Path) -> dict:
         "checks": checks,
         "evidence_hashes": {
             "e14_manifest": sha256(e14_manifest_path),
+            "g0_protocol": sha256(G0 / "protocol_manifest.json"),
+            "g1_protocol": sha256(G1 / "protocol_manifest.json"),
+            "g1_run": sha256(G1 / "development_run.json"),
+            "g1_bundle_metadata": sha256(G1 / "xgb_bundle/metadata.json"),
             "e14_summary": sha256(summary_path),
             "e14_test_predictions": sha256(E14 / "test_predictions.parquet"),
             "e1_test_predictions": sha256(E1 / "test_predictions.parquet"),
@@ -196,7 +268,7 @@ def run(output: Path) -> dict:
         "",
         f"Run `{manifest['run_id']}` used {len(reference_ids):,} test orders ({int(test['n_positive']):,} positive, {int(test['n_negative']):,} negative) for each of four variants. A_core IDs, labels, raw scores, and calibrated scores match E1 XGBoost. E14 selected candidates on `val_tune`, calibrated on `val_calibrate`, and records `test_used_for_selection=false`.",
         "",
-        f"The exact 35-column A_core vector was checked against the shared Scenario A contract. The eight declared A_extended raw additions pass the same contract and are labeled `static_snapshot_assumption`; E14's ETA sensitivity adds `est_days` plus its missing flag, with the same test IDs and a two-column dimension delta. All E14 artifact, source-data, and upstream input hashes matched. E14 feature-builder, core feature-builder, transformer, and calibration code hashes also match. Two broader runner files changed since E14: {', '.join(code_hash_mismatches)}; these are disclosed in the machine-readable audit.",
+        f"The exact 35-column A_core vector was checked against the shared Scenario A contract. The eight declared A_extended raw additions pass the same contract and are labeled `static_snapshot_assumption`; E14's ETA sensitivity adds `est_days` plus its missing flag, with the same test IDs and a two-column dimension delta. All E14 artifact, source-data, upstream input hashes, and G0/G1/E1 source lineage matched. Feature-path code hashes match. Pipeline code hash differences since E14, if any, are listed in the machine-readable audit: {', '.join(code_hash_mismatches) or 'none'}.",
         "",
         "The frozen E14 run did not persist its expanded A_extended one-hot feature-name list. Its extension contract is therefore verified using the saved availability allowlist, hash-matched feature-construction code, registered dimension changes, and per-order cohort/label parity, rather than a direct replay of every expanded column name. This audit does not claim event-time availability for catalog/location data. The reported ablation is ETA sensitivity; broader E3 grouped ablation remains P1.",
         "",
@@ -208,8 +280,10 @@ def run(output: Path) -> dict:
     output_manifest = {
         "audit_id": result["audit_id"],
         "audit_code_sha256": sha256(Path(__file__)),
+        "source_lineage": source_lineage,
         "artifacts_sha256": {name: sha256(output / name) for name in ["report.md", "t19_audit.json"]},
-        "source_manifest_sha256": sha256(e14_manifest_path),
+        "e14_manifest_sha256": sha256(e14_manifest_path),
+        "lineage_validator_sha256": sha256(ROOT / "04_ml/v6_development_protocol.py"),
     }
     (output / "manifest.json").write_text(json.dumps(output_manifest, indent=2) + "\n", encoding="utf-8")
     return result

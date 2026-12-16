@@ -15,6 +15,7 @@ if str(ROOT / "04_ml") not in sys.path:
     sys.path.insert(0, str(ROOT / "04_ml"))
 
 from audit_v6 import ORDERS, PURCHASE  # noqa: E402
+from v6_development_protocol import validate_source_lineage  # noqa: E402
 from v6_exposure import audit_exposure, hash_ids, sha_file  # noqa: E402
 
 DEFAULT_G0 = ROOT / "artifacts/v6/research/g0-development-probe"
@@ -48,6 +49,9 @@ def run(g0: Path, source: Path, legacy: Path, clean_features: Path, output: Path
             raise ValueError(f"Source data hash mismatch: {name}")
 
     split_manifest = load_json(g0 / "split_manifest.json")
+    source_lineage = validate_source_lineage(protocol.get("source_lineage"), "G0 protocol")
+    if validate_source_lineage(split_manifest.get("source_lineage"), "G0 split manifest") != source_lineage:
+        raise ValueError("G0 split manifest source lineage differs from its protocol.")
     boundaries = pd.to_datetime(split_manifest["boundaries_b0_to_b4_for_probe"])
     # Candidate denominator intentionally uses IDs and purchase dates only,
     # before H maturity or label availability filtering.
@@ -100,6 +104,7 @@ def run(g0: Path, source: Path, legacy: Path, clean_features: Path, output: Path
     result = {
         "run_id": "v6-t18-test-exposure-r1",
         "status": "PASS_AUDIT_PARTIALLY_EXPOSED",
+        "source_lineage": source_lineage,
         "test_independence_status": recomputed_summary["test_independence_status"],
         "protocol_lock_status": protocol["protocol_lock_status"],
         "candidate_denominator": "orders in proposed test purchase window before H/label filtering",
@@ -143,10 +148,12 @@ def run(g0: Path, source: Path, legacy: Path, clean_features: Path, output: Path
         "04_ml/preflight_v6.py",
         "04_ml/audit_v6.py",
         "04_ml/v6_core_data.py",
+        "04_ml/v6_development_protocol.py",
     )
     write_json(output / "manifest.json", {
         "run_id": result["run_id"],
         "status": result["status"],
+        "source_lineage": source_lineage,
         "test_independence_status": result["test_independence_status"],
         "protocol_lock_status": result["protocol_lock_status"],
         "input_sha256": {

@@ -6,14 +6,19 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
 
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "04_ml") not in sys.path:
+    sys.path.insert(0, str(ROOT / "04_ml"))
+from v6_development_protocol import validate_source_lineage
+
 DEFAULT_G0 = ROOT / "artifacts/v6/research/g0-development-probe"
-DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v2.json"
+DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v3.json"
 NUMERIC_FEATURES = (
     "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
 )
@@ -79,6 +84,11 @@ def numeric_distribution(values: pd.Series) -> dict:
 def build(g0_dir: Path) -> dict:
     protocol_path = g0_dir / "protocol_manifest.json"
     protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
+    source_lineage = validate_source_lineage(protocol.get("source_lineage"), "G0 protocol")
+    split_path = verified_file(g0_dir, protocol, "split_manifest.json")
+    split_manifest = json.loads(split_path.read_text(encoding="utf-8"))
+    if validate_source_lineage(split_manifest.get("source_lineage"), "G0 split manifest") != source_lineage:
+        raise ValueError("G0 split manifest source lineage differs from its protocol.")
     feature_path = verified_file(g0_dir, protocol, "development_a_core.parquet")
     membership_path = verified_file(g0_dir, protocol, "development_membership.parquet")
     contract_path = verified_file(g0_dir, protocol, "feature_contract.json")
@@ -131,6 +141,7 @@ def build(g0_dir: Path) -> dict:
         }
     source_hashes = {
         "protocol_manifest": sha256(protocol_path),
+        "split_manifest": sha256(split_path),
         "feature_contract": sha256(contract_path),
         "development_a_core": sha256(feature_path),
         "development_membership": sha256(membership_path),
@@ -140,6 +151,7 @@ def build(g0_dir: Path) -> dict:
         "status": "DRAFT_REFERENCE",
         "source": "G0 development A_core H60 train S_A; membership and feature artifacts hash-verified",
         "n_reference": int(len(reference)),
+        "source_lineage": source_lineage,
         "feature_contract_status": contract["status"],
         "feature_contract": list(CORE_FEATURES),
         "distribution_method": {
@@ -172,6 +184,8 @@ def main() -> None:
     parser.add_argument("--g0-dir", type=Path, default=DEFAULT_G0)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
+    if args.output.exists():
+        raise FileExistsError(f"Refusing to overwrite an existing reference artifact: {args.output}")
     baseline = build(args.g0_dir)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(baseline, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -7,14 +7,20 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import sys
 
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "04_ml") not in sys.path:
+    sys.path.insert(0, str(ROOT / "04_ml"))
+from v6_development_protocol import validate_source_lineage
+
 E8 = ROOT / "artifacts/v6/research/e8-retrospective-h60-v1"
 E9 = ROOT / "artifacts/v6/research/e9-retrospective-h60-v1"
 E1 = ROOT / "artifacts/v6/research/e1-retrospective-h60-v1/results"
-DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/g0-t20-selection-bias-v1"
+E1_PROTOCOL = E1.parent / "evaluation_protocol.json"
+DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/g0-t20-selection-bias-v2"
 
 EXPECTED = {
     "primary": {
@@ -157,20 +163,54 @@ def audit_scenario(name: str, frame: pd.DataFrame, profile: pd.Series, groups: p
 
 
 def run(output: Path) -> dict:
+    if output.exists():
+        raise FileExistsError(f"Refusing to overwrite a frozen audit directory: {output}")
+
     e8_manifest_path = E8 / "e8_manifest.json"
     e8_manifest = load_json(e8_manifest_path)
     e9_manifest_path = E9 / "e9_manifest.json"
     e9_manifest = load_json(e9_manifest_path)
+    e1_protocol = load_json(E1_PROTOCOL)
+    e1_run = load_json(E1 / "retrospective_run.json")
+    e1_protocol_sha256 = sha256(E1_PROTOCOL)
+    require_hashes(E1, e1_run["artifact_sha256"], "E1 artifact")
+    check(e8_manifest["evaluation_protocol_sha256"] == e9_manifest["evaluation_protocol_sha256"] == e1_protocol_sha256,
+          "E8/E9 do not reference the current hash-verified E1 protocol")
+    check(e1_run["evaluation_protocol_sha256"] == e1_protocol_sha256,
+          "E1 run record does not match its evaluation protocol")
+
+    lineage_values = [
+        e1_protocol.get("source_lineage"), e1_run.get("source_lineage"),
+        e8_manifest.get("source_lineage"), e9_manifest.get("source_lineage"),
+    ]
+    if any(value is not None for value in lineage_values):
+        check(all(value is not None for value in lineage_values),
+              "E1/E8/E9 source lineage is only partially available")
+        source_lineage = validate_source_lineage(lineage_values[0], "E1 protocol")
+        for role, value in zip(("E1 run", "E8 manifest", "E9 manifest"), lineage_values[1:]):
+            check(validate_source_lineage(value, role) == source_lineage,
+                  f"{role} source lineage differs from E1")
+        source_lineage_status = "VALIDATED"
+    else:
+        source_lineage = None
+        source_lineage_status = "LEGACY_LINEAGE_UNAVAILABLE"
 
     require_hashes(E8, e8_manifest["artifact_sha256"], "E8 artifact")
     require_hashes(ROOT / "dataset", e8_manifest["source_sha256"], "E8 source CSV")
     require_hashes(E9, e9_manifest["artifact_sha256"], "E9 artifact")
     require_hashes(ROOT / "dataset", e9_manifest["source_sha256"], "E9 source CSV")
-    require_hashes(ROOT, e9_manifest["pipeline_code_sha256"], "E9 pipeline code")
+    e9_code_mismatches = [relative for relative, expected in e9_manifest["pipeline_code_sha256"].items()
+                          if sha256(ROOT / relative) != expected]
+    allowed_e9_pipeline_drift = {
+        "04_ml/run_v6_e9.py", "04_ml/run_v6_retrospective.py", "04_ml/v6_development_protocol.py",
+    }
+    check(set(e9_code_mismatches).issubset(allowed_e9_pipeline_drift),
+          f"Unexpected E9 pipeline code hash mismatch: {e9_code_mismatches}")
 
     e8_code_mismatches = [relative for relative, expected in e8_manifest["code_sha256"].items()
                           if sha256(ROOT / relative) != expected]
-    check(e8_code_mismatches == ["04_ml/run_v6_e8.py"],
+    allowed_e8_drift = {"04_ml/run_v6_e8.py", "04_ml/run_v6_retrospective.py", "04_ml/v6_development_protocol.py"}
+    check(set(e8_code_mismatches).issubset(allowed_e8_drift),
           f"Unexpected E8 code hash mismatch: {e8_code_mismatches}")
     check(sha256(ROOT / "03_r_analysis/v6_selection_audit.R") == e8_manifest["code_sha256"]["03_r_analysis/v6_selection_audit.R"],
           "E8 R selection-audit code hash mismatch")
@@ -213,19 +253,23 @@ def run(output: Path) -> dict:
         "status": "PASS_WITH_DOCUMENTED_SCOPE",
         "created_at_local_date": "2026-12-15",
         "timezone": "Asia/Ho_Chi_Minh",
+        "source_lineage": source_lineage,
+        "source_lineage_status": source_lineage_status,
         "source_runs": {"e8": e8_manifest["evaluation_run_id"], "e9": e9_manifest["run_id"]},
         "H_days": 60,
         "scenarios": results,
         "code_hash_limitations": {
             "e8_python_runner": e8_code_mismatches,
+            "e9_pipeline": e9_code_mismatches,
             "e8_r_selection_audit_hash_matches": True,
-            "e9_pipeline_code_hashes_match": True,
-            "interpretation": "E8 frozen outputs and E9 independent source reconstruction were hash-verified; E8's current Python runner differs from the code hash stored by its historical run, so this is an artifact audit, not a byte-identical E8 rerun.",
+            "interpretation": "E8/E9 frozen outputs and input hashes were verified; any allowed runner hash drift is listed explicitly. Legacy artifacts without source_lineage remain labeled unavailable and are not retroactively assigned an approved source.",
         },
         "test_independence_status": "partially_exposed",
         "formal_protocol_lock_status": "draft",
         "checks": {
             "e8_e9_artifact_source_and_upstream_hashes_match": True,
+            "e1_protocol_hash_matches_e8_e9": True,
+            "source_lineage_consistency_checked": True,
             "e9_partition_and_label_null_invariants_pass": True,
             "e8_groups_reconcile_from_all_25844_test_orders": True,
             "matured_delivery_review_groups_reconcile": True,
@@ -251,16 +295,19 @@ def run(output: Path) -> dict:
         "",
         "The 16 primary not-delivered-in-H cases consist of 11 delivery events observed after H by the evaluation cutoff and 5 archived delivery dates after that cutoff. Those five are still `DELIVERY_UNOBSERVED_AT_EVAL` at the cutoff; the later archive evidence is reported separately and does not change the as-of disposition. Another 209 orders have missing/invalid delivery timestamps; together with the five archived-after-cutoff cases, the at-evaluation unknown group is 214. The early cutoff has 9 + 6 = 15 such late-delivery evidence cases, with 187 missing/invalid timestamps and 193 unknown at evaluation.",
         "",
-        "E8 artifact, source-data and upstream input hashes matched; E9 source reconstruction hashes and all partition/null-label checks also matched. The historical E8 Python runner hash differs from the current file, while the R selection-audit and E9 pipeline hashes match. This is therefore a frozen-artifact audit, not a byte-identical E8 rerun. Test status remains `partially_exposed`; protocol remains `draft`, so the figures describe selection and coverage and do not correct selection bias or establish independent validation.",
+        f"E8/E9 artifact, source-data and upstream input hashes matched. E8 runner hash differences: `{e8_code_mismatches}`; E9 pipeline differences: `{e9_code_mismatches}`. Dataset source lineage status: `{source_lineage_status}`. `LEGACY_LINEAGE_UNAVAILABLE` means the historical artifacts predate the contract; this audit does not fill it in. Test status remains `partially_exposed`; protocol remains `draft`, so the figures describe selection and coverage and do not correct selection bias or establish independent validation.",
         "",
         "See [machine-readable audit](t20_audit.json), [E8 selection report](../e8-retrospective-h60-v1/report.md), and [E9 source audit](../e9-retrospective-h60-v1/report.md).",
     ]
-    output.mkdir(parents=True, exist_ok=True)
+    output.mkdir(parents=True, exist_ok=False)
     (output / "t20_audit.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (output / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     output_manifest = {
         "audit_id": result["audit_id"],
         "audit_code_sha256": sha256(Path(__file__)),
+        "source_lineage": source_lineage,
+        "source_lineage_status": source_lineage_status,
+        "e1_protocol_sha256": e1_protocol_sha256,
         "artifact_sha256": {name: sha256(output / name) for name in ["report.md", "t20_audit.json"]},
         "e8_manifest_sha256": sha256(e8_manifest_path),
         "e9_manifest_sha256": sha256(e9_manifest_path),

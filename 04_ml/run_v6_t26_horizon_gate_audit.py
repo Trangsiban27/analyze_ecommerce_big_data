@@ -17,7 +17,9 @@ SOURCE = ROOT / "artifacts/v6/research/g0-development-probe"
 DATA = ROOT / "dataset"
 OUTPUT = ROOT / "artifacts/v6/research/g0-t26-horizon-gate-v1"
 sys.path.insert(0, str(ML_DIR))
-from v6_development_protocol import choose_horizon, lock_readiness_issues, prepare_development  # noqa: E402
+from v6_development_protocol import (  # noqa: E402
+    choose_horizon, lock_readiness_issues, prepare_development, validate_source_lineage,
+)
 from v6_exposure import sha_file  # noqa: E402
 
 
@@ -28,6 +30,8 @@ def write_json(path: Path, value: object) -> None:
 def main() -> None:
     if OUTPUT.exists():
         raise FileExistsError(f"Use a fresh output directory: {OUTPUT}")
+    source_protocol = json.loads((SOURCE / "protocol_manifest.json").read_text(encoding="utf-8"))
+    source_lineage = validate_source_lineage(source_protocol.get("source_lineage"), "G0 protocol")
     tests = [
         sys.executable, "-m", "pytest", "-q",
         "04_ml/tests/test_v6_development.py::test_choose_horizon_uses_all_development_splits_and_ignores_test",
@@ -39,7 +43,6 @@ def main() -> None:
     if test_summary is None:
         raise RuntimeError("Could not find the T26 focused pytest pass summary.")
 
-    source_protocol = json.loads((SOURCE / "protocol_manifest.json").read_text(encoding="utf-8"))
     for name, expected in source_protocol["artifacts_sha256"].items():
         if sha_file(SOURCE / name) != expected:
             raise RuntimeError(f"G0 artifact hash mismatch: {name}")
@@ -48,6 +51,8 @@ def main() -> None:
     feasibility = pd.read_csv(SOURCE / "temporal_feasibility.csv")
     horizon, evidence = choose_horizon(feasibility)
     frame, _, candidate_protocol = prepare_development(SOURCE, DATA)
+    if validate_source_lineage(candidate_protocol.get("source_lineage"), "G0 development") != source_lineage:
+        raise RuntimeError("Prepared development lineage differs from the G0 source.")
     if candidate_protocol["H_primary_days"] != horizon:
         raise RuntimeError("The development protocol and direct horizon selector disagree.")
 
@@ -81,6 +86,7 @@ def main() -> None:
     audit = {
         "audit_id": "v6-t26-horizon-gate-audit-v1",
         "status": "PASS_WITH_OPEN_PROTOCOL",
+        "source_lineage": source_lineage,
         "selected_development_horizon_days": horizon,
         "selection_rule": {
             "shortest_feasible_horizon": True,
@@ -130,6 +136,7 @@ def main() -> None:
     write_json(OUTPUT / "manifest.json", {
         "audit_id": audit["audit_id"],
         "status": audit["status"],
+        "source_lineage": source_lineage,
         "source_g0_protocol_sha256": sha_file(SOURCE / "protocol_manifest.json"),
         "source_feasibility_sha256": sha_file(SOURCE / "temporal_feasibility.csv"),
         "code_sha256": {name: sha_file(ROOT / name) for name in code_files},
