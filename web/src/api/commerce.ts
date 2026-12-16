@@ -18,6 +18,13 @@ export interface Listing {
 export interface AdminListing extends Listing {
   on_hand: number
   reserved: number
+  price_version: number
+  visible: boolean
+}
+
+export interface AdminProductOptions {
+  categories: Category[]
+  sellers: { seller_id: string; state: string }[]
 }
 
 export interface CommerceInventoryAudit {
@@ -451,6 +458,24 @@ export const commerceApi = {
   detail: (id: string) => commerceFetch<Product>('/user/catalog/products/' + encodeURIComponent(id)),
   adminProducts: (page: number, limit: number) =>
     commerceFetch<Page<AdminListing>>('/admin/products' + buildQueryString({ page, limit })),
+  adminProductOptions: () => commerceFetch<AdminProductOptions>('/admin/products/options'),
+  createAdminProduct: (payload: {
+    name: string; category_id: string; seller_id: string; price_minor: number; on_hand: number; reason: string
+  }) => commerceFetch<{ product_id: string; sku: string; name: string; category_id: string; category_name: string;
+    seller_id: string; seller_state: string; price_minor: number; price_version: number; visible: boolean;
+    on_hand: number; reserved: number; available: number }>('/admin/products', {
+    method: 'POST', body: JSON.stringify(payload),
+  }),
+  renameAdminProduct: (productId: string, payload: { expected_name: string; name: string; reason: string }) =>
+    commerceFetch<{ product_id: string; name: string; changed: boolean }>(
+      '/admin/products/' + encodeURIComponent(productId), { method: 'PATCH', body: JSON.stringify(payload) },
+    ),
+  updateAdminOffer: (sku: string, payload: {
+    expected_price_version: number; price_minor?: number; visible?: boolean; reason: string
+  }) => commerceFetch<{ sku: string; product_id: string; price_minor: number; price_version: number;
+    visible: boolean; changed: boolean }>('/admin/products/offers/' + encodeURIComponent(sku), {
+    method: 'PATCH', body: JSON.stringify(payload),
+  }),
   adjustInventory: (sku: string, payload: { expected_on_hand: number; delta: number; reason: string }) =>
     commerceFetch<{ sku: string; previous_on_hand: number; on_hand: number; reserved: number; available: number; version: number }>(
       '/admin/inventory/' + encodeURIComponent(sku), { method: 'PATCH', body: JSON.stringify(payload) },

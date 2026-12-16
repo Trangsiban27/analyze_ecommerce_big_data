@@ -1,7 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, CreditCard, MapPin, Package, ReceiptText } from 'lucide-react'
+import { ApiRequestError } from '../api/client'
 import { commerceApi, type AdminListing, type CommerceRisk } from '../api/commerce'
 import { CommerceError, LoadingList, PageControls } from '../components/CommerceList'
 import { usePagination } from '../hooks/usePagination'
@@ -65,30 +66,192 @@ export function CommerceProductsPage() {
   return (
     <section className="space-y-4">
       <h1 className="m-0 text-2xl font-bold">Sản phẩm và tồn kho</h1>
+      <CreateProductForm onSuccess={() => client.invalidateQueries({ queryKey: ['commerce-products'] })} />
       {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
         : items.length === 0 ? <p>Chưa có sản phẩm trong danh mục.</p> :
           <AdminTable title="Danh sách sản phẩm và tồn kho" busy={result.isFetching}
-                      fields={['Sản phẩm', 'SKU', 'Danh mục', 'Người bán', 'Giá', 'Tồn / giữ / khả dụng', 'Điều chỉnh tồn']}>
-            {items.map((item) => <tr key={item.sku}>
-              <th scope="row" className="sticky left-0 min-w-40 bg-[var(--bg-surface)] px-4 py-3">{item.name}</th>
+                      fields={['Sản phẩm', 'SKU', 'Danh mục', 'Người bán', 'Giá', 'Trạng thái', 'Tồn / giữ / khả dụng', 'Quản lý']}>
+            {items.map((item, index) => <tr key={item.sku}>
+              <th scope="row" className="sticky left-0 min-w-52 bg-[var(--bg-surface)] px-4 py-3">
+                <div>{item.name}</div>
+                {items.findIndex((candidate) => candidate.product_id === item.product_id) === index &&
+                  <ProductRenameForm item={item} onSuccess={() => client.invalidateQueries({ queryKey: ['commerce-products'] })} />}
+              </th>
               <td className="px-4 py-3 font-mono text-xs">{item.sku}</td>
               <td className="px-4 py-3">{item.category_name}</td>
               <td className="px-4 py-3 font-mono text-xs">{item.seller_id}</td>
               <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatBRLMinor(item.price_minor)}</td>
+              <td className="px-4 py-3">{item.visible ? 'Đang bán' : 'Đã ẩn'}</td>
               <td className="px-4 py-3 tabular-nums">{item.on_hand} / {item.reserved} / {item.available}</td>
-              <td className="min-w-72 px-4 py-3"><InventoryAdjustmentForm
-                item={item}
-                onSuccess={async () => {
+              <td className="min-w-80 space-y-3 px-4 py-3">
+                <OfferEditForm key={`${item.sku}-${item.price_version}-${item.visible}`} item={item}
+                               onSuccess={() => client.invalidateQueries({ queryKey: ['commerce-products'] })} />
+                <InventoryAdjustmentForm item={item} onSuccess={async () => {
                   await Promise.all([
                     client.invalidateQueries({ queryKey: ['commerce-products'] }),
                     client.invalidateQueries({ queryKey: ['commerce-inventory-audit', item.sku] }),
                   ])
-                }}
-              /></td>
+                }} />
+              </td>
             </tr>)}
           </AdminTable>}
       <PageControls pagination={pagination} total={result.data?.total_matching} />
     </section>
+  )
+}
+
+function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
+  const [open, setOpen] = useState(false)
+  const client = useQueryClient()
+  const options = useQuery({
+    queryKey: ['commerce-admin-product-options'],
+    queryFn: commerceApi.adminProductOptions,
+    enabled: open,
+  })
+  const create = useMutation({
+    mutationFn: commerceApi.createAdminProduct,
+    onSuccess: async () => {
+      await onSuccess()
+      await client.invalidateQueries({ queryKey: ['commerce-admin-product-options'] })
+    },
+  })
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 text-lg font-bold">Thêm sản phẩm và listing</h2>
+        <Button type="button" variant="outline" size="sm" aria-expanded={open} disabled={create.isPending}
+                onClick={() => {
+                  const next = !open
+                  if (next) create.reset()
+                  setOpen(next)
+                }}>
+          {open ? 'Đóng biểu mẫu' : 'Tạo sản phẩm'}
+        </Button>
+      </div>
+      {open && (options.isPending ? <LoadingList /> : options.isError
+        ? <CommerceError error={options.error} retry={() => options.refetch()} />
+        : <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(event) => {
+          event.preventDefault()
+          const values = new FormData(event.currentTarget)
+          create.mutate({
+            name: String(values.get('name') ?? '').trim(),
+            category_id: String(values.get('category_id') ?? ''),
+            seller_id: String(values.get('seller_id') ?? ''),
+            price_minor: Math.round(Number(values.get('price_brl')) * 100),
+            on_hand: Number(values.get('on_hand')),
+            reason: String(values.get('reason') ?? '').trim(),
+          })
+        }}>
+          <label className="grid gap-1 text-sm font-semibold">Tên sản phẩm
+            <Input name="name" maxLength={120} required />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Danh mục
+            <select className="sh-input" name="category_id" required defaultValue="">
+              <option value="" disabled>Chọn danh mục</option>
+              {options.data.categories.map((category) => <option key={category.category_id} value={category.category_id}>{category.name}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Người bán
+            <select className="sh-input" name="seller_id" required defaultValue="">
+              <option value="" disabled>Chọn mã người bán</option>
+              {options.data.sellers.map((seller) => <option key={seller.seller_id} value={seller.seller_id}>
+                {seller.seller_id} · {seller.state}
+              </option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Giá (BRL)
+            <Input name="price_brl" type="number" min="0.01" max="1000000000" step="0.01" required />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Tồn ban đầu
+            <Input name="on_hand" type="number" min="0" max="1000000" step="1" defaultValue="0" required />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold sm:col-span-2 xl:col-span-1">Lý do
+            <Input name="reason" minLength={8} maxLength={500} required />
+          </label>
+          {create.isError && <div className="sm:col-span-2 xl:col-span-3"><CommerceError error={create.error} /></div>}
+          {create.isSuccess && <p role="status" className="m-0 text-sm text-[var(--success)] sm:col-span-2 xl:col-span-3">
+            Đã tạo sản phẩm {create.data.sku}.
+          </p>}
+          <div className="sm:col-span-2 xl:col-span-3">
+            <Button type="submit" disabled={create.isSuccess} isLoading={create.isPending}>Tạo sản phẩm</Button>
+          </div>
+        </form>)}
+    </Card>
+  )
+}
+
+function ProductRenameForm({ item, onSuccess }: { item: AdminListing; onSuccess: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState(item.name)
+  const client = useQueryClient()
+  useEffect(() => setName(item.name), [item.name])
+  const rename = useMutation({
+    mutationFn: (payload: { expected_name: string; name: string; reason: string }) =>
+      commerceApi.renameAdminProduct(item.product_id, payload),
+    onSuccess,
+    onError: (error) => {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        void client.invalidateQueries({ queryKey: ['commerce-products'] })
+      }
+    },
+  })
+  return (
+    <div className="mt-1">
+      <Button type="button" variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {open ? 'Hủy sửa tên' : 'Sửa tên sản phẩm'}
+      </Button>
+      {open && <form className="mt-2 grid gap-2" onSubmit={(event) => {
+        event.preventDefault()
+        const values = new FormData(event.currentTarget)
+        rename.mutate({ expected_name: item.name, name: String(values.get('name') ?? '').trim(),
+          reason: String(values.get('reason') ?? '').trim() })
+      }}>
+        <Input name="name" aria-label="Tên sản phẩm mới" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} required />
+        <Input name="reason" aria-label="Lý do sửa tên" minLength={8} maxLength={500} placeholder="Lý do" required />
+        {rename.isError && <CommerceError error={rename.error} />}
+        <Button type="submit" size="sm" isLoading={rename.isPending}>Lưu tên</Button>
+      </form>}
+    </div>
+  )
+}
+
+function OfferEditForm({ item, onSuccess }: { item: AdminListing; onSuccess: () => void }) {
+  const client = useQueryClient()
+  const offer = useMutation({
+    mutationFn: (payload: { expected_price_version: number; price_minor: number; visible: boolean; reason: string }) =>
+      commerceApi.updateAdminOffer(item.sku, payload),
+    onSuccess,
+    onError: (error) => {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        void client.invalidateQueries({ queryKey: ['commerce-products'] })
+      }
+    },
+  })
+  return (
+    <details>
+      <summary className="cursor-pointer text-sm font-semibold text-[var(--accent)]">Sửa giá / trạng thái bán</summary>
+      <form className="mt-2 grid gap-2" onSubmit={(event) => {
+        event.preventDefault()
+        const values = new FormData(event.currentTarget)
+        offer.mutate({
+          expected_price_version: item.price_version,
+          price_minor: Math.round(Number(values.get('price_brl')) * 100),
+          visible: values.get('visible') === 'on',
+          reason: String(values.get('reason') ?? '').trim(),
+        })
+      }}>
+        <Input name="price_brl" aria-label={`Giá mới ${item.sku}`} type="number" min="0.01" max="1000000000"
+               step="0.01" defaultValue={(item.price_minor / 100).toFixed(2)} required />
+        <label className="flex items-center gap-2 text-sm">
+          <input name="visible" type="checkbox" defaultChecked={item.visible} /> Listing đang được bán
+        </label>
+        <Input name="reason" aria-label={`Lý do sửa listing ${item.sku}`} minLength={8} maxLength={500}
+               placeholder="Lý do" required />
+        {offer.isError && <CommerceError error={offer.error} />}
+        {offer.isSuccess && <p role="status" className="m-0 text-xs text-[var(--success)]">Đã cập nhật listing.</p>}
+        <Button type="submit" size="sm" isLoading={offer.isPending}>Lưu listing</Button>
+      </form>
+    </details>
   )
 }
 

@@ -74,6 +74,8 @@ class Page(BaseModel):
 class AdminListing(Listing):
     on_hand: int
     reserved: int
+    price_version: int
+    visible: bool
 
 
 class AdminPage(BaseModel):
@@ -144,6 +146,78 @@ class Product(BaseModel):
     offers: list[Listing]
 
 
+class SellerOption(BaseModel):
+    seller_id: str
+    state: str
+
+
+class AdminProductOptions(BaseModel):
+    categories: list[Category]
+    sellers: list[SellerOption]
+
+
+class ProductCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    category_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
+    seller_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
+    price_minor: int = Field(ge=1, le=100_000_000_000, strict=True)
+    on_hand: int = Field(ge=0, le=1_000_000, strict=True)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
+
+
+class ProductRename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
+
+
+class OfferUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_price_version: int = Field(ge=1, strict=True)
+    price_minor: int | None = Field(default=None, ge=1, le=100_000_000_000, strict=True)
+    visible: bool | None = Field(default=None, strict=True)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
+
+    @model_validator(mode="after")
+    def require_offer_change(self):
+        if self.price_minor is None and self.visible is None:
+            raise ValueError("At least one offer field must change.")
+        return self
+
+
+class ProductCreateResult(BaseModel):
+    product_id: str
+    sku: str
+    name: str
+    category_id: str
+    category_name: str
+    seller_id: str
+    seller_state: str
+    price_minor: int
+    price_version: int
+    visible: bool
+    on_hand: int
+    reserved: int
+    available: int
+
+
+class ProductRenameResult(BaseModel):
+    product_id: str
+    name: str
+    changed: bool
+
+
+class OfferUpdateResult(BaseModel):
+    sku: str
+    product_id: str
+    price_minor: int
+    price_version: int
+    visible: bool
+    changed: bool
+
+
 def normalized(text: str) -> str:
     value = unicodedata.normalize("NFKD", text.lower().replace("đ", "d"))
     return " ".join("".join(c for c in value if not unicodedata.combining(c)).split())
@@ -152,6 +226,20 @@ def normalized(text: str) -> str:
 @lru_cache
 def cache():
     return Redis.from_url(os.environ["REDIS_URL"], decode_responses=True, socket_timeout=0.2, socket_connect_timeout=0.2)
+
+
+def increment_catalog_revision(db, session) -> int:
+    result = db.catalog_meta.update_one({"_id": "revision"}, {"$inc": {"value": 1}}, session=session)
+    if result.matched_count != 1:
+        raise ApiError(503, "CATALOG_REVISION_UNAVAILABLE", "Không thể cập nhật phiên bản danh mục.")
+    return revision(db, session)
+
+
+def publish_catalog_revision(value: int):
+    try:
+        cache().eval(SYNC_REVISION, 1, REVISION_KEY, value)
+    except RedisError as exc:
+        logger.debug("catalog revision cache sync %s", type(exc).__name__)
 
 
 def revision(db, session=None) -> int:
@@ -216,7 +304,11 @@ def add_stock(items: list[dict], *, include_inventory: bool = False) -> list[dic
         reserved = int(row.get("reserved", 0)) if row else 0
         enriched = {**item, "available": max(on_hand - reserved, 0)}
         if include_inventory:
-            enriched.update({"on_hand": on_hand, "reserved": reserved})
+            enriched.update({
+                "on_hand": on_hand, "reserved": reserved,
+                "price_version": int(item.get("price_version", 1)),
+                "visible": bool(item.get("visible", False)),
+            })
         result.append(enriched)
     return result
 
@@ -310,9 +402,20 @@ def price_facets(category_id: str, seller_id: str, catalog_revision: int):
     db = database()
     manifest = db.catalog_meta.find_one({"_id": facet_manifest_id(catalog_revision)})
     if manifest is None:
-        return []
-    scope = db.catalog_price_facets.find_one({"_id": facet_scope_id(manifest["batch"], category_id, seller_id)})
-    counts = scope["counts"] if scope else {}
+        filters = {"visible": True, "category_id": category_id}
+        if seller_id:
+            filters["seller_id"] = seller_id
+        counts = {}
+        for band, (lower, upper) in PRICE_BANDS.items():
+            price = {"$gte": lower}
+            if upper is not None:
+                price["$lt"] = upper
+            counts[band] = db.catalog_listings.count_documents(filters | {"price_minor": price})
+    else:
+        scope = db.catalog_price_facets.find_one(
+            {"_id": facet_scope_id(manifest["batch"], category_id, seller_id)}
+        )
+        counts = scope["counts"] if scope else {}
     return [
         {"price_band": band, "min_price_minor": lower, "max_price_minor": upper, "count": counts.get(band, 0)}
         for band, (lower, upper) in PRICE_BANDS.items()
@@ -338,6 +441,181 @@ def admin_products(response: Response, category_id: TextFilter = "", seller_id: 
 
 
 Sku = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
+ProductId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
+
+
+@app.get("/api/admin/products/options", response_model=AdminProductOptions,
+         dependencies=[Depends(require_permission("catalog.manage"))])
+def admin_product_options():
+    db = database()
+    categories = db.categories.find({"visible": True}, {"_id": 0, "category_id": 1, "name": 1}).sort("name", 1)
+    sellers = db.sellers.find({}, {"_id": 0, "seller_id": 1, "state": 1}).sort("seller_id", 1)
+    return {"categories": list(categories), "sellers": list(sellers)}
+
+
+@app.post("/api/admin/products", response_model=ProductCreateResult,
+          dependencies=[Depends(mutation_origin), Depends(require_permission("inventory.manage"))])
+def create_admin_product(payload: ProductCreate, request: Request,
+                         claims: dict = Depends(require_permission("catalog.manage"))):
+    db = database()
+    product_id = uuid4().hex
+    sku = f"{product_id}-{payload.seller_id}"
+    timestamp = now()
+
+    def write(session):
+        category = db.categories.find_one(
+            {"_id": payload.category_id, "visible": True},
+            {"category_id": 1, "name": 1}, session=session,
+        )
+        seller = db.sellers.find_one(
+            {"_id": payload.seller_id}, {"seller_id": 1, "state": 1}, session=session,
+        )
+        if not category:
+            raise ApiError(422, "CATEGORY_NOT_AVAILABLE", "Danh mục được chọn không còn hoạt động.")
+        if not seller:
+            raise ApiError(422, "SELLER_NOT_FOUND", "Không tìm thấy người bán được chọn.")
+
+        name_key = normalized(payload.name)
+        common = {
+            "product_id": product_id, "name": payload.name, "name_normalized": name_key,
+            "category_id": category["category_id"], "category_name": category["name"],
+        }
+        product = {"_id": product_id, **common}
+        offer = {
+            "_id": sku, **common, "sku": sku, "seller_id": seller["seller_id"],
+            "seller_state": seller["state"], "price_minor": payload.price_minor,
+            "price_version": 1, "published_at": timestamp, "visible": True,
+        }
+        db.products.insert_one(product, session=session)
+        db.catalog_listings.insert_one(offer, session=session)
+        db.offers.insert_one(offer, session=session)
+        db.inventory.insert_one({
+            "_id": sku, "product_id": product_id, "seller_id": seller["seller_id"],
+            "on_hand": payload.on_hand, "reserved": 0, "version": 1,
+        }, session=session)
+        revision_value = increment_catalog_revision(db, session)
+        db.catalog_audit_events.insert_one({
+            "_id": str(uuid4()), "occurred_at": timestamp,
+            "correlation_id": request.state.correlation_id, "actor_id": claims["sub"],
+            "actor_role": "ADMIN", "action": "catalog.product_created", "resource_type": "product",
+            "resource_id": product_id, "sku": sku, "name": payload.name,
+            "category_id": category["category_id"], "seller_id": seller["seller_id"],
+            "price_minor": payload.price_minor, "on_hand": payload.on_hand, "reason": payload.reason,
+        }, session=session)
+        return ({"product_id": product_id, "sku": sku, "name": payload.name,
+                 "category_id": category["category_id"], "category_name": category["name"],
+                 "seller_id": seller["seller_id"], "seller_state": seller["state"],
+                 "price_minor": payload.price_minor, "price_version": 1, "visible": True,
+                 "on_hand": payload.on_hand, "reserved": 0, "available": payload.on_hand}, revision_value)
+
+    with mongo().start_session() as session:
+        result, revision_value = session.with_transaction(write)
+    publish_catalog_revision(revision_value)
+    return result
+
+
+@app.patch("/api/admin/products/{product_id}", response_model=ProductRenameResult,
+          dependencies=[Depends(mutation_origin)])
+def rename_admin_product(product_id: ProductId, payload: ProductRename, request: Request,
+                         claims: dict = Depends(require_permission("catalog.manage"))):
+    db = database()
+    timestamp = now()
+
+    def write(session):
+        product = db.products.find_one({"_id": product_id}, session=session)
+        if not product:
+            raise ApiError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.")
+        if product["name"] != payload.expected_name:
+            raise ApiError(409, "PRODUCT_CHANGED", "Tên sản phẩm vừa thay đổi. Vui lòng tải lại.")
+        if product["name"] == payload.name:
+            return ({"product_id": product_id, "name": product["name"], "changed": False}, None)
+
+        product_filter = {"_id": product_id, "name": product["name"]}
+        changed_product = db.products.update_one(
+            product_filter,
+            {"$set": {"name": payload.name, "name_normalized": normalized(payload.name)}},
+            session=session,
+        )
+        listing_filter = {"product_id": product_id}
+        listing_count = db.catalog_listings.count_documents(listing_filter, session=session)
+        offer_count = db.offers.count_documents(listing_filter, session=session)
+        if changed_product.matched_count != 1 or listing_count < 1 or listing_count != offer_count:
+            raise ApiError(409, "CATALOG_INCONSISTENT", "Dữ liệu sản phẩm và listing cần được đối soát.")
+        values = {"name": payload.name, "name_normalized": normalized(payload.name), "updated_at": timestamp}
+        listing_update = db.catalog_listings.update_many(listing_filter, {"$set": values}, session=session)
+        offer_update = db.offers.update_many(
+            listing_filter, {"$set": {"name": payload.name, "name_normalized": normalized(payload.name)}},
+            session=session,
+        )
+        if listing_update.matched_count != listing_count or offer_update.matched_count != offer_count:
+            raise ApiError(409, "CATALOG_INCONSISTENT", "Dữ liệu sản phẩm và listing cần được đối soát.")
+        revision_value = increment_catalog_revision(db, session)
+        db.catalog_audit_events.insert_one({
+            "_id": str(uuid4()), "occurred_at": timestamp,
+            "correlation_id": request.state.correlation_id, "actor_id": claims["sub"],
+            "actor_role": "ADMIN", "action": "catalog.product_renamed", "resource_type": "product",
+            "resource_id": product_id, "previous_name": product["name"],
+            "name": payload.name, "reason": payload.reason,
+        }, session=session)
+        return ({"product_id": product_id, "name": payload.name, "changed": True}, revision_value)
+
+    with mongo().start_session() as session:
+        result, revision_value = session.with_transaction(write)
+    if revision_value is not None:
+        publish_catalog_revision(revision_value)
+    return result
+
+
+@app.patch("/api/admin/products/offers/{sku}", response_model=OfferUpdateResult,
+          dependencies=[Depends(mutation_origin)])
+def update_admin_offer(sku: Sku, payload: OfferUpdate, request: Request,
+                       claims: dict = Depends(require_permission("catalog.manage"))):
+    db = database()
+    timestamp = now()
+
+    def write(session):
+        offer = db.offers.find_one({"_id": sku}, session=session)
+        listing = db.catalog_listings.find_one({"_id": sku}, session=session)
+        if not offer or not listing:
+            raise ApiError(404, "SKU_NOT_FOUND", "Không tìm thấy listing cần cập nhật.")
+        if offer.get("product_id") != listing.get("product_id") or offer.get("price_minor") != listing.get("price_minor"):
+            raise ApiError(409, "CATALOG_INCONSISTENT", "Offer và listing cần được đối soát.")
+        price_version = int(offer.get("price_version", 1))
+        if price_version != payload.expected_price_version:
+            raise ApiError(409, "OFFER_CHANGED", "Giá hoặc trạng thái listing vừa thay đổi. Vui lòng tải lại.")
+        current_visible = bool(offer.get("visible", True))
+        new_price = payload.price_minor if payload.price_minor is not None else int(offer["price_minor"])
+        new_visible = payload.visible if payload.visible is not None else current_visible
+        if new_price == int(offer["price_minor"]) and new_visible == current_visible:
+            return ({"sku": sku, "product_id": offer["product_id"], "price_minor": new_price,
+                     "price_version": price_version, "visible": new_visible, "changed": False}, None)
+
+        next_version = price_version + 1
+        changes = {"price_minor": new_price, "price_version": next_version,
+                   "visible": new_visible, "updated_at": timestamp}
+        expected = {"_id": sku, "price_minor": offer["price_minor"], "visible": current_visible}
+        offer_update = db.offers.update_one(expected, {"$set": changes}, session=session)
+        listing_update = db.catalog_listings.update_one(expected, {"$set": changes}, session=session)
+        if offer_update.matched_count != 1 or listing_update.matched_count != 1:
+            raise ApiError(409, "CATALOG_INCONSISTENT", "Offer và listing cần được đối soát.")
+        revision_value = increment_catalog_revision(db, session)
+        db.catalog_audit_events.insert_one({
+            "_id": str(uuid4()), "occurred_at": timestamp,
+            "correlation_id": request.state.correlation_id, "actor_id": claims["sub"],
+            "actor_role": "ADMIN", "action": "catalog.offer_updated", "resource_type": "offer",
+            "resource_id": sku, "product_id": offer["product_id"], "previous_price_minor": offer["price_minor"],
+            "price_minor": new_price, "previous_visible": current_visible,
+            "visible": new_visible, "previous_price_version": price_version,
+            "price_version": next_version, "reason": payload.reason,
+        }, session=session)
+        return ({"sku": sku, "product_id": offer["product_id"], "price_minor": new_price,
+                 "price_version": next_version, "visible": new_visible, "changed": True}, revision_value)
+
+    with mongo().start_session() as session:
+        result, revision_value = session.with_transaction(write)
+    if revision_value is not None:
+        publish_catalog_revision(revision_value)
+    return result
 
 
 @app.patch("/api/admin/inventory/{sku}", response_model=InventoryAdjustmentResult,
