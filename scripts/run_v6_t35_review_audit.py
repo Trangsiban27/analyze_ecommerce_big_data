@@ -102,7 +102,8 @@ def main() -> None:
         )),
         check("commerce_smoke_reviews_only_after_delivery_and_checks_replay", ORDER_SMOKE, (
             'assert delivered["status"] == "DELIVERED" and delivered["delivered_at"]',
-            'review, _ = smoke.api(first, review_path, method="POST", payload=payload)',
+            'review, review_headers = smoke.api(first, review_path, method="POST", payload=payload)',
+            'evidence.capture("shipment_review", review_headers)',
             'replay, _ = smoke.api(first, review_path, method="POST", payload=payload)',
             'assert review == replay',
             'payload={**payload, "score": 1}',
