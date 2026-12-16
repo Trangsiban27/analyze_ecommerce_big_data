@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t29-rbac-role-lifecycle-v1"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t29-rbac-role-lifecycle-v2"
 
 
 def sha256(path: Path) -> str:
@@ -99,6 +99,24 @@ def main() -> None:
             '["customer_service", "commerce_customers", process.env.CUSTOMER_DB_PASSWORD, "readWrite", "customer_service_runtime"]',
             'target.updateUser(username, {roles: assignedRoles})',
         )),
+        source_check("research_permission_requires_role_and_shared_scope", ROOT / "api/app/authz.py", (
+            'RESEARCH_PERMISSIONS = frozenset({"research.read", "research.run"})',
+            'RESEARCHER_SCOPES if "RESEARCHER" in roles_from_claims(claims) else frozenset()',
+            'if permission in RESEARCH_PERMISSIONS:',
+            'RESEARCH_NAMESPACE not in scopes',
+        )),
+        source_check("research_source_views_are_allowlisted_and_lineage_gated", ROOT / "api/app/research_scope.py", (
+            'RESEARCH_NAMESPACE = "olist-approved"',
+            'OLIST_RESEARCH_VIEWS = frozenset({"auto", "orders", "clean_orders", "repaired", "orders_view"})',
+        )),
+        source_check("staff_assignment_and_transitions_are_permission_and_owner_scoped", ROOT / "services/order/main.py", (
+            'def change_assignment(',
+            'claims: dict = Depends(require_permission("fulfillment.assignment.manage"))',
+            'def staff_fulfillment(',
+            'claims: dict = Depends(require_permission("fulfillment.transition_assigned"))',
+            'order = find_assigned_order(order_id, claims["sub"])',
+            'active_staff(claims)',
+        )),
         source_check("regressions_cover_permission_bundles_role_union_and_revoke", ROOT / "services/common/tests/test_rbac.py", (
             "test_role_bundles_union_and_keep_resource_guards", "test_legacy_primary_role_is_preserved_and_multi_roles_are_normalized",
             "test_role_grant_and_revocation_change_the_effective_bundle", "test_unknown_role_and_primary_customer_role_cannot_be_removed",
@@ -119,16 +137,16 @@ def main() -> None:
         f"gateway_health_probe: {probe['status']}",
         "identity_role_endpoint_runtime: NOT_RUN",
         "mongo_role_privilege_runtime: NOT_RUN",
-        "research_api_permission_guards: NOT_IMPLEMENTED",
-        "staff_assignment_scope: NOT_IMPLEMENTED",
+        "research_api_permission_guards: PASS_SOURCE_REVIEW",
+        "staff_assignment_scope: PASS_SOURCE_REVIEW",
     ])
     (OUTPUT / "audit_output.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     audit = {
-        "audit_id": "v6-t29-rbac-role-lifecycle-v1",
+        "audit_id": "v6-t29-rbac-role-lifecycle-v2",
         "spec_test_id": "T29",
         "priority": "P0-C",
-        "run_id": "v6-t29-rbac-policy-synthetic-r1",
+        "run_id": "v6-t29-rbac-policy-synthetic-r2",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "environment": {"interpreter": interpreter.removeprefix(str(ROOT) + "/"),
                         "persistence": "in-memory policy tests; no database writes"},
@@ -143,8 +161,9 @@ def main() -> None:
             "role_grant_revoke_policy_and_primary_role_protection": "PASS_SYNTHETIC",
             "identity_role_change_audit_and_session_revocation": "PASS_SOURCE_REVIEW",
             "customer_mongo_collection_scope_and_append_only_role_audit": "PASS_SOURCE_REVIEW",
+            "research_api_role_scope_and_approved_view_gates": "PASS_SOURCE_REVIEW",
+            "staff_assignment_and_transition_scope": "PASS_SOURCE_REVIEW",
             "live_identity_endpoint_and_mongo_authorization": "NOT_VERIFIED",
-            "research_api_authorization_and_staff_assignment_scope": "NOT_IMPLEMENTED",
         },
         "runtime_acceptance": "NOT_VERIFIED",
         "runtime_smoke": {"status": "NOT_RUN", "gateway_health_probe": probe,
@@ -152,26 +171,29 @@ def main() -> None:
         "error_count": 0,
         "limitations": [
             "Focused tests cover policy helpers, not a running identity endpoint or replica-set transaction.",
-            "Research API permission dependencies and Staff assigned-order endpoints remain pending.",
+            "Research API permissions, shared Olist source scope, and Staff assignment guards were reviewed from source only.",
+            "Admin role visibility and no-op prevention were implemented in the customer-management UI but not browser-verified.",
             "T29/T40 runtime acceptance and T42 end-to-end reconciliation remain NOT_VERIFIED.",
         ],
     }
     write_json(OUTPUT / "rbac_audit.json", audit)
-    report = f"""# T29 · RBAC role lifecycle follow-up
+    report = f"""# T29 · RBAC role lifecycle follow-up v2
 
 **Result:** `PARTIAL_V6` — permission policy and identity role lifecycle are implemented; runtime and cross-service authorization remain unverified.
 
 Focused policy regressions passed: {test_summary}. Role claims now support multiple roles with additive bundles. `ADMIN` does not receive research permissions by default; only `STAFF` and `RESEARCHER` may be granted through the permission-guarded identity endpoint, and the actor cannot change their own roles. A role change writes an identity audit event and deletes the subject's active sessions in the same Mongo transaction. The customer service Mongo principal now has collection-scoped privileges, with insert-only access to the identity-role audit collection.
 
-Source checks passed: {len(checks)}/{len(checks)}. The gateway probe returned `{probe['status']}`, so the identity endpoint and live Mongo privilege enforcement were not exercised. Staff assignment routes and Research API guards remain unimplemented; T29/T40 runtime acceptance and T42 E2E remain `NOT_VERIFIED`.
+Source checks passed: {len(checks)}/{len(checks)}. The gateway probe returned `{probe['status']}`, so the identity endpoint and live Mongo privilege enforcement were not exercised. Research API scope and Staff assignment guards are present in source; Admin role visibility is also implemented but not browser-verified. T29/T40 runtime acceptance and T42 E2E remain `NOT_VERIFIED`.
 
-See [machine-readable audit](rbac_audit.json), [audit output](audit_output.txt), and [focused regressions](../../../services/common/tests/test_rbac.py).
+See [machine-readable audit](rbac_audit.json), [audit output](audit_output.txt), [focused regressions](../../../services/common/tests/test_rbac.py), [Researcher scope decision](../g0-research-dataview-rbac-gap-v1/report.md), and [Admin role visibility](../g0-t29-admin-role-visibility-v1/report.md).
 """
     (OUTPUT / "report.md").write_text(report, encoding="utf-8")
 
     code_files = [
         ROOT / "services/common/commerce.py", ROOT / "services/customer/main.py",
         ROOT / "services/common/tests/test_rbac.py", ROOT / "infra/commerce/users.js",
+        ROOT / "api/app/authz.py", ROOT / "api/app/research_scope.py", ROOT / "api/app/db.py",
+        ROOT / "services/order/main.py", ROOT / "web/src/pages/CommerceAdminPages.tsx",
         ROOT / "web/src/types/api.ts", ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
         Path(__file__),
     ]
