@@ -1,0 +1,22 @@
+# T30 · Admin catalog read and inventory adjustment
+
+**Status:** `PARTIAL_V6` — named Admin permissions, guarded inventory adjustment, append-only audit, and a catalog-service collection role are implemented in source. No API regression, frontend build, Mongo privilege runtime check, or Compose acceptance was run.
+
+## Implemented
+
+- `GET /api/admin/products` requires both `catalog.manage` and `inventory.manage` because the response includes current `on_hand`, `reserved`, and `available` quantities for each SKU.
+- `PATCH /api/admin/inventory/{sku}` requires `inventory.manage`, an `expected_on_hand` value, nonzero signed `delta`, and a reason. The transaction rejects stale stock, negative or excessive stock, and any adjustment below the quantity reserved by open orders.
+- Successful adjustments update inventory and append an audit record in one Mongo transaction. The record includes actor, correlation ID, SKU, delta, before/after stock, reserved quantity, timestamp, and reason. Mongo grants audit read and insert only; update/delete are absent.
+- `GET /api/admin/inventory/{sku}/audit` requires `inventory.manage` and `audit.read`, returning at most the 50 newest immutable adjustment records. The Mongo role has `find` but no update/remove permission on audit documents.
+- The Admin products table now displays stock/held/available counts and offers a reasoned adjustment form. Gateway routing includes the new inventory endpoint.
+- Catalog service Mongo privileges are defined by a collection-scoped runtime role. The role preserves seed, reservation, facet-build and catalog operations while removing database-wide `readWrite`; the existing Catalog user is migrated to the custom role on Mongo bootstrap.
+
+## Remaining work and acceptance
+
+- The `POST/PATCH /api/admin/products` create/edit contract has no implementation yet. This phase only guards the existing Admin catalog list and implements stock adjustment.
+- Mongo transaction behavior, role migration, denied database actions, frontend behavior, and T30 checkout regressions remain unverified at runtime. T30 remains `PARTIAL_V6`.
+- No product prices are changed by this inventory route; checkout reservations continue to validate stock and offer price/version independently.
+
+## Files changed
+
+`services/catalog/main.py`, `services/catalog/catalog_data.py`, `infra/commerce/users.js`, `infra/commerce/gateway.conf`, `web/src/api/commerce.ts`, `web/src/pages/CommerceAdminPages.tsx`, and `spec/De_Cuong_Nghien_Cuu_Olist_V6.md`.

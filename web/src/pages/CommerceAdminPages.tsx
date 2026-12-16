@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useId, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, CreditCard, MapPin, Package, ReceiptText } from 'lucide-react'
-import { commerceApi, type CommerceRisk } from '../api/commerce'
+import { commerceApi, type AdminListing, type CommerceRisk } from '../api/commerce'
 import { CommerceError, LoadingList, PageControls } from '../components/CommerceList'
 import { usePagination } from '../hooks/usePagination'
 import { Alert } from '../components/ui/Alert'
@@ -55,6 +55,7 @@ const commerceDriftStatusLabels: Record<string, string> = {
 export function CommerceProductsPage() {
   const pagination = usePagination()
   const { page, limit } = pagination
+  const client = useQueryClient()
   const result = useQuery({
     queryKey: ['commerce-products', page, limit],
     queryFn: () => commerceApi.adminProducts(page, limit),
@@ -67,18 +68,91 @@ export function CommerceProductsPage() {
       {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
         : items.length === 0 ? <p>Chưa có sản phẩm trong danh mục.</p> :
           <AdminTable title="Danh sách sản phẩm và tồn kho" busy={result.isFetching}
-                      fields={['Sản phẩm', 'SKU', 'Danh mục', 'Người bán', 'Giá', 'Khả dụng']}>
+                      fields={['Sản phẩm', 'SKU', 'Danh mục', 'Người bán', 'Giá', 'Tồn / giữ / khả dụng', 'Điều chỉnh tồn']}>
             {items.map((item) => <tr key={item.sku}>
               <th scope="row" className="sticky left-0 min-w-40 bg-[var(--bg-surface)] px-4 py-3">{item.name}</th>
               <td className="px-4 py-3 font-mono text-xs">{item.sku}</td>
               <td className="px-4 py-3">{item.category_name}</td>
               <td className="px-4 py-3 font-mono text-xs">{item.seller_id}</td>
               <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatBRLMinor(item.price_minor)}</td>
-              <td className="px-4 py-3 tabular-nums">{item.available}</td>
+              <td className="px-4 py-3 tabular-nums">{item.on_hand} / {item.reserved} / {item.available}</td>
+              <td className="min-w-72 px-4 py-3"><InventoryAdjustmentForm
+                item={item}
+                onSuccess={async () => {
+                  await Promise.all([
+                    client.invalidateQueries({ queryKey: ['commerce-products'] }),
+                    client.invalidateQueries({ queryKey: ['commerce-inventory-audit', item.sku] }),
+                  ])
+                }}
+              /></td>
             </tr>)}
           </AdminTable>}
       <PageControls pagination={pagination} total={result.data?.total_matching} />
     </section>
+  )
+}
+
+function InventoryAdjustmentForm({ item, onSuccess }: { item: AdminListing; onSuccess: () => void }) {
+  const adjustment = useMutation({
+    mutationFn: (payload: { expected_on_hand: number; delta: number; reason: string }) =>
+      commerceApi.adjustInventory(item.sku, payload),
+    onSuccess,
+  })
+  const minDelta = item.reserved - item.on_hand
+  const maxDelta = 1_000_000 - item.on_hand
+  const noAdjustmentAvailable = minDelta === 0 && maxDelta === 0
+  const defaultDelta = maxDelta >= 1 ? 1 : -1
+  return (
+    <div className="min-w-64 space-y-2">
+      <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
+        event.preventDefault()
+        const form = event.currentTarget
+        const values = new FormData(form)
+        adjustment.mutate({
+          expected_on_hand: item.on_hand,
+          delta: Number(values.get('delta')),
+          reason: String(values.get('reason') ?? '').trim(),
+        }, { onSuccess: () => form.reset() })
+      }}>
+        <Input aria-label={`Số lượng điều chỉnh ${item.sku}`} name="delta" type="number" step="1"
+               min={minDelta} max={maxDelta} defaultValue={defaultDelta} required disabled={noAdjustmentAvailable} className="w-24" />
+        <Input aria-label={`Lý do điều chỉnh ${item.sku}`} name="reason" minLength={8} maxLength={500}
+               placeholder="Lý do (tối thiểu 8 ký tự)" required disabled={noAdjustmentAvailable} className="min-w-40 flex-1" />
+        <Button type="submit" size="sm" disabled={noAdjustmentAvailable} isLoading={adjustment.isPending}>Lưu</Button>
+      </form>
+      {noAdjustmentAvailable && <p className="m-0 text-xs text-[var(--text-muted)]">Tồn kho đang ở giới hạn và toàn bộ số lượng đã được giữ.</p>}
+      {adjustment.isError && <CommerceError error={adjustment.error} />}
+      {adjustment.isSuccess && <p role="status" className="m-0 text-xs text-[var(--success)]">Đã điều chỉnh tồn kho.</p>}
+      <InventoryAuditPanel sku={item.sku} />
+    </div>
+  )
+}
+
+function InventoryAuditPanel({ sku }: { sku: string }) {
+  const [open, setOpen] = useState(false)
+  const audit = useQuery({
+    queryKey: ['commerce-inventory-audit', sku],
+    queryFn: () => commerceApi.inventoryAudit(sku),
+    enabled: open,
+  })
+  return (
+    <div className="space-y-2">
+      <Button type="button" variant="ghost" size="sm" aria-expanded={open}
+              onClick={() => setOpen((value) => !value)}>
+        {open ? 'Ẩn audit' : 'Xem audit'}
+      </Button>
+      {open && (audit.isPending ? <p className="m-0 text-xs text-[var(--text-muted)]">Đang tải lịch sử…</p>
+        : audit.isError ? <CommerceError error={audit.error} retry={() => audit.refetch()} />
+          : audit.data.length === 0 ? <p className="m-0 text-xs text-[var(--text-muted)]">Chưa có lần điều chỉnh nào.</p>
+            : <ol className="m-0 max-h-48 list-none space-y-2 overflow-auto p-0">
+              {audit.data.map((entry) => <li key={entry.audit_id} className="border-l-2 border-[var(--border-color)] pl-2 text-xs">
+                <p className="m-0 font-semibold">{entry.previous_on_hand} → {entry.on_hand} ({entry.delta > 0 ? '+' : ''}{entry.delta})</p>
+                <p className="m-0 text-[var(--text-muted)]">{formatDateTime(entry.occurred_at)} · {entry.actor_role} {entry.actor_id}</p>
+                <p className="m-0 break-words text-[var(--text-muted)]">{entry.reason}</p>
+                <p className="m-0 break-all font-mono text-[10px] text-[var(--text-muted)]">Trace {entry.correlation_id}</p>
+              </li>)}
+            </ol>)}
+    </div>
   )
 }
 

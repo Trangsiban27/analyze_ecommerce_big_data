@@ -12,9 +12,10 @@ from datetime import datetime
 from functools import lru_cache
 from threading import Lock
 from typing import Annotated, Literal
+from uuid import uuid4
 
-from fastapi import Depends, Query, Response
-from pydantic import BaseModel
+from fastapi import Depends, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pymongo.read_concern import ReadConcern
 from redis import Redis
 from redis.exceptions import RedisError
@@ -22,8 +23,8 @@ from redis.exceptions import RedisError
 from catalog_data import NAME, NEWEST, PRICE, init_catalog
 from catalog_price_bands import PRICE_BANDS, PriceBand, facet_manifest_id, facet_scope_id
 from checkout import router as checkout_router
-from commerce import (ApiError, PageNumber, admin, application, database, decode_cursor, encode_cursor,
-                      json_bytes, mongo, page_offset, public)
+from commerce import (ApiError, PageNumber, application, database, decode_cursor, encode_cursor,
+                      json_bytes, mongo, mutation_origin, now, page_offset, public, require_permission)
 
 app = application("catalog")
 app.include_router(checkout_router)
@@ -68,6 +69,55 @@ class Page(BaseModel):
     has_more: bool
     catalog_revision: int
     total_matching: int | None = None
+
+
+class AdminListing(Listing):
+    on_hand: int
+    reserved: int
+
+
+class AdminPage(BaseModel):
+    items: list[AdminListing]
+    next_cursor: str | None
+    has_more: bool
+    catalog_revision: int
+    total_matching: int | None = None
+
+
+class InventoryAdjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_on_hand: int = Field(ge=0, le=1_000_000, strict=True)
+    delta: int = Field(ge=-1_000_000, le=1_000_000, strict=True)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
+
+    @model_validator(mode="after")
+    def nonzero_adjustment(self):
+        if self.delta == 0:
+            raise ValueError("Inventory adjustment must not be zero.")
+        return self
+
+
+class InventoryAdjustmentResult(BaseModel):
+    sku: str
+    previous_on_hand: int
+    on_hand: int
+    reserved: int
+    available: int
+    version: int
+
+
+class InventoryAuditSummary(BaseModel):
+    audit_id: str
+    occurred_at: datetime
+    correlation_id: str
+    actor_id: str
+    actor_role: Literal["ADMIN"]
+    action: Literal["inventory.adjustment"]
+    delta: int
+    previous_on_hand: int
+    on_hand: int
+    reserved: int
+    reason: str
 
 
 class PriceFacet(BaseModel):
@@ -153,12 +203,22 @@ def check_revision(expected: int | None, actual: int):
         raise ApiError(409, "CATALOG_CHANGED", "Danh mục vừa cập nhật. Vui lòng tải lại trang đầu.")
 
 
-def add_stock(items: list[dict]) -> list[dict]:
+def add_stock(items: list[dict], *, include_inventory: bool = False) -> list[dict]:
     stock = {
-        row["_id"]: max(row["on_hand"] - row["reserved"], 0)
-        for row in database().inventory.find({"_id": {"$in": [item["sku"] for item in items]}})
+        row["_id"]: row for row in database().inventory.find(
+            {"_id": {"$in": [item["sku"] for item in items]}}
+        )
     }
-    return [{**item, "available": stock.get(item["sku"], 0)} for item in items]
+    result = []
+    for item in items:
+        row = stock.get(item["sku"])
+        on_hand = int(row.get("on_hand", 0)) if row else 0
+        reserved = int(row.get("reserved", 0)) if row else 0
+        enriched = {**item, "available": max(on_hand - reserved, 0)}
+        if include_inventory:
+            enriched.update({"on_hand": on_hand, "reserved": reserved})
+        result.append(enriched)
+    return result
 
 
 @app.get("/api/user/catalog/categories", response_model=list[Category])
@@ -237,7 +297,7 @@ def listing_page(response: Response, category_id: str, seller_id: str, q: str, s
     ttl = 45 if not admin_view and not name and depth < 3 else 0
     page, state = cached(f"page:{fingerprint}:{position or 'first'}", load, ttl, 15, expected_revision)
     response.headers["X-Cache"] = state
-    return {**page, "items": add_stock(page["items"])}
+    return {**page, "items": add_stock(page["items"], include_inventory=admin_view)}
 
 
 TextFilter = Annotated[str, Query(max_length=100)]
@@ -268,11 +328,72 @@ def products(response: Response, category_id: TextFilter = "", seller_id: TextFi
     return {**result, "price_facets": facets}
 
 
-@app.get("/api/admin/products", response_model=Page, dependencies=[Depends(admin)])
+@app.get("/api/admin/products", response_model=AdminPage,
+         dependencies=[Depends(require_permission("catalog.manage")),
+                       Depends(require_permission("inventory.manage"))])
 def admin_products(response: Response, category_id: TextFilter = "", seller_id: TextFilter = "",
                    q: TextFilter = "", sort: Sort = "newest", limit: Limit = 24, cursor: Cursor = "",
                    page: PageNumber = None):
     return listing_page(response, category_id, seller_id, q, sort, limit, cursor, True, page_number=page)
+
+
+Sku = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
+
+
+@app.patch("/api/admin/inventory/{sku}", response_model=InventoryAdjustmentResult,
+          dependencies=[Depends(mutation_origin)])
+def adjust_inventory(sku: Sku, payload: InventoryAdjustment, request: Request,
+                     claims: dict = Depends(require_permission("inventory.manage"))):
+    db = database()
+    timestamp = now()
+
+    def write(session):
+        stock = db.inventory.find_one({"_id": sku}, session=session)
+        if not stock:
+            raise ApiError(404, "SKU_NOT_FOUND", "Không tìm thấy SKU trong kho.")
+        current = int(stock["on_hand"])
+        reserved = int(stock["reserved"])
+        if current != payload.expected_on_hand:
+            raise ApiError(409, "INVENTORY_CHANGED", "Tồn kho vừa thay đổi. Vui lòng tải lại trước khi điều chỉnh.")
+        updated_on_hand = current + payload.delta
+        if updated_on_hand < 0 or updated_on_hand > 1_000_000:
+            raise ApiError(422, "INVALID_STOCK", "Tồn kho sau điều chỉnh phải nằm trong khoảng 0–1.000.000.")
+        if updated_on_hand < reserved:
+            raise ApiError(409, "STOCK_RESERVED", "Tồn kho mới không được thấp hơn số lượng đang giữ.")
+
+        updated = db.inventory.update_one(
+            {"_id": sku, "on_hand": current, "reserved": reserved},
+            {"$inc": {"on_hand": payload.delta, "version": 1}, "$set": {"updated_at": timestamp}},
+            session=session,
+        )
+        if updated.modified_count != 1:
+            raise ApiError(409, "INVENTORY_CHANGED", "Tồn kho vừa thay đổi. Vui lòng tải lại trước khi điều chỉnh.")
+        row = db.inventory.find_one({"_id": sku}, session=session)
+        version = int(row.get("version", 1))
+        db.catalog_audit_events.insert_one({
+            "_id": str(uuid4()), "occurred_at": timestamp,
+            "correlation_id": request.state.correlation_id, "actor_id": claims["sub"],
+            "actor_role": "ADMIN", "action": "inventory.adjustment", "resource_type": "inventory",
+            "resource_id": sku, "delta": payload.delta, "previous_on_hand": current,
+            "on_hand": updated_on_hand, "reserved": reserved, "reason": payload.reason,
+        }, session=session)
+        return {"sku": sku, "previous_on_hand": current, "on_hand": updated_on_hand,
+                "reserved": reserved, "available": updated_on_hand - reserved, "version": version}
+
+    with mongo().start_session() as session:
+        return session.with_transaction(write)
+
+
+@app.get("/api/admin/inventory/{sku}/audit", response_model=list[InventoryAuditSummary],
+         dependencies=[Depends(require_permission("inventory.manage")),
+                       Depends(require_permission("audit.read"))])
+def inventory_audit(sku: Sku):
+    rows = database().catalog_audit_events.find(
+        {"resource_type": "inventory", "resource_id": sku},
+        {"_id": 1, "occurred_at": 1, "correlation_id": 1, "actor_id": 1, "actor_role": 1,
+         "action": 1, "delta": 1, "previous_on_hand": 1, "on_hand": 1, "reserved": 1, "reason": 1},
+    ).sort([("occurred_at", -1), ("_id", -1)]).limit(50)
+    return [{"audit_id": row.pop("_id"), **row} for row in rows]
 
 
 @app.get("/api/user/catalog/products/{product_id}", response_model=Product)

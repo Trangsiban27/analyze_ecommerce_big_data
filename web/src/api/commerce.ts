@@ -15,6 +15,25 @@ export interface Listing {
   available: number
 }
 
+export interface AdminListing extends Listing {
+  on_hand: number
+  reserved: number
+}
+
+export interface CommerceInventoryAudit {
+  audit_id: string
+  occurred_at: string
+  correlation_id: string
+  actor_id: string
+  actor_role: 'ADMIN'
+  action: 'inventory.adjustment'
+  delta: number
+  previous_on_hand: number
+  on_hand: number
+  reserved: number
+  reason: string
+}
+
 export interface Category {
   category_id: string
   name: string
@@ -431,7 +450,14 @@ export const commerceApi = {
   categories: () => commerceFetch<Category[]>('/user/catalog/categories'),
   detail: (id: string) => commerceFetch<Product>('/user/catalog/products/' + encodeURIComponent(id)),
   adminProducts: (page: number, limit: number) =>
-    commerceFetch<Page<Listing>>('/admin/products' + buildQueryString({ page, limit })),
+    commerceFetch<Page<AdminListing>>('/admin/products' + buildQueryString({ page, limit })),
+  adjustInventory: (sku: string, payload: { expected_on_hand: number; delta: number; reason: string }) =>
+    commerceFetch<{ sku: string; previous_on_hand: number; on_hand: number; reserved: number; available: number; version: number }>(
+      '/admin/inventory/' + encodeURIComponent(sku), { method: 'PATCH', body: JSON.stringify(payload) },
+    ),
+  inventoryAudit: (sku: string) => commerceFetch<CommerceInventoryAudit[]>(
+    '/admin/inventory/' + encodeURIComponent(sku) + '/audit',
+  ),
   customers: (page: number, limit: number, status = '') =>
     commerceFetch<Page<Profile>>('/admin/customers' + buildQueryString({ page, limit, status })),
   profile: () => commerceFetch<Profile>('/user/me'),

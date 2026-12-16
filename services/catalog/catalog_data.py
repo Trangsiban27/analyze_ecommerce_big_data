@@ -21,4 +21,8 @@ def init_catalog(db):
             )
     db.offers.create_index([("product_id", ASCENDING), ("seller_id", ASCENDING)], unique=True)
     db.catalog_listings.create_index(NEWEST, name="admin_newest")
+    db.catalog_audit_events.create_index(
+        [("resource_type", ASCENDING), ("resource_id", ASCENDING), ("occurred_at", DESCENDING)],
+        name="catalog_audit_resource_time",
+    )
     db.catalog_meta.update_one({"_id": "revision"}, {"$setOnInsert": {"value": 0}}, upsert=True)
