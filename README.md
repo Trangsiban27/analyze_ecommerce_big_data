@@ -527,6 +527,7 @@ Stack này dùng cùng `AUTH_DEMO_PASSWORD` cho các tài khoản seed sau:
 | Email | Quyền trong API nghiên cứu |
 |---|---|
 | `ana.paula@olist.demo` | `USER`, không có quyền nghiên cứu |
+| `carlos.silva@olist.demo` | `USER` bị `BLOCKED`; đăng nhập không cấp quyền nghiên cứu |
 | `admin.ops@olist.demo` | `ADMIN` và `RESEARCHER` |
 
 Tắt lại bằng `AUTH_DEMO_ENABLED=false` sau khi demo. API và Web Compose chỉ bind vào loopback; không bật demo auth hoặc công khai các cổng này trên mạng dùng chung.
