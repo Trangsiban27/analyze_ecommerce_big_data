@@ -24,6 +24,7 @@ class RunEvidence:
         self.report_dir = Path(report_dir)
         self.result = "FAIL"
         self.error = None
+        self.source_tree_clean_at_start = False
         self.fixture_sha256 = None
         self.fixture_metadata = None
         self.order_id = None
@@ -69,6 +70,7 @@ class RunEvidence:
             "test_id": "T42",
             "run_id": self.run_id,
             "commit": commit,
+            "source_tree_clean_at_start": self.source_tree_clean_at_start,
             "environment": {
                 "gateway_origin": smoke.ORIGIN,
                 "platform": platform.platform(),
@@ -140,12 +142,19 @@ class RunEvidence:
 
 def current_commit():
     try:
-        return subprocess.run(
+        commit = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=smoke.ROOT, check=True,
             capture_output=True, text=True, timeout=5,
         ).stdout.strip()
+        status = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=smoke.ROOT, check=True,
+            capture_output=True, text=True, timeout=5,
+        )
     except (OSError, subprocess.SubprocessError):
-        return "UNKNOWN"
+        raise RuntimeError("T42 cannot verify the Git commit and working tree; smoke execution is blocked.")
+    if not commit or status.stdout.strip():
+        raise RuntimeError("T42 requires a clean Git working tree so the report identifies the executed source commit.")
+    return commit
 
 
 def create_customer():
@@ -410,8 +419,10 @@ def main():
                         help="Directory for structured T42 run reports.")
     args = parser.parse_args()
     evidence = RunEvidence(args.report_dir)
-    commit = current_commit()
+    commit = "UNKNOWN"
     try:
+        commit = current_commit()
+        evidence.source_tree_clean_at_start = True
         run_scenario(args, evidence)
         evidence.result = "PASS"
     except SystemExit as exc:

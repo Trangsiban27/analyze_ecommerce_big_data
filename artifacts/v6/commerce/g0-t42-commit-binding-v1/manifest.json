@@ -1,0 +1,14 @@
+{
+  "audit_id": "v6-t42-commit-binding-source-audit-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "README.md": "92188bb5437004c54cb4d31f125a0ededbc9f254a8d11995740b66a88958ab97",
+    "scripts/audit_v6_t42_commit_binding.py": "389f2647ffcbd93efa102763b610de9965a7990dee2064c538c4c2cb8299a1fe",
+    "scripts/smoke_commerce_checkout.py": "befc9070399b24643e213656232ef2a651a8751ae38fae07a0f85a1ce7602f0d",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "070827f2d7fd1289645652f4bba2be245102517d5a39226050e57be38e4bd32d"
+  },
+  "artifact_sha256": {
+    "t42_commit_binding_audit.json": "d28f1cd418f6097eba08b6c8d9d4977b5c149879e2eb7e2627565003dda1de88",
+    "report.md": "05474d413fceaf6f5f65e0bf0b8fc7ac4c220b74151102f51b7b45eb65829b47"
+  }
+}

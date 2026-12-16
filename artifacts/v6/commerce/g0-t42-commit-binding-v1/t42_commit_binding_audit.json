@@ -1,0 +1,48 @@
+{
+  "audit_id": "v6-t42-commit-binding-source-audit-v1",
+  "created_at_utc": "2026-12-16T18:58:42.387613+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static source-contract and Python AST review of T42 commit resolution, clean-working-tree preflight ordering, and failure report. Does not execute the smoke harness or call Git status on behalf of a runtime run.",
+  "checks_passed": 5,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "Harness resolves the commit and checks porcelain status before any scenario request",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 6,
+      "missing_fragments": []
+    },
+    {
+      "check": "Failure report preserves the clean-tree assertion and still writes in finally",
+      "file": "scripts/smoke_commerce_checkout.py",
+      "status": "PASS",
+      "required_fragment_count": 5,
+      "missing_fragments": []
+    },
+    {
+      "check": "README documents the no-request preflight failure behavior",
+      "file": "README.md",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    },
+    {
+      "check": "V6 specification records the commit-binding condition",
+      "file": "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    }
+  ],
+  "syntax_check": {
+    "file": "scripts/smoke_commerce_checkout.py",
+    "status": "PASS",
+    "error": null
+  },
+  "limitations": [
+    "The audit confirms source ordering only; it does not establish the state of a future operator checkout.",
+    "The T42 harness remains state-changing and must run only against the documented isolated seeded stack.",
+    "No Commerce runtime, database, browser, test suite, or build was run."
+  ]
+}

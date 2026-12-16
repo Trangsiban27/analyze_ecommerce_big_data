@@ -80,6 +80,7 @@ python3 scripts/smoke_commerce_checkout.py --port 8090 \
 ```
 
 Harness ghi report tại `artifacts/v6/commerce/t42-smoke-runs/<run_id>/test_report_v6.json`. Smoke này tạo khách/đơn, tiêu thụ fixture SKU và cập nhật thanh toán, tồn kho, giao hàng, review; chỉ chạy với stack demo cô lập.
+Hãy chạy từ working tree Git sạch; harness sẽ ghi `FAIL` và dừng trước mọi request nếu không xác minh được commit hoặc còn file thay đổi.
 
 Luồng chấm điểm trực tiếp dùng cùng quy tắc provenance: chỉ `COMMERCE_DEMO` và `SIMULATED_INPUT` được nhận diện; nguồn thiếu/lạ thành `UNKNOWN`, được hiển thị riêng và scorer trả `UNAVAILABLE/UNKNOWN_INPUT_KIND` trước inference. `UNKNOWN` không được tính vào mature/eligible review hoặc E19.
 
