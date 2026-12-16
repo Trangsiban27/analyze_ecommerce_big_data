@@ -241,17 +241,12 @@ paths:
     get:
       summary: Internal Session
       operationId: internal_session_internal_auth_session_get
+      description: Accepts the legacy internal service key or an Analytics audience/scope token for customer.session.resolve; the user session remains in the cookie or bearer credential.
       security:
       - APIKeyCookie: []
+        CommerceServiceToken: []
       - HTTPBearer: []
-      parameters:
-      - name: x-service-token
-        in: header
-        required: false
-        schema:
-          type: string
-          default: ''
-          title: X-Service-Token
+        CommerceServiceToken: []
       responses:
         '200':
           description: Successful Response
@@ -1029,6 +1024,10 @@ components:
           type: string
           format: uuid
   securitySchemes:
+    CommerceServiceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
     APIKeyCookie:
       type: apiKey
       in: cookie

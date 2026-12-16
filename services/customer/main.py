@@ -19,7 +19,8 @@ from commerce import (
     SESSION_COOKIE, ApiError, PageNumber, admin, application, customer, database, require_permission,
     apply_role_change, decode_cursor, encode_cursor, expected_origin, mongo, mutation_origin, normalize_account_roles,
     now, page_offset, principal, public,
-    read_session_token, require_internal_auth, require_service_auth, unauthenticated,
+    read_session_token, require_internal_or_service_auth, require_service_auth,
+    unauthenticated,
 )
 
 app = application("customer")
@@ -300,7 +301,9 @@ def auth_me(request: Request, claims: dict = Depends(local_principal)):
     return {"user": claims, "correlation_id": request.state.correlation_id, "expires_at": claims["exp"]}
 
 
-@app.get("/internal/auth/session", dependencies=[Depends(require_internal_auth)])
+@app.get("/internal/auth/session", dependencies=[Depends(
+    require_internal_or_service_auth("customer", "customer.session.resolve", "analytics")
+)])
 def internal_session(claims: dict = Depends(local_principal)):
     return claims
 

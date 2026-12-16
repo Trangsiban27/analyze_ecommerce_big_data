@@ -32,7 +32,9 @@ PAYMENT_SERVICE_SCOPES = frozenset({
     "payment.status.read", "payment.intent.write", "payment.refund",
     "payment.events.read", "payment.webhook_monitor.read",
 })
-CUSTOMER_SERVICE_SCOPES = frozenset({"customer.address.read", "customer.staff.read"})
+CUSTOMER_SERVICE_SCOPES = frozenset({
+    "customer.address.read", "customer.staff.read", "customer.session.resolve",
+})
 CATALOG_SERVICE_SCOPES = frozenset({
     "catalog.checkout.offers.read",
     "catalog.inventory.reservation.create",
@@ -46,6 +48,15 @@ SERVICE_SCOPES = {
     "customer": CUSTOMER_SERVICE_SCOPES,
     "catalog": CATALOG_SERVICE_SCOPES,
     "risk": RISK_SERVICE_SCOPES,
+}
+SERVICE_ISSUER_SCOPES = {
+    "order": {
+        "payment": PAYMENT_SERVICE_SCOPES,
+        "customer": frozenset({"customer.address.read", "customer.staff.read"}),
+        "catalog": CATALOG_SERVICE_SCOPES,
+        "risk": RISK_SERVICE_SCOPES,
+    },
+    "analytics": {"customer": frozenset({"customer.session.resolve"})},
 }
 SERVICE_TOKEN_TTL_SECONDS = 60
 
@@ -256,14 +267,17 @@ def order_payment_token_secret() -> bytes:
     return service_token_secret("payment")
 
 
-def service_token_secret(audience: str) -> bytes:
+def service_token_secret(audience: str, issuer: str = "order") -> bytes:
     secret_names = {
-        "payment": "COMMERCE_ORDER_PAYMENT_TOKEN_SECRET",
-        "customer": "COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET",
-        "catalog": "COMMERCE_ORDER_CATALOG_TOKEN_SECRET",
-        "risk": "COMMERCE_ORDER_RISK_TOKEN_SECRET",
+        "order": {
+            "payment": "COMMERCE_ORDER_PAYMENT_TOKEN_SECRET",
+            "customer": "COMMERCE_ORDER_CUSTOMER_TOKEN_SECRET",
+            "catalog": "COMMERCE_ORDER_CATALOG_TOKEN_SECRET",
+            "risk": "COMMERCE_ORDER_RISK_TOKEN_SECRET",
+        },
+        "analytics": {"customer": "COMMERCE_ANALYTICS_CUSTOMER_TOKEN_SECRET"},
     }
-    env_name = secret_names.get(audience)
+    env_name = secret_names.get(issuer, {}).get(audience)
     if env_name is None:
         raise ApiError(500, "SERVICE_SCOPE_INVALID", "Phạm vi gọi dịch vụ nội bộ không hợp lệ.")
     secret = os.environ.get(env_name, "").encode("utf-8")
@@ -272,22 +286,22 @@ def service_token_secret(audience: str) -> bytes:
     return secret
 
 
-def issue_service_token(audience: str, scope: str) -> str:
-    if audience not in SERVICE_SCOPES or scope not in SERVICE_SCOPES[audience]:
+def issue_service_token(audience: str, scope: str, issuer: str = "order") -> str:
+    if scope not in SERVICE_ISSUER_SCOPES.get(issuer, {}).get(audience, ()):
         raise ApiError(500, "SERVICE_SCOPE_INVALID", "Phạm vi gọi dịch vụ nội bộ không hợp lệ.")
     issued_at = int(time.time())
     claims = {
-        "iss": "order", "sub": "order", "aud": audience, "scope": scope,
+        "iss": issuer, "sub": issuer, "aud": audience, "scope": scope,
         "iat": issued_at, "exp": issued_at + SERVICE_TOKEN_TTL_SECONDS,
         "jti": str(uuid4()),
     }
     body = b64url(json_bytes(claims))
-    signature = hmac.digest(service_token_secret(audience), body.encode("ascii"), "sha256")
+    signature = hmac.digest(service_token_secret(audience, issuer), body.encode("ascii"), "sha256")
     return f"{body}.{b64url(signature)}"
 
 
-def require_service_auth(audience: str, scope: str):
-    if audience not in SERVICE_SCOPES or scope not in SERVICE_SCOPES[audience]:
+def require_service_auth(audience: str, scope: str, issuer: str = "order"):
+    if scope not in SERVICE_ISSUER_SCOPES.get(issuer, {}).get(audience, ()):
         raise ValueError("Unsupported service audience or scope.")
 
     def guard(x_service_token: str = Header(default="")):
@@ -299,7 +313,7 @@ def require_service_auth(audience: str, scope: str):
             payload = unb64url(body)
             if b64url(supplied) != supplied_signature or b64url(payload) != body:
                 raise ValueError("Noncanonical token encoding.")
-            expected = hmac.digest(service_token_secret(audience), body.encode("ascii"), "sha256")
+            expected = hmac.digest(service_token_secret(audience, issuer), body.encode("ascii"), "sha256")
             if not hmac.compare_digest(expected, supplied):
                 raise ValueError("Signature mismatch.")
             claims = json.loads(payload)
@@ -307,7 +321,7 @@ def require_service_auth(audience: str, scope: str):
                 raise ValueError("Invalid token claims.")
             issued_at, expires_at = claims.get("iat"), claims.get("exp")
             timestamp = int(time.time())
-            if (not isinstance(claims, dict) or claims.get("iss") != "order" or claims.get("sub") != "order"
+            if (not isinstance(claims, dict) or claims.get("iss") != issuer or claims.get("sub") != issuer
                     or claims.get("aud") != audience or claims.get("scope") != scope
                     or not isinstance(issued_at, int) or isinstance(issued_at, bool)
                     or not isinstance(expires_at, int) or isinstance(expires_at, bool)
@@ -321,11 +335,23 @@ def require_service_auth(audience: str, scope: str):
             raise ApiError(403, "FORBIDDEN", "Token dịch vụ không hợp lệ hoặc hết hạn.")
 
 
+def require_internal_or_service_auth(audience: str, scope: str, issuer: str):
+    scoped_guard = require_service_auth(audience, scope, issuer)
+
+    def guard(x_service_token: str = Header(default="")):
+        expected = os.environ["COMMERCE_AUTH_INTERNAL_KEY"]
+        if x_service_token.isascii() and hmac.compare_digest(expected, x_service_token):
+            return
+        return scoped_guard(x_service_token)
+
+    return guard
+
+
 def service_request(service: str, method: str, path: str, correlation_id: str, *, payload=None,
                     action: str | None = None):
     url = os.environ[f"COMMERCE_{service.upper()}_INTERNAL_URL"]
     if service in SERVICE_SCOPES:
-        if action not in SERVICE_SCOPES[service]:
+        if action not in SERVICE_ISSUER_SCOPES["order"].get(service, ()):
             raise ApiError(500, "SERVICE_SCOPE_REQUIRED", "Thiếu phạm vi gọi dịch vụ nội bộ.")
         service_token = issue_service_token(service, action)
     else:

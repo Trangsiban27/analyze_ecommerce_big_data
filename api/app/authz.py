@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import base64
+import hmac
+import json
+import time
+from uuid import uuid4
+
 import httpx
 from fastapi import Depends, HTTPException, Request
 
@@ -49,6 +55,24 @@ def _demo_auth_enabled(settings: Settings) -> bool:
     return settings.auth_demo_enabled and settings.app_environment in {"development", "test"}
 
 
+def _customer_session_service_token(settings: Settings) -> str:
+    secret = settings.commerce_analytics_customer_token_secret.encode()
+    if len(secret) < 32:
+        raise HTTPException(status_code=503, detail="Dịch vụ identity chưa được cấu hình.")
+    issued_at = int(time.time())
+    claims = {
+        "iss": "analytics", "sub": "analytics", "aud": "customer",
+        "scope": "customer.session.resolve", "iat": issued_at,
+        "exp": issued_at + 60, "jti": str(uuid4()),
+    }
+    body = base64.urlsafe_b64encode(
+        json.dumps(claims, sort_keys=True, separators=(",", ":")).encode()
+    ).decode().rstrip("=")
+    signature = hmac.digest(secret, body.encode("ascii"), "sha256")
+    encoded_signature = base64.urlsafe_b64encode(signature).decode().rstrip("=")
+    return f"{body}.{encoded_signature}"
+
+
 async def research_principal(
     request: Request,
     settings: Settings = Depends(get_settings_dep),
@@ -58,15 +82,14 @@ async def research_principal(
         raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để tiếp tục.")
 
     if settings.commerce_auth_internal_url:
-        if not settings.commerce_service_token:
-            raise HTTPException(status_code=503, detail="Dịch vụ identity chưa được cấu hình.")
+        service_token = _customer_session_service_token(settings)
         try:
             async with httpx.AsyncClient(timeout=2.0, trust_env=False) as client:
                 response = await client.get(
                     f"{settings.commerce_auth_internal_url}/internal/auth/session",
                     headers={
                         "Authorization": f"Bearer {token}",
-                        "X-Service-Token": settings.commerce_service_token,
+                        "X-Service-Token": service_token,
                         "X-Correlation-Id": str(getattr(request.state, "correlation_id", "")),
                     },
                 )
