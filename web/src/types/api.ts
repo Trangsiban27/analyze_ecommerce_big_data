@@ -332,6 +332,7 @@ export interface ProfileCheckItem {
 export interface QualityProfileResponse {
   report_path: string;
   available: boolean;
+  provenance_status: 'LEGACY_UNVERIFIED';
   summary_counts: Record<string, number>;
   checks: ProfileCheckItem[];
   cached: boolean;

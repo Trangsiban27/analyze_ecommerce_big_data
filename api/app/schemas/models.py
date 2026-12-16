@@ -282,6 +282,7 @@ class ProfileCheckItem(BaseModel):
 class QualityProfileResponse(BaseModel):
     report_path: str
     available: bool
+    provenance_status: Literal["LEGACY_UNVERIFIED"] = "LEGACY_UNVERIFIED"
     summary_counts: dict[str, int]
     checks: list[ProfileCheckItem]
     cached: bool = False

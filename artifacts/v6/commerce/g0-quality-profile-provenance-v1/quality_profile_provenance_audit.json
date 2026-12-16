@@ -1,0 +1,81 @@
+{
+  "audit_id": "v6-quality-profile-provenance-source-audit-v1",
+  "created_at_utc": "2026-12-16T18:52:39.183788+00:00",
+  "status": "PASS_SOURCE_AUDIT",
+  "scope": "Static source-contract and Python AST review of the legacy quality profile endpoint, schema, and UI label. No API, database, test, build, or browser was run.",
+  "checks_passed": 10,
+  "checks_failed": 0,
+  "checks": [
+    {
+      "check": "Profile service marks both available and missing legacy files unverified",
+      "file": "api/app/services/quality_service.py",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    },
+    {
+      "check": "API schema constrains the profile provenance status",
+      "file": "api/app/schemas/models.py",
+      "status": "PASS",
+      "required_fragment_count": 1,
+      "missing_fragments": []
+    },
+    {
+      "check": "Profile endpoint remains protected by research.read",
+      "file": "api/app/routers/quality.py",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    },
+    {
+      "check": "Quality page shows the legacy limitation from the API status",
+      "file": "web/src/pages/QualityPage.tsx",
+      "status": "PASS",
+      "required_fragment_count": 3,
+      "missing_fragments": []
+    },
+    {
+      "check": "TypeScript response type carries the server provenance label",
+      "file": "web/src/types/api.ts",
+      "status": "PASS",
+      "required_fragment_count": 1,
+      "missing_fragments": []
+    },
+    {
+      "check": "README labels the legacy profile and explains the permission boundary",
+      "file": "README.md",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    },
+    {
+      "check": "V6 specification records the same permission/provenance distinction",
+      "file": "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+      "status": "PASS",
+      "required_fragment_count": 2,
+      "missing_fragments": []
+    }
+  ],
+  "syntax_checks": [
+    {
+      "file": "api/app/services/quality_service.py",
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "file": "api/app/schemas/models.py",
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "file": "api/app/routers/quality.py",
+      "status": "PASS",
+      "error": null
+    }
+  ],
+  "limitations": [
+    "The profile CSV still has no source manifest, so its values remain LEGACY_UNVERIFIED.",
+    "The shared Olist research permission grants access but does not prove artifact lineage.",
+    "The frontend/API change has not been accepted through browser or runtime verification."
+  ]
+}

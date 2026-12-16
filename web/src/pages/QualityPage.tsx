@@ -85,6 +85,12 @@ export function QualityPage() {
 
       {tab === 'profile' && (
         <div role="tabpanel" className="space-y-6">
+          {profileQuery.data?.provenance_status === 'LEGACY_UNVERIFIED' && (
+            <p role="note" className="rounded-xl border border-amber-300 bg-amber-500/10 p-4 text-sm text-amber-900 dark:border-amber-800 dark:text-amber-200">
+              Báo cáo profiling này chưa gắn manifest và lineage của nguồn Olist được duyệt. Dùng để tham khảo dữ liệu legacy; không xem là bằng chứng nghiệm thu V6.
+            </p>
+          )}
+
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {Object.entries(profileQuery.data?.summary_counts ?? {}).map(([k, v]) => (
               <div key={k} className="surface-card p-3">

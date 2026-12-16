@@ -26,6 +26,7 @@ def read_profile_report(report_path: Path) -> dict[str, Any]:
         return {
             "report_path": report_path.name,
             "available": False,
+            "provenance_status": "LEGACY_UNVERIFIED",
             "summary_counts": {},
             "checks": [],
         }
@@ -55,6 +56,7 @@ def read_profile_report(report_path: Path) -> dict[str, Any]:
     return {
         "report_path": report_path.name,
         "available": True,
+        "provenance_status": "LEGACY_UNVERIFIED",
         "summary_counts": dict(status_counter),
         "checks": checks,
     }

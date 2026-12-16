@@ -1,0 +1,18 @@
+{
+  "audit_id": "v6-quality-profile-provenance-source-audit-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "README.md": "7ac2cc3f028f5f9bdf8c253db724232096072c2b210d328917066cb1183e39e7",
+    "api/app/routers/quality.py": "5febd7214f4674eff0a77da7f4843080c4386bcf97971092010bdd1199420484",
+    "api/app/schemas/models.py": "220fea392ec9ee3280f1e52851e88937d1e014bbf27fa9972c77c59ac460a79b",
+    "api/app/services/quality_service.py": "e726ce86fe24e0f5f6be347b3b0f1f7354ee1999e78221d3a6565064739bd04b",
+    "scripts/audit_v6_quality_profile_provenance.py": "2b2eb9cc0db61e2447caed69292045e8e2d4c449894fb6af6358a36e43231f1f",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "a14f0f673b5b531b6c2058980d6c895ca9ba21a29538b441fbcecb7ab2a561cf",
+    "web/src/pages/QualityPage.tsx": "98b61493a855e8ed888670bd8d5a257692c71ceb17cbd3665afffe323ba091bd",
+    "web/src/types/api.ts": "77f7783c272affd707c040525db6358b02d1bc2f8831317c97c596c7aed51300"
+  },
+  "artifact_sha256": {
+    "quality_profile_provenance_audit.json": "8cb94cc70012e04bc2e968dc048cc05f37657d57db39f038b57dc479ee743653",
+    "report.md": "86ac04121180aae47d3c71312547000e6a4dd1b06a93a5e9d1a5041f16524f1b"
+  }
+}
