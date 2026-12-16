@@ -17,7 +17,7 @@
 
 ## Verification
 
-- `git diff --check`: pending final review.
+- At the original audit, `git diff --check` was pending; later `git show --check 6144c47` passed (see follow-up below).
 - Tests, build, runtime, and Compose: not run.
 
 ## Later rollout follow-up — 2026-12-17
