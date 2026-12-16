@@ -1434,6 +1434,8 @@ Batch chặn identity không xác định: blank `event_id`/`OrderPlaced.order_i
 
 Luồng vận hành trực tiếp cũng fail-closed cho `input_kind`: Order snapshot và worker chỉ giữ `COMMERCE_DEMO`/`SIMULATED_INPUT` chính xác, còn thiếu/lạ thành `UNKNOWN`; thống kê giám sát gom provenance theo order và đưa xung đột vào bucket này. API risk chấp nhận `UNKNOWN`, UI gắn nhãn riêng; matured/eligible review và E19 vẫn chỉ cho phép `COMMERCE_DEMO`. Xem [T42 live input-kind provenance](../artifacts/v6/commerce/g0-c5-live-input-kind-v1/report.md).
 
+Scorer nhận `UNKNOWN` như một giá trị hợp lệ ở schema request để trả `UNAVAILABLE/UNKNOWN_INPUT_KIND` rõ ràng thay vì lỗi validation hoặc đi vào dự báo; nguyên nhân được diễn giải trên UI. Xem [T43 unknown-kind scoring guard](../artifacts/v6/commerce/g0-c6-unknown-scoring-guard-v1/report.md).
+
 ### 7.2.9. Điều kiện để ghi kết quả Commerce
 
 Các số liệu dưới đây là **hạng mục phải đo**, hiện `TBD`: số giao dịch E2E thành công/thất bại theo test, duplicate webhook count, oversell count, retry/idempotency pass, thời gian phản hồi checkout, tỷ lệ chấm được risk, sai lệch feature/API, tỷ lệ OOD/unavailable, event lag khi có queue. Tất cả ghi cùng `environment=sandbox`, `git_commit`, `model_id` (nếu có), `fixture_id` và quy tắc mẫu số.

@@ -32,7 +32,7 @@ class CheckoutSnapshot(BaseModel):
     model_config = ConfigDict(extra="forbid")
     snapshot_version: Literal["A_CORE_CHECKOUT_V1"]
     source_system: Literal["commerce_demo"]
-    input_kind: Literal["COMMERCE_DEMO", "SIMULATED_INPUT"] = "COMMERCE_DEMO"
+    input_kind: Literal["COMMERCE_DEMO", "SIMULATED_INPUT", "UNKNOWN"] = "UNKNOWN"
     placed_at: AwareDatetime
     occurred_at: AwareDatetime
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
@@ -176,6 +176,8 @@ def snapshot_to_feature_record(snapshot: CheckoutSnapshot) -> dict[str, float | 
 
 
 def score_checkout(snapshot: CheckoutSnapshot, path: Path | None, expected: str | None) -> dict:
+    if snapshot.input_kind == "UNKNOWN":
+        return unavailable("UNKNOWN_INPUT_KIND")
     if snapshot.currency != "BRL":
         return unavailable("OOD_CURRENCY")
     if snapshot.customer_state not in BRAZIL_STATES or snapshot.customer_zip_prefix == "00000":

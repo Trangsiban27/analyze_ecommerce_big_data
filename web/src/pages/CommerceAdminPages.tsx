@@ -815,6 +815,7 @@ const riskReasons: Record<string, string> = {
   SCORER_UNAVAILABLE: 'Dịch vụ chấm điểm đang gián đoạn.',
   INFERENCE_FAILED: 'Bộ mô hình chưa trả được điểm hợp lệ.',
   INVALID_SNAPSHOT: 'Dữ liệu tại thời điểm đặt đơn chưa đủ điều kiện.',
+  UNKNOWN_INPUT_KIND: 'Không chấm điểm vì nguồn đầu vào chưa xác định.',
   OOD_CURRENCY: 'Tiền tệ ngoài phạm vi mô hình.',
   OOD_GEO: 'Vùng hoặc mã bưu chính ngoài phạm vi mô hình.',
   OOD_FEATURE_RANGE: 'Giá trị giao dịch ngoài phạm vi mô hình.',
