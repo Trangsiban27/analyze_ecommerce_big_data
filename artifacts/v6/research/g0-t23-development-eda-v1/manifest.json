@@ -1,0 +1,15 @@
+{
+  "audit_id": "v6-t23-development-eda-audit-v1",
+  "audit_code_sha256": "1c9ec0983df00237129e0404fd1c0c4ed28887582ce8d2ec298a6209a4ae1f52",
+  "r_script_sha256": "d900e373cfb00131ff15211fea33690da0f6cb9e36a2c32b7f828995f5dca56e",
+  "source_g0_manifest_sha256": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+  "source_split_manifest_sha256": "bd9e30112a533ebc39cf16bde00c18089896e24bd4a7497042912959cb55f9a8",
+  "r_version": "Rscript (R) version 4.6.2 (2026-10-29)",
+  "artifact_sha256": {
+    "report.md": "dc1fc8439a97e6367806967255d690b12970235b1e451e9c8276032030bfcb91",
+    "t23_audit.json": "4f05792458e967e7dc56328dfb1755f4bf143e240a6558bbc81441b2cd2f4622",
+    "r_development_eda.csv": "f3fad9ef86c0b3471e0adfb0bfe8eea3f0029301c2b3d55de44820d91d04c310",
+    "r_development_eda_features.csv": "3287dcc9f581282418d77f8e097bc21faacd9ed0dd260175094714cfcd5a4c3f",
+    "r_development_eda_groups.csv": "f54fbbdcadf671a18cfb8eb1241651a4baeacac0fd3ef397a87c309ab0331ad0"
+  }
+}

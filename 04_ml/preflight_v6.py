@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import subprocess
@@ -114,17 +115,28 @@ def report_text(table: pd.DataFrame, exposure: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run_r_eda(features: pd.DataFrame, membership: pd.DataFrame, output: Path) -> Path:
+def run_r_eda(features: pd.DataFrame, membership: pd.DataFrame, output: Path, *,
+              split_version: str, observation_end: pd.Timestamp, created_at_utc: str) -> Path:
     script = ROOT / "03_r_analysis" / "v6_development_eda.R"
     fields = ["order_id", "split", "horizon_days", "matured", "disposition", "label_main", "eligible_b", "late_review_observed"]
-    sample = membership[fields].merge(features[["order_id", "total_price"]], on="order_id", validate="many_to_one")
+    feature_fields = ["order_id", "customer_state", "purchase_month", "purchase_weekday", "item_count",
+                      "seller_count", "total_price", "total_freight", "est_days"]
+    sample = membership[fields].merge(features[feature_fields], on="order_id", validate="many_to_one")
     sample = sample.drop(columns="order_id")
+    sample["dataset_slice"] = "development_only"
+    sample["split_version"] = split_version
+    sample["label_policy_version"] = "FIRST_VALID_REVIEW_ANSWER"
+    sample["observation_end"] = observation_end.isoformat()
+    sample["created_at_utc"] = created_at_utc
     for flag in ("matured", "eligible_b", "late_review_observed"):
         sample[flag] = sample[flag].astype("int8")
     with TemporaryDirectory(prefix="olist-v6-r-eda-") as temporary:
         input_path = Path(temporary) / "development.csv.gz"
         sample.to_csv(input_path, index=False, compression="gzip")
-        subprocess.run(["Rscript", str(script), str(input_path), str(output)], check=True)
+        feature_output = output.with_name("r_development_eda_features.csv")
+        group_output = output.with_name("r_development_eda_groups.csv")
+        subprocess.run(["Rscript", str(script), str(input_path), str(output),
+                        str(feature_output), str(group_output)], check=True)
     return script
 
 
@@ -173,7 +185,11 @@ def run(source: Path, output: Path, boundaries, observation_end, horizons, legac
         "audit_v6.py", "preflight_v6.py", "v6_core_data.py", "v6_exposure.py",
     ))
     if run_r:
-        audit_code += (run_r_eda(features, membership, output / "r_development_eda.csv"),)
+        split_version = f"sha256:{sha_file(output / 'split_manifest.json')}"
+        created_at_utc = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        audit_code += (run_r_eda(features, membership, output / "r_development_eda.csv",
+                                 split_version=split_version, observation_end=observation_end,
+                                 created_at_utc=created_at_utc),)
     write_json(output / "protocol_manifest.json", {
         "protocol_version": "V6.0", "protocol_lock_status": "draft", "research_release_status": "DESIGN_ONLY",
         "data_sha256": {name: fingerprint["sha256"] for name, fingerprint in files.items()},
