@@ -1555,6 +1555,8 @@ Khi báo cáo, bổ sung `run_id`, log, fixture size, error count và kết qu�
 
 Follow-up provenance sau audit: Commerce batch hiện từ chối event identity rỗng/trùng nội dung, loại có đếm OrderPlaced sai/mâu thuẫn và giữ `input_kind` thiếu/lạ ở `UNKNOWN`; live worker, dashboard và scorer dùng cùng bucket, scorer không chạy inference cho nguồn chưa xác định. Đây là hardening source-level cho T36/T37/T41, chưa thay đổi trạng thái nghiệm thu: batch/R, Mongo/API runtime và full T42 vẫn `NOT_VERIFIED`. Xem [batch identity gate](../artifacts/v6/commerce/g0-c4-orderplaced-identity-v1/report.md), [live provenance](../artifacts/v6/commerce/g0-c5-live-input-kind-v1/report.md), và [scoring guard](../artifacts/v6/commerce/g0-c6-unknown-scoring-guard-v1/report.md).
 
+E19 v3 chốt tháng cohort theo `America/Sao_Paulo`, tương ứng lịch Brazil và `purchase_month`; R/API cũng chặn PSI/SMD cùng số ngoài phạm vi tham chiếu khi `input_kind` không thuộc approval `COMMERCE_DEMO`. Đây mới là hợp đồng/source guard; batch/R/API runtime, nguồn approved và cohort đủ cỡ mẫu vẫn chưa được xác minh ([timezone protocol](../artifacts/v6/commerce/g0-e19-cohort-month-timezone-v3/report.md), [unknown-provenance output guard](../artifacts/v6/commerce/g0-e19-unknown-provenance-output-guard-v1/report.md)).
+
 ## 7.5. Danh mục hình/bảng bắt buộc cho báo cáo
 
 1. Sơ đồ kiến trúc và dữ liệu, cardinality từng JOIN; `S_A/S_B`, eligible/matured/censored theo H.
