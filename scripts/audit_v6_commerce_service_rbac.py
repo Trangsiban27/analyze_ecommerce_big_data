@@ -1,0 +1,305 @@
+"""Inventory Commerce service route guards with a source-only AST audit."""
+
+from __future__ import annotations
+
+import ast
+from datetime import UTC, datetime
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVICE_FILES = [
+    ROOT / "services/catalog/main.py",
+    ROOT / "services/customer/main.py",
+    ROOT / "services/order/main.py",
+    ROOT / "services/payment/main.py",
+]
+COMMON_SOURCE = ROOT / "services/common/commerce.py"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v1"
+
+MANUAL_POLICIES = {
+    ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
+    ("GET", "/api/user/catalog/products"): "PUBLIC_CATALOG_READ",
+    ("GET", "/api/user/catalog/products/{product_id}"): "PUBLIC_CATALOG_READ",
+    ("POST", "/api/auth/login"): "PUBLIC_CREDENTIAL_AUTHENTICATION",
+    ("POST", "/api/auth/register"): "PUBLIC_CUSTOMER_REGISTRATION",
+    ("GET", "/api/auth/demo"): "PUBLIC_DEMO_AVAILABILITY",
+    ("POST", "/api/auth/demo"): "LOCAL_DEMO_ORIGIN_GATED",
+    ("POST", "/api/auth/logout"): "OPTIONAL_SESSION_REVOCATION",
+    ("POST", "/payments/webhooks/provider"): "SIGNED_PROVIDER_WEBHOOK",
+}
+
+REQUIRED_GUARDS = {
+    ("GET", "/api/admin/products"): {"permission:catalog.manage", "permission:inventory.manage"},
+    ("GET", "/api/admin/products/options"): {"permission:catalog.manage"},
+    ("POST", "/api/admin/products"): {"permission:catalog.manage", "permission:inventory.manage"},
+    ("PATCH", "/api/admin/products/{product_id}"): {"permission:catalog.manage"},
+    ("PATCH", "/api/admin/products/offers/{sku}"): {"permission:catalog.manage"},
+    ("GET", "/api/admin/products/{product_id}/audit"): {
+        "permission:catalog.manage", "permission:inventory.manage", "permission:audit.read",
+    },
+    ("PATCH", "/api/admin/inventory/{sku}"): {"permission:inventory.manage"},
+    ("GET", "/api/admin/inventory/{sku}/audit"): {"permission:inventory.manage", "permission:audit.read"},
+    ("POST", "/api/admin/accounts/{account_id}/roles"): {"permission:identity.roles.manage"},
+    ("GET", "/api/admin/accounts/{account_id}/roles/audit"): {"permission:audit.read"},
+    ("GET", "/internal/auth/session"): {"service_token:customer.session.resolve"},
+    ("GET", "/internal/auth/staff/{account_id}"): {"service_token:customer.staff.read"},
+    ("GET", "/internal/auth/admin"): {"session_role:ADMIN"},
+    ("GET", "/internal/auth/research"): {"permission:research.read"},
+    ("GET", "/internal/customers/{customer_id}/addresses/{address_id}"): {
+        "service_token:customer.address.read",
+    },
+    ("GET", "/api/staff/orders"): {"permission:order.read_assigned"},
+    ("GET", "/api/staff/orders/{order_id}"): {"permission:order.read_assigned"},
+    ("GET", "/api/staff/orders/{order_id}/risk-summary"): {
+        "permission:order.read_assigned", "permission:risk.read_assigned_summary",
+    },
+    ("POST", "/api/staff/orders/{order_id}/{action}"): {
+        "permission:order.read_assigned", "permission:fulfillment.transition_assigned",
+    },
+    ("GET", "/api/admin/orders"): {"permission:order.admin.read"},
+    ("GET", "/api/admin/orders/{order_id}"): {"permission:order.admin.read"},
+    ("GET", "/api/admin/orders/{order_id}/events"): {"permission:order.admin.read", "permission:audit.read"},
+    ("GET", "/api/admin/orders/{order_id}/audit"): {"permission:order.admin.read", "permission:audit.read"},
+    ("POST", "/api/admin/orders/{order_id}/assignment"): {"permission:fulfillment.assignment.manage"},
+    ("POST", "/api/admin/orders/{order_id}/{action}"): {"permission:fulfillment.admin.transition"},
+    ("GET", "/internal/payments/{order_id}"): {"service_token:payment.status.read"},
+    ("GET", "/internal/payments/{order_id}/events"): {"service_token:payment.events.read"},
+    ("GET", "/internal/payments/webhooks/security-monitoring"): {
+        "service_token:payment.webhook_monitor.read",
+    },
+    ("PUT", "/internal/payments/{order_id}"): {"service_token:payment.intent.write"},
+    ("POST", "/internal/payments/{order_id}/refund"): {"service_token:payment.refund"},
+}
+
+
+def call_name(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def literal_string(node: ast.AST | None) -> str | None:
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+
+
+def permission_from_dependency(dependency: ast.AST) -> set[str]:
+    direct_name = call_name(dependency)
+    if direct_name == "admin":
+        return {"session_role:ADMIN"}
+    if direct_name == "customer":
+        return {"session_role:USER"}
+    if direct_name in {"principal", "local_principal"}:
+        return {"session:authenticated"}
+    if isinstance(dependency, ast.Call):
+        name = call_name(dependency.func)
+        if name == "require_permission" and dependency.args:
+            value = literal_string(dependency.args[0])
+            return {f"permission:{value}"} if value else set()
+        if name and name.startswith("require_service_auth") and len(dependency.args) >= 2:
+            value = literal_string(dependency.args[1])
+            return {f"service_token:{value}"} if value else set()
+        if name == "admin":
+            return {"session_role:ADMIN"}
+        if name == "customer":
+            return {"session_role:USER"}
+        if name in {"principal", "local_principal"}:
+            return {"session:authenticated"}
+    return set()
+
+
+def dependency_guards(node: ast.AST, aliases: dict[str, set[str]]) -> set[str]:
+    if isinstance(node, ast.Call) and call_name(node.func) == "Depends" and node.args:
+        dependency = node.args[0]
+        if isinstance(dependency, ast.Name) and dependency.id in aliases:
+            return set(aliases[dependency.id])
+        return permission_from_dependency(dependency)
+    if isinstance(node, ast.Name) and node.id in aliases:
+        return set(aliases[node.id])
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        return set().union(*(dependency_guards(item, aliases) for item in node.elts)) if node.elts else set()
+    return set()
+
+
+def module_aliases(tree: ast.Module) -> dict[str, set[str]]:
+    aliases: dict[str, set[str]] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        guards = dependency_guards(node.value, aliases)
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                aliases[target.id] = guards
+    return aliases
+
+
+def function_guards(node: ast.FunctionDef | ast.AsyncFunctionDef, aliases: dict[str, set[str]]) -> set[str]:
+    guards: set[str] = set()
+    positional_defaults = list(zip(node.args.args[-len(node.args.defaults):], node.args.defaults)) if node.args.defaults else []
+    keyword_defaults = list(zip(node.args.kwonlyargs, node.args.kw_defaults))
+    for _, default in positional_defaults + keyword_defaults:
+        if default is not None:
+            guards.update(dependency_guards(default, aliases))
+    return guards
+
+
+def route_records(path: Path) -> list[dict]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    aliases = module_aliases(tree)
+    records: list[dict] = []
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not isinstance(decorator, ast.Call) or not isinstance(decorator.func, ast.Attribute):
+                continue
+            if not isinstance(decorator.func.value, ast.Name) or decorator.func.value.id != "app":
+                continue
+            path_value = literal_string(decorator.args[0]) if decorator.args else None
+            if path_value is None:
+                continue
+            guards = function_guards(node, aliases)
+            for keyword in decorator.keywords:
+                if keyword.arg == "dependencies":
+                    guards.update(dependency_guards(keyword.value, aliases))
+            key = (decorator.func.attr.upper(), path_value)
+            manual = MANUAL_POLICIES.get(key)
+            records.append({
+                "service": path.parent.name,
+                "method": key[0],
+                "path": key[1],
+                "handler": f"{path.relative_to(ROOT).as_posix()}:{node.name}",
+                "guards": sorted(guards),
+                "manual_policy": manual,
+                "status": "GUARDED" if guards else ("EXPLICIT_MANUAL_POLICY" if manual else "UNCLASSIFIED"),
+            })
+    return records
+
+
+def common_role_bundles() -> dict[str, set[str]]:
+    tree = ast.parse(COMMON_SOURCE.read_text(encoding="utf-8"), filename=str(COMMON_SOURCE))
+    assignment = next((
+        node.value for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "ROLE_PERMISSIONS" for target in node.targets)
+    ), None)
+    result: dict[str, set[str]] = {}
+    if isinstance(assignment, ast.Dict):
+        for key, value in zip(assignment.keys, assignment.values):
+            role = literal_string(key)
+            call = value
+            values = call.args[0] if isinstance(call, ast.Call) and call_name(call.func) == "frozenset" and call.args else None
+            if role and isinstance(values, ast.Set):
+                result[role] = {item.value for item in values.elts if isinstance(item, ast.Constant) and isinstance(item.value, str)}
+            elif role and isinstance(call, ast.Call) and call_name(call.func) == "frozenset" and not call.args:
+                result[role] = set()
+    return result
+
+
+def main() -> int:
+    records = sorted(
+        (record for path in SERVICE_FILES for record in route_records(path)),
+        key=lambda record: (record["service"], record["path"], record["method"]),
+    )
+    by_key = {(record["method"], record["path"]): record for record in records}
+    failures: list[str] = []
+    for key, expected in REQUIRED_GUARDS.items():
+        record = by_key.get(key)
+        if record is None:
+            failures.append(f"missing route {key[0]} {key[1]}")
+            continue
+        missing = expected - set(record["guards"])
+        if missing:
+            failures.append(f"{key[0]} {key[1]} missing {sorted(missing)}")
+    for record in records:
+        if record["status"] == "UNCLASSIFIED":
+            failures.append(f"unclassified route {record['method']} {record['path']} ({record['handler']})")
+    actual_manual = {(record["method"], record["path"]) for record in records if not record["guards"]}
+    expected_manual = set(MANUAL_POLICIES)
+    for method, path in sorted(expected_manual - actual_manual):
+        failures.append(f"stale public/manual allowlist entry {method} {path}")
+    for method, path in sorted(actual_manual - expected_manual):
+        failures.append(f"route needs explicit policy classification {method} {path}")
+
+    role_bundles = common_role_bundles()
+    assigned_permissions = set().union(*role_bundles.values()) if role_bundles else set()
+    used_permissions = {
+        guard.removeprefix("permission:")
+        for record in records for guard in record["guards"]
+        if guard.startswith("permission:")
+    }
+    for permission in sorted(used_permissions - assigned_permissions):
+        failures.append(f"route uses permission absent from all service role bundles: {permission}")
+    if not {"USER", "STAFF", "ADMIN", "RESEARCHER"}.issubset(role_bundles):
+        failures.append("shared role bundle map is missing one or more core roles")
+
+    if OUTPUT.exists():
+        print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
+        return 2
+    OUTPUT.mkdir(parents=True)
+    audit = {
+        "audit_id": "v6-commerce-service-rbac-route-audit-v1",
+        "created_at_utc": datetime.now(UTC).isoformat(),
+        "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
+        "route_count": len(records),
+        "guarded_route_count": sum(record["status"] == "GUARDED" for record in records),
+        "explicit_manual_policy_route_count": sum(record["status"] == "EXPLICIT_MANUAL_POLICY" for record in records),
+        "unclassified_route_count": sum(record["status"] == "UNCLASSIFIED" for record in records),
+        "required_guard_contract_count": len(REQUIRED_GUARDS),
+        "role_bundles": {role: sorted(permissions) for role, permissions in sorted(role_bundles.items())},
+        "route_permissions_missing_from_role_bundles": sorted(used_permissions - assigned_permissions),
+        "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
+        "failures": failures,
+        "routes": records,
+        "limitations": [
+            "The inventory covers source-declared route dependencies; it does not prove identity, token, MongoDB, gateway, or browser behavior at runtime.",
+            "The explicit public/manual policy list needs review when route paths or semantics change.",
+            "Inherited /health/live and /health/ready handlers are defined by services/common/commerce.py and are public operational probes.",
+        ],
+    }
+    (OUTPUT / "commerce_service_rbac_audit.json").write_text(
+        json.dumps(audit, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    lines = [
+        "# Commerce service route RBAC · static source audit",
+        "",
+        f"**Status:** `{audit['status']}`",
+        "",
+        "**Scope:** AST inventory of Catalog, Customer, Order, and Payment route declarations. No service, MongoDB, or browser was contacted.",
+        "",
+        f"- Routes inventoried: {len(records)}",
+        f"- Routes with permission, session-role, or service-token guards: {audit['guarded_route_count']}",
+        f"- Explicit public/handler-policy routes: {audit['explicit_manual_policy_route_count']}",
+        f"- Unclassified routes: {audit['unclassified_route_count']}",
+        f"- Sensitive route contracts checked: {len(REQUIRED_GUARDS)}",
+        f"- Route permissions missing from shared role bundles: {len(used_permissions - assigned_permissions)}",
+        "",
+        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "",
+        "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
+        "",
+        "See [machine-readable route inventory](commerce_service_rbac_audit.json).",
+        "",
+    ]
+    (OUTPUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
+    sources = [*SERVICE_FILES, COMMON_SOURCE, Path(__file__)]
+    (OUTPUT / "manifest.json").write_text(json.dumps({
+        "audit_id": audit["audit_id"],
+        "status": audit["status"],
+        "source_sha256": {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources},
+        "artifact_sha256": {
+            name: hashlib.sha256((OUTPUT / name).read_bytes()).hexdigest()
+            for name in ("commerce_service_rbac_audit.json", "report.md")
+        },
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"{audit['status']}: {len(records)} routes, {len(failures)} failures → {OUTPUT}")
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

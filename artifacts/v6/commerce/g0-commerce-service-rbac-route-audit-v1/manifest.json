@@ -1,0 +1,16 @@
+{
+  "audit_id": "v6-commerce-service-rbac-route-audit-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "services/catalog/main.py": "27e5f7a1dfc39fa7ca0348c735a7a40d02541be5a98529ba9d3ce3378e3d4ae8",
+    "services/customer/main.py": "f19a650d0905d24028af88f129c441b20500274d0838563cb8a90adbf3ab49aa",
+    "services/order/main.py": "d658edd193004418c2eef73858e5e1496319a270c151474542d1480a8aa11841",
+    "services/payment/main.py": "796d7c4796ee5927dfbe8a53de3d68b014af090a0cbabdf9300129fe99b538fb",
+    "services/common/commerce.py": "30fd8c5a5581719ec972669227cc93aa8d9567536cd85996c9fa1b84838fd0e1",
+    "scripts/audit_v6_commerce_service_rbac.py": "26e2517bd368bf35a1e1c39e0fc83bb8626e6d99ce54ed4e288829757f1c9626"
+  },
+  "artifact_sha256": {
+    "commerce_service_rbac_audit.json": "05defe48400ef4eca00d74ef9c2e793b7f59696d5b536e6dc84cf05867928548",
+    "report.md": "506619c0554cabcab7f7b2384112205716c7e84cf343a6ae30f718209e85adc9"
+  }
+}
