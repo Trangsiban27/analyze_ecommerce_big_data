@@ -1,0 +1,23 @@
+spark_research_source_allowlist: PASS
+split_builder_rejects_non_olist_source_and_provenance: PASS
+split_cli_preserves_and_validates_parquet_provenance: PASS
+development_preflight_pins_source_file_hashes: PASS
+research_api_uses_olist_namespace: PASS
+commerce_services_use_separate_database_namespaces: PASS
+commerce_analytics_api_uses_olist_namespace: PASS
+mongo_principals_scope_research_and_commerce_roles: PASS
+research_analytics_user_is_read_only: PASS
+checkout_schema_and_feature_contract_reject_post_purchase_inputs: PASS
+e18_compatibility_reader_fails_on_post_purchase_fields: PASS
+regressions_cover_mixed_sources_source_tampering_and_outcome_leakage: PASS
+source_hash_tampering_has_direct_regression: PASS
+spark_database_override_has_direct_regression: PASS
+api_regressions_reject_checkout_labels_and_tainted_bundle: PASS
+checkout_api_regression: PASS (14 passed, 1 warning in 1.93s)
+research_ml_regression: PASS (47 passed in 2.45s)
+spark_source_regression: PASS (1 passed, 6 deselected in 0.26s)
+fixture: synthetic mixed-source Parquets and collection mismatch/mixing; altered source hash; 18 post-order aliases/prefixes and 6 unsupported payload fields
+fixture_sha256: 3dec5fe330d7a7d132c9defa3ace38774f35d1dcab65c1a8f11a7781a4c58d13
+gateway_health_probe: NOT_AVAILABLE
+runtime_database_cohort_reconciliation: NOT_RUN
+persistence: tests use temporary directories and in-memory fixtures; no Commerce/Mongo rows written

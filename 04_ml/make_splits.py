@@ -17,6 +17,36 @@ DEFAULT_SPARK_OUTPUT_DIR = PROJECT_DIR / "02_spark" / "output"
 DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parent / "output" / "splits.parquet"
 DEFAULT_TEMPORAL_CUTOFF = "2018-08-01"
 DEFAULT_SEED = 42
+OLIST_SOURCE_LABELS = frozenset({"orders", "clean_orders"})
+
+
+def _validate_olist_source(
+    frame: pd.DataFrame,
+    role: str,
+    expected_collection: str | None = None,
+) -> None:
+    """Reject explicit Commerce provenance before assigning Olist split membership."""
+    for column in ("source_system", "source_collection"):
+        if column not in frame.columns:
+            continue
+        values = frame[column]
+        missing = values.isna() | values.astype("string").str.strip().eq("")
+        if missing.any():
+            raise ValueError(f"{role} DataFrame has missing {column} provenance values.")
+
+    if "source_system" in frame.columns:
+        systems = set(frame["source_system"].astype(str).str.strip().str.lower())
+        if systems - {"olist"}:
+            raise ValueError(f"{role} DataFrame contains non-Olist source_system values: {sorted(systems)}")
+    if "source_collection" in frame.columns:
+        collections = set(frame["source_collection"].astype(str).str.strip())
+        if collections - OLIST_SOURCE_LABELS:
+            raise ValueError(f"{role} DataFrame contains non-Olist source_collection values: {sorted(collections)}")
+        if expected_collection is not None and collections != {expected_collection}:
+            raise ValueError(
+                f"{role} DataFrame source_collection must be exactly {expected_collection!r}; "
+                f"found {sorted(collections)}."
+            )
 
 
 def resolve_source_parquets(
@@ -53,6 +83,22 @@ def resolve_source_parquets(
     return chosen, primary, companion
 
 
+def read_split_source(
+    path: Path,
+    *,
+    include_purchase_timestamp: bool,
+    role: str,
+    expected_collection: str,
+) -> pd.DataFrame:
+    """Read split inputs with their Spark provenance column intact, then validate it."""
+    columns = ["order_id", "review_score", "source_collection"]
+    if include_purchase_timestamp:
+        columns.append("purchase_timestamp")
+    frame = pd.read_parquet(path, columns=columns)
+    _validate_olist_source(frame, role, expected_collection=expected_collection)
+    return frame
+
+
 def build_splits(
     primary_df: pd.DataFrame,
     companion_df: pd.DataFrame | None = None,
@@ -61,6 +107,9 @@ def build_splits(
     temporal_cutoff: str = DEFAULT_TEMPORAL_CUTOFF,
 ) -> pd.DataFrame:
     """Build deterministic 70/15/15 review_score-stratified and temporal splits."""
+    if source_label not in OLIST_SOURCE_LABELS:
+        raise ValueError(f"Unsupported research source {source_label!r}; expected an Olist orders collection.")
+    _validate_olist_source(primary_df, "Primary", expected_collection=source_label)
     required = {"order_id", "review_score", "purchase_timestamp"}
     missing = required - set(primary_df.columns)
     if missing:
@@ -77,6 +126,8 @@ def build_splits(
 
     used_intersection = False
     if companion_df is not None:
+        companion_source = "orders" if source_label == "clean_orders" else "clean_orders"
+        _validate_olist_source(companion_df, "Companion", expected_collection=companion_source)
         comp = companion_df[["order_id", "review_score"]].copy()
         comp["order_id"] = comp["order_id"].astype(str)
         comp["review_score"] = pd.to_numeric(comp["review_score"], errors="coerce")
@@ -281,15 +332,15 @@ def main() -> None:
     source_name, primary_path, companion_path = resolve_source_parquets(
         args.spark_output_dir, source=args.source
     )
-    primary_df = pd.read_parquet(
-        primary_path,
-        columns=["order_id", "review_score", "purchase_timestamp"],
+    primary_df = read_split_source(
+        primary_path, include_purchase_timestamp=True, role="Primary", expected_collection=source_name,
     )
     companion_df = None
     if not args.no_intersect and companion_path is not None:
-        companion_df = pd.read_parquet(
-            companion_path,
-            columns=["order_id", "review_score"],
+        companion_source = "orders" if source_name == "clean_orders" else "clean_orders"
+        companion_df = read_split_source(
+            companion_path, include_purchase_timestamp=False, role="Companion",
+            expected_collection=companion_source,
         )
 
     splits_df = build_splits(

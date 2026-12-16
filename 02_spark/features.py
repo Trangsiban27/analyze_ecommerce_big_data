@@ -23,8 +23,11 @@ VALID_VARIANTS = ("raw", "clean")
 def resolve_variant_and_orders_collection(
     orders_collection: str | None = None,
     variant: str | None = None,
+    database: str = MONGO_DATABASE,
 ) -> tuple[str, str]:
     """Resolve source orders collection and raw|clean variant with backward compatibility."""
+    if database != "olist":
+        raise ValueError("Research feature extraction only accepts the olist database.")
     if variant is not None and variant not in VALID_VARIANTS:
         raise ValueError(f"Unsupported variant: {variant!r}. Expected one of {VALID_VARIANTS}.")
 
@@ -32,6 +35,8 @@ def resolve_variant_and_orders_collection(
     if resolved_orders is None:
         resolved_orders = "clean_orders" if variant == "clean" else "orders"
 
+    if resolved_orders not in {"orders", "clean_orders"}:
+        raise ValueError("Research feature extraction only accepts Olist orders or clean_orders.")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", resolved_orders):
         raise ValueError("Tên collection chỉ được gồm chữ, số, dấu gạch ngang hoặc gạch dưới.")
 
@@ -490,6 +495,7 @@ def build_order_features(
     resolved_orders, resolved_variant = resolve_variant_and_orders_collection(
         orders_collection=orders_collection,
         variant=variant,
+        database=MONGO_DATABASE,
     )
     if resolved_variant == "clean":
         products_coll = "clean_products"
@@ -570,6 +576,7 @@ def main() -> None:
     orders_collection, variant = resolve_variant_and_orders_collection(
         orders_collection=args.orders_collection,
         variant=args.variant,
+        database=MONGO_DATABASE,
     )
 
     spark = create_spark_session(f"features-{orders_collection}")

@@ -226,6 +226,45 @@ def test_score_fixture_matches_booster_and_calibration(tmp_path):
     assert client.post(ENDPOINT, json=snapshot).status_code == 403
 
 
+def test_checkout_rejects_post_purchase_labels_and_outcomes(tmp_path):
+    expected = write_bundle(tmp_path)
+    client = TestClient(create_app(Settings(commerce_service_token=HEADERS["X-Service-Token"],
+                                            commerce_risk_bundle_dir=tmp_path, commerce_risk_bundle_sha256=expected)))
+    forbidden = {
+        "review_score": 1,
+        "review_answer_ts": "2025-11-25T00:00:00Z",
+        "review_text": "late delivery",
+        "label_main": 0,
+        "low_score_m0": 0,
+        "payment_status": "SUCCEEDED",
+        "payment_succeeded": True,
+        "payment_total_minor": 23675,
+        "delivered_at": "2025-11-22T00:00:00Z",
+        "delivery_days": 8,
+        "order_status": "DELIVERED",
+    }
+
+    for field, value in forbidden.items():
+        response = client.post(ENDPOINT, json={**SNAPSHOT, field: value}, headers=HEADERS)
+        assert response.status_code == 422, field
+        assert "raw_score" not in response.json() and "shap_contributions" not in response.json()
+
+
+def test_bundle_with_post_purchase_feature_is_unservable(tmp_path):
+    write_bundle(tmp_path)
+    preprocess_path = tmp_path / "preprocess.json"
+    preprocess = json.loads(preprocess_path.read_text(encoding="utf-8"))
+    preprocess["scenario_a_features"].append("review_score")
+    preprocess["scenario_a_numeric_features"].append("review_score")
+    preprocess_path.write_text(json.dumps(preprocess), encoding="utf-8")
+    expected = artifact_digest({name: (tmp_path / name).read_bytes() for name in ARTIFACTS})
+    client = TestClient(create_app(Settings(commerce_service_token=HEADERS["X-Service-Token"],
+                                            commerce_risk_bundle_dir=tmp_path, commerce_risk_bundle_sha256=expected)))
+
+    result = client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS).json()
+    assert result == {"status": "UNAVAILABLE", "reason_code": "BUNDLE_MISMATCH"}
+
+
 def test_default_and_wrong_digest_return_no_score(tmp_path):
     write_bundle(tmp_path)
     for directory, digest, reason in (

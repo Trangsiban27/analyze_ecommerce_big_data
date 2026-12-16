@@ -11,7 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from run_v6_development import FeatureTransformer, fit_preprocess, top_k
-from v6_development_protocol import choose_horizon, lock_readiness_issues, timestamp_preflight
+from v6_development_protocol import choose_horizon, lock_readiness_issues, prepare_development, timestamp_preflight
 
 
 def test_choose_horizon_uses_all_development_splits_and_ignores_test():
@@ -105,3 +105,19 @@ def test_train_only_preprocess_maps_unknown_zip_and_top_k_breaks_ties_by_id():
     labels[-1] = 1
     result = top_k(np.ones(20), labels, ids)
     assert result == {"k": 1, "precision_at_5pct": 1.0, "recall_at_5pct": 1.0}
+
+
+def test_prepare_development_rejects_source_file_changed_after_g0_hash(tmp_path):
+    g0 = tmp_path / "g0"
+    source = tmp_path / "source"
+    g0.mkdir()
+    source.mkdir()
+    (g0 / "protocol_manifest.json").write_text(
+        '{"protocol_lock_status":"draft","test_metrics_computed":false,'
+        '"data_sha256":{"olist_orders_dataset.csv":"' + "0" * 64 + '"}}',
+        encoding="utf-8",
+    )
+    (source / "olist_orders_dataset.csv").write_text("order_id\norder-commerce\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Source hash mismatch: olist_orders_dataset.csv"):
+        prepare_development(g0, source)

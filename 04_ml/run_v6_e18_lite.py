@@ -36,10 +36,19 @@ REQUIRED_SNAPSHOT = (
     "items_total_minor", "shipping_minor", "item_count", "seller_count",
     "customer_state", "customer_zip_prefix", "estimated_delivery_at",
 )
+ALLOWED_SNAPSHOT_FIELDS = frozenset(REQUIRED_SNAPSHOT)
 POST_ORDER_FIELDS = {
-    "payment_status", "payment_succeeded", "review_score", "review_answer_ts",
-    "delivered_at", "actual_delivery_at", "refund_status",
+    "payment_status", "payment_succeeded", "payment_total_minor", "payment_id", "payment_method",
+    "payment_type", "payment_installments", "payment_value", "payment_total", "refund_status",
+    "main_payment_method", "max_installments", "review_score", "review_answer_ts", "review_answer_timestamp",
+    "answer_timestamp", "review_text", "review_id", "review_comment_title", "review_comment_message",
+    "review_creation_date", "label_main", "label_sens", "label_available_at", "Y_main", "Y_sens",
+    "eligible_a", "eligible_b", "snapshot_ts", "payment", "payments", "payment_sequential",
+    "low_score_m0", "low_score_m1", "delivered_at", "actual_delivery_at", "actual_delivery_timestamp",
+    "delivered_carrier_timestamp", "delivered_customer_timestamp", "order_delivered_customer_date",
+    "delivery_days", "delay_days", "is_late", "order_status",
 }
+POST_ORDER_PREFIXES = ("review_", "low_score_", "label_", "payment_", "payments_")
 
 
 def sha256(path: Path) -> str:
@@ -67,11 +76,16 @@ def commerce_features(events: list[dict]) -> tuple[pd.DataFrame, dict]:
     rows = []
     missing_by_field = {name: 0 for name in REQUIRED_SNAPSHOT}
     forbidden_fields = set()
+    unsupported_fields = set()
     for event in events:
         payload = event.get("payload")
         if not isinstance(payload, dict):
             raise ValueError("Each event must include a payload object.")
-        forbidden_fields |= POST_ORDER_FIELDS.intersection(payload)
+        unsupported_fields |= set(payload) - ALLOWED_SNAPSHOT_FIELDS - POST_ORDER_FIELDS
+        forbidden_fields |= {
+            name for name in payload
+            if name in POST_ORDER_FIELDS or name.startswith(POST_ORDER_PREFIXES)
+        }
         for name in REQUIRED_SNAPSHOT:
             if name not in payload or payload[name] is None:
                 missing_by_field[name] += 1
@@ -102,6 +116,10 @@ def commerce_features(events: list[dict]) -> tuple[pd.DataFrame, dict]:
             "est_days": (estimated - placed).total_seconds() / 86400,
             "placed_at": placed.isoformat(),
         })
+    if forbidden_fields:
+        raise ValueError(f"OrderPlaced snapshots contain post-purchase fields: {sorted(forbidden_fields)}")
+    if unsupported_fields:
+        raise ValueError(f"OrderPlaced snapshots contain unsupported fields: {sorted(unsupported_fields)}")
     frame = pd.DataFrame(rows)
     if frame.empty:
         raise ValueError("No complete snapshot rows remain.")

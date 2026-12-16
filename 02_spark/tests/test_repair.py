@@ -265,6 +265,11 @@ def test_resolve_variant_and_orders_collection() -> None:
     assert resolve_variant_and_orders_collection("clean_orders", "raw") == ("clean_orders", "raw")
     with pytest.raises(ValueError):
         resolve_variant_and_orders_collection("orders", "invalid")
+    for commerce_collection in ("commerce_orders", "risk_assessments", "outbox_events"):
+        with pytest.raises(ValueError, match="Olist"):
+            resolve_variant_and_orders_collection(commerce_collection)
+    with pytest.raises(ValueError, match="olist database"):
+        resolve_variant_and_orders_collection("orders", database="commerce_orders")
 
 
 def test_repair_orders_all_rules_and_idempotency(spark: SparkSession, tmp_path: Path) -> None:
