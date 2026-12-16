@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -21,6 +22,31 @@ LOCK_REQUIRED_FIELDS = (
     "selection_metric", "topK_primary", "calibration_policy", "decision_threshold_rule",
     "hyperparameter_budget", "seed", "approved_at", "approved_by",
 )
+SOURCE_LINEAGE_FIELDS = (
+    "source_run_id", "source_data_version", "source_manifest_sha256",
+    "source_scope", "source_stage_status", "source_approval_status",
+)
+
+
+def validate_source_lineage(value: Any, role: str = "Source") -> dict[str, str]:
+    """Validate the nested approved-source identity carried across research artifacts."""
+    if not isinstance(value, dict) or not set(SOURCE_LINEAGE_FIELDS).issubset(value):
+        raise ValueError(f"{role} source lineage is missing required fields.")
+    lineage = {field: value[field] for field in SOURCE_LINEAGE_FIELDS}
+    if any(not isinstance(item, str) or not item for item in lineage.values()):
+        raise ValueError(f"{role} source lineage contains an empty or non-string field.")
+    if lineage["source_scope"] != "RAW_DATASET" or lineage["source_approval_status"] != "APPROVED":
+        raise ValueError(f"{role} source lineage is not an approved raw Olist source.")
+    if lineage["source_stage_status"] not in {"RAW_READY", "REPAIRED"}:
+        raise ValueError(f"{role} source lineage has an invalid source stage.")
+    digest = lineage["source_manifest_sha256"]
+    if len(digest) != 64:
+        raise ValueError(f"{role} source manifest hash has an invalid length.")
+    try:
+        int(digest, 16)
+    except ValueError as exc:
+        raise ValueError(f"{role} source manifest hash is not hexadecimal.") from exc
+    return lineage
 
 
 def verified_artifact(directory: Path, manifest: dict, name: str) -> Path:
@@ -148,6 +174,10 @@ def prepare_development(g0: Path, source: Path):
             raise ValueError(f"Source hash mismatch: {file}.")
     feasibility = pd.read_csv(verified_artifact(g0, draft, "temporal_feasibility.csv"))
     study = json.loads(verified_artifact(g0, draft, "split_manifest.json").read_text(encoding="utf-8"))
+    if draft.get("source_lineage") is not None and validate_source_lineage(
+        study.get("source_lineage"), "G0 split manifest",
+    ) != validate_source_lineage(draft.get("source_lineage"), "G0 protocol"):
+        raise ValueError("G0 split manifest source lineage differs from its protocol.")
     feature_contract = json.loads(verified_artifact(g0, draft, "feature_contract.json").read_text(encoding="utf-8"))
     horizon, evidence = choose_horizon(feasibility)
     boundaries = study["boundaries_b0_to_b4_for_probe"]
@@ -199,24 +229,6 @@ def prepare_development(g0: Path, source: Path):
         "cohort_order_ids_sha256": {split: hash_ids(set(group["order_id"])) for split, group in frame.groupby("split")},
     }
     source_lineage = draft.get("source_lineage")
-    if isinstance(source_lineage, dict):
-        required_lineage = {
-            "source_run_id", "source_data_version", "source_manifest_sha256",
-            "source_scope", "source_stage_status", "source_approval_status",
-        }
-        if (
-            not required_lineage.issubset(source_lineage)
-            or any(not isinstance(source_lineage[field], str) or not source_lineage[field]
-                   for field in required_lineage)
-            or source_lineage["source_scope"] != "RAW_DATASET"
-            or source_lineage["source_approval_status"] != "APPROVED"
-        ):
-            raise ValueError("G0 source lineage is incomplete or not approved.")
-        if len(source_lineage["source_manifest_sha256"]) != 64:
-            raise ValueError("G0 source manifest hash has an invalid length.")
-        try:
-            int(source_lineage["source_manifest_sha256"], 16)
-        except ValueError as exc:
-            raise ValueError("G0 source manifest hash is not hexadecimal.") from exc
-        protocol["source_lineage"] = source_lineage.copy()
+    if source_lineage is not None:
+        protocol["source_lineage"] = validate_source_lineage(source_lineage, "G0")
     return frame, weekly, protocol

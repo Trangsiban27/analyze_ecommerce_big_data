@@ -16,7 +16,7 @@ from audit_v6 import ANSWER, DELIVERY, INVITE, ORDERS, PURCHASE, REVIEWS, develo
 from preflight_v6 import DEVELOPMENT_SPLITS, SOURCE_FILES, development_membership, write_json
 from run_v6_retrospective import load_json, test_dates, test_snapshot, validate_hashes
 from v6_core_data import CORE_FEATURES, CUSTOMERS, ITEMS, PAYMENTS, PRODUCTS, SELLERS, audit_core_data, require_unique
-from v6_development_protocol import prepare_development
+from v6_development_protocol import prepare_development, validate_source_lineage
 from v6_exposure import hash_ids, sha_file
 from v6_retrospective_metrics import cluster_codes
 
@@ -559,23 +559,38 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
     e1_run = load_json(e1_dir / "retrospective_run.json")
     e2_manifest = load_json(e2_dir / "e2_manifest.json")
     e8_manifest = load_json(e8_dir / "e8_manifest.json")
+    g0_manifest = load_json(g0 / "protocol_manifest.json")
+    g1_manifest = load_json(g1 / "development_run.json")
+    g1_protocol = load_json(g1 / "protocol_manifest.json")
     if (e1_run["evaluation_protocol_sha256"] != protocol_sha or
             e2_manifest["evaluation_protocol_sha256"] != protocol_sha or
             e8_manifest["evaluation_protocol_sha256"] != protocol_sha):
         raise ValueError("E1, E2 or E8 artifacts differ from the requested E1 protocol.")
+    source_lineage = validate_source_lineage(g0_manifest.get("source_lineage"), "G0")
+    for value, role in (
+        (protocol.get("source_lineage"), "E1 protocol"),
+        (e1_run.get("source_lineage"), "E1 run record"),
+        (g1_manifest.get("source_lineage"), "G1 run record"),
+        (g1_protocol.get("source_lineage"), "G1 protocol"),
+        (e2_manifest.get("source_lineage"), "E2 manifest"),
+        (e8_manifest.get("source_lineage"), "E8 manifest"),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from G0.")
     validate_hashes(ROOT, protocol["evaluation_code_sha256"])
     validate_hashes(source, protocol["source_sha256"])
     validate_hashes(e1_dir, e1_run["artifact_sha256"])
     for directory, manifest in ((e2_dir, e2_manifest), (e8_dir, e8_manifest)):
         validate_hashes(directory, manifest["artifact_sha256"])
         validate_hashes(ROOT, manifest["code_sha256"])
-    g1_manifest = load_json(g1 / "development_run.json")
     validate_hashes(g1, g1_manifest["artifact_sha256"])
     validate_hashes(g1 / "xgb_bundle", g1_manifest["bundle"]["files_sha256"])
     if (sha_file(g1 / "development_run.json") != protocol["g1_run_sha256"] or
             sha_file(g0 / "protocol_manifest.json") != protocol["g0_protocol_sha256"]):
         raise ValueError("G0/G1 lineage differs from the sealed E1 protocol.")
     _, _, development_protocol = prepare_development(g0, source)
+    if validate_source_lineage(development_protocol.get("source_lineage"), "G0 development") != source_lineage:
+        raise ValueError("Prepared development data does not match E9 source lineage.")
     if (development_protocol["H_primary_days"] != protocol["H_primary_days"] or
             development_protocol["predictors"] != protocol["feature_columns"]):
         raise ValueError("Development contract differs from E1.")
@@ -637,6 +652,7 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
         "geography": geography, "payment_audit": payment_table.iloc[0].to_dict(),
         "scope": protocol["scope"], "formal_protocol_lock_status": protocol["formal_protocol_lock_status"],
         "test_independence_status": protocol["test_independence_status"],
+        "source_lineage": source_lineage,
         "H_primary_days": protocol["H_primary_days"], "t_observation_end": protocol["scenarios"],
         "label_policy_version": protocol["label_policy"], "data_version": protocol["run_id"],
         "source_sha256": protocol["source_sha256"],
@@ -696,10 +712,12 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
         report = report_text(summary, inventory, coverage, relation_stats, geography, payment_table)
         (stage / "report.md").write_text(report, encoding="utf-8")
         code_files = (Path(__file__), ROOT / "02_spark/repair.py", ROOT / "02_spark/features.py",
-                      ROOT / "04_ml/audit_v6.py", ROOT / "04_ml/preflight_v6.py", ROOT / "04_ml/v6_core_data.py")
+                      ROOT / "04_ml/audit_v6.py", ROOT / "04_ml/preflight_v6.py", ROOT / "04_ml/v6_core_data.py",
+                      ROOT / "04_ml/run_v6_retrospective.py", ROOT / "04_ml/v6_development_protocol.py")
         manifest = {
             "run_id": "v6-e9-retrospective-h60-r1", "evaluation_protocol_sha256": protocol_sha,
             "evaluation_run_id": protocol["run_id"], "scope": protocol["scope"],
+            "source_lineage": source_lineage,
             "formal_protocol_lock_status": protocol["formal_protocol_lock_status"],
             "test_independence_status": protocol["test_independence_status"],
             "H_primary_days": protocol["H_primary_days"], "t_observation_end": protocol["scenarios"],

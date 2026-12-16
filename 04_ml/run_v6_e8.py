@@ -15,6 +15,7 @@ from preflight_v6 import development_membership, write_json
 from run_v6_retrospective import load_json, test_dates, test_snapshot, validate_hashes
 from v6_core_data import audit_core_data, require_unique
 from v6_exposure import sha_file
+from v6_development_protocol import validate_source_lineage
 from v6_retrospective_metrics import cluster_codes
 
 from features.calibration import apply_platt_array
@@ -87,6 +88,21 @@ def run(source, retrospective, g1, output, protocol_sha):
             result["evaluation_status"] != "MEASURED_RETROSPECTIVE" or
             result["xgb_bundle_sha256"] != protocol["xgb_bundle_sha256"]):
         raise ValueError("Expected measured results from the sealed retrospective protocol.")
+    validate_hashes(g1, protocol["g1_artifacts_sha256"])
+    if sha_file(g1 / "development_run.json") != protocol["g1_run_sha256"]:
+        raise ValueError("G1 run differs from the sealed E1 protocol.")
+    source_lineage = validate_source_lineage(protocol.get("source_lineage"), "E1 protocol")
+    g1_run = load_json(g1 / "development_run.json")
+    g1_protocol = load_json(g1 / "protocol_manifest.json")
+    bundle_metadata = load_json(g1 / "xgb_bundle" / "metadata.json")
+    for value, role in (
+        (result.get("source_lineage"), "E1 run record"),
+        (g1_run.get("source_lineage"), "G1 run record"),
+        (g1_protocol.get("source_lineage"), "G1 protocol"),
+        (bundle_metadata.get("source_lineage"), "G1 bundle metadata"),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from the sealed E1 protocol.")
     validate_hashes(ROOT, protocol["evaluation_code_sha256"])
     validate_hashes(source, protocol["source_sha256"])
     input_hashes = {name: result["artifact_sha256"][name] for name in (
@@ -141,6 +157,7 @@ def run(source, retrospective, g1, output, protocol_sha):
         write_json(results / "e8_manifest.json", {
             "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "scope": protocol["scope"], "test_independence_status": protocol["test_independence_status"],
+            "source_lineage": source_lineage,
             "formal_protocol_lock_status": protocol["formal_protocol_lock_status"],
             "evaluation_run_id": protocol["run_id"], "evaluation_protocol_sha256": protocol_sha,
             "retrospective_run_sha256": sha_file(result_dir / "retrospective_run.json"),
@@ -148,7 +165,10 @@ def run(source, retrospective, g1, output, protocol_sha):
             "bootstrap_seed": protocol["bootstrap"]["seed"], "H_primary_days": horizon,
             "scenarios": protocol["scenarios"], "label_policy_version": protocol["label_policy"],
             "XGBoost_bundle_sha256": protocol["xgb_bundle_sha256"], "XGBoost_primary_S_A_score_parity": True,
-            "code_sha256": {str(path.relative_to(ROOT)): sha_file(path) for path in (Path(__file__), R_SCRIPT)},
+            "code_sha256": {str(path.relative_to(ROOT)): sha_file(path) for path in (
+                Path(__file__), R_SCRIPT, ROOT / "04_ml/run_v6_retrospective.py",
+                ROOT / "04_ml/v6_development_protocol.py",
+            )},
             "artifact_sha256": {file.name: sha_file(file) for file in sorted(results.iterdir())},
         })
         results.rename(output)

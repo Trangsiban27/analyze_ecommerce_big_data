@@ -19,7 +19,7 @@ from audit_v6 import ORDERS, PURCHASE
 from preflight_v6 import development_membership, write_json
 from run_v6_retrospective import load_json, test_dates, test_snapshot, validate_hashes
 from v6_core_data import CUSTOMERS, audit_core_data, require_unique
-from v6_development_protocol import prepare_development
+from v6_development_protocol import prepare_development, validate_source_lineage
 from v6_exposure import hash_ids, sha_file
 from v6_retrospective_metrics import cluster_codes
 
@@ -281,6 +281,9 @@ def run(source, g0, g1, retrospective, output, protocol_sha, replicates):
             run_manifest["evaluation_protocol_sha256"] != protocol_sha or
             run_manifest["evaluation_status"] != "MEASURED_RETROSPECTIVE"):
         raise ValueError("Expected measured results from the sealed E1 retrospective cohort.")
+    source_lineage = validate_source_lineage(protocol.get("source_lineage"), "E1 protocol")
+    if validate_source_lineage(run_manifest.get("source_lineage"), "E1 run record") != source_lineage:
+        raise ValueError("E1 run source lineage differs from its sealed protocol.")
     validate_hashes(ROOT, protocol["evaluation_code_sha256"])
     validate_hashes(source, protocol["source_sha256"])
     validate_hashes(g1, protocol["g1_artifacts_sha256"])
@@ -290,6 +293,8 @@ def run(source, g0, g1, retrospective, output, protocol_sha, replicates):
             sha_file(g0 / "protocol_manifest.json") != protocol["g0_protocol_sha256"]):
         raise ValueError("G0/G1 lineage differs from the sealed E1 protocol.")
     development, _, development_protocol = prepare_development(g0, source)
+    if validate_source_lineage(development_protocol.get("source_lineage"), "G0 development") != source_lineage:
+        raise ValueError("E2 development source lineage differs from E1.")
     if development_protocol["predictors"] != protocol["feature_columns"]:
         raise ValueError("Development feature contract differs from the E1 seal.")
     orders, candidate, _ = test_dates(source, protocol)
@@ -429,6 +434,7 @@ def run(source, g0, g1, retrospective, output, protocol_sha, replicates):
             "evaluation_run_id": protocol["run_id"], "H_primary_days": h,
             "test_independence_status": protocol["test_independence_status"],
             "formal_protocol_lock_status": protocol["formal_protocol_lock_status"],
+            "source_lineage": source_lineage,
             "test_split": "primary S_A", "test_n_all": int(test_coverage["n_candidate"]),
             "test_n_matured": int(test_coverage["n_matured"]), "test_n_labeled": int(test_coverage["n_labeled"]),
             "test_order_ids_sha256": hash_ids(set(test_predictions["order_id"])),
@@ -444,7 +450,10 @@ def run(source, g0, g1, retrospective, output, protocol_sha, replicates):
                             "scikit_learn": version("scikit-learn")},
             "paired_bootstrap": {"unit": "shared customer/review connected component", "replicates": replicates, "seed": BOOTSTRAP_SEED},
             "calibration": calibrations, "thresholds": thresholds,
-            "code_sha256": {str(path.relative_to(ROOT)): sha_file(path) for path in (Path(__file__),)},
+            "code_sha256": {str(path.relative_to(ROOT)): sha_file(path) for path in (
+                Path(__file__), ROOT / "04_ml/run_v6_retrospective.py",
+                ROOT / "04_ml/v6_development_protocol.py",
+            )},
             "input_artifacts_sha256": run_manifest["artifact_sha256"],
             "source_join_qa": qa,
             "artifact_sha256": {path.name: sha_file(path) for path in sorted(staging.iterdir()) if path.is_file()},

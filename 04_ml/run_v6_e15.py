@@ -18,6 +18,7 @@ from sklearn.metrics import average_precision_score
 from audit_v6 import ANSWER, DELIVERY, INVITE, ORDERS, PURCHASE, REVIEWS, development_data, parse_columns
 from preflight_v6 import DEVELOPMENT_SPLITS, development_membership, write_json
 from run_v6_retrospective import test_dates, test_snapshot
+from v6_development_protocol import validate_source_lineage
 from v6_core_data import CORE_FEATURES, audit_core_data, require_unique
 from v6_exposure import hash_ids, sha_file
 from v6_retrospective_metrics import weighted_top_recall
@@ -244,12 +245,23 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, output: Path, bootstrap_repl
     e1_protocol_path = e1 / "evaluation_protocol.json"
     e1_protocol = load_json(e1_protocol_path)
     e1_run = load_json(e1 / "results/retrospective_run.json")
+    g1_bundle_metadata = load_json(g1 / "xgb_bundle" / "metadata.json")
     e1_protocol_sha = sha_file(e1_protocol_path)
     if (g1_protocol["ref_g0_protocol_sha256"] != sha_file(g0 / "protocol_manifest.json") or
             e1_protocol["g0_protocol_sha256"] != sha_file(g0 / "protocol_manifest.json") or
             e1_protocol["g1_run_sha256"] != sha_file(g1 / "development_run.json") or
             e1_run["evaluation_protocol_sha256"] != e1_protocol_sha):
         raise ValueError("G0/G1/E1 lineage mismatch.")
+    source_lineage = validate_source_lineage(g0_manifest.get("source_lineage"), "G0")
+    for value, role in (
+        (g1_protocol.get("source_lineage"), "G1 protocol"),
+        (g1_run.get("source_lineage"), "G1 run record"),
+        (g1_bundle_metadata.get("source_lineage"), "G1 bundle metadata"),
+        (e1_protocol.get("source_lineage"), "E1 protocol"),
+        (e1_run.get("source_lineage"), "E1 run record"),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from G0.")
     if e1_protocol["H_primary_days"] != 60 or g1_protocol["H_primary_days"] != 60:
         raise ValueError("E15 expects the sealed V6 H=60 G1/E1 run.")
     verify_hashes(g0, g0_manifest["artifacts_sha256"], "G0 artifact")
@@ -420,6 +432,7 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, output: Path, bootstrap_repl
         "formal_protocol_lock_status": e1_protocol["formal_protocol_lock_status"],
         "test_independence_status": e1_protocol["test_independence_status"],
         "analysis_scope": e1_protocol["scope"], "H_primary_days": 60,
+        "source_lineage": source_lineage,
         "selection_rule": rule, "selected_horizon_recomputed_from_development": selected_horizon,
         "horizon_evidence": evidence, "n_test_candidate": candidate_n,
         "e1_primary_membership_reproduced": True, "e1_xgb_score_parity": score_parity,
@@ -465,7 +478,8 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, output: Path, bootstrap_repl
                                                        policy_metrics, cutoff), encoding="utf-8")
         code_files = [Path(__file__), ROOT / "04_ml/audit_v6.py", ROOT / "04_ml/preflight_v6.py",
                       ROOT / "04_ml/run_v6_retrospective.py", ROOT / "04_ml/v6_core_data.py",
-                      ROOT / "04_ml/v6_exposure.py", ROOT / "04_ml/v6_retrospective_metrics.py",
+                      ROOT / "04_ml/v6_development_protocol.py", ROOT / "04_ml/v6_exposure.py",
+                      ROOT / "04_ml/v6_retrospective_metrics.py",
                       ROOT / "features/transform.py", ROOT / "features/calibration.py"]
         manifest = {**summary,
                     "environment": {"python": platform.python_version(), "pandas": pd.__version__,

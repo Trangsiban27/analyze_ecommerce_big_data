@@ -18,7 +18,7 @@ from audit_v6 import DELIVERY, ORDERS, PURCHASE, REVIEWS, development_data, pars
 from preflight_v6 import DEVELOPMENT_SPLITS, write_json
 from run_v6_development import fit_preprocess
 from v6_core_data import CORE_FEATURES, CUSTOMERS, ITEMS, PRODUCTS, SELLERS, audit_core_data, require_unique
-from v6_development_protocol import prepare_development
+from v6_development_protocol import prepare_development, validate_source_lineage
 from v6_exposure import hash_ids, sha_file
 from v6_retrospective_metrics import confidence_intervals
 
@@ -412,8 +412,20 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, output: Path, bootstrap_repl
     e1_run = load_json(e1 / "results/retrospective_run.json")
     g1_run = load_json(g1 / "development_run.json")
     g1_protocol = load_json(g1 / "protocol_manifest.json")
+    g0_manifest = load_json(g0 / "protocol_manifest.json")
     if e1_run["evaluation_protocol_sha256"] != protocol_sha or protocol["H_primary_days"] != 60:
         raise ValueError("E14 expects the hash-verified V6 H=60 E1 run.")
+    source_lineage = validate_source_lineage(g0_manifest.get("source_lineage"), "G0")
+    bundle_metadata = load_json(g1 / "xgb_bundle" / "metadata.json")
+    for value, role in (
+        (protocol.get("source_lineage"), "E1 protocol"),
+        (e1_run.get("source_lineage"), "E1 run record"),
+        (g1_protocol.get("source_lineage"), "G1 protocol"),
+        (g1_run.get("source_lineage"), "G1 run record"),
+        (bundle_metadata.get("source_lineage"), "G1 bundle metadata"),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from G0.")
     if sha_file(g0 / "protocol_manifest.json") != protocol["g0_protocol_sha256"] or \
             g1_protocol["ref_g0_protocol_sha256"] != protocol["g0_protocol_sha256"]:
         raise ValueError("G0/G1/E1 protocol lineage mismatch.")
@@ -431,6 +443,8 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, output: Path, bootstrap_repl
             raise ValueError(f"G1 bundle hash mismatch: {name}.")
 
     development, _, development_protocol = prepare_development(g0, source)
+    if validate_source_lineage(development_protocol.get("source_lineage"), "G0 development") != source_lineage:
+        raise ValueError("E14 development source lineage differs from E1.")
     if development_protocol["H_primary_days"] != protocol["H_primary_days"]:
         raise ValueError("G0 and E1 horizons differ.")
     e1_membership = pd.read_parquet(e1 / "results/test_membership.parquet")
@@ -638,6 +652,7 @@ def run(g0: Path, g1: Path, e1: Path, source: Path, output: Path, bootstrap_repl
         "formal_protocol_lock_status": protocol["formal_protocol_lock_status"],
         "test_independence_status": protocol["test_independence_status"],
         "scope": protocol["scope"], "H_primary_days": int(protocol["H_primary_days"]),
+        "source_lineage": source_lineage,
         "observation_end": protocol["scenarios"]["primary"], "label_policy": protocol["label_policy"],
         "evaluation_protocol_sha256": protocol_sha, "g0_protocol_sha256": protocol["g0_protocol_sha256"],
         "feature_dimensions": dimensions, "variant_test_metrics": test_metrics.to_dict(orient="index"),

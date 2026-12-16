@@ -12,7 +12,7 @@ import pandas as pd
 from audit_v6 import DELIVERY, ORDERS, PURCHASE, REVIEWS, ROOT, development_data, parse_columns
 from preflight_v6 import development_membership, write_json
 from v6_core_data import CUSTOMERS, audit_core_data, require_unique
-from v6_development_protocol import prepare_development
+from v6_development_protocol import prepare_development, validate_source_lineage
 from v6_exposure import hash_ids, sha_file
 from v6_retrospective_metrics import confidence_intervals, evaluate_metrics
 from v6_retrospective_models import forecast
@@ -43,15 +43,27 @@ def validate_hashes(directory, fingerprints):
 def freeze(g0: Path, g1: Path, output: Path):
     run_file = g1 / "development_run.json"
     run = load_json(run_file)
+    g0_protocol = load_json(g0 / "protocol_manifest.json")
+    development = load_json(g1 / "protocol_manifest.json")
+    bundle_metadata = load_json(g1 / "xgb_bundle" / "metadata.json")
     if run["scope"] != "DEVELOPMENT_ONLY" or run["test_metrics_computed"]:
         raise ValueError("Expected a development-only artifact with no test metrics.")
     validate_hashes(g1, run["artifact_sha256"])
     validate_hashes(g1 / "xgb_bundle", run["bundle"]["files_sha256"])
-    development = load_json(g1 / "protocol_manifest.json")
     validate_hashes(ROOT, development["code_sha256"])
     g0_digest = sha_file(g0 / "protocol_manifest.json")
     if g0_digest != development["ref_g0_protocol_sha256"]:
         raise ValueError("G0 provenance differs from the recorded development protocol.")
+    source_lineage = validate_source_lineage(g0_protocol.get("source_lineage"), "G0")
+    if any(
+        validate_source_lineage(value, role) != source_lineage
+        for value, role in (
+            (development.get("source_lineage"), "G1 protocol"),
+            (run.get("source_lineage"), "G1 run record"),
+            (bundle_metadata.get("source_lineage"), "G1 bundle metadata"),
+        )
+    ):
+        raise ValueError("G0/G1 source lineage differs; E1 cannot be frozen.")
     proposed = development["timestamp_coverage"]
     end = pd.Timestamp(proposed["proposed_observation_end"])
     protocol = {
@@ -72,6 +84,7 @@ def freeze(g0: Path, g1: Path, output: Path):
         "threshold_policy": development["threshold_rule"], "calibration_policy": development["calibration_policy"],
         "bootstrap": {"models": ["logistic", "xgboost"], "replicates": 1000, "seed": development["seed"],
                       "cluster_key": "connected components through shared customer_unique_id or canonical review_id"},
+        "source_lineage": source_lineage,
         "g0_protocol_sha256": g0_digest, "g1_run_sha256": sha_file(run_file),
         "g1_artifacts_sha256": run["artifact_sha256"], "xgb_bundle_files_sha256": run["bundle"]["files_sha256"],
         "xgb_bundle_sha256": run["bundle"]["bundle_sha256"], "source_sha256": development["source_sha256"],
@@ -146,17 +159,31 @@ def measure(g0: Path, g1: Path, source: Path, output: Path, expected_sha: str):
     if (sha_file(g0 / "protocol_manifest.json") != protocol["g0_protocol_sha256"] or
             sha_file(g1 / "development_run.json") != protocol["g1_run_sha256"]):
         raise ValueError("The preflight or development lineage differs from the sealed protocol.")
+    source_lineage = validate_source_lineage(protocol.get("source_lineage"), "E1 protocol")
+    g0_protocol = load_json(g0 / "protocol_manifest.json")
+    g1_protocol = load_json(g1 / "protocol_manifest.json")
+    g1_run = load_json(g1 / "development_run.json")
+    metadata = load_json(g1 / "xgb_bundle" / "metadata.json")
+    for value, role in (
+        (g0_protocol.get("source_lineage"), "G0"),
+        (g1_protocol.get("source_lineage"), "G1 protocol"),
+        (g1_run.get("source_lineage"), "G1 run record"),
+        (metadata.get("source_lineage"), "G1 bundle metadata"),
+    ):
+        if validate_source_lineage(value, role) != source_lineage:
+            raise ValueError(f"{role} source lineage differs from the sealed E1 protocol.")
 
     order_ids, candidate, mature_ids = test_dates(source, protocol)
     features, qa = audit_core_data(source, mature_ids, order_ids)
-    development, _, _ = prepare_development(g0, source)
+    development, _, development_protocol = prepare_development(g0, source)
+    if validate_source_lineage(development_protocol.get("source_lineage"), "G0 development") != source_lineage:
+        raise ValueError("Prepared development data does not match the E1 source lineage.")
     raw, thresholds = forecast(g1, development, features, protocol["feature_columns"])
     horizon = protocol["H_primary_days"]
     primary = pd.Timestamp(protocol["scenarios"]["primary"])
     # Test labels are parsed only after the SHA-sealed policy and frozen score reconstruction pass.
     snapshot = test_snapshot(candidate, mature_ids, source, primary)
     models = protocol["model_families"]
-    metadata = load_json(g1 / "xgb_bundle" / "metadata.json")
     model_ids = {model: f"{protocol['run_id']}_{model}_{expected_sha[:12]}" for model in models}
     model_ids["xgboost"] = metadata["model_id"]
 
@@ -211,6 +238,7 @@ def measure(g0: Path, g1: Path, source: Path, output: Path, expected_sha: str):
             "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "evaluation_status": "MEASURED_RETROSPECTIVE" if audit[0]["metrics_reportable"] else "INSUFFICIENT_LABELED_CLASSES",
             "test_independence_status": protocol["test_independence_status"], "evaluation_protocol_sha256": expected_sha,
+            "source_lineage": source_lineage,
             "model_ids": model_ids, "xgb_bundle_sha256": protocol["xgb_bundle_sha256"], "development_scores_reproduced": True,
             "artifact_sha256": {file.name: sha_file(file) for file in sorted(staging.iterdir())},
         })
