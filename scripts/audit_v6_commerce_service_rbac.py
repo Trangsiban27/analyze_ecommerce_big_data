@@ -27,7 +27,10 @@ APP_SOURCE = ROOT / "web/src/App.tsx"
 ROLE_GUARDS_SOURCE = ROOT / "web/src/components/RoleGuards.tsx"
 SHOP_PORTAL_SOURCE = ROOT / "web/src/pages/ShopPortalPage.tsx"
 COMMERCE_STOREFRONT_SOURCE = ROOT / "web-user/src/main.tsx"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v11"
+STOREFRONT_ROLE_ACCESS_SOURCE = ROOT / "web-user/src/roleAccess.ts"
+STOREFRONT_CHECKOUT_SOURCE = ROOT / "web-user/src/CheckoutPages.tsx"
+STOREFRONT_STAFF_SOURCE = ROOT / "web-user/src/StaffPages.tsx"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v12"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -368,6 +371,9 @@ def main() -> int:
     role_guards_source = ROLE_GUARDS_SOURCE.read_text(encoding="utf-8")
     shop_portal_source = SHOP_PORTAL_SOURCE.read_text(encoding="utf-8")
     commerce_storefront_source = COMMERCE_STOREFRONT_SOURCE.read_text(encoding="utf-8")
+    storefront_role_access_source = STOREFRONT_ROLE_ACCESS_SOURCE.read_text(encoding="utf-8")
+    storefront_checkout_source = STOREFRONT_CHECKOUT_SOURCE.read_text(encoding="utf-8")
+    storefront_staff_source = STOREFRONT_STAFF_SOURCE.read_text(encoding="utf-8")
     researcher_navigation_check = {
         "check": "Role-aware login/session navigation and frontend guards match multi-role RBAC",
         "status": "PASS" if (
@@ -402,11 +408,10 @@ def main() -> int:
     commerce_storefront_role_navigation_check = {
         "check": "Commerce storefront preserves signed-in state and renders destinations from the full role set",
         "status": "PASS" if (
-            "const sessionRoles = new Set([...(sessionUser?.roles ?? []), ...(sessionUser?.role ? [sessionUser.role] : [])])" in commerce_storefront_source
-            and "const hasUserRole = sessionRoles.has('USER')" in commerce_storefront_source
-            and "const hasStaffRole = sessionRoles.has('STAFF')" in commerce_storefront_source
-            and "const hasAdminRole = sessionRoles.has('ADMIN')" in commerce_storefront_source
-            and "const hasResearcherRole = sessionRoles.has('RESEARCHER')" in commerce_storefront_source
+            "const hasUserRole = hasRole(sessionUser, 'USER')" in commerce_storefront_source
+            and "const hasStaffRole = hasRole(sessionUser, 'STAFF')" in commerce_storefront_source
+            and "const hasAdminRole = hasRole(sessionUser, 'ADMIN')" in commerce_storefront_source
+            and "const hasResearcherRole = hasRole(sessionUser, 'RESEARCHER')" in commerce_storefront_source
             and "{sessionUser ? (" in commerce_storefront_source
             and 'href="/admin/"' in commerce_storefront_source
             and 'href="/admin/research/analytics/ml-r"' in commerce_storefront_source
@@ -416,12 +421,31 @@ def main() -> int:
     if commerce_storefront_role_navigation_check["status"] != "PASS":
         failures.append(f"Commerce storefront role navigation contract failed: {commerce_storefront_role_navigation_check['check']}")
 
+    commerce_storefront_role_access_check = {
+        "check": "Commerce storefront shopper, staff, and workspace gates evaluate primary plus additive roles",
+        "status": "PASS" if (
+            "return user?.role === role || user?.roles?.includes(role) === true" in storefront_role_access_source
+            and "hasRole(sessionUser, 'USER')" in commerce_storefront_source
+            and "hasRole(sessionUser, 'STAFF')" in commerce_storefront_source
+            and "hasRole(sessionUser, 'ADMIN')" in commerce_storefront_source
+            and "hasRole(sessionUser, 'RESEARCHER')" in commerce_storefront_source
+            and "hasRole(session.data?.user, 'USER')" in commerce_storefront_source
+            and "hasRole(session.data.user, 'USER')" in commerce_storefront_source
+            and "if (!hasRole(user, 'USER'))" in storefront_checkout_source
+            and "if (!hasRole(user, 'STAFF'))" in storefront_staff_source
+            and "Chưa có quyền mua hàng" in storefront_checkout_source
+            and 'const sessionNeedsLogin = session.error instanceof ApiRequestError && session.error.status === 401' in commerce_storefront_source
+        ) else "FAIL",
+    }
+    if commerce_storefront_role_access_check["status"] != "PASS":
+        failures.append(f"Commerce storefront role-access contract failed: {commerce_storefront_role_access_check['check']}")
+
     if OUTPUT.exists():
         print(f"Output already exists; refusing to overwrite: {OUTPUT}", file=sys.stderr)
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v11",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v12",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce routes declared in four service main.py files and the two APIRouter modules mounted by Catalog and Order; includes effective router prefixes and router-level dependencies; no service or database access.",
         "route_count": len(records),
@@ -440,6 +464,7 @@ def main() -> int:
         "researcher_navigation_contract_check": researcher_navigation_check,
         "shop_role_navigation_contract_check": shop_role_navigation_check,
         "commerce_storefront_role_navigation_contract_check": commerce_storefront_role_navigation_check,
+        "commerce_storefront_role_access_check": commerce_storefront_role_access_check,
         "route_permissions_missing_from_role_bundles": sorted(used_permissions - assigned_permissions),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "failures": failures,
@@ -474,8 +499,9 @@ def main() -> int:
         "- Researcher portal navigation contracts checked: 1",
         "- Shop portal additive-role navigation contracts checked: 1",
         "- Deployed Commerce storefront full-role-set navigation contracts checked: 1",
+        "- Deployed Commerce storefront role-access contracts checked: 1",
         "",
-        "The inventory includes mounted Catalog checkout/reservation service-token routes and Order risk Admin routes, applying APIRouter prefixes and router-level dependencies. Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards, Shop Portal navigation, and the deployed Commerce storefront recognize the complete additive role set just as backend role checks do, while each signed-in role retains a visible session/logout state. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "The inventory includes mounted Catalog checkout/reservation service-token routes and Order risk Admin routes, applying APIRouter prefixes and router-level dependencies. Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards, Shop Portal navigation, and the deployed Commerce storefront recognize the complete additive role set just as backend role checks do, while each signed-in role retains a visible session/logout state. Storefront cart/order/profile, purchase, and Staff gates use the same primary-plus-additive role union; signed-in non-customer accounts receive an access notice instead of being sent back through shop login. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
         "",
         "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
         "",
@@ -484,7 +510,8 @@ def main() -> int:
     ]
     (OUTPUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
     sources = [*SERVICE_FILES, *SERVICE_ROUTER_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE,
-               SHOP_PORTAL_SOURCE, COMMERCE_STOREFRONT_SOURCE, Path(__file__)]
+               SHOP_PORTAL_SOURCE, COMMERCE_STOREFRONT_SOURCE, STOREFRONT_ROLE_ACCESS_SOURCE,
+               STOREFRONT_CHECKOUT_SOURCE, STOREFRONT_STAFF_SOURCE, Path(__file__)]
     (OUTPUT / "manifest.json").write_text(json.dumps({
         "audit_id": audit["audit_id"],
         "status": audit["status"],

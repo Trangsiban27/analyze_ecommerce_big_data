@@ -13,6 +13,7 @@ import { Card } from '../../web/src/components/ui/Card'
 import { usePagination } from '../../web/src/hooks/usePagination'
 import { commerceOrderStatusLabels } from '../../web/src/lib/labels'
 import { formatDateTime } from '../../web/src/lib/format'
+import { hasRole } from './roleAccess'
 
 const riskStatusLabels = {
   PENDING: 'Đang chờ đánh giá',
@@ -34,8 +35,7 @@ export function StaffOnly({ children }: { children: ReactNode }) {
   }
 
   const user = session.data?.user
-  const roles = new Set([...(user?.roles ?? []), ...(user?.role ? [user.role] : [])])
-  if (!roles.has('STAFF')) {
+  if (!hasRole(user, 'STAFF')) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl items-center px-4 py-10">
         <Card className="w-full space-y-4 p-6">

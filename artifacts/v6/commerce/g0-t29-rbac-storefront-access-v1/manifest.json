@@ -1,0 +1,24 @@
+{
+  "audit_id": "v6-t29-rbac-storefront-access-v1",
+  "status": "SOURCE_CHANGE_COMPLETE_RUNTIME_NOT_VERIFIED",
+  "source_sha256": {
+    "web-user/src/roleAccess.ts": "cca39f4428d14abae07918e141858b973e42ada91ebdc64dd0f4dbf3ca530c8f",
+    "web-user/src/main.tsx": "0aaa574903ed57ef2dd1a69e184ef79784730ae633d1acde4cfae476eba7b9b1",
+    "web-user/src/CheckoutPages.tsx": "331a187c74eaa30e236745b5959872551c9fa9f1a30f67d7f3948d1a0ad040f3",
+    "web-user/src/StaffPages.tsx": "b850fac9600ddeb38d81463bda9285b4a6603f1cd5815209b1939bfe5160416c",
+    "web/src/pages/ShopPortalPage.tsx": "c054fff903eebc53c8974cb2f9ea3313bc980c4070cad61dc27020b6c0e3c29a",
+    "web/src/pages/LoginPage.tsx": "442567f1dda04f971aa4e7b6033862841f808cb2e0e3a9560528ac25269898ad",
+    "web/src/components/RoleGuards.tsx": "34b340a659a2a67edfcb83f4ca41b6e1c52cd04eba66ef80b8a18a8bfaf761e2",
+    "web/src/App.tsx": "cfaf60dea932d05c046889001811c8c06a1d437378f37be19e9051d7bf7c51c7",
+    "scripts/audit_v6_commerce_service_rbac.py": "15e026ae3ac09adf4c710b206c7fef35d7cc89da195b996abe7d9249a221d6db",
+    "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v12/commerce_service_rbac_audit.json": "093c730aa84dbf7cffe59560b3f997ff90d148273f4dd30a5e7174a84049fb32",
+    "README.md": "61bf646b51ecde8c884514b66bc1ffe0404f88dbb910ba99c1074383e85a56d1",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "7a2517806b64ab2567f5fa40ad85d1e25158c5ef602f7fec9e41d6ca8334d632"
+  },
+  "artifact_sha256": {
+    "report.md": "8deeb291e89d71511c74d5ab3751e9ec380a00bc17c62ab5cde5d9d33eae64f2",
+    "commerce_service_rbac_audit.json": "093c730aa84dbf7cffe59560b3f997ff90d148273f4dd30a5e7174a84049fb32",
+    "commerce_service_rbac_audit_report.md": "935374e9a4b1a78bdc3a7aba8683503f0e40f565ccb58326e93440c1d7f90156",
+    "commerce_service_rbac_audit_manifest.json": "c3e9a58a227be16c46db7831c669909e10b2e59b7ce7cb6e7f3aca7b7dabf1c2"
+  }
+}

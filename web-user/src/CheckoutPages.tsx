@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { commerceApi, commerceLoginUrl } from '../../web/src/api/commerce'
 import { ApiRequestError } from '../../web/src/api/client'
+import type { AuthUser } from '../../web/src/types/api'
 import { CommerceError, LoadingList, PageControls } from '../../web/src/components/CommerceList'
 import { CommerceLoginRedirect } from '../../web/src/components/CommerceLoginRedirect'
 import { Alert } from '../../web/src/components/ui/Alert'
@@ -13,6 +14,7 @@ import { Input } from '../../web/src/components/ui/Input'
 import { usePagination } from '../../web/src/hooks/usePagination'
 import { formatBRLMinor } from '../../web/src/lib/format'
 import { commerceOrderStatusLabels } from '../../web/src/lib/labels'
+import { hasRole } from './roleAccess'
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' })
 const paymentStatusLabels = {
@@ -29,8 +31,31 @@ export function ShopCustomer({ children }: { children: React.ReactNode }) {
   if (session.error && !(session.error instanceof ApiRequestError && session.error.status === 401)) {
     return <CommerceError error={session.error} retry={() => session.refetch()} />
   }
-  return session.data?.user.role === 'USER' ? children
-    : <CommerceLoginRedirect to={commerceLoginUrl('shop', '/shop' + location.pathname + location.search)} />
+  const user = session.data?.user
+  if (!user) return <CommerceLoginRedirect to={commerceLoginUrl('shop', '/shop' + location.pathname + location.search)} />
+  if (!hasRole(user, 'USER')) return <CustomerAccessNotice user={user} section="Giỏ hàng và đơn mua" />
+  return <>{children}</>
+}
+
+export function CustomerAccessNotice({ user, section }: {
+  user: Pick<AuthUser, 'role' | 'roles'>
+  section: string
+}) {
+  return (
+    <main className="mx-auto flex min-h-[55vh] max-w-xl items-center px-4 py-10">
+      <Card className="w-full space-y-4 p-6">
+        <h1 className="m-0 text-xl font-bold">Chưa có quyền mua hàng</h1>
+        <p className="m-0 text-sm text-[var(--text-muted)]">
+          {section} chỉ dành cho tài khoản có role USER. Quyền trên máy chủ vẫn được kiểm tra cho từng thao tác.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Link className="sh-btn sh-btn-outline no-underline" to="/">Về cửa hàng</Link>
+          {hasRole(user, 'ADMIN') && <a className="sh-btn sh-btn-outline no-underline" href="/admin/">Trang Quản trị</a>}
+          {hasRole(user, 'RESEARCHER') && <a className="sh-btn sh-btn-outline no-underline" href="/admin/research/analytics/ml-r">Không gian nghiên cứu</a>}
+        </div>
+      </Card>
+    </main>
+  )
 }
 
 export function RegisterPage() {

@@ -43,7 +43,8 @@ import { Input } from '../../web/src/components/ui/Input'
 import { usePagination } from '../../web/src/hooks/usePagination'
 import { applyDocumentTheme, readStoredTheme } from '../../web/src/lib/auth'
 import { formatBRLMinor } from '../../web/src/lib/format'
-import { CartPage, RegisterPage, ShopCustomer, ShopOrderPage, ShopOrdersPage } from './CheckoutPages'
+import { hasRole } from './roleAccess'
+import { CartPage, CustomerAccessNotice, RegisterPage, ShopCustomer, ShopOrderPage, ShopOrdersPage } from './CheckoutPages'
 import { StaffOnly, StaffWorkspace } from './StaffPages'
 import './styles.css'
 
@@ -126,11 +127,10 @@ function Storefront() {
   const isCatalogRoute = location.pathname === '/'
   const isStaffRoute = location.pathname === '/staff' || location.pathname.startsWith('/staff/')
   const sessionUser = session.data?.user
-  const sessionRoles = new Set([...(sessionUser?.roles ?? []), ...(sessionUser?.role ? [sessionUser.role] : [])])
-  const hasUserRole = sessionRoles.has('USER')
-  const hasStaffRole = sessionRoles.has('STAFF')
-  const hasAdminRole = sessionRoles.has('ADMIN')
-  const hasResearcherRole = sessionRoles.has('RESEARCHER')
+  const hasUserRole = hasRole(sessionUser, 'USER')
+  const hasStaffRole = hasRole(sessionUser, 'STAFF')
+  const hasAdminRole = hasRole(sessionUser, 'ADMIN')
+  const hasResearcherRole = hasRole(sessionUser, 'RESEARCHER')
   const urlQuery = isCatalogRoute ? (params.get('q') ?? '') : ''
   const [search, setSearch] = useState(urlQuery)
   const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery)
@@ -656,6 +656,8 @@ function ProductPage() {
   const [sku, setSku] = useState(params.get('sku'))
   const result = useQuery({ queryKey: ['product', productId], queryFn: () => commerceApi.detail(productId) })
   const session = useSession()
+  const canShop = hasRole(session.data?.user, 'USER')
+  const sessionNeedsLogin = session.error instanceof ApiRequestError && session.error.status === 401
   const location = useLocation()
   const query = useQueryClient()
   const add = useMutation({
@@ -739,9 +741,13 @@ function ProductPage() {
                 <span className="text-xs font-mono text-[var(--text-muted)]">
                   SKU: {activeOffer.sku}
                 </span>
-                {session.data?.user.role === 'USER' ? (
+                {canShop ? (
                   <Button type="button" disabled={!activeOffer.available} isLoading={add.isPending}
                           onClick={() => add.mutate(activeOffer.sku)}>Thêm vào giỏ</Button>
+                ) : session.data?.user ? (
+                  <span className="text-sm text-[var(--text-muted)]">Tài khoản hiện tại chưa có quyền mua hàng.</span>
+                ) : session.error && !sessionNeedsLogin ? (
+                  <CommerceError error={session.error} retry={() => session.refetch()} />
                 ) : !session.isPending && (
                   <a className="sh-btn sh-btn-primary" href={commerceLoginUrl('shop', '/shop' + location.pathname + location.search)}>Đăng nhập để mua</a>
                 )}
@@ -800,7 +806,7 @@ function Account() {
     return <CommerceLoginRedirect to={commerceLoginUrl('shop', '/shop/account')} />
   }
   if (session.isError) return <CommerceError error={session.error} retry={() => session.refetch()} />
-  if (session.data.user.role !== 'USER') return <CommerceLoginRedirect to={commerceLoginUrl('shop', '/shop/account', '403')} />
+  if (!hasRole(session.data.user, 'USER')) return <CustomerAccessNotice user={session.data.user} section="Hồ sơ khách hàng" />
   return <main className="max-w-3xl space-y-5"><h1 className="m-0 text-2xl font-bold">Hồ sơ</h1><ProfileForm /><Addresses /></main>
 }
 
