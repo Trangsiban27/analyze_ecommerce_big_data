@@ -429,7 +429,17 @@ export function CommerceCustomersPage() {
               <td className="whitespace-nowrap px-4 py-3"><Badge tone={item.account_status === 'ACTIVE' ? 'success' : 'warning'}>
                 {item.account_status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
               </Badge></td>
-              <td className="min-w-72 px-4 py-3"><AccountRoleForm accountId={item.customer_id} /></td>
+              <td className="min-w-72 px-4 py-3">
+                <p className="mb-2 text-xs text-[var(--text-muted)]">
+                  {item.identity_account_present
+                    ? `Đang có: ${item.roles.join(', ') || 'không có role'}`
+                    : 'Thiếu identity account; không thể cấp role.'}
+                </p>
+                <AccountRoleForm
+                  accountId={item.customer_id}
+                  identityAccountPresent={item.identity_account_present}
+                />
+              </td>
             </tr>)}
           </AdminTable>}
       <PageControls pagination={pagination} total={result.data?.total_matching} />
@@ -437,7 +447,10 @@ export function CommerceCustomersPage() {
   )
 }
 
-function AccountRoleForm({ accountId }: { accountId: string }) {
+function AccountRoleForm({ accountId, identityAccountPresent }: {
+  accountId: string
+  identityAccountPresent: boolean
+}) {
   const client = useQueryClient()
   const [role, setRole] = useState<'STAFF' | 'RESEARCHER'>('RESEARCHER')
   const [action, setAction] = useState<'grant' | 'revoke'>('grant')
@@ -452,7 +465,10 @@ function AccountRoleForm({ accountId }: { accountId: string }) {
     mutationFn: () => commerceApi.changeAccountRole(accountId, { role, action, reason }),
     onSuccess: async () => {
       setReason('')
-      await client.invalidateQueries({ queryKey: ['commerce-account-role-audit', accountId] })
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['commerce-account-role-audit', accountId] }),
+        client.invalidateQueries({ queryKey: ['commerce-customers'] }),
+      ])
     },
   })
 
@@ -486,7 +502,8 @@ function AccountRoleForm({ accountId }: { accountId: string }) {
           Lý do (8–500 ký tự)
           <Input value={reason} onChange={(event) => setReason(event.target.value)} minLength={8} maxLength={500} required />
         </label>
-        <Button type="submit" size="sm" disabled={change.isPending || reason.trim().length < 8}>
+        <Button type="submit" size="sm"
+          disabled={!identityAccountPresent || change.isPending || reason.trim().length < 8}>
           {change.isPending ? 'Đang lưu…' : `${action === 'grant' ? 'Cấp' : 'Thu hồi'} ${role}`}
         </Button>
         {change.isError && <p role="alert" className="m-0 text-xs text-rose-700">Không đổi được role. Kiểm tra quyền quản lý role, tài khoản và lý do.</p>}

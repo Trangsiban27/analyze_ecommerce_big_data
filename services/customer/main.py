@@ -68,8 +68,13 @@ class Address(AddressInput):
     address_id: str
 
 
+class AdminCustomer(Profile):
+    roles: list[Literal["USER", "STAFF", "ADMIN", "RESEARCHER"]]
+    identity_account_present: bool
+
+
 class CustomersPage(BaseModel):
-    items: list[Profile]
+    items: list[AdminCustomer]
     next_cursor: str | None
     has_more: bool
     total_matching: int | None = None
@@ -495,4 +500,23 @@ def customers(limit: Annotated[int, Query(ge=1, le=100)] = 24, cursor: Annotated
     items = docs[:limit]
     token = encode_cursor({"scope": "customers", "status": status, "limit": limit,
                            "last": items[-1]["created_at"].isoformat(), "id": items[-1]["_id"]}) if more else None
-    return {"items": [public(doc) for doc in items], "has_more": more, "next_cursor": token, "total_matching": total}
+    account_ids = [doc["_id"] for doc in items]
+    accounts = {
+        account["_id"]: account
+        for account in database().accounts.find(
+            {"_id": {"$in": account_ids}}, {"_id": 1, "role": 1, "roles": 1}
+        )
+    }
+    return {
+        "items": [
+            {
+                **public(doc),
+                "roles": normalize_account_roles(accounts[doc["_id"]]) if doc["_id"] in accounts else [],
+                "identity_account_present": doc["_id"] in accounts,
+            }
+            for doc in items
+        ],
+        "has_more": more,
+        "next_cursor": token,
+        "total_matching": total,
+    }

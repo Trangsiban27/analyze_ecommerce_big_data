@@ -336,6 +336,11 @@ export interface Profile {
   created_at: string
 }
 
+export interface AdminCustomer extends Profile {
+  roles: AuthRole[]
+  identity_account_present: boolean
+}
+
 export interface AddressInput {
   label: string
   recipient_name: string
@@ -547,7 +552,7 @@ export const commerceApi = {
     '/admin/inventory/' + encodeURIComponent(sku) + '/audit',
   ),
   customers: (page: number, limit: number, status = '') =>
-    commerceFetch<Page<Profile>>('/admin/customers' + buildQueryString({ page, limit, status })),
+    commerceFetch<Page<AdminCustomer>>('/admin/customers' + buildQueryString({ page, limit, status })),
   changeAccountRole: (accountId: string, payload: {
     role: 'STAFF' | 'RESEARCHER'; action: 'grant' | 'revoke'; reason: string
   }) => commerceFetch<{
