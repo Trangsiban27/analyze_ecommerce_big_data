@@ -135,6 +135,9 @@ async def resolve_approved_source_context(
     approves both the registry and its source-manifest candidate.
     """
     selected = (source or "auto").strip().lower() or "auto"
+    # Keep read-path integrity verification aligned with the reviewed source-manifest contract.
+    from app.services.source_manifest_service import SHA256_RE, validate_source_manifest_pair
+
     allowed = {"auto", "orders", "clean_orders", "repaired", "orders_view"}
     if selected not in allowed:
         raise HTTPException(status_code=400, detail=_source_gate_error("invalid").detail)
@@ -162,7 +165,7 @@ async def resolve_approved_source_context(
         or not isinstance(data_version, str)
         or not data_version
         or not isinstance(manifest_sha256, str)
-        or not manifest_sha256
+        or not SHA256_RE.fullmatch(manifest_sha256)
     ):
         raise _source_gate_error()
 
@@ -170,6 +173,11 @@ async def resolve_approved_source_context(
         manifest = await db["source_manifests"].find_one({"_id": run_id})
     except PyMongoError as exc:
         raise _source_gate_error() from exc
+    if (
+        not isinstance(manifest, dict)
+        or validate_source_manifest_pair(pointer, manifest, manifest_sha256) is not None
+    ):
+        raise _source_gate_error()
     raw_counts = pointer.get("output_collection_counts")
     output_collections = manifest.get("output_collections") if isinstance(manifest, dict) else None
     if (

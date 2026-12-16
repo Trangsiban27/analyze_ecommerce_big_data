@@ -34,7 +34,9 @@ def _manifest_digest(manifest: dict[str, Any], counts: dict[str, int]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _validate_pair(pointer: dict[str, Any], manifest: dict[str, Any], expected_digest: str) -> str | None:
+def validate_source_manifest_pair(
+    pointer: dict[str, Any], manifest: dict[str, Any], expected_digest: str
+) -> str | None:
     run_id = pointer.get("run_id")
     version = pointer.get("data_version")
     digest = pointer.get("source_manifest_sha256")
@@ -139,7 +141,7 @@ async def current_source_manifest(db: AsyncDatabase, actor_id: str) -> dict[str,
 
     digest = pointer.get("source_manifest_sha256")
     integrity_error = (
-        _validate_pair(pointer, manifest, digest)
+        validate_source_manifest_pair(pointer, manifest, digest)
         if isinstance(manifest, dict) and isinstance(digest, str) and SHA256_RE.fullmatch(digest)
         else "Thiếu manifest ứng viên hoặc SHA-256 hợp lệ."
     )
@@ -229,7 +231,7 @@ async def review_source_manifest(
         pointer, manifest = await _load_current(db, run_id)
         if not isinstance(pointer, dict) or not isinstance(manifest, dict):
             raise HTTPException(status_code=409, detail="Nguồn đã thay đổi hoặc không còn là registry hiện hành.")
-        integrity_error = _validate_pair(pointer, manifest, expected_digest)
+        integrity_error = validate_source_manifest_pair(pointer, manifest, expected_digest)
         if integrity_error:
             raise HTTPException(status_code=409, detail=integrity_error)
 
