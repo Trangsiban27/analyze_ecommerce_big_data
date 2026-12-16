@@ -30,19 +30,28 @@ def make_run(root: Path) -> Path:
         "run_id": run_dir.name,
         "generated_at": "2026-12-16T00:00:00+00:00",
         "reference_baseline": {
-            "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V2",
+            "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V3",
             "status": "DRAFT_REFERENCE",
             "sha256": "a" * 64,
+            "source_lineage": {
+                "source_run_id": "olist-run-001",
+                "source_data_version": "olist-2016-2018-v1",
+                "source_manifest_sha256": "c" * 64,
+                "source_scope": "RAW_DATASET",
+                "source_stage_status": "RAW_READY",
+                "source_approval_status": "APPROVED",
+            },
         },
         "drift_protocol": {
-            "version": "E19_COMMERCE_DRIFT_V1",
+            "version": "E19_COMMERCE_DRIFT_V2",
             "status": "PRE_REGISTERED_DESCRIPTIVE_ONLY",
             "minimum_complete_cohort_n": 500,
-            "approved_input_kinds": ["COMMERCE_DEMO", {"unexpected": "value"}],
+            "approved_input_kinds": ["COMMERCE_DEMO"],
             "approval_record": {
                 "approval_id": "review-1",
                 "reviewed_at": "2026-12-16T08:00:00+07:00",
                 "sha256": "b" * 64,
+                "reference_sha256": "a" * 64,
                 "internal_note": "must not be exposed",
             },
         },
@@ -106,12 +115,16 @@ def test_incomplete_r_run_does_not_expose_partial_r_tables(tmp_path):
     assert report["feature_drift_by_month"] == []
     assert report["online_quality_status"] == "NOT_EVALUABLE_YET"
     assert report["drift_protocol"]["reference_status"] == "DRAFT_REFERENCE"
+    assert report["drift_protocol"]["reference_sha256"] == "a" * 64
+    assert report["drift_protocol"]["reference_provenance_status"] == "APPROVED"
     assert report["drift_protocol"]["approved_input_kinds"] == ["COMMERCE_DEMO"]
     assert report["drift_protocol"]["approval_record"] == {
         "approval_id": "review-1",
         "reviewed_at": "2026-12-16T08:00:00+07:00",
         "sha256": "b" * 64,
+        "reference_sha256": "a" * 64,
     }
+    assert report["drift_protocol"]["reference_source_lineage"]["source_approval_status"] == "APPROVED"
     assert report["risk_coverage"]["by_input_kind"][0]["input_kind"] == "SIMULATED_INPUT"
     assert report["label_maturity"]["by_input_kind"][0]["eligible_review_labels"] == 0
     assert "order_id" not in json.dumps(report)

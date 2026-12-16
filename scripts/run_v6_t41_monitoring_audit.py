@@ -7,14 +7,16 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t41-monitoring-maturity-v1"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t41-monitoring-maturity-v2"
 LATEST_BATCH = ROOT / "artifacts/v6/commerce-batch/20261215T063021Z-dbf9cf5c"
 
 
@@ -92,8 +94,13 @@ def main() -> None:
         tests[name] = run(command)
 
     r_runtime = None
+    r_completion_marker = False
     if LATEST_BATCH.is_dir():
-        r_runtime = run(["Rscript", "03_r_analysis/commerce_monitoring.R", str(LATEST_BATCH)])
+        with tempfile.TemporaryDirectory(prefix="v6-t41-commerce-copy-") as scratch:
+            r_input = Path(scratch) / LATEST_BATCH.name
+            shutil.copytree(LATEST_BATCH, r_input)
+            r_runtime = run(["Rscript", "03_r_analysis/commerce_monitoring.R", str(r_input)])
+            r_completion_marker = (r_input / "r_complete.txt").is_file()
     frontend = run(["npm", "--prefix", "web", "run", "build"])
 
     checks = [
@@ -110,9 +117,11 @@ def main() -> None:
             'risk_by_order.groupBy("input_kind")',
         )),
         source_check("drift_gate_validates_reviewed_json_and_hashes_metadata", ROOT / "02_spark/commerce_batch.py", (
-            "def load_drift_approval()", 'approval.get("status") != "APPROVED"',
-            'approval.get("reference_id") != "G0_H60_TRAIN_S_A_DISTRIBUTION_V2"',
-            '"sha256": hashlib.sha256(approval_path.read_bytes()).hexdigest()',
+            "def load_drift_approval(reference_id: str, reference_sha256: str)", 'approval.get("status") != "APPROVED"',
+            'approval.get("reference_id") != reference_id', 'approval.get("reference_sha256") != reference_sha256',
+            '"G0_H60_TRAIN_S_A_DISTRIBUTION_V3"',
+            '"source_lineage": reference_baseline["source_lineage"]',
+            '"sha256": hashlib.sha256(approval_bytes).hexdigest()',
         )),
         source_check("R_exports_full_funnel_and_completion_marker", ROOT / "03_r_analysis/commerce_monitoring.R", (
             '"payment_failed_per_placed"', '"payment_refunded_per_placed"',
@@ -123,12 +132,18 @@ def main() -> None:
             'marker_path = run_dir / "r_complete.txt"',
             'and all(f"output={filename}" in marker_lines for filename in r_outputs)',
             'if r_report_available else []',
-            '"reference_sha256": reference.get("sha256")',
-            'key: approval[key]',
+            '"drift_status": "REFERENCE_PROVENANCE_UNAVAILABLE"',
+            'feature_drift = []',
+            '"reference_sha256": reference_sha256',
+            '"reference_source_lineage":',
+            '"reference_provenance_status": provenance_status',
+            'key: safe_approval[key]',
         )),
         source_check("dashboard_displays_source_scoped_maturity_and_protocol", ROOT / "web/src/pages/CommerceAdminPages.tsx", (
             'risk_coverage.by_input_kind.map', 'label_maturity.by_input_kind.map',
             "đã loại review từ fixture kỹ thuật", 'drift_protocol.approval_record.sha256',
+            'drift_protocol.reference_sha256', 'reference_source_lineage.source_data_version',
+            'reference_provenance_status === \'INVALID\'',
         )),
     ]
     failed = [item["check"] for item in checks if item["status"] != "PASS"]
@@ -143,10 +158,10 @@ def main() -> None:
         (OUTPUT / "r_pipeline_output.txt").write_text(r_runtime["output"], encoding="utf-8")
     (OUTPUT / "frontend_build_output.txt").write_text(frontend["output"], encoding="utf-8")
     audit = {
-        "audit_id": "v6-t41-monitoring-maturity-v1",
+        "audit_id": "v6-t41-monitoring-maturity-v2",
         "spec_test_id": "T41",
         "priority": "P1-C",
-        "run_id": "v6-t41-synthetic-and-local-fixture-r1",
+        "run_id": "v6-t41-synthetic-and-local-fixture-v2-r1",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "environment": {"interpreter": interpreter.removeprefix(str(ROOT) + "/"), "rscript": "Rscript", "batch_input": LATEST_BATCH.name},
         "status": "PARTIAL_V6",
@@ -162,7 +177,7 @@ def main() -> None:
         "r_pipeline": {
             "status": "PASS_LOCAL_FIXTURE" if r_runtime else "NOT_RUN",
             "summary": r_runtime["summary"] if r_runtime else None,
-            "completion_marker": bool((LATEST_BATCH / "r_complete.txt").is_file()) if LATEST_BATCH.is_dir() else False,
+            "completion_marker": r_completion_marker,
             "input_is_historical_10_order_simulated_fixture": True,
         },
         "frontend_build": {"status": "PASS", "summary": frontend["summary"]},
@@ -198,13 +213,13 @@ def main() -> None:
 
 **Result:** `PARTIAL_V6`. Source-scoped monitoring, drift provenance checks, the R completion gate, and dashboard aggregates are covered by focused regressions and source review. Live Mongo/PySpark reconciliation is not verified.
 
-Regression results: {summaries}. The PySpark maturity boundary test is skipped in this environment because Java is unavailable. The API regressions verify that a partial R run exposes no R tables, while completed outputs retain input-kind scope, draft-reference status, and `NOT_EVALUABLE_YET` without raw order IDs or AP/Brier metrics. The local R step completed against archived C4 run `{LATEST_BATCH.name}` and wrote all eight monthly funnel rates plus its completion marker; this remains the existing 10-order simulated technical fixture, not a refreshed Mongo extraction.
+Regression results: {summaries}. The PySpark maturity boundary test is skipped in this environment because Java is unavailable. The API regressions verify that a partial R run exposes no R tables, while completed outputs retain input-kind scope, draft-reference status, and `NOT_EVALUABLE_YET` without raw order IDs or AP/Brier metrics. The local R step runs against a temporary copy of archived C4 run `{LATEST_BATCH.name}`; the original 10-order simulated technical fixture remains unchanged and is not a refreshed Mongo extraction.
 
-Batch maturity and scoring coverage are now partitioned by `input_kind`; only mature, valid 1–5 review labels from non-fixture `COMMERCE_DEMO` orders count as eligible. `SIMULATED_INPUT` stays separate, `TECHNICAL_FIXTURE` labels are explicitly counted as excluded, and online quality remains `NOT_EVALUABLE_YET`. Drift approval now requires a structured reviewed JSON record whose exact source allowlist, provenance, reviewer, timestamp, baseline ID, and SHA-256 are recorded. The API suppresses R tables until a matching completion marker confirms all expected files.
+Batch maturity and scoring coverage are now partitioned by `input_kind`; only mature, valid 1–5 review labels from non-fixture `COMMERCE_DEMO` orders count as eligible. `SIMULATED_INPUT` stays separate, `TECHNICAL_FIXTURE` labels are explicitly counted as excluded, and online quality remains `NOT_EVALUABLE_YET`. Drift approval now requires a structured reviewed JSON record whose exact source allowlist, provenance, reviewer, timestamp, baseline ID, and baseline SHA-256 match are recorded. The reference carries its approved Olist source lineage into the batch manifest and aggregate API response. The API suppresses R tables until a matching completion marker confirms all expected files.
 
 The Commerce gateway health probe returned `{probe['status']}`. No live Mongo reconciliation or real matured cohort was available; runtime acceptance remains `NOT_VERIFIED`. No AP, Brier, calibration, or other online quality estimate is claimed.
 
-See [machine-readable audit](t41_audit.json), [audit output](audit_output.txt), [API regression](../../../api/tests/test_commerce_batch_report.py), [Spark regression](../../../02_spark/tests/test_commerce_monitoring.py), and [E19 protocol](../../research/e19-commerce-drift-protocol-v1.md).
+See [machine-readable audit](t41_audit.json), [audit output](audit_output.txt), [API regression](../../../api/tests/test_commerce_batch_report.py), [Spark regression](../../../02_spark/tests/test_commerce_monitoring.py), and [E19 protocol](../../research/e19-commerce-drift-protocol-v2.md).
 """
     (OUTPUT / "report.md").write_text(report, encoding="utf-8")
 
@@ -218,7 +233,8 @@ See [machine-readable audit](t41_audit.json), [audit output](audit_output.txt), 
         ROOT / "03_r_analysis/commerce_monitoring.R", ROOT / "api/app/services/analytics_service.py",
         ROOT / "api/tests/test_commerce_batch_report.py", ROOT / "web/src/api/commerce.ts",
         ROOT / "web/src/pages/CommerceAdminPages.tsx", ROOT / "scripts/run_v6_t41_monitoring_audit.py",
-        ROOT / "artifacts/v6/research/e19-commerce-drift-protocol-v1.md", ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+        ROOT / "artifacts/v6/research/e19-commerce-drift-protocol-v2.md", ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+        ROOT / "infra/commerce/analytics-batch.Dockerfile", ROOT / "compose.commerce.yml",
     ]
     write_json(OUTPUT / "manifest.json", {
         "audit_id": audit["audit_id"], "status": audit["status"],

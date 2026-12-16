@@ -14,6 +14,5 @@ ENV PATH="/opt/venv/bin:${PATH}"
 
 WORKDIR /app
 COPY 02_spark/commerce_batch.py /app/commerce_batch.py
-COPY artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v2.json /app/commerce-reference.json
 
 ENTRYPOINT ["python", "/app/commerce_batch.py"]

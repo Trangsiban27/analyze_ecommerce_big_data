@@ -61,7 +61,7 @@ Rscript 03_r_analysis/commerce_monitoring.R artifacts/v6/commerce-batch/<run_id>
 
 Thay `<run_id>` bằng thư mục do lệnh batch in ra. R ghi funnel rate mô tả với tử số/mẫu số, `r_sessionInfo.txt` và trạng thái `NOT_EVALUABLE_YET`; chỉ cập nhật kết luận chất lượng online sau khi có cohort nhãn đủ điều kiện và protocol E19.
 
-Baseline G0 H60 train S_A có thể tái tạo từ artifact đã hash-verify bằng `.venv/bin/python 04_ml/run_v6_commerce_reference_distribution.py`. Artifact không chứa ZIP-prefix hay dữ liệu từng đơn. Điều kiện và estimator PSI/SMD được ghi tại [E19 Commerce drift protocol v1](artifacts/v6/research/e19-commerce-drift-protocol-v1.md); đây là protocol mô tả, không phải ngưỡng phát hành. Chỉ điền allowlist và approval reference sau khi đã duyệt/ghi hồ sơ provenance; không thêm `SIMULATED_INPUT`.
+Baseline G0 H60 train S_A v3 chỉ được tái tạo từ G0 có source lineage đã duyệt bằng `.venv/bin/python 04_ml/run_v6_commerce_reference_distribution.py`; batch ghim đúng SHA-256 baseline trong hồ sơ drift approval và manifest. Compose mount thư mục reference chỉ đọc; đặt approval JSON tại đó và cấu hình `COMMERCE_DRIFT_APPROVAL_REFERENCE=/app/commerce-reference/<approval-file>.json`. Artifact không chứa ZIP-prefix hay dữ liệu từng đơn. Điều kiện và estimator PSI/SMD được ghi tại [E19 Commerce drift protocol v2](artifacts/v6/research/e19-commerce-drift-protocol-v2.md); đây là protocol mô tả, không phải ngưỡng phát hành. Không dùng lại reference/approval v2 lịch sử hoặc `SIMULATED_INPUT`.
 
 Chạy smoke test checkout trên một project Compose riêng. Script tạo khách và đơn thử, đồng thời dùng hết một SKU seed có đúng một đơn vị tồn kho khi kiểm thử giao hàng và review.
 

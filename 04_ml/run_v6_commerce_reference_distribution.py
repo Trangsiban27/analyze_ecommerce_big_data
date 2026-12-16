@@ -147,7 +147,7 @@ def build(g0_dir: Path) -> dict:
         "development_membership": sha256(membership_path),
     }
     return {
-        "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V2",
+        "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V3",
         "status": "DRAFT_REFERENCE",
         "source": "G0 development A_core H60 train S_A; membership and feature artifacts hash-verified",
         "n_reference": int(len(reference)),

@@ -203,12 +203,13 @@ services:
       COMMERCE_ORDERS_MONGO_URI: mongodb://commerce_analytics:${COMMERCE_ANALYTICS_DB_PASSWORD:?Run scripts/configure_commerce.py}@mongo:27017/commerce_orders?authSource=admin&replicaSet=commerce
       COMMERCE_PAYMENTS_MONGO_URI: mongodb://commerce_analytics:${COMMERCE_ANALYTICS_DB_PASSWORD:?Run scripts/configure_commerce.py}@mongo:27017/commerce_payments?authSource=admin&replicaSet=commerce
       COMMERCE_ANALYTICS_HORIZON_DAYS: ${COMMERCE_ANALYTICS_HORIZON_DAYS:-60}
-      COMMERCE_REFERENCE_BASELINE_PATH: /app/commerce-reference.json
+      COMMERCE_REFERENCE_BASELINE_PATH: /app/commerce-reference/g0-h60-train-sa-distribution-v3.json
       COMMERCE_DRIFT_APPROVED_INPUT_KINDS: ${COMMERCE_DRIFT_APPROVED_INPUT_KINDS:-}
       COMMERCE_DRIFT_APPROVAL_REFERENCE: ${COMMERCE_DRIFT_APPROVAL_REFERENCE:-}
       SPARK_EVENTLOG_ENABLED: "false"
     volumes:
       - ./artifacts/v6/commerce-batch:/output
+      - ./artifacts/v6/research/commerce-reference:/app/commerce-reference:ro
     depends_on:
       mongo-init:
         condition: service_completed_successfully

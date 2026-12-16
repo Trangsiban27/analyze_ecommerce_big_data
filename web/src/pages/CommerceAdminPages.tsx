@@ -1027,10 +1027,11 @@ export function CommerceMonitoringPage() {
                     <td className="px-4 py-3 tabular-nums">{row.invalid_delivery_estimate ?? '—'}</td>
                   </tr>)}
                 </AdminTable>
-                <Alert tone="info">Protocol drift yêu cầu tối thiểu 500 snapshot A_core hoàn chỉnh mỗi tháng/nguồn và loại nhóm mô phỏng. PSI/SMD là thống kê mô tả, không có ngưỡng phát hành; baseline {batchResult.data.feature_coverage_by_month[0]?.reference_baseline} vẫn là bản nháp.</Alert>
+                <Alert tone="info">Protocol drift yêu cầu tối thiểu 500 snapshot A_core hoàn chỉnh mỗi tháng/nguồn và loại nhóm mô phỏng. PSI/SMD là thống kê mô tả, không có ngưỡng phát hành; baseline {batchResult.data.feature_coverage_by_month[0]?.reference_baseline ?? 'chưa xác thực'} vẫn là bản nháp.</Alert>
                 {batchResult.data.drift_protocol && <p className="m-0 break-all text-xs text-[var(--text-muted)]">
-                  Protocol {batchResult.data.drift_protocol.version ?? '—'} · nguồn được duyệt: {batchResult.data.drift_protocol.approved_input_kinds.join(', ') || 'chưa có'} · tham chiếu: {batchResult.data.drift_protocol.reference_id ?? '—'} ({batchResult.data.drift_protocol.reference_status ?? 'chưa rõ'})
-                  {batchResult.data.drift_protocol.approval_record && <> · hồ sơ {batchResult.data.drift_protocol.approval_record.approval_id}, SHA-256 {batchResult.data.drift_protocol.approval_record.sha256}</>}
+                  Protocol {batchResult.data.drift_protocol.version ?? '—'} · provenance: {batchResult.data.drift_protocol.reference_provenance_status === 'APPROVED' ? 'nguồn đã duyệt' : batchResult.data.drift_protocol.reference_provenance_status === 'INVALID' ? 'không hợp lệ, drift đã ẩn' : 'artifact lịch sử chưa có lineage'} · nguồn được duyệt: {batchResult.data.drift_protocol.approved_input_kinds.join(', ') || 'chưa có'} · tham chiếu: {batchResult.data.drift_protocol.reference_id ?? '—'} ({batchResult.data.drift_protocol.reference_status ?? 'chưa rõ'}), SHA-256 {batchResult.data.drift_protocol.reference_sha256 ?? '—'}
+                  {batchResult.data.drift_protocol.approval_record && <> · hồ sơ {batchResult.data.drift_protocol.approval_record.approval_id}, SHA-256 hồ sơ {batchResult.data.drift_protocol.approval_record.sha256}, SHA-256 baseline được duyệt {batchResult.data.drift_protocol.approval_record.reference_sha256 ?? '—'}</>}
+                  {batchResult.data.drift_protocol.reference_source_lineage && <> · nguồn dữ liệu {batchResult.data.drift_protocol.reference_source_lineage.source_data_version ?? '—'} / {batchResult.data.drift_protocol.reference_source_lineage.source_run_id ?? '—'} ({batchResult.data.drift_protocol.reference_source_lineage.source_approval_status ?? 'chưa rõ'})</>}
                 </p>}
               </>}
               {batchResult.data.feature_drift_by_month.length > 0 && <>

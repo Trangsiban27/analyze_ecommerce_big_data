@@ -205,11 +205,20 @@ export interface CommerceBatchReport {
     version: string | null
     status: string | null
     minimum_complete_cohort_n: number | null
+    reference_provenance_status: 'APPROVED' | 'LEGACY_LINEAGE_UNAVAILABLE' | 'INVALID'
     approved_input_kinds: string[]
-    approval_record: { approval_id: string; reviewed_at: string; sha256: string } | null
+    approval_record: { approval_id: string; reviewed_at: string; sha256: string; reference_sha256?: string } | null
     reference_id: string | null
     reference_status: string | null
     reference_sha256: string | null
+    reference_source_lineage: {
+      source_run_id: string
+      source_data_version: string
+      source_manifest_sha256: string
+      source_scope: string
+      source_stage_status: string
+      source_approval_status: string
+    } | null
   } | null
   monthly_kpis: Array<{
     period: string
@@ -230,7 +239,7 @@ export interface CommerceBatchReport {
     unsupported_currency: number | null
     invalid_delivery_estimate: number | null
     outside_reference_range_orders: number | null
-    reference_baseline: string
+    reference_baseline: string | null
     complete_snapshot_rate: number | null
     coverage_interpretation: string
     drift_status: string

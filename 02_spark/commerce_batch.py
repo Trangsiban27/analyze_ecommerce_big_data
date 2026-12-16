@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from functools import reduce
 from pathlib import Path
@@ -30,8 +31,8 @@ COMMERCE_SOURCE = "commerce_demo"
 REFERENCE_FEATURES = {
     "purchase_month", "purchase_weekday", "item_count", "seller_count", "total_price", "total_freight",
 }
-DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v2.json"
-DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V1"
+DEFAULT_REFERENCE_BASELINE = "artifacts/v6/research/commerce-reference/g0-h60-train-sa-distribution-v3.json"
+DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V2"
 DRIFT_PROTOCOL_STATUS = "PRE_REGISTERED_DESCRIPTIVE_ONLY"
 DRIFT_MINIMUM_COHORT_N = 500
 DRIFT_PSI_ALPHA = 0.5
@@ -262,13 +263,38 @@ def write_csv(dataframe: DataFrame, path: Path) -> None:
     dataframe.coalesce(1).write.mode("overwrite").option("header", True).csv(str(path))
 
 
-def load_reference_baseline() -> tuple[dict, Path]:
+SOURCE_LINEAGE_FIELDS = (
+    "source_run_id", "source_data_version", "source_manifest_sha256",
+    "source_scope", "source_stage_status", "source_approval_status",
+)
+
+
+def validate_reference_source_lineage(value: object) -> dict[str, str]:
+    if not isinstance(value, dict) or not set(SOURCE_LINEAGE_FIELDS).issubset(value):
+        raise ValueError("Commerce reference baseline has no complete Olist source lineage")
+    lineage = {field: value[field] for field in SOURCE_LINEAGE_FIELDS}
+    if any(not isinstance(item, str) or not item.strip() for item in lineage.values()):
+        raise ValueError("Commerce reference baseline source lineage contains invalid fields")
+    digest = lineage["source_manifest_sha256"]
+    if (
+        lineage["source_scope"] != "RAW_DATASET"
+        or lineage["source_stage_status"] not in {"RAW_READY", "REPAIRED"}
+        or lineage["source_approval_status"] != "APPROVED"
+        or re.fullmatch(r"[0-9a-fA-F]{64}", digest) is None
+    ):
+        raise ValueError("Commerce reference baseline is not bound to an approved raw Olist source")
+    return lineage
+
+
+def load_reference_baseline() -> tuple[dict, Path, str]:
     path = Path(os.environ.get("COMMERCE_REFERENCE_BASELINE_PATH", DEFAULT_REFERENCE_BASELINE))
-    baseline = json.loads(path.read_text(encoding="utf-8"))
+    baseline_bytes = path.read_bytes()
+    baseline = json.loads(baseline_bytes.decode("utf-8"))
+    source_lineage = validate_reference_source_lineage(baseline.get("source_lineage"))
     ranges = baseline.get("numeric_min_max")
     distributions = baseline.get("numeric_distributions")
     if (
-        baseline.get("reference_id") != "G0_H60_TRAIN_S_A_DISTRIBUTION_V2"
+        baseline.get("reference_id") != "G0_H60_TRAIN_S_A_DISTRIBUTION_V3"
         or baseline.get("status") != "DRAFT_REFERENCE"
         or not isinstance(ranges, dict)
         or set(ranges) != REFERENCE_FEATURES
@@ -294,7 +320,8 @@ def load_reference_baseline() -> tuple[dict, Path]:
             or sum(int(item.get("count", 0)) for item in bins) != baseline["n_reference"]
         ):
             raise ValueError(f"Invalid reference distribution counts for {feature}")
-    return baseline, path
+    baseline["source_lineage"] = source_lineage
+    return baseline, path, hashlib.sha256(baseline_bytes).hexdigest()
 
 
 def numeric_bin_index(feature: str, cut_points: list[float]):
@@ -305,7 +332,7 @@ def numeric_bin_index(feature: str, cut_points: list[float]):
     return expression
 
 
-def load_drift_approval() -> dict:
+def load_drift_approval(reference_id: str, reference_sha256: str) -> dict:
     approved = {
         item.strip()
         for item in os.environ.get("COMMERCE_DRIFT_APPROVED_INPUT_KINDS", "").split(",")
@@ -320,14 +347,18 @@ def load_drift_approval() -> dict:
     if not approved:
         if approval_reference:
             raise ValueError("A drift approval record cannot be set without an approved input kind")
-        return {"input_kinds": [], "record_id": None, "reviewed_at": None, "sha256": None}
+        return {
+            "input_kinds": [], "record_id": None, "reviewed_at": None,
+            "sha256": None, "reference_sha256": None,
+        }
     if not approval_reference:
         raise ValueError("COMMERCE_DRIFT_APPROVAL_REFERENCE must point to a reviewed approval JSON record")
 
     approval_path = Path(approval_reference)
     try:
-        approval = json.loads(approval_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        approval_bytes = approval_path.read_bytes()
+        approval = json.loads(approval_bytes.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("The configured Commerce drift approval record is missing or invalid JSON") from exc
     approval_kinds = approval.get("input_kinds") if isinstance(approval, dict) else None
     if (
@@ -339,7 +370,8 @@ def load_drift_approval() -> dict:
         or not approval["reviewer"].strip()
         or not isinstance(approval.get("source_provenance"), str)
         or not approval["source_provenance"].strip()
-        or approval.get("reference_id") != "G0_H60_TRAIN_S_A_DISTRIBUTION_V2"
+        or approval.get("reference_id") != reference_id
+        or approval.get("reference_sha256") != reference_sha256
         or not isinstance(approval.get("reviewed_at"), str)
         or not isinstance(approval_kinds, list)
         or any(not isinstance(item, str) for item in approval_kinds)
@@ -356,12 +388,9 @@ def load_drift_approval() -> dict:
         "input_kinds": sorted(approved),
         "record_id": approval["approval_id"],
         "reviewed_at": approval["reviewed_at"],
-        "sha256": hashlib.sha256(approval_path.read_bytes()).hexdigest(),
+        "sha256": hashlib.sha256(approval_bytes).hexdigest(),
+        "reference_sha256": reference_sha256,
     }
-
-
-def approved_drift_input_kinds() -> set[str]:
-    return set(load_drift_approval()["input_kinds"])
 
 
 def feature_drift_records(
@@ -370,10 +399,8 @@ def feature_drift_records(
     feature_complete,
     baseline: dict,
     risk_assessments: DataFrame,
-    approved_input_kinds: set[str] | None = None,
+    approved_input_kinds: set[str],
 ) -> list[dict]:
-    approved_input_kinds = approved_drift_input_kinds() if approved_input_kinds is None else approved_input_kinds
-
     categorical = baseline["categorical_distributions"]["customer_state"]
     state_grouping = categorical["psi_grouping"]
     state_to_group = state_grouping["category_to_group"]
@@ -563,8 +590,8 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         raise RuntimeError("COMMERCE_ORDERS_MONGO_URI and COMMERCE_PAYMENTS_MONGO_URI are required")
     if horizon_days < 1:
         raise ValueError("horizon_days must be positive")
-    reference_baseline, reference_path = load_reference_baseline()
-    drift_approval = load_drift_approval()
+    reference_baseline, reference_path, reference_sha256 = load_reference_baseline()
+    drift_approval = load_drift_approval(reference_baseline["reference_id"], reference_sha256)
 
     spark = (
         SparkSession.builder.master("local[*]")
@@ -868,8 +895,9 @@ def run(output_dir: Path, horizon_days: int) -> Path:
                 "status": reference_baseline["status"],
                 "n_reference": reference_baseline["n_reference"],
                 "feature_contract_status": reference_baseline["feature_contract_status"],
+                "source_lineage": reference_baseline["source_lineage"],
                 "file": reference_path.name,
-                "sha256": hashlib.sha256(reference_path.read_bytes()).hexdigest(),
+                "sha256": reference_sha256,
             },
             "drift_protocol": {
                 "version": DRIFT_PROTOCOL_VERSION,
@@ -883,6 +911,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
                     "approval_id": drift_approval["record_id"],
                     "reviewed_at": drift_approval["reviewed_at"],
                     "sha256": drift_approval["sha256"],
+                    "reference_sha256": drift_approval["reference_sha256"],
                 } if drift_approval["record_id"] else None,
                 "technical_fixture_evidence_excluded": True,
             },

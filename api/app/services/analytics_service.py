@@ -873,22 +873,83 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     reference = manifest.get("reference_baseline")
     approval = drift.get("approval_record") if isinstance(drift, dict) else None
     approved_kinds = drift.get("approved_input_kinds", []) if isinstance(drift, dict) else []
+    source_lineage_fields = (
+        "source_run_id", "source_data_version", "source_manifest_sha256",
+        "source_scope", "source_stage_status", "source_approval_status",
+    )
+    source_lineage = reference.get("source_lineage") if isinstance(reference, dict) else None
+    reference_sha256 = reference.get("sha256") if isinstance(reference, dict) else None
+    reference_is_valid = (
+        isinstance(reference, dict)
+        and reference.get("reference_id") == "G0_H60_TRAIN_S_A_DISTRIBUTION_V3"
+        and reference.get("status") == "DRAFT_REFERENCE"
+        and isinstance(reference_sha256, str)
+        and re.fullmatch(r"[0-9a-fA-F]{64}", reference_sha256) is not None
+    )
+    reference_source_lineage = None
+    source_lineage_is_valid = False
+    if (
+        isinstance(source_lineage, dict)
+        and all(isinstance(source_lineage.get(key), str) and source_lineage[key].strip() for key in source_lineage_fields)
+        and source_lineage.get("source_scope") == "RAW_DATASET"
+        and source_lineage.get("source_stage_status") in {"RAW_READY", "REPAIRED"}
+        and source_lineage.get("source_approval_status") == "APPROVED"
+        and re.fullmatch(r"[0-9a-fA-F]{64}", source_lineage["source_manifest_sha256"]) is not None
+    ):
+        reference_source_lineage = {key: source_lineage[key] for key in source_lineage_fields}
+        source_lineage_is_valid = True
+    approved_kinds_are_valid = (
+        isinstance(approved_kinds, list)
+        and all(isinstance(kind, str) for kind in approved_kinds)
+        and approved_kinds in ([], ["COMMERCE_DEMO"])
+    )
+    approval_is_valid = False
+    if approval is None:
+        approval_is_valid = approved_kinds == []
+    elif isinstance(approval, dict):
+        approval_is_valid = (
+            approved_kinds == ["COMMERCE_DEMO"]
+            and isinstance(approval.get("approval_id"), str)
+            and bool(approval["approval_id"].strip())
+            and isinstance(approval.get("reviewed_at"), str)
+            and bool(approval["reviewed_at"].strip())
+            and isinstance(approval.get("sha256"), str)
+            and re.fullmatch(r"[0-9a-fA-F]{64}", approval["sha256"]) is not None
+            and approval.get("reference_sha256") == reference_sha256
+        )
+    provenance_status = "LEGACY_LINEAGE_UNAVAILABLE"
+    if isinstance(drift, dict) and drift.get("version") == "E19_COMMERCE_DRIFT_V2":
+        provenance_status = (
+            "APPROVED"
+            if reference_is_valid and source_lineage_is_valid and approved_kinds_are_valid and approval_is_valid
+            else "INVALID"
+        )
+    elif isinstance(drift, dict) and drift.get("version") != "E19_COMMERCE_DRIFT_V1":
+        provenance_status = "INVALID"
+    if provenance_status != "APPROVED":
+        reference_source_lineage = None
+        feature_drift = []
+        for row in feature_coverage:
+            row["outside_reference_range_orders"] = None
+            row["reference_baseline"] = None
+            row["drift_status"] = "REFERENCE_PROVENANCE_UNAVAILABLE"
+    safe_approved_kinds = approved_kinds if provenance_status == "APPROVED" and approved_kinds else []
+    safe_approval = approval if provenance_status == "APPROVED" and isinstance(approval, dict) else None
     drift_protocol = {
         "version": drift.get("version") if isinstance(drift, dict) else None,
         "status": drift.get("status") if isinstance(drift, dict) else None,
         "minimum_complete_cohort_n": drift.get("minimum_complete_cohort_n") if isinstance(drift, dict) else None,
-        "approved_input_kinds": [
-            kind for kind in approved_kinds
-            if isinstance(kind, str) and kind == "COMMERCE_DEMO"
-        ] if isinstance(approved_kinds, list) else [],
+        "reference_provenance_status": provenance_status,
+        "approved_input_kinds": safe_approved_kinds,
         "approval_record": {
-            key: approval[key]
-            for key in ("approval_id", "reviewed_at", "sha256")
-            if isinstance(approval, dict) and isinstance(approval.get(key), str)
-        } if isinstance(approval, dict) else None,
+            key: safe_approval[key]
+            for key in ("approval_id", "reviewed_at", "sha256", "reference_sha256")
+            if isinstance(safe_approval, dict) and isinstance(safe_approval.get(key), str)
+        } if isinstance(safe_approval, dict) else None,
         "reference_id": reference.get("reference_id") if isinstance(reference, dict) else None,
         "reference_status": reference.get("status") if isinstance(reference, dict) else None,
-        "reference_sha256": reference.get("sha256") if isinstance(reference, dict) else None,
+        "reference_sha256": reference_sha256,
+        "reference_source_lineage": reference_source_lineage,
     }
     return {
         "available": True,

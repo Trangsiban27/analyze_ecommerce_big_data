@@ -77,18 +77,20 @@ def test_maturity_is_source_separated_h_gated_and_fixture_excluded(spark):
 
 
 def test_drift_approval_is_closed_by_default_and_requires_reviewed_record(monkeypatch, tmp_path):
+    reference_id = "G0_H60_TRAIN_S_A_DISTRIBUTION_V3"
+    reference_sha256 = "c" * 64
     monkeypatch.delenv("COMMERCE_DRIFT_APPROVED_INPUT_KINDS", raising=False)
     monkeypatch.delenv("COMMERCE_DRIFT_APPROVAL_REFERENCE", raising=False)
-    assert load_drift_approval()["input_kinds"] == []
+    assert load_drift_approval(reference_id, reference_sha256)["input_kinds"] == []
 
     monkeypatch.setenv("COMMERCE_DRIFT_APPROVED_INPUT_KINDS", "SIMULATED_INPUT")
     with pytest.raises(ValueError, match="SIMULATED_INPUT cannot be approved"):
-        load_drift_approval()
+        load_drift_approval(reference_id, reference_sha256)
 
     monkeypatch.setenv("COMMERCE_DRIFT_APPROVED_INPUT_KINDS", "COMMERCE_DEMO")
     monkeypatch.setenv("COMMERCE_DRIFT_APPROVAL_REFERENCE", "approved")
     with pytest.raises(ValueError, match="missing or invalid JSON"):
-        load_drift_approval()
+        load_drift_approval(reference_id, reference_sha256)
 
     approval_path = tmp_path / "approval.json"
     approval = {
@@ -97,12 +99,14 @@ def test_drift_approval_is_closed_by_default_and_requires_reviewed_record(monkey
         "reviewer": "reviewer@example.invalid",
         "reviewed_at": "2026-12-16T08:00:00+07:00",
         "source_provenance": "Reviewed non-fixture Commerce source cohort",
-        "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V2",
+        "reference_id": reference_id,
+        "reference_sha256": reference_sha256,
         "input_kinds": ["COMMERCE_DEMO"],
     }
     approval_path.write_text(json.dumps(approval), encoding="utf-8")
     monkeypatch.setenv("COMMERCE_DRIFT_APPROVAL_REFERENCE", str(approval_path))
-    validated = load_drift_approval()
+    validated = load_drift_approval(reference_id, reference_sha256)
     assert validated["input_kinds"] == ["COMMERCE_DEMO"]
     assert validated["record_id"] == "drift-cohort-review-001"
     assert validated["sha256"] == hashlib.sha256(approval_path.read_bytes()).hexdigest()
+    assert validated["reference_sha256"] == reference_sha256
