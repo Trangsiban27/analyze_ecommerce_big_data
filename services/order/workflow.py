@@ -8,7 +8,8 @@ from uuid import uuid4
 
 from pymongo import ReturnDocument
 
-from commerce import ApiError, database, mongo, now, service_request, write_order_event
+from commerce import (ApiError, database, mongo, now, service_request, service_resource_digest,
+                      write_order_event)
 
 logger = logging.getLogger("uvicorn.error")
 WORK_STATES = ("PENDING_RESERVATION", "PENDING_PAYMENT", "CANCELLATION_PENDING")
@@ -119,10 +120,12 @@ def process_order(order):
                                action=action, resource=resource)
 
     if state == "PENDING_RESERVATION":
-        items = [{key: line[key] for key in ("sku", "qty", "price_minor", "price_version")}
-                 for line in order["items"]]
+        items = sorted(({
+            key: line[key] for key in ("sku", "qty", "price_minor", "price_version")
+        } for line in order["items"]), key=lambda item: item["sku"])
         reserved = call("catalog", "POST", "/internal/reservations", {"order_id": order_id, "items": items},
-                        action="catalog.inventory.reservation.create", resource={"order_id": order_id})
+                        action="catalog.inventory.reservation.create",
+                        resource={"order_id": order_id, "items_sha256": service_resource_digest(items)})
         if reserved["status"] == "REJECTED":
             transition(order, "CANCELLED", "OrderCancelled", work_token=order["work_token"],
                        failure_reason=reserved["reason"])

@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from commerce import (ApiError, database, mongo, now, require_service_auth,
-                      require_service_auth_bound_to_path, verify_service_resource_claims)
+                      require_service_auth_bound_to_path, service_resource_digest,
+                      verify_service_resource_claims)
 
 router = APIRouter(prefix="/internal", tags=["checkout"])
 Sku = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
@@ -89,10 +90,13 @@ def rejection(db, session, items):
 @router.post("/reservations", response_model=ReservationResult)
 def reserve(payload: ReservationRequest,
             claims: dict = Depends(require_service_auth("catalog", "catalog.inventory.reservation.create"))):
-    verify_service_resource_claims(claims, {"order_id": str(payload.order_id)})
-    db = database()
     order_id = str(payload.order_id)
     items = sorted((item.model_dump() for item in payload.items), key=lambda item: item["sku"])
+    verify_service_resource_claims(claims, {
+        "order_id": order_id,
+        "items_sha256": service_resource_digest(items),
+    })
+    db = database()
 
     def write(session):
         previous = db.reservations.find_one({"_id": order_id}, session=session)

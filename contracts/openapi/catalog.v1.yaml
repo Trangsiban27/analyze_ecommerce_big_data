@@ -82,7 +82,7 @@ paths:
       - checkout
       summary: Reserve
       operationId: reserve_internal_reservations_post
-      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.create; its signed resource order_id must match the reservation request.
+      description: Requires an Order service token with audience catalog and scope catalog.inventory.reservation.create; signed resource order_id and SHA-256 digest of the canonical SKU-sorted items must match the validated request.
       security:
       - ServiceToken: []
       requestBody:

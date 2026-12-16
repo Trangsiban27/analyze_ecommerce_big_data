@@ -68,7 +68,7 @@ SERVICE_RESOURCE_FIELDS = {
     ("payment", "payment.intent.write"): ("order_id",),
     ("payment", "payment.refund"): ("order_id",),
     ("payment", "payment.events.read"): ("order_id",),
-    ("catalog", "catalog.inventory.reservation.create"): ("order_id",),
+    ("catalog", "catalog.inventory.reservation.create"): ("order_id", "items_sha256"),
     ("catalog", "catalog.inventory.reservation.consume"): ("order_id",),
     ("catalog", "catalog.inventory.reservation.release"): ("order_id",),
     ("catalog", "catalog.inventory.reservation.restore"): ("order_id",),
@@ -114,6 +114,10 @@ def unb64url(value: str) -> bytes:
 
 def json_bytes(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def service_resource_digest(value: Any) -> str:
+    return hashlib.sha256(json_bytes(value)).hexdigest()
 
 
 def encode_cursor(value: dict) -> str:
