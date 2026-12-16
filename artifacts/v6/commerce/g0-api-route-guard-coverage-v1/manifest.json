@@ -1,0 +1,23 @@
+{
+  "audit_id": "v6-api-route-guard-coverage-v1",
+  "status": "PASS_SOURCE_AUDIT",
+  "source_sha256": {
+    "api/app/routers/__init__.py": "ca7e23d8eeec981ea79a320044bd09dda8bcf38e8532a88139aa18c8d10937e8",
+    "api/app/routers/analytics.py": "9ae84435fcd331fa1158d657263d208d719147123ca1591568dd1134fa48a34c",
+    "api/app/routers/auth.py": "72eccbca057cd5fe09fba33c72e722fedda62daa6e6d050b1dfaf8e4efab5327",
+    "api/app/routers/commerce_risk.py": "4c493a5079458d28a52d2575d429490bf05345c7166741b45681c92e49e16f54",
+    "api/app/routers/geo.py": "d8762e2a7bf9b59f975e9bc4b7d3891eaa6b1852072c2c7158cba742c80530cc",
+    "api/app/routers/orders.py": "af4bc04295461a2612dfd9726e046fcb9410de49e8979f0436c38c10ede3dbff",
+    "api/app/routers/quality.py": "5febd7214f4674eff0a77da7f4843080c4386bcf97971092010bdd1199420484",
+    "api/app/routers/sellers.py": "9ffd9d27e5db2bcd4f26a06910402cf361027652f6a492d0458b6faee97c2709",
+    "api/app/routers/source_manifests.py": "2fec36406f2ffb24001689950a8005fc7d691a8ba0be7a1830680a69f74e5e7d",
+    "api/app/routers/spark_history.py": "30227489b31c711978abc9facb427318c4e01cc41c681e8f632ad0d150057af5",
+    "api/app/routers/stats.py": "3eb2f842f3aaabe45e79472330ab7a006679beda8038d0641d6095c87e3ffdbf",
+    "api/app/routers/system.py": "dc3944188862027e7a047bec2b376df4c76b60e48bcdd6db45709a8323a945f4",
+    "scripts/audit_v6_api_route_guard_coverage.py": "bd2ea8577f9043a2e57b0158a8b20b97b8dc5a8c65b736ec0b42b81861e73220"
+  },
+  "artifact_sha256": {
+    "route_guard_audit.json": "aa016381eab97a71d141cfff81fe276dd19b563b4a40a697c0868b0d318acf5a",
+    "report.md": "b254f86364437be7ce7ec30d2cde5f746aaafdd68e5232f7ca5241ec758984af"
+  }
+}
