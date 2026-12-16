@@ -520,6 +520,17 @@ docker compose up -d --build
 
 FastAPI hỗ trợ `CACHE_MODE=redis|memory|off` (mặc định `redis` trong Docker Compose, dùng LRU TTL nội bộ khi `memory` và bỏ qua cache khi `off`).
 
+Đăng nhập của stack nghiên cứu độc lập mặc định bị tắt. Để thử local, chỉ bật demo trên môi trường `development`/`test`: trong `.env`, đặt `AUTH_DEMO_ENABLED=true`, `APP_ENV=development`, `AUTH_DEMO_PASSWORD` thành mật khẩu demo riêng và `AUTH_TOKEN_SECRET` thành secret ngẫu nhiên tối thiểu 32 byte. Tạo secret bằng `.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))'`, rồi chép kết quả vào `.env`; không đưa secret hoặc mật khẩu vào Git. Sau khi cập nhật, tạo lại API bằng `docker compose up -d --no-deps --force-recreate api`, rồi mở [Research UI](http://127.0.0.1:8080/login).
+
+Stack này dùng cùng `AUTH_DEMO_PASSWORD` cho các tài khoản seed sau:
+
+| Email | Quyền trong API nghiên cứu |
+|---|---|
+| `ana.paula@olist.demo` | `USER`, không có quyền nghiên cứu |
+| `admin.ops@olist.demo` | `ADMIN` và `RESEARCHER` |
+
+Tắt lại bằng `AUTH_DEMO_ENABLED=false` sau khi demo. API và Web Compose chỉ bind vào loopback; không bật demo auth hoặc công khai các cổng này trên mạng dùng chung.
+
 ## 13. Repair Data, Tách tập ML & Tiền tính toán Read Models (Tuần 4–7)
 
 1. Sửa dữ liệu cấp Tier R1 và tạo bảng đặc trưng `clean_orders`:
