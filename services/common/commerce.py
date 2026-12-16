@@ -66,7 +66,7 @@ SERVICE_RESOURCE_FIELDS = {
     ("customer", "customer.staff.read"): ("account_id",),
     ("customer", "customer.session.resolve"): ("session_token_sha256",),
     ("payment", "payment.status.read"): ("order_id",),
-    ("payment", "payment.intent.write"): ("order_id",),
+    ("payment", "payment.intent.write"): ("order_id", "body_sha256"),
     ("payment", "payment.refund"): ("order_id",),
     ("payment", "payment.events.read"): ("order_id",),
     ("catalog", "catalog.checkout.offers.read"): ("skus_sha256",),
@@ -392,6 +392,28 @@ def require_service_auth_bound_to_path(audience: str, scope: str, issuer: str,
         expected_resource = {field: str(request.path_params.get(field, "")) for field in resource_fields}
         if claims.get("resource") != expected_resource:
             raise ApiError(403, "FORBIDDEN", "Token dịch vụ không được cấp cho tài nguyên này.")
+        return claims
+
+    return guard
+
+
+def require_service_auth_bound_to_path_and_body(audience: str, scope: str, issuer: str,
+                                                path_fields: tuple[str, ...]):
+    scoped_guard = require_service_auth(audience, scope, issuer)
+    resource_fields = SERVICE_RESOURCE_FIELDS.get((audience, scope), ())
+    if ("body_sha256" not in resource_fields or not path_fields
+            or not set(path_fields).issubset(resource_fields)):
+        raise ValueError("This service scope has no matching path and body resource binding.")
+
+    async def guard(request: Request, x_service_token: str = Header(default="")):
+        claims = scoped_guard(x_service_token)
+        resource = claims["resource"]
+        expected_path = {field: str(request.path_params.get(field, "")) for field in path_fields}
+        body = await request.body()
+        body_digest = hashlib.sha256(body).hexdigest()
+        if (any(resource.get(field) != value for field, value in expected_path.items())
+                or not hmac.compare_digest(resource.get("body_sha256", ""), body_digest)):
+            raise ApiError(403, "FORBIDDEN", "Token dịch vụ không được cấp cho nội dung này.")
         return claims
 
     return guard

@@ -17,12 +17,15 @@ from pymongo.errors import PyMongoError
 from starlette.concurrency import run_in_threadpool
 
 from commerce import (ApiError, application, database, mongo, now, require_service_auth,
-                      require_service_auth_bound_to_path, write_order_event)
+                      require_service_auth_bound_to_path, require_service_auth_bound_to_path_and_body,
+                      write_order_event)
 
 app = application("payment")
 logger = logging.getLogger("uvicorn.error")
 PAYMENT_STATUS_READ = [Depends(require_service_auth_bound_to_path("payment", "payment.status.read", "order"))]
-PAYMENT_INTENT_WRITE = [Depends(require_service_auth_bound_to_path("payment", "payment.intent.write", "order"))]
+PAYMENT_INTENT_WRITE = [Depends(require_service_auth_bound_to_path_and_body(
+    "payment", "payment.intent.write", "order", ("order_id",)
+))]
 PAYMENT_REFUND = [Depends(require_service_auth_bound_to_path("payment", "payment.refund", "order"))]
 PAYMENT_EVENTS_READ = [Depends(require_service_auth_bound_to_path("payment", "payment.events.read", "order"))]
 PAYMENT_WEBHOOK_MONITOR_READ = [Depends(require_service_auth("payment", "payment.webhook_monitor.read"))]

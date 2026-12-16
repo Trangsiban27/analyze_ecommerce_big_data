@@ -81,7 +81,7 @@ paths:
     put:
       summary: Pay
       operationId: pay_internal_payments__order_id__put
-      description: Requires an Order payment.intent.write token whose signed resource order_id matches this path.
+      description: Requires an Order payment.intent.write token whose signed resource order_id matches this path and whose body_sha256 matches the canonical JSON intent body.
       parameters:
       - name: order_id
         in: path

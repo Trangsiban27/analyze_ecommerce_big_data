@@ -159,9 +159,11 @@ def process_order(order):
     if payment is None or payment["status"] == "PENDING":
         # A previous attempt may have stored the sandbox intent but failed
         # before its signed callback committed. PUT reuses that intent/event ID.
-        payment = call("payment", "PUT", payment_path, {
+        intent_payload = {
             "total_minor": order["total_minor"], "currency": order["currency"], "method": order["payment_method"],
-        }, action="payment.intent.write", resource={"order_id": order_id})
+        }
+        payment = call("payment", "PUT", payment_path, intent_payload, action="payment.intent.write",
+                       resource={"order_id": order_id, "body_sha256": service_resource_digest(intent_payload)})
     if (payment["status"] not in ("SUCCEEDED", "FAILED")
             or payment["total_minor"] != order["total_minor"]
             or payment["currency"] != order["currency"]
