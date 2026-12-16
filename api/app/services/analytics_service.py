@@ -1256,6 +1256,9 @@ async def _fetch_json_artifact_doc(
     loaded_json_msg: str,
     missing_message: str,
     max_time_ms: int = 10_000,
+    source_lineage: dict[str, str] | None = None,
+    feature_run_id: str | None = None,
+    repair_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Load an allowlisted research artifact from MongoDB or local JSON."""
     projection = RESEARCH_MONGO_PROJECTIONS.get(collection_name)
@@ -1266,12 +1269,33 @@ async def _fetch_json_artifact_doc(
             "message": "Collection chưa có Research field allowlist.",
             "items": [],
         }
+    lineage_filter: dict[str, Any] = {}
+    if source_lineage is not None:
+        if (
+            not source_lineage
+            or not isinstance(feature_run_id, str)
+            or not feature_run_id
+            or not isinstance(repair_run_id, str)
+            or not repair_run_id
+        ):
+            return {
+                "module": module_label,
+                "available": False,
+                "message": "Thiếu lineage nguồn, feature hoặc repair đã duyệt cho artifact.",
+                "items": [],
+            }
+        lineage_filter = {
+            **{f"source_lineage.{key}": value for key, value in source_lineage.items()},
+            "feature_run_id": feature_run_id,
+            "repair_run_id": repair_run_id,
+        }
+
     if db is not None:
         names = set(await db.list_collection_names())
         if collection_name in names:
             docs = []
             async for doc in db[collection_name].find(
-                {}, projection, max_time_ms=max_time_ms
+                lineage_filter, projection, max_time_ms=max_time_ms
             ).limit(50):
                 safe_doc = sanitize_research_document(collection_name, serialize_bson(doc))
                 if safe_doc is not None:
@@ -1285,6 +1309,15 @@ async def _fetch_json_artifact_doc(
                 }
 
     payload = _safe_load_json(json_path)
+    if source_lineage is not None and not isinstance(payload, dict):
+        payload = None
+    if isinstance(payload, dict):
+        if source_lineage is not None and (
+            not _matches_source_lineage(payload, source_lineage)
+            or payload.get("feature_run_id") != feature_run_id
+            or payload.get("repair_run_id") != repair_run_id
+        ):
+            payload = None
     if isinstance(payload, dict):
         safe_payload = sanitize_research_document(collection_name, payload)
         if safe_payload is None:
@@ -1321,6 +1354,9 @@ async def fetch_week7_experiments(
     db: AsyncDatabase,
     ml_output_dir: Path,
     max_time_ms: int = 10_000,
+    source_lineage: dict[str, str] | None = None,
+    feature_run_id: str | None = None,
+    repair_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Load Week 7 E3/E4/E6/E7 experiment results from `week7_experiments` or JSON."""
     return await _fetch_json_artifact_doc(
@@ -1332,6 +1368,9 @@ async def fetch_week7_experiments(
         loaded_json_msg="Đã nạp thực nghiệm Tuần 7 (E3, E4, E6, E7) từ `week7_ml_experiments.json`.",
         missing_message="Chưa có dữ liệu thực nghiệm Tuần 7 (chạy `04_ml/run_week7_experiments.py --write-mongo`).",
         max_time_ms=max_time_ms,
+        source_lineage=source_lineage,
+        feature_run_id=feature_run_id,
+        repair_run_id=repair_run_id,
     )
 
 
@@ -1339,6 +1378,9 @@ async def fetch_pipeline_benchmarks(
     db: AsyncDatabase,
     ml_output_dir: Path,
     max_time_ms: int = 10_000,
+    source_lineage: dict[str, str] | None = None,
+    feature_run_id: str | None = None,
+    repair_run_id: str | None = None,
 ) -> dict[str, Any]:
     """Load E10 pipeline scaling benchmarks (P1 Spark vs P2 Mongo vs P3 pandas)."""
     return await _fetch_json_artifact_doc(
@@ -1350,6 +1392,9 @@ async def fetch_pipeline_benchmarks(
         loaded_json_msg="Đã nạp kết quả E10 (P1 Spark vs P2 MongoDB vs P3 pandas) từ `e10_pipeline_benchmarks.json`.",
         missing_message="Chưa có dữ liệu E10 pipeline benchmark (chạy `benchmarks/e10_pipeline_scale.py --write-mongo`).",
         max_time_ms=max_time_ms,
+        source_lineage=source_lineage,
+        feature_run_id=feature_run_id,
+        repair_run_id=repair_run_id,
     )
 
 

@@ -130,6 +130,9 @@ RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
     },
     "week7_experiments": {
         "_id": 0,
+        **{f"source_lineage.{field}": 1 for field in SOURCE_LINEAGE_FIELDS},
+        "feature_run_id": 1,
+        "repair_run_id": 1,
         "generated_at": 1,
         "elapsed_seconds": 1,
         "scenario_reference": 1,
@@ -140,6 +143,9 @@ RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
     },
     "pipeline_benchmarks": {
         "_id": 0,
+        **{f"source_lineage.{field}": 1 for field in SOURCE_LINEAGE_FIELDS},
+        "feature_run_id": 1,
+        "repair_run_id": 1,
         "experiment": 1,
         "hypothesis": 1,
         "generated_at": 1,

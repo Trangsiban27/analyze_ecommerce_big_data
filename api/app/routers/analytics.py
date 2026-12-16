@@ -77,14 +77,31 @@ async def experiments_week7(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    source = await resolve_approved_source_context(
+        db, "clean_orders", require_feature=True, require_repaired=True
+    )
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
     data, hit = await cache.get_or_set(
-        "experiments_week7",
-        {},
+        "experiments_week7_v2",
+        {
+            "source_generation": source["cache_identity"],
+            "repair_run_id": source["repair_run_id"],
+        },
         ttl_seconds=3_600,
         loader=lambda: fetch_week7_experiments(
             db,
             settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
+            source_lineage=source_lineage,
+            feature_run_id=source["feature_run_id"],
+            repair_run_id=source["repair_run_id"],
         ),
     )
     return {**data, "cached": hit}
@@ -97,14 +114,31 @@ async def benchmarks_pipeline(
     cache: CacheService = Depends(get_cache_dep),
     settings: Settings = Depends(get_settings_dep),
 ) -> dict:
+    source = await resolve_approved_source_context(
+        db, "clean_orders", require_feature=True, require_repaired=True
+    )
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
     data, hit = await cache.get_or_set(
-        "benchmarks_pipeline",
-        {},
+        "benchmarks_pipeline_v2",
+        {
+            "source_generation": source["cache_identity"],
+            "repair_run_id": source["repair_run_id"],
+        },
         ttl_seconds=3_600,
         loader=lambda: fetch_pipeline_benchmarks(
             db,
             settings.ml_output_dir,
             max_time_ms=settings.mongo_max_time_ms,
+            source_lineage=source_lineage,
+            feature_run_id=source["feature_run_id"],
+            repair_run_id=source["repair_run_id"],
         ),
     )
     return {**data, "cached": hit}
