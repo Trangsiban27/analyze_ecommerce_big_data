@@ -38,7 +38,6 @@ async def health(
         "cache_mode": cache.mode,
         "data_version": settings.data_version,
         "read_only": False,
-        "source_approval_configured": bool(settings.source_approval_mongo_uri.strip()),
     }
 
 

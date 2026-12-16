@@ -5,7 +5,6 @@ export interface HealthResponse {
   cache_mode?: string
   data_version: string
   read_only: boolean
-  source_approval_configured: boolean
 }
 
 export interface SourceManifestCandidate {

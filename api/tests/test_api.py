@@ -281,7 +281,7 @@ def test_read_routes_and_cursor_pagination(tmp_path: Path) -> None:
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json()["read_only"] is False
-    assert health.json()["source_approval_configured"] is False
+    assert "source_approval_configured" not in health.json()
     assert health.json()["mongo_authenticated"] is False
     assert health.json()["mongo_read_only_principal"] is False
 

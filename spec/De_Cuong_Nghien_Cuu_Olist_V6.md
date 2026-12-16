@@ -983,7 +983,7 @@ What-if, thống kê R trên web, bản đồ vận chuyển, Sankey và benchma
 
 | Endpoint Analytics | Hiện có | Bổ sung cho V6 |
 |---|---|---|
-| `GET /health` | Trạng thái MongoDB/Redis, cache mode, `data_version`. | Chỉ rõ trạng thái nạp hoặc lệch phiên bản bundle nếu dùng endpoint để nghiệm thu model. |
+| `GET /health` | `status`, MongoDB/Redis state, `cache_mode`, `data_version`, `read_only`, `mongo_authenticated`, `mongo_read_only_principal`. `read_only=false` là do API có mutation duyệt/thu hồi nguồn được RBAC bảo vệ; connection Analytics tới Mongo vẫn read-only. | Không trả cờ cấu hình URI principal duyệt nguồn; readiness của workflow chỉ hiển thị qua endpoint review đã được permission bảo vệ. Có thể bổ sung trạng thái bundle nếu dùng endpoint để nghiệm thu model. |
 | `GET /stats/overview` | KPI theo nguồn và collection. | Gắn phiên bản và mẫu số cho chỉ số dùng trong demo. |
 | `GET /orders` | Lọc, phân trang keyset và page-number. | Mã hỗ trợ `sort_by=risk_score&sort_dir=desc`; giữ bundle/feature/model-data/source-data version trong cursor và metadata response. `/orders/risk-models` liệt kê cohort chọn được. Log HTTP live và fixture đã có; T22 API được xác nhận trên fixture, UI/browser chưa kiểm tra. |
 | `GET /orders/{id}` | Chi tiết, prediction và SHAP. | So `model_id`, `bundle_hash`, `feature_version`, `data_version`; thiếu/lệch thì tính lại score+SHAP theo serving bundle hoặc fail-closed. Loader fallback `data_version` từ threshold sang metadata; regression 14/14 pass. HTTP + Mongo G1 fixture xác nhận persisted pair reuse và mismatch feature recompute cả cặp; cache khóa model/feature/data version. Browser/runtime parity trên bundle release còn cần nghiệm thu. ([G1 fixture](../artifacts/v6/research/g2-w3-g1-http-v1/report.md)) |

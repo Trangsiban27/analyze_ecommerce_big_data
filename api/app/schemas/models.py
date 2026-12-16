@@ -16,7 +16,6 @@ class HealthResponse(BaseModel):
     cache_mode: str = "redis"
     data_version: str
     read_only: bool = False
-    source_approval_configured: bool = False
 
 
 class CacheStatsResponse(BaseModel):
