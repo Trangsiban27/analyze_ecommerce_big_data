@@ -1,0 +1,25 @@
+{
+  "audit_id": "v6-t41-monitoring-maturity-v1",
+  "status": "PARTIAL_V6",
+  "code_sha256": {
+    "02_spark/commerce_batch.py": "51385f358ffcff22c15f5c443204d2e9e46618433bce685efc3d933eac97a7ce",
+    "02_spark/tests/test_commerce_monitoring.py": "a2a9fcdb2cee92342ead9df05ecba65e622214932153160b34df96cb176a513c",
+    "03_r_analysis/commerce_monitoring.R": "23f835e09b4c0bd7300efafbf3a12f26d2dfb5a249681d12ab343579cac3ed56",
+    "api/app/services/analytics_service.py": "2e0cacc653ee88664dc2d866bef370909c1a73f438b3f12a2d6fab568f34d0a7",
+    "api/tests/test_commerce_batch_report.py": "dc826a3238e259a6e45c006b4b7632d944383350bc4646a9d815d667c1798b03",
+    "web/src/api/commerce.ts": "9b23ee6e559d99b7f14684d2d91291d462c64d27f18de5efc312dfba636fc582",
+    "web/src/pages/CommerceAdminPages.tsx": "e479a84971f1d079ebd5b3f577c906cb5465aa4dcea7da13e959e4f94ef25933",
+    "scripts/run_v6_t41_monitoring_audit.py": "6e668897abcb1f8effec060b208983d69e3bb815b5e278dcb0668969920808fd",
+    "artifacts/v6/research/e19-commerce-drift-protocol-v1.md": "471df64abbcbe3f2cc0b41dab6f59b19070bca12ae962062f3969673c8aeb5cb",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "67b3b1600370d03ce2388b70d21eb44aa583af0c300da3d3c12f96a78b3f5440"
+  },
+  "artifact_sha256": {
+    "t41_audit.json": "4f93de6cf8c1f934206bbf0153d960a8c127af5f971d54ef60ead79e4785af69",
+    "audit_output.txt": "ba05c0ebd2b38d29decfefa74dccc9d21d76c5a0d0653ead6c204681872e1cd0",
+    "spark_maturity_and_approval_test_output.txt": "13b1f8d4404e756061f7f77dd9a1ed62091f6bd1206ff1db746097a40030fb41",
+    "analytics_aggregate_and_completion_marker_test_output.txt": "9cd65c5d5099472e7c4b20f2da5cb0f0bdf58498a293ec49acc3e537d20b8c95",
+    "r_pipeline_output.txt": "b299712917d6af1204587e4dc7a70c26198718e18e1fba1eed2936e2b221627b",
+    "frontend_build_output.txt": "3ed1fdbc06e1763bdd14683fd47310afb455df5e8d1d16f826e8252f9fd33e46",
+    "report.md": "4b27726b6cccd8a9e46716d9b6bca4053814cd0042a3f9fbe9f554b8fc7caaf8"
+  }
+}

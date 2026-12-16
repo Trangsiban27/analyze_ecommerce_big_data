@@ -192,6 +192,72 @@ def order_snapshot(events: DataFrame, horizon_days: int) -> DataFrame:
     )
 
 
+def label_maturity_by_input_kind(
+    orders: DataFrame,
+    risk_assessments: DataFrame,
+    horizon_days: int,
+    as_of: datetime,
+) -> list[dict]:
+    """Summarize H maturity by source; only non-fixture COMMERCE_DEMO labels are eligible."""
+    cutoff = as_of - timedelta(days=horizon_days)
+    placed = F.col("placed_at")
+    delivered = F.col("delivered_at")
+    answered = F.col("review_answer_ts")
+    mature = placed <= F.lit(cutoff.replace(tzinfo=None))
+    within_horizon = F.expr(f"INTERVAL {horizon_days} DAYS")
+    valid_review = (
+        F.col("review_score").isNotNull()
+        & F.col("review_score").between(1, 5)
+        & delivered.isNotNull()
+        & answered.isNotNull()
+        & (delivered >= placed)
+        & (delivered <= placed + within_horizon)
+        & (answered >= delivered)
+        & (answered <= placed + within_horizon)
+    )
+    technical_fixture_orders = (
+        risk_assessments.filter(F.col("evidence") == "TECHNICAL_FIXTURE")
+        .select("order_id").distinct().withColumn("_technical_fixture", F.lit(True))
+    )
+    maturity_orders = (
+        orders.join(technical_fixture_orders, "order_id", "left")
+        .withColumn("_technical_fixture", F.coalesce(F.col("_technical_fixture"), F.lit(False)))
+    )
+    eligible_review = (
+        mature
+        & valid_review
+        & (F.col("input_kind") == "COMMERCE_DEMO")
+        & ~F.col("_technical_fixture")
+    )
+    rows = (
+        maturity_orders.groupBy("input_kind")
+        .agg(
+            F.countDistinct("order_id").alias("commerce_placed_orders"),
+            F.countDistinct(F.when(mature, F.col("order_id"))).alias("matured_orders"),
+            F.countDistinct(F.when(eligible_review, F.col("order_id"))).alias("eligible_review_labels"),
+            F.countDistinct(F.when(
+                mature & valid_review & F.col("_technical_fixture"), F.col("order_id")
+            )).alias("excluded_technical_fixture_labels"),
+        )
+        .collect()
+    )
+    result = []
+    for row in rows:
+        placed_count = int(row["commerce_placed_orders"] or 0)
+        matured_count = int(row["matured_orders"] or 0)
+        eligible_count = int(row["eligible_review_labels"] or 0)
+        result.append({
+            "input_kind": str(row["input_kind"] or "UNKNOWN"),
+            "commerce_placed_orders": placed_count,
+            "matured_orders": matured_count,
+            "eligible_review_labels": eligible_count,
+            "matured_without_eligible_review": matured_count - eligible_count,
+            "not_yet_matured_orders": placed_count - matured_count,
+            "excluded_technical_fixture_labels": int(row["excluded_technical_fixture_labels"] or 0),
+        })
+    return sorted(result, key=lambda row: row["input_kind"])
+
+
 def write_csv(dataframe: DataFrame, path: Path) -> None:
     dataframe.coalesce(1).write.mode("overwrite").option("header", True).csv(str(path))
 
@@ -239,7 +305,7 @@ def numeric_bin_index(feature: str, cut_points: list[float]):
     return expression
 
 
-def approved_drift_input_kinds() -> set[str]:
+def load_drift_approval() -> dict:
     approved = {
         item.strip()
         for item in os.environ.get("COMMERCE_DRIFT_APPROVED_INPUT_KINDS", "").split(",")
@@ -251,9 +317,51 @@ def approved_drift_input_kinds() -> set[str]:
     if unsupported:
         raise ValueError(f"Unsupported Commerce drift input kinds: {sorted(unsupported)}")
     approval_reference = os.environ.get("COMMERCE_DRIFT_APPROVAL_REFERENCE", "").strip()
-    if approved and not approval_reference:
-        raise ValueError("COMMERCE_DRIFT_APPROVAL_REFERENCE is required for an approved drift cohort")
-    return approved
+    if not approved:
+        if approval_reference:
+            raise ValueError("A drift approval record cannot be set without an approved input kind")
+        return {"input_kinds": [], "record_id": None, "reviewed_at": None, "sha256": None}
+    if not approval_reference:
+        raise ValueError("COMMERCE_DRIFT_APPROVAL_REFERENCE must point to a reviewed approval JSON record")
+
+    approval_path = Path(approval_reference)
+    try:
+        approval = json.loads(approval_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError("The configured Commerce drift approval record is missing or invalid JSON") from exc
+    approval_kinds = approval.get("input_kinds") if isinstance(approval, dict) else None
+    if (
+        not isinstance(approval, dict)
+        or approval.get("status") != "APPROVED"
+        or not isinstance(approval.get("approval_id"), str)
+        or not approval["approval_id"].strip()
+        or not isinstance(approval.get("reviewer"), str)
+        or not approval["reviewer"].strip()
+        or not isinstance(approval.get("source_provenance"), str)
+        or not approval["source_provenance"].strip()
+        or approval.get("reference_id") != "G0_H60_TRAIN_S_A_DISTRIBUTION_V2"
+        or not isinstance(approval.get("reviewed_at"), str)
+        or not isinstance(approval_kinds, list)
+        or any(not isinstance(item, str) for item in approval_kinds)
+        or set(approval_kinds) != approved
+    ):
+        raise ValueError("Commerce drift approval JSON must identify reviewer, provenance, reference, date, and exact input kinds")
+    try:
+        reviewed_at = datetime.fromisoformat(approval["reviewed_at"].replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("Commerce drift approval reviewed_at must be an ISO-8601 timestamp") from exc
+    if reviewed_at.utcoffset() is None:
+        raise ValueError("Commerce drift approval reviewed_at must include a timezone")
+    return {
+        "input_kinds": sorted(approved),
+        "record_id": approval["approval_id"],
+        "reviewed_at": approval["reviewed_at"],
+        "sha256": hashlib.sha256(approval_path.read_bytes()).hexdigest(),
+    }
+
+
+def approved_drift_input_kinds() -> set[str]:
+    return set(load_drift_approval()["input_kinds"])
 
 
 def feature_drift_records(
@@ -262,8 +370,9 @@ def feature_drift_records(
     feature_complete,
     baseline: dict,
     risk_assessments: DataFrame,
+    approved_input_kinds: set[str] | None = None,
 ) -> list[dict]:
-    approved_input_kinds = approved_drift_input_kinds()
+    approved_input_kinds = approved_drift_input_kinds() if approved_input_kinds is None else approved_input_kinds
 
     categorical = baseline["categorical_distributions"]["customer_state"]
     state_grouping = categorical["psi_grouping"]
@@ -455,6 +564,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
     if horizon_days < 1:
         raise ValueError("horizon_days must be positive")
     reference_baseline, reference_path = load_reference_baseline()
+    drift_approval = load_drift_approval()
 
     spark = (
         SparkSession.builder.master("local[*]")
@@ -482,6 +592,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             "event_time", F.to_timestamp("occurred_at")
         )
         order_count = placed_order_ids.count()
+        orders = order_snapshot(commerce_events, horizon_days)
 
         risk_assessments = (
             read_risk_assessments(spark, orders_uri)
@@ -500,32 +611,66 @@ def run(output_dir: Path, horizon_days: int) -> Path:
             .orderBy("input_kind", "status", "evidence")
         )
         write_csv(risk_assessment_counts, run_dir / "risk_assessments_by_status")
-        risk_totals = risk_assessments.agg(
-            F.countDistinct("order_id").alias("assessed_orders"),
-            F.countDistinct(F.when(
-                (F.col("status") == "EXPERIMENTAL") & F.col("calibrated_score").isNotNull(),
-                F.col("order_id"),
-            )).alias("scored_orders"),
-            F.countDistinct(F.when(F.col("status") == "UNAVAILABLE", F.col("order_id"))).alias("unavailable_orders"),
-        ).first().asDict()
-        assessed_count = int(risk_totals.get("assessed_orders") or 0)
-        scored_count = int(risk_totals.get("scored_orders") or 0)
-        unavailable_count = int(risk_totals.get("unavailable_orders") or 0)
+        order_kinds = orders.select("order_id", "input_kind").dropDuplicates(["order_id"])
+        risk_by_order = risk_assessments.drop("input_kind").join(order_kinds, "order_id", "inner")
+        risk_source_rows = (
+            risk_by_order.groupBy("input_kind")
+            .agg(
+                F.countDistinct("order_id").alias("assessed_orders"),
+                F.countDistinct(F.when(
+                    (F.col("status") == "EXPERIMENTAL") & F.col("calibrated_score").isNotNull(),
+                    F.col("order_id"),
+                )).alias("experimental_scored_orders"),
+                F.countDistinct(F.when(F.col("status") == "UNAVAILABLE", F.col("order_id"))).alias("unavailable_orders"),
+            )
+            .collect()
+        )
         evidence_rows = (
-            risk_assessments.groupBy("evidence")
+            risk_by_order.groupBy("input_kind", "evidence")
             .agg(F.countDistinct("order_id").alias("assessed_orders"))
             .collect()
         )
+        evidence_by_kind: dict[str, dict[str, int]] = {}
+        for row in evidence_rows:
+            evidence_by_kind.setdefault(str(row["input_kind"] or "UNKNOWN"), {})[
+                str(row["evidence"] or "NONE")
+            ] = int(row["assessed_orders"] or 0)
+        risk_by_kind = {
+            str(row["input_kind"] or "UNKNOWN"): row.asDict()
+            for row in risk_source_rows
+        }
+        placed_by_kind = {
+            str(row["input_kind"] or "UNKNOWN"): int(row["commerce_placed_orders"] or 0)
+            for row in orders.groupBy("input_kind").agg(
+                F.countDistinct("order_id").alias("commerce_placed_orders")
+            ).collect()
+        }
+        risk_coverage_by_kind = []
+        for input_kind, source_order_count in sorted(placed_by_kind.items()):
+            source_risk = risk_by_kind.get(input_kind, {})
+            assessed_count = int(source_risk.get("assessed_orders") or 0)
+            scored_count = int(source_risk.get("experimental_scored_orders") or 0)
+            unavailable_count = int(source_risk.get("unavailable_orders") or 0)
+            risk_coverage_by_kind.append({
+                "input_kind": input_kind,
+                "commerce_placed_orders": source_order_count,
+                "assessed_orders": assessed_count,
+                "unassessed_orders": max(0, source_order_count - assessed_count),
+                "experimental_scored_orders": scored_count,
+                "unavailable_orders": unavailable_count,
+                "score_coverage": scored_count / source_order_count if source_order_count else None,
+                "evidence_counts": evidence_by_kind.get(input_kind, {}),
+            })
+        commerce_demo_coverage = next(
+            (row for row in risk_coverage_by_kind if row["input_kind"] == "COMMERCE_DEMO"),
+            {"commerce_placed_orders": 0, "assessed_orders": 0, "unassessed_orders": 0,
+             "experimental_scored_orders": 0, "unavailable_orders": 0, "score_coverage": None,
+             "evidence_counts": {}},
+        )
         risk_coverage_report = {
-            "commerce_placed_orders": order_count,
-            "assessed_orders": assessed_count,
-            "unassessed_orders": max(0, order_count - assessed_count),
-            "experimental_scored_orders": scored_count,
-            "unavailable_orders": unavailable_count,
-            "score_coverage": scored_count / order_count if order_count else None,
-            "evidence_counts": {
-                row["evidence"] or "NONE": row["assessed_orders"] for row in evidence_rows
-            },
+            **commerce_demo_coverage,
+            "scope_input_kind": "COMMERCE_DEMO",
+            "by_input_kind": risk_coverage_by_kind,
             "online_quality_status": "NOT_EVALUABLE_YET",
         }
         (run_dir / "risk_coverage.json").write_text(
@@ -541,7 +686,6 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         )
         write_csv(event_counts, run_dir / "event_counts_by_day")
 
-        orders = order_snapshot(commerce_events, horizon_days)
         brazil_states = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split()
         feature_orders = (
             orders
@@ -601,7 +745,8 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         )
         write_csv(feature_coverage_by_month, run_dir / "feature_coverage_by_month")
         drift_records = feature_drift_records(
-            spark, feature_orders, feature_complete, reference_baseline, risk_assessments
+            spark, feature_orders, feature_complete, reference_baseline, risk_assessments,
+            approved_input_kinds=set(drift_approval["input_kinds"]),
         )
         write_feature_drift(spark, drift_records, run_dir / "feature_drift_by_month")
 
@@ -681,34 +826,21 @@ def run(output_dir: Path, horizon_days: int) -> Path:
         write_csv(review_delay_by_month, run_dir / "review_delay_by_month")
 
         now_utc = datetime.now(timezone.utc)
-        cutoff = now_utc - timedelta(days=horizon_days)
-        delivered = F.col("delivered_at")
-        answered = F.col("review_answer_ts")
-        placed = F.col("placed_at")
-        mature = placed <= F.lit(cutoff.replace(tzinfo=None))
-        eligible_review = (
-            mature & delivered.isNotNull() & answered.isNotNull()
-            & (delivered >= placed)
-            & (answered >= delivered)
-            & (answered <= placed + F.expr(f"INTERVAL {horizon_days} DAYS"))
+        maturity_by_kind = label_maturity_by_input_kind(orders, risk_assessments, horizon_days, now_utc)
+        commerce_demo_maturity = next(
+            (row for row in maturity_by_kind if row["input_kind"] == "COMMERCE_DEMO"),
+            {"commerce_placed_orders": 0, "matured_orders": 0, "eligible_review_labels": 0,
+             "matured_without_eligible_review": 0, "not_yet_matured_orders": 0,
+             "excluded_technical_fixture_labels": 0},
         )
-        maturity = orders.agg(
-            F.count("*").alias("commerce_placed_orders"),
-            F.sum(F.when(mature, 1).otherwise(0)).alias("matured_orders"),
-            F.sum(F.when(eligible_review, 1).otherwise(0)).alias("eligible_review_labels"),
-        ).first().asDict()
-        matured = int(maturity.get("matured_orders") or 0)
-        eligible = int(maturity.get("eligible_review_labels") or 0)
         maturity_report = {
             "as_of": now_utc.isoformat(),
             "horizon_days": horizon_days,
-            "commerce_placed_orders": int(maturity.get("commerce_placed_orders") or 0),
-            "matured_orders": matured,
-            "eligible_review_labels": eligible,
-            "matured_without_eligible_review": matured - eligible,
-            "not_yet_matured_orders": int(maturity.get("commerce_placed_orders") or 0) - matured,
+            **commerce_demo_maturity,
+            "scope_input_kind": "COMMERCE_DEMO",
+            "by_input_kind": maturity_by_kind,
             "online_quality_status": "NOT_EVALUABLE_YET",
-            "note": "Operational maturity counts only; no online AP, Brier, or model-quality claim is produced.",
+            "note": "Counts are separated by input_kind; TECHNICAL_FIXTURE reviews are excluded from eligible labels. No online AP, Brier, or model-quality claim is produced.",
         }
         (run_dir / "label_maturity.json").write_text(
             json.dumps(maturity_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -746,8 +878,12 @@ def run(output_dir: Path, horizon_days: int) -> Path:
                 "psi_alpha": DRIFT_PSI_ALPHA,
                 "state_min_reference_share": reference_baseline[
                     "categorical_distributions"]["customer_state"]["psi_grouping"]["minimum_reference_share"],
-                "approved_input_kinds": sorted(approved_drift_input_kinds()),
-                "approval_reference": os.environ.get("COMMERCE_DRIFT_APPROVAL_REFERENCE", "").strip() or None,
+                "approved_input_kinds": drift_approval["input_kinds"],
+                "approval_record": {
+                    "approval_id": drift_approval["record_id"],
+                    "reviewed_at": drift_approval["reviewed_at"],
+                    "sha256": drift_approval["sha256"],
+                } if drift_approval["record_id"] else None,
                 "technical_fixture_evidence_excluded": True,
             },
             "outputs": [

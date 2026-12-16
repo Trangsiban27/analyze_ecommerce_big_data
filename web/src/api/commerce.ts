@@ -118,6 +118,17 @@ export interface CommerceBatchReport {
     unavailable_orders: number | null
     score_coverage: number | null
     evidence_counts: Record<string, number> | null
+    scope_input_kind: string | null
+    by_input_kind: Array<{
+      input_kind: string
+      commerce_placed_orders: number
+      assessed_orders: number
+      unassessed_orders: number
+      experimental_scored_orders: number
+      unavailable_orders: number
+      score_coverage: number | null
+      evidence_counts: Record<string, number>
+    }> | null
   } | null
   label_maturity: {
     as_of: string | null
@@ -127,6 +138,27 @@ export interface CommerceBatchReport {
     eligible_review_labels: number | null
     matured_without_eligible_review: number | null
     not_yet_matured_orders: number | null
+    scope_input_kind: string | null
+    excluded_technical_fixture_labels: number | null
+    by_input_kind: Array<{
+      input_kind: string
+      commerce_placed_orders: number
+      matured_orders: number
+      eligible_review_labels: number
+      matured_without_eligible_review: number
+      not_yet_matured_orders: number
+      excluded_technical_fixture_labels: number
+    }> | null
+  } | null
+  drift_protocol: {
+    version: string | null
+    status: string | null
+    minimum_complete_cohort_n: number | null
+    approved_input_kinds: string[]
+    approval_record: { approval_id: string; reviewed_at: string; sha256: string } | null
+    reference_id: string | null
+    reference_status: string | null
+    reference_sha256: string | null
   } | null
   monthly_kpis: Array<{
     period: string

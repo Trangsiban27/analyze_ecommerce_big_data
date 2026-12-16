@@ -36,7 +36,11 @@ function AdminTable({ title, fields, children, busy }: {
 const commerceBatchKpiLabels: Record<string, string> = {
   confirmed_per_placed: 'Xác nhận / đặt',
   payment_succeeded_per_placed: 'Thanh toán thành công / đặt',
+  payment_failed_per_placed: 'Thanh toán thất bại / đặt',
+  payment_refunded_per_placed: 'Hoàn tiền / đặt',
+  shipped_per_placed: 'Đã gửi hàng / đặt',
   delivered_per_placed: 'Đã giao / đặt',
+  cancelled_per_placed: 'Đã hủy / đặt',
   reviewed_per_placed: 'Có review / đặt',
 }
 
@@ -608,34 +612,28 @@ export function CommerceMonitoringPage() {
             : <>
               {!batchResult.data.r_report_available &&
                 <Alert tone="warning">Run này chưa có bảng R. Hãy chạy bước R sau PySpark để cập nhật thống kê.</Alert>}
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <article className="rounded-lg border border-[var(--border-color)] p-3">
-                  <p className="m-0 text-xs text-[var(--text-muted)]">Order đã đặt trong batch</p>
-                  <strong className="mt-1 block text-xl tabular-nums">{batchResult.data.risk_coverage?.commerce_placed_orders?.toLocaleString('vi-VN') ?? '—'}</strong>
-                </article>
-                <article className="rounded-lg border border-[var(--border-color)] p-3">
-                  <p className="m-0 text-xs text-[var(--text-muted)]">Đã có điểm kỹ thuật</p>
-                  <strong className="mt-1 block text-xl tabular-nums">
-                    {batchResult.data.risk_coverage?.experimental_scored_orders ?? '—'}/
-                    {batchResult.data.risk_coverage?.commerce_placed_orders ?? '—'}
-                  </strong>
-                </article>
-                <article className="rounded-lg border border-[var(--border-color)] p-3">
-                  <p className="m-0 text-xs text-[var(--text-muted)]">Độ phủ scoring</p>
-                  <strong className="mt-1 block text-xl tabular-nums">
-                    {batchResult.data.risk_coverage?.score_coverage == null
-                      ? '—'
-                      : `${(batchResult.data.risk_coverage.score_coverage * 100).toFixed(1)}%`}
-                  </strong>
-                </article>
-                <article className="rounded-lg border border-[var(--border-color)] p-3">
-                  <p className="m-0 text-xs text-[var(--text-muted)]">Đơn đủ H / có nhãn</p>
-                  <strong className="mt-1 block text-xl tabular-nums">
-                    {batchResult.data.label_maturity?.matured_orders ?? '—'} /
-                    {batchResult.data.label_maturity?.eligible_review_labels ?? '—'}
-                  </strong>
-                </article>
-              </div>
+              {batchResult.data.risk_coverage?.by_input_kind &&
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {batchResult.data.risk_coverage.by_input_kind.map((row) => <article key={row.input_kind} className="rounded-lg border border-[var(--border-color)] p-3">
+                    <p className="m-0 text-xs text-[var(--text-muted)]">Độ phủ scoring · {row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : row.input_kind}</p>
+                    <strong className="mt-1 block text-xl tabular-nums">{row.experimental_scored_orders}/{row.commerce_placed_orders} đơn</strong>
+                    <p className="m-0 mt-1 text-sm">Assessment: {row.assessed_orders} · Unavailable: {row.unavailable_orders}</p>
+                    <p className="m-0 text-sm">Độ phủ: {row.score_coverage == null ? '—' : `${(row.score_coverage * 100).toFixed(1)}%`}</p>
+                    <p className="m-0 mt-1 text-xs text-[var(--text-muted)]">Bằng chứng: {Object.entries(row.evidence_counts).map(([key, count]) => `${key} ${count}`).join(', ') || 'chưa có'}</p>
+                  </article>)}
+                </div>}
+              {batchResult.data.label_maturity?.by_input_kind &&
+                <AdminTable title="Độ trưởng thành nhãn theo nguồn (đã loại review từ fixture kỹ thuật)"
+                  fields={['Nguồn', 'Đơn đã đặt', 'Đủ cửa sổ H', 'Nhãn review hợp lệ', 'Fixture bị loại', 'Đủ H nhưng chưa có nhãn eligible']}>
+                  {batchResult.data.label_maturity.by_input_kind.map((row) => <tr key={row.input_kind}>
+                    <td className="whitespace-nowrap px-4 py-3">{row.input_kind === 'SIMULATED_INPUT' ? 'Mô phỏng' : row.input_kind}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.commerce_placed_orders}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.matured_orders}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.eligible_review_labels}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.excluded_technical_fixture_labels}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.matured_without_eligible_review}</td>
+                  </tr>)}
+                </AdminTable>}
               {batchResult.data.feature_coverage_by_month.length > 0 && <>
                 <AdminTable title="Độ phủ snapshot feature theo tháng"
                   fields={['Tháng / nguồn', 'Snapshot đủ trường', 'Ngoài dải G0 min–max', 'Mã ZIP hợp lệ', 'State ngoài miền', 'Tiền tệ ngoài miền', 'ETA không hợp lệ']}>
@@ -653,6 +651,10 @@ export function CommerceMonitoringPage() {
                   </tr>)}
                 </AdminTable>
                 <Alert tone="info">Protocol drift yêu cầu tối thiểu 500 snapshot A_core hoàn chỉnh mỗi tháng/nguồn và loại nhóm mô phỏng. PSI/SMD là thống kê mô tả, không có ngưỡng phát hành; baseline {batchResult.data.feature_coverage_by_month[0]?.reference_baseline} vẫn là bản nháp.</Alert>
+                {batchResult.data.drift_protocol && <p className="m-0 break-all text-xs text-[var(--text-muted)]">
+                  Protocol {batchResult.data.drift_protocol.version ?? '—'} · nguồn được duyệt: {batchResult.data.drift_protocol.approved_input_kinds.join(', ') || 'chưa có'} · tham chiếu: {batchResult.data.drift_protocol.reference_id ?? '—'} ({batchResult.data.drift_protocol.reference_status ?? 'chưa rõ'})
+                  {batchResult.data.drift_protocol.approval_record && <> · hồ sơ {batchResult.data.drift_protocol.approval_record.approval_id}, SHA-256 {batchResult.data.drift_protocol.approval_record.sha256}</>}
+                </p>}
               </>}
               {batchResult.data.feature_drift_by_month.length > 0 && <>
                 <AdminTable title="Feature drift theo tháng (PSI / SMD)"

@@ -1,0 +1,14 @@
+maturity_requires_h_valid_review_commerce_source_and_nonfixture: PASS
+risk_coverage_is_partitioned_by_input_kind: PASS
+drift_gate_validates_reviewed_json_and_hashes_metadata: PASS
+R_exports_full_funnel_and_completion_marker: PASS
+API_hides_partial_R_and_returns_only_approved_metadata: PASS
+dashboard_displays_source_scoped_maturity_and_protocol: PASS
+spark_maturity_and_approval: 1 passed, 1 skipped in 0.16s
+analytics_aggregate_and_completion_marker: 2 passed in 2.10s
+R pipeline: PASS_LOCAL_FIXTURE
+frontend build: FRONTEND_BUILD_PASS
+Commerce gateway health: NOT_AVAILABLE
+Spark maturity runtime: SKIPPED_NO_JAVA
+online_quality_status=NOT_EVALUABLE_YET
+runtime_acceptance=NOT_VERIFIED

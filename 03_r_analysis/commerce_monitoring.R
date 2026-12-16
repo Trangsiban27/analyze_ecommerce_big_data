@@ -4,6 +4,10 @@ if (length(args) != 1) {
 }
 
 run_dir <- normalizePath(args[[1]], mustWork = TRUE)
+completion_marker <- file.path(run_dir, "r_complete.txt")
+if (file.exists(completion_marker)) {
+  unlink(completion_marker)
+}
 funnel_dir <- file.path(run_dir, "monthly_order_funnel")
 parts <- list.files(funnel_dir, pattern = "^part-.*\\.csv$", full.names = TRUE)
 if (length(parts) != 1) {
@@ -23,8 +27,12 @@ if (length(missing) > 0) {
 
 metrics <- data.frame(
   metric = c("confirmed_per_placed", "payment_succeeded_per_placed",
-             "delivered_per_placed", "reviewed_per_placed"),
-  numerator = c("confirmed_orders", "payments_succeeded", "delivered_orders", "reviewed_orders"),
+             "payment_failed_per_placed", "payment_refunded_per_placed",
+             "shipped_per_placed", "delivered_per_placed", "cancelled_per_placed",
+             "reviewed_per_placed"),
+  numerator = c("confirmed_orders", "payments_succeeded", "payments_failed",
+                "payments_refunded", "shipped_orders", "delivered_orders",
+                "cancelled_orders", "reviewed_orders"),
   stringsAsFactors = FALSE
 )
 
@@ -241,4 +249,19 @@ writeLines(c(
   "independent_customer_clusters=UNAVAILABLE_IN_PRIVACY_MINIMIZED_INPUT"
 ), file.path(run_dir, "r_report_status.txt"))
 capture.output(sessionInfo(), file = file.path(run_dir, "r_sessionInfo.txt"))
+complete_outputs <- c(
+  "commerce_kpi_by_month.csv",
+  "commerce_feature_coverage_by_month.csv",
+  "commerce_feature_drift_by_month.csv",
+  "commerce_score_operations_by_month.csv",
+  "commerce_review_delay_by_month.csv",
+  "commerce_kpi_by_input_kind.csv",
+  "r_report_status.txt",
+  "r_sessionInfo.txt"
+)
+writeLines(c(
+  "status=COMPLETE",
+  paste0("run_id=", basename(run_dir)),
+  paste0("output=", complete_outputs)
+), completion_marker)
 cat("Commerce R KPI tables written to", run_dir, "\n")

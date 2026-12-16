@@ -1,0 +1,103 @@
+{
+  "audit_id": "v6-t41-monitoring-maturity-v1",
+  "spec_test_id": "T41",
+  "priority": "P1-C",
+  "run_id": "v6-t41-synthetic-and-local-fixture-r1",
+  "created_at_utc": "2026-12-16T03:01:45.995183+00:00",
+  "environment": {
+    "interpreter": ".venv/bin/python",
+    "rscript": "Rscript",
+    "batch_input": "20261215T063021Z-dbf9cf5c"
+  },
+  "status": "PARTIAL_V6",
+  "regressions": {
+    "spark_maturity_and_approval": {
+      "status": "PASS_SYNTHETIC_WITH_RUNTIME_SKIP",
+      "summary": "1 passed, 1 skipped in 0.16s",
+      "skipped": 1
+    },
+    "analytics_aggregate_and_completion_marker": {
+      "status": "PASS_SYNTHETIC",
+      "summary": "2 passed in 2.10s",
+      "skipped": 0
+    }
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 6,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "maturity_requires_h_valid_review_commerce_source_and_nonfixture",
+        "status": "PASS",
+        "file": "02_spark/commerce_batch.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "risk_coverage_is_partitioned_by_input_kind",
+        "status": "PASS",
+        "file": "02_spark/commerce_batch.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "drift_gate_validates_reviewed_json_and_hashes_metadata",
+        "status": "PASS",
+        "file": "02_spark/commerce_batch.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "R_exports_full_funnel_and_completion_marker",
+        "status": "PASS",
+        "file": "03_r_analysis/commerce_monitoring.R",
+        "required_fragments": 7,
+        "missing_fragments": []
+      },
+      {
+        "check": "API_hides_partial_R_and_returns_only_approved_metadata",
+        "status": "PASS",
+        "file": "api/app/services/analytics_service.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "dashboard_displays_source_scoped_maturity_and_protocol",
+        "status": "PASS",
+        "file": "web/src/pages/CommerceAdminPages.tsx",
+        "required_fragments": 4,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "r_pipeline": {
+    "status": "PASS_LOCAL_FIXTURE",
+    "summary": "R_PIPELINE_PASS",
+    "completion_marker": true,
+    "input_is_historical_10_order_simulated_fixture": true
+  },
+  "frontend_build": {
+    "status": "PASS",
+    "summary": "FRONTEND_BUILD_PASS"
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "mongo_reconciliation": "NOT_RUN",
+    "reason": "No live Commerce-to-batch source reconciliation was run; local R used the archived simulated C4 output only."
+  },
+  "online_quality_status": "NOT_EVALUABLE_YET",
+  "error_count": 0,
+  "limitations": [
+    "Spark DataFrame maturity boundary regression is skipped because this environment has no Java runtime; the test is ready to run where Java is installed.",
+    "The only batch snapshot is a 10-order simulated technical fixture; there are no delivered/reviewed or mature labels and all such evidence is excluded from eligible counts.",
+    "No AP, Brier, calibration, Recall@K, or online predictive-quality metric is computed.",
+    "Drift remains closed by default; the current G0 reference is draft and no approval record exists."
+  ]
+}

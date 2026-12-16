@@ -669,6 +669,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "online_quality_status": "NOT_EVALUABLE_YET",
         "risk_coverage": None,
         "label_maturity": None,
+        "drift_protocol": None,
         "monthly_kpis": [],
         "feature_coverage_by_month": [],
         "feature_drift_by_month": [],
@@ -699,11 +700,33 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
     risk = risk if isinstance(risk, dict) else {}
     maturity = maturity if isinstance(maturity, dict) else {}
 
+    r_outputs = (
+        "commerce_kpi_by_month.csv",
+        "commerce_feature_coverage_by_month.csv",
+        "commerce_feature_drift_by_month.csv",
+        "commerce_score_operations_by_month.csv",
+        "commerce_review_delay_by_month.csv",
+        "commerce_kpi_by_input_kind.csv",
+        "r_report_status.txt",
+        "r_sessionInfo.txt",
+    )
+    marker_path = run_dir / "r_complete.txt"
+    try:
+        marker_lines = set(marker_path.read_text(encoding="utf-8").splitlines())
+    except OSError:
+        marker_lines = set()
+    r_report_available = (
+        f"run_id={run_dir.name}" in marker_lines
+        and "status=COMPLETE" in marker_lines
+        and all(f"output={filename}" in marker_lines for filename in r_outputs)
+        and all((run_dir / filename).is_file() for filename in r_outputs)
+    )
+
     monthly_kpis = []
     for row in _read_batch_csv(
         run_dir / "commerce_kpi_by_month.csv",
         ("period", "input_kind", "metric", "numerator", "denominator", "rate", "interpretation"),
-    ):
+    ) if r_report_available else []:
         monthly_kpis.append({
             **row,
             "numerator": _optional_number(row["numerator"], integer=True),
@@ -718,7 +741,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
          "missing_or_invalid_zip_prefix", "unsupported_customer_state", "unsupported_currency",
          "invalid_delivery_estimate", "outside_reference_range_orders", "reference_baseline",
          "complete_snapshot_rate", "coverage_interpretation", "drift_status"),
-    ):
+    ) if r_report_available else []:
         feature_coverage.append({
             **row,
             **{
@@ -738,7 +761,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         ("placed_month", "input_kind", "reference_baseline", "reference_status", "protocol_version",
          "feature", "feature_type", "metric_status", "eligibility_reason", "n_cohort", "n_reference",
          "psi", "smd", "smd_status", "bin_count", "smoothing_alpha", "interpretation"),
-    ):
+    ) if r_report_available else []:
         feature_drift.append({
             **row,
             **{
@@ -758,7 +781,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
          "unavailable_orders", "latency_observed_orders", "mean_order_to_assessment_seconds",
          "median_order_to_assessment_seconds", "p90_order_to_assessment_seconds", "score_coverage",
          "availability_interpretation", "latency_interpretation"),
-    ):
+    ) if r_report_available else []:
         score_operations.append({
             **row,
             **{
@@ -782,7 +805,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         run_dir / "commerce_review_delay_by_month.csv",
         ("placed_month", "input_kind", "valid_review_delay_orders", "reviews_within_horizon",
          "mean_review_delay_days", "median_review_delay_days", "p90_review_delay_days", "interpretation"),
-    ):
+    ) if r_report_available else []:
         review_delays.append({
             **row,
             "valid_review_delay_orders": _optional_number(row["valid_review_delay_orders"], integer=True),
@@ -797,6 +820,7 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         for key in (
             "commerce_placed_orders", "assessed_orders", "unassessed_orders",
             "experimental_scored_orders", "unavailable_orders", "score_coverage", "evidence_counts",
+            "scope_input_kind", "by_input_kind",
         )
     }
     maturity_summary = {
@@ -804,7 +828,29 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         for key in (
             "as_of", "horizon_days", "commerce_placed_orders", "matured_orders",
             "eligible_review_labels", "matured_without_eligible_review", "not_yet_matured_orders",
+            "scope_input_kind", "by_input_kind", "excluded_technical_fixture_labels",
         )
+    }
+    drift = manifest.get("drift_protocol")
+    reference = manifest.get("reference_baseline")
+    approval = drift.get("approval_record") if isinstance(drift, dict) else None
+    approved_kinds = drift.get("approved_input_kinds", []) if isinstance(drift, dict) else []
+    drift_protocol = {
+        "version": drift.get("version") if isinstance(drift, dict) else None,
+        "status": drift.get("status") if isinstance(drift, dict) else None,
+        "minimum_complete_cohort_n": drift.get("minimum_complete_cohort_n") if isinstance(drift, dict) else None,
+        "approved_input_kinds": [
+            kind for kind in approved_kinds
+            if isinstance(kind, str) and kind == "COMMERCE_DEMO"
+        ] if isinstance(approved_kinds, list) else [],
+        "approval_record": {
+            key: approval[key]
+            for key in ("approval_id", "reviewed_at", "sha256")
+            if isinstance(approval, dict) and isinstance(approval.get(key), str)
+        } if isinstance(approval, dict) else None,
+        "reference_id": reference.get("reference_id") if isinstance(reference, dict) else None,
+        "reference_status": reference.get("status") if isinstance(reference, dict) else None,
+        "reference_sha256": reference.get("sha256") if isinstance(reference, dict) else None,
     }
     return {
         "available": True,
@@ -814,21 +860,13 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "online_quality_status": "NOT_EVALUABLE_YET",
         "risk_coverage": risk_summary,
         "label_maturity": maturity_summary,
+        "drift_protocol": drift_protocol,
         "monthly_kpis": monthly_kpis,
         "feature_coverage_by_month": feature_coverage,
         "feature_drift_by_month": feature_drift,
         "score_operations_by_month": score_operations,
         "review_delay_by_month": review_delays,
-        "r_report_available": all(
-            (run_dir / filename).is_file()
-            for filename in (
-                "commerce_kpi_by_month.csv",
-                "commerce_feature_coverage_by_month.csv",
-                "commerce_feature_drift_by_month.csv",
-                "commerce_score_operations_by_month.csv",
-                "commerce_review_delay_by_month.csv",
-            )
-        ),
+        "r_report_available": r_report_available,
     }
 
 
