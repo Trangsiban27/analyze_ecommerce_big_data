@@ -31,7 +31,11 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
     )
   }
 
-  if (session.user.role !== 'ADMIN') {
+  const hasAdminRole = session.user.role === 'ADMIN'
+    || session.user.roles?.includes('ADMIN') === true
+  const hasResearcherRole = session.user.role === 'RESEARCHER'
+    || session.user.roles?.includes('RESEARCHER') === true
+  if (!hasAdminRole) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-[var(--bg-canvas)] px-4 py-8 text-[var(--text-primary)]">
         <Card className="w-full max-w-md p-6 sm:p-7 space-y-4">
@@ -39,14 +43,16 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
             <h1 className="text-lg font-bold m-0">Không thể truy cập trang Quản trị</h1>
             <Badge tone="warning">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Khách hàng</span>
+              <span>{hasResearcherRole ? 'Nghiên cứu' : 'Khách hàng'}</span>
             </Badge>
           </div>
 
           <Alert
             tone="warning"
             title="Khu vực dành riêng cho Quản trị viên"
-            description={`Tài khoản ${session.user.email} thuộc nhóm Khách mua hàng nên không mở được bảng điều khiển vận hành.`}
+            description={hasResearcherRole
+              ? `Tài khoản ${session.user.email} có quyền Nghiên cứu nhưng chưa được cấp role ADMIN.`
+              : `Tài khoản ${session.user.email} thuộc nhóm Khách mua hàng nên không mở được bảng điều khiển vận hành.`}
             correlationId="req-rbac-403"
           />
 
@@ -62,16 +68,27 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
                 <span>Về cửa hàng Olist</span>
               </Link>
             )}
-            <Link
-              reloadDocument={COMMERCE}
-              to={COMMERCE
-                ? new URL(commerceLoginUrl('admin', '/admin' + location.pathname + location.search, '403'), window.location.origin).href
-                : `/login?portal=admin&error=403&redirect=${encodeURIComponent(location.pathname)}`}
-              className="sh-btn sh-btn-primary flex-1 text-xs no-underline"
-            >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Đổi tài khoản Quản trị</span>
-            </Link>
+            {hasResearcherRole ? (
+              <Link
+                reloadDocument={COMMERCE}
+                to={COMMERCE ? '/admin/research/analytics/ml-r' : '/research/analytics/ml-r'}
+                className="sh-btn sh-btn-primary flex-1 text-xs no-underline"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Mở không gian nghiên cứu</span>
+              </Link>
+            ) : (
+              <Link
+                reloadDocument={COMMERCE}
+                to={COMMERCE
+                  ? new URL(commerceLoginUrl('admin', '/admin' + location.pathname + location.search, '403'), window.location.origin).href
+                  : `/login?portal=admin&error=403&redirect=${encodeURIComponent(location.pathname)}`}
+                className="sh-btn sh-btn-primary flex-1 text-xs no-underline"
+              >
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <span>Đổi tài khoản Quản trị</span>
+              </Link>
+            )}
           </div>
         </Card>
       </div>
@@ -103,6 +120,7 @@ export function RequireResearcher({ children }: { children: ReactNode }) {
     || session.user.roles?.includes('RESEARCHER') === true
   if (!hasResearcherRole) {
     const isAdmin = session.user.role === 'ADMIN'
+      || session.user.roles?.includes('ADMIN') === true
     const returnTarget = isAdmin ? '/' : COMMERCE ? '/shop/' : '/shop'
     return (
       <div className="min-h-dvh flex items-center justify-center bg-[var(--bg-canvas)] px-4 py-8 text-[var(--text-primary)]">

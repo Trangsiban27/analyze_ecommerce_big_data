@@ -20,7 +20,8 @@ SERVICE_FILES = [
 COMMON_SOURCE = ROOT / "services/common/commerce.py"
 LOGIN_PAGE_SOURCE = ROOT / "web/src/pages/LoginPage.tsx"
 APP_SOURCE = ROOT / "web/src/App.tsx"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v6"
+ROLE_GUARDS_SOURCE = ROOT / "web/src/components/RoleGuards.tsx"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-commerce-service-rbac-route-audit-v7"
 
 MANUAL_POLICIES = {
     ("GET", "/api/user/catalog/categories"): "PUBLIC_CATALOG_READ",
@@ -328,8 +329,9 @@ def main() -> int:
 
     login_page_source = LOGIN_PAGE_SOURCE.read_text(encoding="utf-8")
     app_source = APP_SOURCE.read_text(encoding="utf-8")
+    role_guards_source = ROLE_GUARDS_SOURCE.read_text(encoding="utf-8")
     researcher_navigation_check = {
-        "check": "Researcher-only login and existing-session navigation land inside the Researcher route guard",
+        "check": "Role-aware login/session navigation and frontend guards match multi-role RBAC",
         "status": "PASS" if (
             "user: AuthUser" in login_page_source
             and "const isResearcher = user.role === 'RESEARCHER' || user.roles?.includes('RESEARCHER') === true" in login_page_source
@@ -338,6 +340,10 @@ def main() -> int:
             and "resolveSafeRedirect(redirectTarget, result.portal, result.user)" in login_page_source
             and "session.user.roles?.includes('RESEARCHER')" in login_page_source
             and "<RequireAdmin>" in app_source and "<RequireResearcher>" in app_source
+            and "const hasAdminRole = session.user.role === 'ADMIN'" in role_guards_source
+            and "session.user.roles?.includes('ADMIN') === true" in role_guards_source
+            and "if (!hasAdminRole)" in role_guards_source
+            and "Mở không gian nghiên cứu" in role_guards_source
         ) else "FAIL",
     }
     if researcher_navigation_check["status"] != "PASS":
@@ -348,7 +354,7 @@ def main() -> int:
         return 2
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-commerce-service-rbac-route-audit-v6",
+        "audit_id": "v6-commerce-service-rbac-route-audit-v7",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "scope": "Static AST inventory of Commerce catalog, customer, order, and payment main.py route declarations; no service or database access.",
         "route_count": len(records),
@@ -392,7 +398,7 @@ def main() -> int:
         f"- Identity-status fail-closed contracts checked: {len(identity_status_checks)}",
         "- Researcher portal navigation contracts checked: 1",
         "",
-        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
+        "Admin product/inventory and audit routes, customer role management, Staff assignment/fulfillment, order ownership, and issuer/scope-bound payment and Customer service calls are included in the inventory. Role-specific grants for USER, STAFF, ADMIN, and RESEARCHER are checked for both missing and misplaced permissions. Researcher-only login and an existing Researcher session land inside the Researcher-guarded workspace; role-aware redirects do not send that account into Admin-only routes. Frontend Admin guards accept the Admin role from the additive role list just as backend role checks do, while Researcher-only users can return to their permitted workspace. Identity claims and Staff eligibility reject missing or unknown USER account status instead of defaulting it to ACTIVE. Public catalog reads, login/registration/demo entrypoints, stateless or optional-session logout, and the signed provider webhook have explicit policy labels.",
         "",
         "This is source-level evidence only; T29/T40 runtime identity, gateway, token, and Mongo authorization remain `NOT_VERIFIED`.",
         "",
@@ -400,7 +406,7 @@ def main() -> int:
         "",
     ]
     (OUTPUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
-    sources = [*SERVICE_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, Path(__file__)]
+    sources = [*SERVICE_FILES, COMMON_SOURCE, LOGIN_PAGE_SOURCE, APP_SOURCE, ROLE_GUARDS_SOURCE, Path(__file__)]
     (OUTPUT / "manifest.json").write_text(json.dumps({
         "audit_id": audit["audit_id"],
         "status": audit["status"],
