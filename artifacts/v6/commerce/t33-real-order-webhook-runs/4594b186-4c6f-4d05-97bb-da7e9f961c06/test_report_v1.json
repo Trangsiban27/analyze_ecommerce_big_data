@@ -1,0 +1,49 @@
+{
+  "test_id": "T33-public-webhook-real-order",
+  "run_id": "4594b186-4c6f-4d05-97bb-da7e9f961c06",
+  "source_commit": "190b2b6d9e453b7ddbf9deb03a42b72522daaed8",
+  "project": "olist-mvp-acceptance-order-webhook-20261217",
+  "gateway_origin": "http://127.0.0.1:8093",
+  "started_at": "2026-12-17T06:51:06.590015+00:00",
+  "result": "PASS",
+  "checks": [
+    {
+      "name": "real_customer_order_placed",
+      "result": "PASS",
+      "order_id": "00aed380-f1dd-46e0-bbf9-cdb208b5f6c5",
+      "customer_id": "215138a9-32e2-4508-91a1-e282b896036e",
+      "place_correlation_id": "e8597431-6d52-4ead-88a5-2334ce339fed"
+    },
+    {
+      "name": "service_created_pending_payment_read_only",
+      "result": "PASS",
+      "payment_id": "f3941a1d-b78e-4743-a0c1-25be63e3fcca",
+      "direct_database_writes": 0
+    },
+    {
+      "name": "fresh_signed_public_callback",
+      "result": "PASS",
+      "http_status": 200,
+      "callback_correlation_id": "030c10fc-9a99-4a33-9a84-e661de7fb18d"
+    },
+    {
+      "name": "order_payment_event_reconciliation",
+      "result": "PASS",
+      "final_order_status": "CONFIRMED",
+      "payment_status": "SUCCEEDED",
+      "event_types": [
+        "OrderConfirmed",
+        "OrderPlaced",
+        "PaymentSucceeded"
+      ]
+    }
+  ],
+  "fixture": {
+    "order_id": "00aed380-f1dd-46e0-bbf9-cdb208b5f6c5",
+    "payment_id": "f3941a1d-b78e-4743-a0c1-25be63e3fcca",
+    "product_id": "b98992ea80b467987a7fbb88e7f2076a",
+    "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90",
+    "callback_correlation_id": "030c10fc-9a99-4a33-9a84-e661de7fb18d"
+  },
+  "completed_at": "2026-12-17T06:51:10.193637+00:00"
+}
