@@ -167,6 +167,7 @@ services:
       COMMERCE_ORDER_PAYMENT_TOKEN_SECRET: ${COMMERCE_ORDER_PAYMENT_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://payment_service:${PAYMENT_DB_PASSWORD:?}@mongo:27017/commerce_payments?replicaSet=commerce
       COMMERCE_PAYMENT_WEBHOOK_SECRET: ${COMMERCE_PAYMENT_WEBHOOK_SECRET:?Run scripts/configure_commerce.py}
+      COMMERCE_PAYMENT_SANDBOX_AUTO_CALLBACK: "${COMMERCE_PAYMENT_SANDBOX_AUTO_CALLBACK:-true}"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
 
   seed:

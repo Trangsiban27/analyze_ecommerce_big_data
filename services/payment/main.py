@@ -141,6 +141,9 @@ def webhook_security_monitoring():
 def pay(order_id: UUID, payload: SandboxPayment, request: Request):
     db = database()
     secret = webhook_secret()
+    auto_callback = os.getenv("COMMERCE_PAYMENT_SANDBOX_AUTO_CALLBACK", "true").strip().lower()
+    if auto_callback not in {"true", "false"}:
+        raise ApiError(503, "PAYMENT_CALLBACK_MODE_INVALID", "Cấu hình callback sandbox không hợp lệ.")
     fields = payload.model_dump()
     order = str(order_id)
     succeeded = payload.method == "SANDBOX_SUCCESS"
@@ -166,7 +169,7 @@ def pay(order_id: UUID, payload: SandboxPayment, request: Request):
 
     # The local sandbox sends a signed callback through the same verification
     # and idempotency path used by the provider-facing endpoint.
-    if payment["status"] == "PENDING":
+    if payment["status"] == "PENDING" and auto_callback == "true":
         event = ProviderWebhook(
             provider_event_id=payment["provider_event_id"], order_id=order_id, status=outcome,
             total_minor=payment["total_minor"], currency=payment["currency"],
