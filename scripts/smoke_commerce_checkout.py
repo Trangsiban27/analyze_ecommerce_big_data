@@ -2,7 +2,7 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import platform
@@ -41,6 +41,12 @@ class RunEvidence:
         self.events = []
         self.audit = []
         self.reconciliation = None
+        self.staff_role_lifecycle = None
+        self.staff_assignment_verified = False
+        self.staff_scope_verified = False
+        self.staff_projection_verified = False
+        self.fulfillment_actor_roles = {}
+        self.staff_cleanup_context = None
 
     def capture(self, action, headers):
         correlation_id = headers.get("X-Correlation-Id")
@@ -91,13 +97,22 @@ class RunEvidence:
                 "catalog offer availability",
                 "Admin order event timeline",
                 "Admin order audit timeline",
+                "Staff assignment-scoped list/detail endpoints",
+                "Staff role lifecycle audit and session revocation",
             ],
             "expected": {
                 "required_event_types": [
                     "OrderCreated", "OrderPlaced", "OrderConfirmed", "OrderShipped",
-                    "OrderDelivered", "ReviewSubmitted",
+                    "OrderFulfillmentAssigned", "OrderDelivered", "ReviewSubmitted",
                 ],
                 "audit_transitions": expected_transitions,
+                "fulfillment_transition_actor_roles": {"SHIPPED": "STAFF", "DELIVERED": "STAFF"},
+                "staff_order_scope": "only the actively assigned order is visible",
+                "staff_response_excludes": [
+                    "customer_id", "customer_name", "customer_email", "price_minor", "total_minor",
+                    "payment_id", "history", "risk_score", "explanation",
+                ],
+                "staff_role_grant_and_revoke_audited": True,
                 "all_event_and_audit_correlations_match_traced_requests": True,
                 "final_order_status": "DELIVERED",
                 "currency": "BRL",
@@ -120,6 +135,11 @@ class RunEvidence:
                 "review_id": self.review_id,
                 "event_types": sorted({row.get("event_type") for row in self.events}),
                 "audit_transitions": [list(item) for item in actual_transitions],
+                "fulfillment_transition_actor_roles": self.fulfillment_actor_roles,
+                "staff_role_lifecycle": self.staff_role_lifecycle,
+                "staff_assignment_verified": self.staff_assignment_verified,
+                "staff_scope_verified": self.staff_scope_verified,
+                "staff_projection_verified": self.staff_projection_verified,
                 "correlation_ids": self.correlation_ids,
                 "reconciliation": self.reconciliation,
             },
@@ -170,6 +190,103 @@ def create_customer():
         "state": "SP", "zip_code": "01001-000",
     })
     return session, address["address_id"]
+
+
+def create_staff_candidate(guest, admin, evidence):
+    email = f"staff-smoke-{uuid4().hex}@example.test"
+    password = secrets.token_urlsafe(24)
+    profile, _ = smoke.api(guest, "/api/auth/register", 201, method="POST",
+                           payload={"email": email, "password": password, "name": "Staff smoke"})
+    staff_id = profile["customer_id"]
+    evidence.staff_cleanup_context = (admin, staff_id, None)
+    grant, grant_headers = smoke.api(admin, f"/api/admin/accounts/{staff_id}/roles", method="POST", payload={
+        "role": "STAFF", "action": "grant", "reason": "T42 isolated Staff fulfillment smoke",
+    })
+    assert grant["account_id"] == staff_id and {"USER", "STAFF"} <= set(grant["roles"])
+    staff = smoke.client()
+    evidence.staff_cleanup_context = (admin, staff_id, staff)
+    login_result, login_headers = smoke.api(staff, "/api/auth/login", method="POST", payload={
+        "email": email, "password": password, "portal": "shop",
+    })
+    assert login_result["portal"] == "shop" and "STAFF" in login_result["user"]["roles"]
+    assert "access_token" not in login_result and "HttpOnly" in login_headers["Set-Cookie"]
+    role_audit, _ = smoke.api(admin, f"/api/admin/accounts/{staff_id}/roles/audit")
+    grant_audit = next((row for row in role_audit["items"]
+                        if row["role"] == "STAFF" and row["action"] == "identity.role.grant"), None)
+    assert grant_audit and grant_audit["correlation_id"] == grant_headers["X-Correlation-Id"]
+    assert grant_audit["subject_id"] == staff_id and "STAFF" in grant_audit["roles_after"]
+    smoke.api(staff, "/api/admin/orders", 403)
+    smoke.api(staff, f"/api/admin/accounts/{staff_id}/roles/audit", 403)
+    empty_staff_orders, _ = smoke.api(staff, "/api/staff/orders")
+    assert not empty_staff_orders["items"]
+    evidence.staff_role_lifecycle = {
+        "role": "STAFF",
+        "grant_audit_present": True,
+        "grant_audit_correlation_matches": True,
+        "grant_correlation_id": grant_headers["X-Correlation-Id"],
+        "admin_routes_denied": True,
+        "initial_assignment_count": 0,
+    }
+    return staff, staff_id
+
+
+def revoke_staff_candidate(admin, staff_id, staff, evidence):
+    lifecycle = evidence.staff_role_lifecycle
+    if lifecycle is None:
+        lifecycle = {}
+        evidence.staff_role_lifecycle = lifecycle
+    result, headers = smoke.api(admin, f"/api/admin/accounts/{staff_id}/roles", method="POST", payload={
+        "role": "STAFF", "action": "revoke", "reason": "T42 isolated Staff role cleanup",
+    })
+    if result.get("account_id") != staff_id or "STAFF" in result.get("roles", []):
+        raise AssertionError("The ephemeral T42 account still has STAFF after role cleanup.")
+    if result.get("changed"):
+        lifecycle["revoke_request_correlation_id"] = headers.get("X-Correlation-Id")
+        lifecycle["revoke_action_changed_role"] = True
+    else:
+        lifecycle.setdefault("revoke_action_changed_role", None)
+        lifecycle.setdefault("revoke_retry_correlation_ids", []).append(headers.get("X-Correlation-Id"))
+    if staff is not None:
+        smoke.api(staff, "/api/auth/me", 401)
+        smoke.api(staff, "/api/staff/orders", 401)
+    role_audit, _ = smoke.api(admin, f"/api/admin/accounts/{staff_id}/roles/audit")
+    grant_audit = next((row for row in role_audit["items"]
+                        if row["role"] == "STAFF" and row["action"] == "identity.role.grant"), None)
+    revoke_audit = next((row for row in role_audit["items"]
+                         if row["role"] == "STAFF" and row["action"] == "identity.role.revoke"), None)
+    if grant_audit and (
+        not revoke_audit or revoke_audit.get("subject_id") != staff_id
+        or "STAFF" in revoke_audit.get("roles_after", [])
+    ):
+        raise AssertionError("The T42 STAFF revocation audit is missing or inconsistent.")
+    expected_revoke_correlation = lifecycle.get("revoke_request_correlation_id")
+    if result.get("changed") and (
+        not revoke_audit or revoke_audit.get("correlation_id") != headers.get("X-Correlation-Id")
+    ):
+        raise AssertionError("The T42 STAFF revocation correlation does not match its audited request.")
+    if expected_revoke_correlation and revoke_audit and revoke_audit.get("correlation_id") != expected_revoke_correlation:
+        raise AssertionError("The T42 STAFF revocation correlation does not match its audited request.")
+    lifecycle.update({
+        "revoke_audit_present": bool(revoke_audit),
+        "revoke_audit_correlation_matches": (
+            revoke_audit.get("correlation_id") == expected_revoke_correlation
+            if expected_revoke_correlation and revoke_audit else None
+        ),
+        "session_revoked": True,
+        "cleanup_left_no_staff_role": True,
+    })
+    evidence.staff_cleanup_context = None
+    if evidence.reconciliation is not None:
+        evidence.reconciliation["staff_role_lifecycle_audited"] = all(
+            lifecycle.get(field) is True
+            for field in ("grant_audit_present", "revoke_audit_present", "session_revoked", "cleanup_left_no_staff_role")
+        )
+        revoke_correlation_status = lifecycle.get("revoke_audit_correlation_matches")
+        evidence.reconciliation["staff_role_audit_correlations_match"] = (
+            False if lifecycle.get("grant_audit_correlation_matches") is not True
+            else revoke_correlation_status if isinstance(revoke_correlation_status, bool)
+            else None
+        )
 
 
 def prepare(session, address_id, sku):
@@ -288,6 +405,7 @@ def run_scenario(args, evidence):
     admin = smoke.client()
     smoke.login(admin, "admin", "admin.ops@olist.demo", "COMMERCE_ADMIN_PASSWORD")
     smoke.api(first, "/api/admin/orders", 403)
+    staff, staff_id = create_staff_candidate(guest, admin, evidence)
 
     carts = [(first, prepare(first, first_address, sku)), (second, prepare(second, second_address, sku))]
     verify_client_cannot_reprice_checkout(first, carts[0][1])
@@ -346,13 +464,52 @@ def run_scenario(args, evidence):
     evidence.payment_status = shipment_detail.get("payment_status")
     assert evidence.payment_id and evidence.payment_status == "SUCCEEDED"
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/deliver", 409, method="POST")
-    assert admin_action(admin, shipment_id, "ship", evidence=evidence,
-                        trace_name="shipment_ship")["status"] == "SHIPPED"
-    assert admin_action(admin, shipment_id, "ship")["status"] == "SHIPPED"
-    delivered = admin_action(admin, shipment_id, "deliver", evidence=evidence,
-                             trace_name="shipment_deliver")
+    assignment, assignment_headers = smoke.api(
+        admin, f"/api/admin/orders/{shipment_id}/assignment", method="POST", payload={
+            "action": "assign", "staff_id": staff_id,
+            "expires_at": (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
+            "reason": "T42 isolated Staff fulfillment assignment",
+        },
+    )
+    evidence.capture("shipment_assign_staff", assignment_headers)
+    assert assignment["changed"] and assignment["assignment"]["staff_id"] == staff_id
+    assert not assignment["assignment"].get("revoked_at")
+    evidence.staff_assignment_verified = True
+    smoke.api(staff, f"/api/admin/orders/{shipment_id}/assignment", 403, method="POST", payload={
+        "action": "revoke", "reason": "Staff cannot manage fulfillment assignments",
+    })
+    unassigned_order_id = finals[1 - winner]["order_id"]
+    smoke.api(staff, f"/api/staff/orders/{unassigned_order_id}", 404)
+    staff_page, _ = smoke.api(staff, "/api/staff/orders")
+    assert [row["order_id"] for row in staff_page["items"]] == [shipment_id]
+    evidence.staff_scope_verified = True
+    staff_order, _ = smoke.api(staff, f"/api/staff/orders/{shipment_id}")
+    forbidden_staff_fields = {
+        "customer_id", "customer_name", "customer_email", "price_minor", "total_minor",
+        "payment_id", "history", "risk_score", "explanation",
+    }
+    assert not (forbidden_staff_fields & set(staff_order))
+    assert all(not (forbidden_staff_fields & set(item)) for item in staff_order["items"])
+    assert staff_order["order_id"] == shipment_id
+    evidence.staff_projection_verified = True
+    risk_summary, _ = smoke.api(staff, f"/api/staff/orders/{shipment_id}/risk-summary")
+    assert risk_summary["order_id"] == shipment_id
+    shipped, ship_headers = smoke.api(
+        staff, f"/api/staff/orders/{shipment_id}/ship", method="POST",
+    )
+    evidence.capture("shipment_ship", ship_headers)
+    assert shipped["status"] == "SHIPPED"
+    replayed_ship, _ = smoke.api(staff, f"/api/staff/orders/{shipment_id}/ship", method="POST")
+    assert replayed_ship == shipped
+    delivered, deliver_headers = smoke.api(
+        staff, f"/api/staff/orders/{shipment_id}/deliver", method="POST",
+    )
+    evidence.capture("shipment_deliver", deliver_headers)
     assert delivered["status"] == "DELIVERED" and delivered["delivered_at"]
     evidence.final_order_status = delivered["status"]
+    smoke.api(staff, f"/api/staff/orders/{shipment_id}", 404)
+    admin_order, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}")
+    assert admin_order["fulfillment_assignment"]["revoked_at"]
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/ship", 409, method="POST")
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/cancel", 409, method="POST")
     fulfillment_audit, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}/audit")
@@ -381,13 +538,21 @@ def run_scenario(args, evidence):
         if key in row
     } for row in raw_audit]
     required_events = {
-        "OrderCreated", "OrderPlaced", "OrderConfirmed", "OrderShipped", "OrderDelivered", "ReviewSubmitted",
+        "OrderCreated", "OrderPlaced", "OrderConfirmed", "OrderFulfillmentAssigned",
+        "OrderShipped", "OrderDelivered", "ReviewSubmitted",
     }
     event_types = {row["event_type"] for row in evidence.events}
     assert required_events <= event_types, f"Missing order events: {sorted(required_events - event_types)}"
     expected_audit_transitions = {("CONFIRMED", "SHIPPED"), ("SHIPPED", "DELIVERED")}
     audit_transitions = {(row.get("from_status"), row.get("to_status")) for row in evidence.audit}
     assert expected_audit_transitions <= audit_transitions
+    evidence.fulfillment_actor_roles = {
+        row["to_status"]: row["actor_role"]
+        for row in evidence.audit
+        if row.get("action") == "order.status_transition"
+        and row.get("to_status") in {"SHIPPED", "DELIVERED"}
+    }
+    assert evidence.fulfillment_actor_roles == {"SHIPPED": "STAFF", "DELIVERED": "STAFF"}
     expected_correlations = set(evidence.correlation_ids.values())
     unmatched_events = [row for row in evidence.events if row["correlation_id"] not in expected_correlations]
     unmatched_audit = [row for row in evidence.audit if row["correlation_id"] not in expected_correlations]
@@ -404,9 +569,16 @@ def run_scenario(args, evidence):
         ),
         "required_events_present": sorted(required_events & event_types),
         "audit_transitions_present": [list(item) for item in sorted(audit_transitions)],
+        "fulfillment_transition_actor_roles": evidence.fulfillment_actor_roles,
+        "staff_role_lifecycle_audited": False,
+        "staff_assignment_verified": evidence.staff_assignment_verified,
+        "staff_scope_verified": evidence.staff_scope_verified,
+        "staff_projection_verified": evidence.staff_projection_verified,
         "event_correlations_match_traced_requests": True,
         "audit_correlations_match_traced_requests": True,
     }
+
+    revoke_staff_candidate(admin, staff_id, staff, evidence)
 
 
 def main():
@@ -432,6 +604,19 @@ def main():
         evidence.error = {"type": type(exc).__name__, "message": str(exc)[:500]}
         raise
     finally:
+        if evidence.staff_cleanup_context:
+            admin, staff_id, staff = evidence.staff_cleanup_context
+            try:
+                revoke_staff_candidate(admin, staff_id, staff, evidence)
+            except Exception as cleanup_exc:
+                evidence.result = "FAIL"
+                if evidence.staff_role_lifecycle is None:
+                    evidence.staff_role_lifecycle = {}
+                evidence.staff_role_lifecycle["cleanup_error"] = {
+                    "type": type(cleanup_exc).__name__, "message": str(cleanup_exc)[:300],
+                }
+                if evidence.error is None:
+                    evidence.error = {"type": "STAFF_ROLE_CLEANUP_FAILED", "message": str(cleanup_exc)[:500]}
         evidence.write(commit)
 
 

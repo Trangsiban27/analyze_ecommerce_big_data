@@ -79,7 +79,9 @@ python3 scripts/smoke_commerce_checkout.py --port 8090 \
   --sku "<smoke_sku>" --product-id "<smoke_product_id>"
 ```
 
-Harness ghi report tại `artifacts/v6/commerce/t42-smoke-runs/<run_id>/test_report_v6.json`. Smoke này tạo khách/đơn, tiêu thụ fixture SKU và cập nhật thanh toán, tồn kho, giao hàng, review; chỉ chạy với stack demo cô lập.
+Harness cần `.env.commerce` do `scripts/configure_commerce.py` tạo và tài khoản Admin sandbox trong cấu hình đó; không cần thêm biến secret cho Staff. Nó tạo một customer tạm, Admin cấp role `STAFF`, gán order cho tài khoản này, kiểm tra Staff chỉ thấy order được gán và thực hiện ship/deliver. Sau luồng, harness thu hồi `STAFF` và xác minh audit cùng session revocation; khi scenario lỗi, cleanup vẫn được thử trong `finally`.
+
+Harness ghi report tại `artifacts/v6/commerce/t42-smoke-runs/<run_id>/test_report_v6.json`. Ngoài event/audit/correlation reconciliation, report ghi `staff_role_lifecycle`, `staff_assignment_verified`, `staff_scope_verified`, `staff_projection_verified` và `fulfillment_transition_actor_roles`. Smoke này tạo khách/đơn, tiêu thụ fixture SKU và cập nhật thanh toán, tồn kho, giao hàng, review; chỉ chạy với stack demo cô lập. SKU một đơn vị chỉ dùng một lần trong stack đó; nếu cần chạy lại, reset/reseed stack demo cô lập trước, không reset kho của môi trường dùng chung.
 Hãy chạy từ working tree Git sạch; harness sẽ ghi `FAIL` và dừng trước mọi request nếu không xác minh được commit hoặc còn file thay đổi.
 
 Luồng chấm điểm trực tiếp dùng cùng quy tắc provenance: chỉ `COMMERCE_DEMO` và `SIMULATED_INPUT` được nhận diện; nguồn thiếu/lạ thành `UNKNOWN`, được hiển thị riêng và scorer trả `UNAVAILABLE/UNKNOWN_INPUT_KIND` trước inference. `UNKNOWN` không được tính vào mature/eligible review hoặc E19.

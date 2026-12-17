@@ -544,6 +544,11 @@ function CatalogResults({
       <PageControls pagination={pagination} total={result.data?.total_matching} />
       {result.isPending && <LoadingList />}
       {result.isError && <CommerceError error={result.error} retry={() => result.refetch()} />}
+      {result.isFetching && !result.isPending && (
+        <p role="status" aria-live="polite" className="m-0 text-xs text-[var(--text-muted)]">
+          Đang cập nhật danh sách sản phẩm…
+        </p>
+      )}
 
       {result.isSuccess && (priceFacets.length > 0 || filters.price_band) && (
         <div role="group" aria-label="Lọc theo khoảng giá" className="flex flex-wrap items-center gap-2">
@@ -653,7 +658,9 @@ function CatalogResults({
 function ProductPage() {
   const { productId = '' } = useParams()
   const [params] = useSearchParams()
-  const [sku, setSku] = useState(params.get('sku'))
+  const requestedSku = params.get('sku')
+  const [sku, setSku] = useState(requestedSku)
+  useEffect(() => setSku(requestedSku), [productId, requestedSku])
   const result = useQuery({ queryKey: ['product', productId], queryFn: () => commerceApi.detail(productId) })
   const session = useSession()
   const canShop = hasRole(session.data?.user, 'USER')
@@ -724,7 +731,7 @@ function ProductPage() {
                 <Offer
                   key={offer.sku}
                   item={offer}
-                  active={(sku ?? result.data.offers[0]?.sku) === offer.sku}
+                  active={activeOffer?.sku === offer.sku}
                   choose={setSku}
                 />
               ))}

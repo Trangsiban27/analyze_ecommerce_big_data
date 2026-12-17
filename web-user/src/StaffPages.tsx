@@ -164,6 +164,20 @@ function StaffOrderPage({ orderId, onDelivered }: { orderId: string; onDelivered
 
   if (orderQuery.isPending) return <LoadingList />
   if (orderQuery.isError) return <CommerceError error={orderQuery.error} retry={() => orderQuery.refetch()} />
+  if (!order) {
+    return (
+      <section className="mx-auto max-w-2xl space-y-4" aria-labelledby="staff-order-missing-heading">
+        <Link to="/staff" className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent)] no-underline">
+          <ArrowLeft className="size-4" aria-hidden="true" /> Danh sách đơn
+        </Link>
+        <Alert
+          tone="warning"
+          title="Không tìm thấy đơn được phân công"
+          description="Đơn có thể đã được thu hồi hoặc assignment không còn hiệu lực. Tải lại danh sách để kiểm tra các đơn hiện có."
+        />
+      </section>
+    )
+  }
 
   const canShip = order.status === 'CONFIRMED'
   const canDeliver = order.status === 'SHIPPED'
@@ -220,7 +234,8 @@ function StaffOrderPage({ orderId, onDelivered }: { orderId: string; onDelivered
         {order.status === 'DELIVERED' ? <p className="m-0 text-sm text-[var(--text-muted)]">Đơn đã giao; quyền xem tín hiệu assignment đã kết thúc.</p>
           : risk.isPending ? <p className="m-0 text-sm text-[var(--text-muted)]">Đang tải tóm tắt…</p>
             : risk.isError ? <CommerceError error={risk.error} retry={() => risk.refetch()} />
-              : <div className="flex flex-wrap items-center gap-2">
+              : !risk.data ? <p className="m-0 text-sm text-[var(--text-muted)]">Chưa có dữ liệu tín hiệu rủi ro cho đơn này.</p>
+                : <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={risk.data.risk_status === 'UNAVAILABLE' ? 'warning' : 'neutral'}>
                   {riskStatusLabels[risk.data.risk_status]}
                 </Badge>
