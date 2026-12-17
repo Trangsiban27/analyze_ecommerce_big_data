@@ -33,8 +33,10 @@ def run_payment_python(project: str, source: str) -> dict:
     ]
     result = subprocess.run(command, input=source, text=True, capture_output=True, timeout=45)
     if result.returncode:
-        # Do not echo process output: it may contain infrastructure details.
-        raise RuntimeError("isolated payment Mongo fixture operation failed")
+        detail = next((line.strip() for line in reversed(result.stderr.splitlines()) if line.strip()), "unknown error")
+        detail = re.sub(r"mongodb://[^\s]+", "mongodb://[REDACTED]", detail)
+        detail = re.sub(r"(?i)(password|secret|token)(\s*[:=]\s*)[^\s,}\"]+", r"\1\2[REDACTED]", detail)
+        raise RuntimeError(f"isolated payment Mongo fixture operation failed: {detail[:180]}")
     marker = "WEBHOOK_SMOKE_JSON:"
     for line in result.stdout.splitlines():
         if line.startswith(marker):
@@ -187,9 +189,9 @@ def main() -> int:
 
         snapshot_code = (
             "import json, os\nfrom pymongo import MongoClient\n"
-            f"orders = {json.dumps(list(ids.values()))!r}\n"
-            f"events = {json.dumps(list(event_ids.values()))!r}\n"
-            f"correlations = {json.dumps(list(rejection_correlations.values()))!r}\n"
+            f"orders = json.loads({json.dumps(list(ids.values()))!r})\n"
+            f"events = json.loads({json.dumps(list(event_ids.values()))!r})\n"
+            f"correlations = json.loads({json.dumps(list(rejection_correlations.values()))!r})\n"
             "client=MongoClient(os.environ['MONGO_URI'], serverSelectionTimeoutMS=10000); db=client.get_default_database()\n"
             "payments=list(db.payments.find({'_id': {'$in': orders}}, {'_id':1,'status':1,'provider_event_id':1,'updated_at':1,'webhook_received_at':1,'total_minor':1,'provider_transaction_id':1}))\n"
             "for p in payments:\n p['updated_at']=p['updated_at'].isoformat() if hasattr(p.get('updated_at'),'isoformat') else p.get('updated_at')\n p['webhook_received_at']=p['webhook_received_at'].isoformat() if hasattr(p.get('webhook_received_at'),'isoformat') else p.get('webhook_received_at')\n"
@@ -227,8 +229,10 @@ def main() -> int:
         report["fixture"] = {"order_ids": ids, "event_ids": event_ids}
         print(f"PASS: public payment webhook route ({run_id})")
     except Exception as exc:
-        report["error"] = f"{type(exc).__name__}: acceptance assertion failed"
-        print(f"FAIL: public payment webhook route ({type(exc).__name__})", file=sys.stderr)
+        detail = re.sub(r"mongodb://[^\s]+", "mongodb://[REDACTED]", str(exc))
+        detail = re.sub(r"(?i)(password|secret|token)(\s*[:=]\s*)[^\s,}\"]+", r"\1\2[REDACTED]", detail)
+        report["error"] = f"{type(exc).__name__}: {detail[:220]}"
+        print(f"FAIL: public payment webhook route ({type(exc).__name__}: {detail[:160]})", file=sys.stderr)
         raise
     finally:
         report["completed_at"] = datetime.now(timezone.utc).isoformat()
