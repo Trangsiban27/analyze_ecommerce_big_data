@@ -1,0 +1,107 @@
+{
+  "audit_id": "v6-t37-feature-parity-audit-v1",
+  "spec_test_id": "T37",
+  "priority": "P0-C",
+  "run_id": "v6-t37-synthetic-feature-parity-r1",
+  "created_at_utc": "2026-12-17T08:17:34.398290+00:00",
+  "environment": {
+    "interpreter": ".venv/bin/python",
+    "pytest": "isolated synthetic regression",
+    "persistence": "temporary bundle and in-memory fakes; no external database writes"
+  },
+  "fixture_sha256": "eb4851d7a6feb306922b848dc19741127aa90a294c3033d35b0185e4039d9046",
+  "status": "PARTIAL_V6",
+  "focused_regression": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "22 passed, 1 warning in 3.55s",
+    "test_output_sha256": "dad0d18859a0f33374393c4ab73bfa7871f035161c901e8150df667188eaac58"
+  },
+  "order_payment_regression_suite": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "42 passed, 1 warning in 0.53s",
+    "test_output_sha256": "0ce944711aeffbeab6558d127398a3b23c0bbe7a6e2f1f61926b32cc7fb1d49d"
+  },
+  "frontend_build": {
+    "status": "PASS",
+    "command": "npm run build --prefix web",
+    "output_sha256": "3938750dc56ab5c06626c02fbd0d35e2e74df6f1d1f3bd1d29ad6d4a968fffeb",
+    "warning": "Vite reports the ECharts chunk exceeds 500 kB after minification."
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 6,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "orderplaced_snapshot_helper_is_used_by_reserved_checkout",
+        "status": "PASS",
+        "file": "services/order/workflow.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "snapshot_mapper_and_bundle_feature_order_are_explicit",
+        "status": "PASS",
+        "file": "api/app/ml/commerce_risk.py",
+        "required_fragments": 6,
+        "missing_fragments": []
+      },
+      {
+        "check": "bundle_feature_version_flows_through_score_and_status",
+        "status": "PASS",
+        "file": "api/app/routers/commerce_risk.py",
+        "required_fragments": 2,
+        "missing_fragments": []
+      },
+      {
+        "check": "order_rejects_bundle_snapshot_version_mismatch",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 2,
+        "missing_fragments": []
+      },
+      {
+        "check": "ood_and_fitted_other_fallback_have_regressions",
+        "status": "PASS",
+        "file": "api/tests/test_commerce_risk.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "admin_exposes_assessment_and_bundle_feature_version",
+        "status": "PASS",
+        "file": "web/src/pages/CommerceAdminPages.tsx",
+        "required_fragments": 2,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "covered_acceptance_conditions": {
+    "OrderPlaced_producer_snapshot_to_checkout_schema": "PASS_SYNTHETIC",
+    "multi_line_count_and_distinct_seller_count": "PASS_SYNTHETIC",
+    "A_core_mapping_timezone_currency_and_eta": "PASS_SYNTHETIC",
+    "bundle_model_feature_order_and_feature_version": "PASS_SYNTHETIC",
+    "raw_calibrated_score_and_shap_additivity": "PASS_SYNTHETIC",
+    "currency_geo_numeric_ood_and_other_fallback": "PASS_SYNTHETIC",
+    "worker_rejects_feature_version_mismatch": "PASS_SYNTHETIC",
+    "runtime_order_assessment_reconciliation": "NOT_VERIFIED",
+    "evaluated_v6_release_bundle_parity": "NOT_VERIFIED"
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "reason": "Synthetic tests do not reconcile a persisted Commerce order and assessment; the configured release is not EVALUATED_V6."
+  },
+  "error_count": 0,
+  "limitations": [
+    "The scorer fixture is synthetic and uses TECHNICAL_FIXTURE evidence; it does not establish model quality or an evaluated release.",
+    "The parity test exercises the current transformer and feature order, not a live gateway, Mongo transaction, or persisted Commerce assessment.",
+    "The current 10-order Commerce fixture is narrow and does not establish Olist-to-Commerce distribution compatibility."
+  ]
+}

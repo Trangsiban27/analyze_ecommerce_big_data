@@ -1,0 +1,14 @@
+orderplaced_snapshot_helper_is_used_by_reserved_checkout: PASS
+snapshot_mapper_and_bundle_feature_order_are_explicit: PASS
+bundle_feature_version_flows_through_score_and_status: PASS
+order_rejects_bundle_snapshot_version_mismatch: PASS
+ood_and_fitted_other_fallback_have_regressions: PASS
+admin_exposes_assessment_and_bundle_feature_version: PASS
+focused_regression: PASS (22 passed, 1 warning in 3.55s)
+order_payment_regression_suite: PASS (42 passed, 1 warning in 0.53s)
+frontend_build: PASS (PASS)
+fixture_sha256: eb4851d7a6feb306922b848dc19741127aa90a294c3033d35b0185e4039d9046
+gateway_health_probe: NOT_AVAILABLE
+runtime_commerce_order_reconciliation: NOT_RUN
+fixture: synthetic XGBoost bundle; checkout producer helper; two item rows and two sellers
+persistence: temporary model files and in-memory worker tests; no Commerce/Mongo records written
