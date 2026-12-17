@@ -1,0 +1,21 @@
+{
+  "run_id": "eaf52ae8-b37e-4d11-ba41-bc22deffae74",
+  "started_at": "2026-12-17T06:17:00.757206+00:00",
+  "source_commit": "b8a3cc4a962b13bc21082cf072f4f76c527c7694",
+  "origin": "http://127.0.0.1:8091",
+  "result": "FAIL",
+  "checks": [
+    {
+      "name": "admin_login",
+      "result": "PASS"
+    },
+    {
+      "name": "catalog_options",
+      "result": "PASS",
+      "categories": 74,
+      "sellers": 3095
+    }
+  ],
+  "error": "AssertionError: /api/admin/products: expected 200, got 500 (response)",
+  "completed_at": "2026-12-17T06:17:00.914892+00:00"
+}
