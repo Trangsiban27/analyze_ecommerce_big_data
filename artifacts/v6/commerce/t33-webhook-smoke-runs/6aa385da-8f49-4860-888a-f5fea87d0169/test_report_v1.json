@@ -1,0 +1,72 @@
+{
+  "test_id": "T33-public-webhook-route",
+  "run_id": "6aa385da-8f49-4860-888a-f5fea87d0169",
+  "source_commit": "e4e232a9470c73865f41a3c0722a88c6a9346d5d",
+  "project": "olist-mvp-acceptance-webhook-20261217",
+  "gateway_origin": "http://127.0.0.1:8092",
+  "started_at": "2026-12-17T06:28:04.039238+00:00",
+  "result": "PASS",
+  "checks": [
+    {
+      "name": "isolated_pending_fixtures",
+      "result": "PASS",
+      "count": 4
+    },
+    {
+      "name": "signed_success_via_gateway",
+      "result": "PASS",
+      "http_status": 200
+    },
+    {
+      "name": "exact_replay_idempotency",
+      "result": "PASS",
+      "http_status": 200
+    },
+    {
+      "name": "changed_event_payload_conflict",
+      "result": "PASS",
+      "http_status": 409,
+      "error_code": "WEBHOOK_EVENT_CONFLICT"
+    },
+    {
+      "name": "amount_conflict",
+      "result": "PASS",
+      "http_status": 409,
+      "error_code": "PAYMENT_AMOUNT_CONFLICT"
+    },
+    {
+      "name": "provider_transaction_conflict",
+      "result": "PASS",
+      "http_status": 409,
+      "error_code": "PAYMENT_PROVIDER_CONFLICT"
+    },
+    {
+      "name": "invalid_signature_rejected",
+      "result": "PASS",
+      "http_status": 401,
+      "error_code": "INVALID_WEBHOOK_SIGNATURE"
+    },
+    {
+      "name": "rejections_are_non_mutating_and_audited_safely",
+      "result": "PASS",
+      "unchanged_payments": 3,
+      "webhook_events_created": 1,
+      "security_rejections": 4
+    }
+  ],
+  "fixture": {
+    "order_ids": {
+      "success": "2bd34c70-38c0-490f-87b8-80d8cf652047",
+      "amount": "8cbe67e7-56f7-4fa4-8f08-c6dd4e9bc003",
+      "provider": "edd54153-65cd-49fd-8514-d78566fc2147",
+      "invalid": "0fb399fb-93de-4e02-af77-1597c041df5b"
+    },
+    "event_ids": {
+      "success": "9d128207-ba18-4cd3-a47d-95766911ba37",
+      "amount": "05bd695c-5696-47d6-b0a7-8429a33e14e6",
+      "provider": "450c9152-b105-4c1f-a660-9359f9a57e34",
+      "invalid": "a6730acd-0835-4a37-a6a3-41cb9b57ba01"
+    }
+  },
+  "completed_at": "2026-12-17T06:28:05.704507+00:00"
+}
