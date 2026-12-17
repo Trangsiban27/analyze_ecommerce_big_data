@@ -35,7 +35,7 @@ The raw feature writer ran successfully after code commit `2c996b4`. It replaced
 - Parquet path: `02_spark/output/v6-approved-f35607e5ab324790989cc982bf8697b0/order_features_orders.parquet`
 - Final source pointer: `READY / APPROVED`, stage `RAW_READY`, writer lock absent
 - Raw collection counts unchanged: `orders=99,441`, `products=32,951`, `sellers=3,095`, `geo_zip=19,015`, `geolocation_raw=1,000,163`
-- No `precompute_outputs` pointer is published; precompute was not run
+- Precompute pointer remains absent. The first precompute attempt stopped at `NameError: uuid4 is not defined` before its registry claim; post-attempt read confirmed stage `RAW_READY`, approval `APPROVED`, no writer lock, no precompute pointer, and unchanged read model counts (`orders_view=96,470`, `route_matrix=410`, `agg_sellers=2,970`, `geo_grid=1,272`). The missing import is fixed in the pending source phase; precompute has not yet run
 
 The existing derived feature collection held 96,478 rows before this run; its records were replaced with the approved run’s lineage. If a later writer fails after taking its lock, the registry deliberately remains fail-closed for operator recovery. Do not roll the approved source pointer back to pending.
 
