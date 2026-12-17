@@ -1,0 +1,21 @@
+{
+  "status": "draft",
+  "feature_tier": "A_core",
+  "commerce_snapshot_version": "A_CORE_CHECKOUT_V1",
+  "predictors": [
+    "purchase_month",
+    "purchase_weekday",
+    "customer_state",
+    "customer_zip_prefix",
+    "item_count",
+    "seller_count",
+    "total_price",
+    "total_freight"
+  ],
+  "sensitivity_only": [
+    "est_days"
+  ],
+  "key": "order_id",
+  "time_assumption": "local calendar in source; timezone not verified",
+  "label_or_post_purchase_columns_in_features": false
+}
