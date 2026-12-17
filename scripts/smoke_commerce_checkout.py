@@ -506,10 +506,11 @@ def run_scenario(args, evidence):
         staff, f"/api/staff/orders/{shipment_id}/deliver", method="POST",
     )
     evidence.capture("shipment_deliver", deliver_headers)
-    assert delivered["status"] == "DELIVERED" and delivered["delivered_at"]
-    evidence.final_order_status = delivered["status"]
+    assert delivered["status"] == "DELIVERED"
     smoke.api(staff, f"/api/staff/orders/{shipment_id}", 404)
     admin_order, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}")
+    assert admin_order["status"] == "DELIVERED" and admin_order["delivered_at"]
+    evidence.final_order_status = admin_order["status"]
     assert admin_order["fulfillment_assignment"]["revoked_at"]
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/ship", 409, method="POST")
     smoke.api(admin, f"/api/admin/orders/{shipment_id}/cancel", 409, method="POST")
