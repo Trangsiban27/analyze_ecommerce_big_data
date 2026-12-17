@@ -1,0 +1,5 @@
+PASS: 5 Research source-gate fixture cases
+Environment: project-api-1; relevant app module hashes match the working tree.
+Execution: direct runpy invocation (pytest is not installed in host Python).
+Scope: FastAPI TestClient with dependency overrides and read-only FakeDB/cache; no live DB access.
+Warning: StarletteDeprecationWarning for httpx-backed TestClient.
