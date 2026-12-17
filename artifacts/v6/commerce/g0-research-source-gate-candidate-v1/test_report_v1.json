@@ -1,0 +1,47 @@
+{
+  "audit_id": "v6-research-source-gate-candidate-v1",
+  "result": "PASS_FIXTURE_ONLY",
+  "created_at_utc": "2026-12-17T09:20:21Z",
+  "test_command": ".venv/bin/python -m pytest -q api/tests/test_research_source_gate.py",
+  "summary": {
+    "passed": 7,
+    "failed": 0,
+    "warnings": 1,
+    "warning": "StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead."
+  },
+  "new_scenarios": [
+    {
+      "id": "research-denied-for-complete-pending-candidate",
+      "expected_status": 503,
+      "assertions": [
+        "response contains no orders/items",
+        "only source_manifest_registry is read",
+        "no source_manifests or data collection is read"
+      ]
+    },
+    {
+      "id": "admin-can-review-complete-pending-candidate",
+      "expected_status": 200,
+      "assertions": [
+        "candidate digest matches the manifest",
+        "approval_status remains PENDING_REVIEW",
+        "reviewable is true",
+        "integrity_error is null",
+        "only registry and manifest metadata are read"
+      ]
+    }
+  ],
+  "environment": {
+    "client": "FastAPI TestClient",
+    "database": "ReadOnlyFakeDatabase",
+    "live_mongodb_accessed": false,
+    "approval_endpoint_called": false,
+    "persistent_data_modified": false
+  },
+  "limitations": [
+    "Fixture-only: does not verify approved-source Research reads against live MongoDB.",
+    "No candidate approval was performed.",
+    "T41 remains BLOCKED_REFERENCE pending approved source lineage and authoritative source-calendar timezone evidence.",
+    "E19 remains NOT_EVALUABLE_YET."
+  ]
+}

@@ -21,6 +21,7 @@ from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_source_approval_db_dep
 from app.main import create_app
 from app.authz import research_principal
+from app.source_manifest_contract import RAW_SOURCE_COLLECTIONS, source_manifest_digest
 
 
 class ReadOnlyFakeCollection:
@@ -47,13 +48,21 @@ class ReadOnlyFakeCollection:
 
 
 class ReadOnlyFakeDatabase:
-    def __init__(self, registry: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        registry: dict[str, Any] | None = None,
+        *,
+        manifests: list[dict[str, Any]] | None = None,
+    ) -> None:
         self.reads: Counter[str] = Counter()
-        documents = [registry] if registry else []
+        registry_documents = [registry] if registry else []
         self.collections = {
             "source_manifest_registry": ReadOnlyFakeCollection(
-                "source_manifest_registry", documents, self.reads
-            )
+                "source_manifest_registry", registry_documents, self.reads
+            ),
+            "source_manifests": ReadOnlyFakeCollection(
+                "source_manifests", manifests or [], self.reads
+            ),
         }
 
     def __getitem__(self, name: str) -> ReadOnlyFakeCollection:
@@ -111,6 +120,49 @@ def _pending_registry() -> dict[str, Any]:
     }
 
 
+def _valid_pending_candidate() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Model the current loader's complete, digest-valid pending candidate."""
+    run_id = "fixture-pending-run"
+    counts = {
+        "orders": 1,
+        "products": 1,
+        "sellers": 1,
+        "geo_zip": 1,
+        "geolocation_raw": 1,
+    }
+    manifest = {
+        "_id": run_id,
+        "manifest_version": "olist-raw-ingest-v1",
+        "dataset": "olist",
+        "run_id": run_id,
+        "scope": "RAW_DATASET",
+        "data_version": "1",
+        "source_files": {
+            "olist_orders_dataset.csv": {"sha256": "a" * 64, "records": 1}
+        },
+        "source_to_collection": {"olist_orders_dataset.csv": ["orders"]},
+        "output_collections": sorted(RAW_SOURCE_COLLECTIONS),
+        "output_collection_counts": counts,
+        "implementation_sha256": {"01_ingest/load_to_mongo.py": "b" * 64},
+        "build_status": "READY",
+        "approval_status": "PENDING_REVIEW",
+    }
+    digest = source_manifest_digest(manifest, counts)
+    manifest["source_manifest_sha256"] = digest
+    pointer = {
+        "_id": "olist",
+        "run_id": run_id,
+        "data_version": "1",
+        "scope": "RAW_DATASET",
+        "stage_status": "RAW_READY",
+        "status": "BUILDING",
+        "approval_status": "PENDING_REVIEW",
+        "source_manifest_sha256": digest,
+        "output_collection_counts": counts,
+    }
+    return pointer, manifest
+
+
 def _locked_registry() -> dict[str, Any]:
     return {
         "_id": "olist",
@@ -144,6 +196,37 @@ def test_research_list_and_facets_fail_closed_without_rows_for_unapproved_source
             assert "items" not in body and "orders" not in body
             assert fake_db.reads["source_manifest_registry"] == expected_registry_reads
             assert set(fake_db.reads) == {"source_manifest_registry"}
+
+
+def test_research_fails_closed_for_complete_digest_valid_pending_candidate() -> None:
+    pointer, manifest = _valid_pending_candidate()
+    fake_db = ReadOnlyFakeDatabase(pointer, manifests=[manifest])
+    client = _client(fake_db, principal=RESEARCHER)
+
+    response = client.get("/orders?limit=5")
+
+    assert response.status_code == 503
+    assert "items" not in response.json()
+    assert fake_db.reads == Counter({"source_manifest_registry": 1})
+
+
+def test_admin_can_review_complete_pending_candidate_without_approving_it() -> None:
+    pointer, manifest = _valid_pending_candidate()
+    approval_db = ReadOnlyFakeDatabase(pointer, manifests=[manifest])
+    client = _client(
+        ReadOnlyFakeDatabase(), principal=ADMIN_ONLY, approval_db=approval_db
+    )
+
+    response = client.get("/admin/source-manifests/current")
+
+    assert response.status_code == 200
+    candidate = response.json()["candidate"]
+    assert candidate["run_id"] == pointer["run_id"]
+    assert candidate["source_manifest_sha256"] == manifest["source_manifest_sha256"]
+    assert candidate["approval_status"] == "PENDING_REVIEW"
+    assert candidate["reviewable"] is True
+    assert candidate["integrity_error"] is None
+    assert approval_db.reads == Counter({"source_manifest_registry": 1, "source_manifests": 1})
 
 
 def test_admin_without_research_scope_is_denied_before_source_read() -> None:
