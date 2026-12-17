@@ -25,7 +25,19 @@ A static audit found both `02_spark/features.py` and `02_spark/precompute_views.
 
 The current source state is preserved across the writer lock. The lock changes the stage to `FEATURE_BUILDING` or `PRECOMPUTE_BUILDING`, so Research remains fail-closed during publication, then restores the original stage and approval after checks pass. The feature writer replaces `olist.order_features_orders` and clears the raw feature/precompute registry pointers while it runs; it does not modify the five raw source collections. The precompute writer replaces `orders_view`, `route_matrix`, `agg_sellers`, and `geo_grid`; it is a separate operation and has not been run.
 
-The code change is source-reviewed; neither Spark writer has run against this approved snapshot yet. If a writer fails after taking its lock, the registry deliberately remains fail-closed for operator recovery. Do not roll the approved source pointer back to pending.
+The raw feature writer ran successfully after code commit `2c996b4`. It replaced stale derived records and wrote Parquet into a run-specific directory. Runtime reconciliation confirmed:
+
+- Feature run: `5f1fc1395b3e43379c122c9a2f958472`
+- Source run/digest: `f35607e5ab324790989cc982bf8697b0` / `c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110`
+- Feature rows: `96,478`; collection total equals lineage-matched total and registry row count
+- Feature code SHA-256: `1ada2fedfad011009a24cce74f4b48402ffd300530b97521bbc7ba071f9b29d7`
+- Parquet SHA-256: `34b2b739fe8c196887d2922e92c6b89a82051e10ad2ae89e06dc2aa92a1a3455`
+- Parquet path: `02_spark/output/v6-approved-f35607e5ab324790989cc982bf8697b0/order_features_orders.parquet`
+- Final source pointer: `READY / APPROVED`, stage `RAW_READY`, writer lock absent
+- Raw collection counts unchanged: `orders=99,441`, `products=32,951`, `sellers=3,095`, `geo_zip=19,015`, `geolocation_raw=1,000,163`
+- No `precompute_outputs` pointer is published; precompute was not run
+
+The existing derived feature collection held 96,478 rows before this run; its records were replaced with the approved run’s lineage. If a later writer fails after taking its lock, the registry deliberately remains fail-closed for operator recovery. Do not roll the approved source pointer back to pending.
 
 ## Scope decisions
 
