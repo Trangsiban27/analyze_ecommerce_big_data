@@ -379,6 +379,8 @@ def require_service_auth(audience: str, scope: str, issuer: str = "order"):
         except (ValueError, TypeError, UnicodeError, binascii.Error, json.JSONDecodeError):
             raise ApiError(403, "FORBIDDEN", "Token dịch vụ không hợp lệ hoặc hết hạn.")
 
+    return guard
+
 
 def require_service_auth_bound_to_path(audience: str, scope: str, issuer: str,
                                        resource_fields: tuple[str, ...] | None = None):
