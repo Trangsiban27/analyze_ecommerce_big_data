@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -64,6 +64,19 @@ def wait_for_risk(admin, order_id: str, timeout: int = 75) -> dict:
     raise AssertionError(f"risk assessment did not reach a terminal status; last={last and last.get('status')}")
 
 
+def wait_for_confirmed_order(admin, order_id: str, timeout: int = 30) -> dict:
+    deadline = monotonic() + timeout
+    last = None
+    while monotonic() < deadline:
+        last, _ = smoke.api(admin, f"/api/admin/orders/{order_id}")
+        if last["status"] == "CONFIRMED":
+            return last
+        if last["status"] in {"CANCELLED", "PAYMENT_FAILED"}:
+            break
+        sleep(0.4)
+    raise AssertionError(f"order did not reach CONFIRMED before Staff assignment; last={last and last.get('status')}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True, help="Dedicated risk project: olist-mvp-acceptance-risk-YYYYMMDD")
@@ -96,6 +109,10 @@ def main() -> int:
         "direct_database_writes": 0,
         "checks": [],
     }
+    admin = None
+    staff_id = None
+    order_id = None
+    staff_assignment_created = False
     try:
         verify_project_gateway(args.project, origin)
         report["checks"].append({"name": "dedicated_loopback_gateway_binding", "result": "PASS"})
@@ -220,6 +237,92 @@ def main() -> int:
             "bundle_hash": listed["bundle_hash"],
         })
 
+        detail, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/risk")
+        if (detail.get("order_id") != order_id
+                or detail.get("status") != "EXPERIMENTAL"
+                or detail.get("source_system") != "commerce_demo"
+                or detail.get("input_kind") != "SIMULATED_INPUT"
+                or detail.get("evidence") != "TECHNICAL_FIXTURE"
+                or detail.get("model_id") != FIXTURE_MODEL
+                or detail.get("bundle_hash") != FIXTURE_HASH
+                or detail.get("feature_version") != FIXTURE_FEATURE_VERSION
+                or detail.get("raw_score") != assessment.get("raw_score")
+                or detail.get("calibrated_score") != assessment.get("calibrated_score")
+                or detail.get("threshold") != assessment.get("threshold")
+                or detail.get("shap_contributions") != assessment.get("shap_contributions")):
+            raise AssertionError("Admin risk detail does not match the scored order and fixture lineage")
+        report["checks"].append({
+            "name": "admin_risk_detail_matches_assessment",
+            "result": "PASS",
+            "status": detail["status"],
+            "input_kind": detail["input_kind"],
+            "evidence": detail["evidence"],
+            "model_id": detail["model_id"],
+            "bundle_hash": detail["bundle_hash"],
+            "shap_contribution_count": len(detail["shap_contributions"]),
+        })
+
+        staff_guest = smoke.client()
+        staff_email = f"risk-staff-{uuid4().hex}@example.test"
+        staff_password = uuid4().hex + "A9!"
+        staff_profile, _ = smoke.api(
+            staff_guest, "/api/auth/register", 201, method="POST", origin=origin,
+            payload={"email": staff_email, "password": staff_password, "name": "Risk staff acceptance"},
+        )
+        staff_id = staff_profile["customer_id"]
+        role_result, _ = smoke.api(admin, f"/api/admin/accounts/{staff_id}/roles", method="POST", payload={
+            "role": "STAFF", "action": "grant", "reason": "T43 isolated risk access verification",
+        })
+        if role_result.get("account_id") != staff_id or "STAFF" not in role_result.get("roles", []):
+            raise AssertionError("Admin could not grant the isolated risk acceptance account STAFF")
+
+        staff = smoke.client()
+        staff_login, _ = smoke.api(staff, "/api/auth/login", method="POST", origin=origin, payload={
+            "email": staff_email, "password": staff_password, "portal": "shop",
+        })
+        if "STAFF" not in staff_login.get("user", {}).get("roles", []):
+            raise AssertionError("isolated risk acceptance account did not receive an active STAFF session")
+
+        wait_for_confirmed_order(admin, order_id)
+        assignment, _ = smoke.api(
+            admin, f"/api/admin/orders/{order_id}/assignment", method="POST", payload={
+                "action": "assign", "staff_id": staff_id,
+                "expires_at": (datetime.now(timezone.utc).replace(microsecond=0)
+                               + timedelta(hours=2)).isoformat(),
+                "reason": "T43 isolated risk access assignment",
+            },
+        )
+        staff_assignment_created = bool(assignment.get("changed"))
+        if (not staff_assignment_created
+                or assignment.get("assignment", {}).get("staff_id") != staff_id):
+            raise AssertionError("isolated order was not assigned to the test Staff account")
+
+        staff_page, _ = smoke.api(staff, "/api/staff/orders?limit=10")
+        if [row.get("order_id") for row in staff_page.get("items", [])] != [order_id]:
+            raise AssertionError("Staff order list does not contain only the assigned risk order")
+        staff_summary, _ = smoke.api(staff, f"/api/staff/orders/{order_id}/risk-summary")
+        safe_staff_fields = {"order_id", "risk_status", "reason_code", "assessed_at"}
+        privileged_risk_fields = {
+            "raw_score", "calibrated_score", "threshold", "raw_margin", "shap_base_value",
+            "shap_contributions", "shap_values", "explanation", "risk_score",
+        }
+        if (staff_summary.get("order_id") != order_id
+                or staff_summary.get("risk_status") != "EXPERIMENTAL"
+                or not set(staff_summary).issubset(safe_staff_fields)
+                or privileged_risk_fields.intersection(staff_summary)):
+            raise AssertionError("Staff risk summary is missing its status or exposes privileged score/SHAP fields")
+        smoke.api(staff, "/api/admin/risk-assessments?status=EXPERIMENTAL&page=1&limit=10", 403)
+        smoke.api(staff, f"/api/admin/orders/{order_id}/risk", 403)
+        report["checks"].append({
+            "name": "assigned_staff_scope_and_risk_detail_redaction",
+            "result": "PASS",
+            "assigned_order_count": len(staff_page["items"]),
+            "staff_risk_status": staff_summary["risk_status"],
+            "staff_projection_safe": True,
+            "admin_risk_list_denied": True,
+            "admin_risk_detail_denied": True,
+        })
+
         monitoring, _ = smoke.api(admin, "/api/admin/monitoring")
         if (monitoring["scoring_bundle_status"] != "CONFIGURED"
                 or monitoring["scoring_bundle_hash"] != FIXTURE_HASH
@@ -278,9 +381,43 @@ def main() -> int:
         print(f"FAIL: Commerce risk fixture acceptance ({type(exc).__name__})", file=sys.stderr)
         raise
     finally:
+        cleanup = {"assignment_revoked": None, "staff_role_revoked": None}
+        cleanup_failed = False
+        if admin is not None and order_id is not None and staff_assignment_created:
+            try:
+                revoked, _ = smoke.api(
+                    admin, f"/api/admin/orders/{order_id}/assignment", method="POST", payload={
+                        "action": "revoke", "reason": "T43 isolated risk assignment cleanup",
+                    },
+                )
+                cleanup["assignment_revoked"] = bool(revoked.get("assignment", {}).get("revoked_at"))
+                if not cleanup["assignment_revoked"]:
+                    cleanup_failed = True
+            except Exception:
+                cleanup["assignment_revoked"] = False
+                cleanup_failed = True
+        if admin is not None and staff_id is not None:
+            try:
+                revoked_role, _ = smoke.api(
+                    admin, f"/api/admin/accounts/{staff_id}/roles", method="POST", payload={
+                        "role": "STAFF", "action": "revoke", "reason": "T43 isolated risk role cleanup",
+                    },
+                )
+                cleanup["staff_role_revoked"] = "STAFF" not in revoked_role.get("roles", [])
+                if not cleanup["staff_role_revoked"]:
+                    cleanup_failed = True
+            except Exception:
+                cleanup["staff_role_revoked"] = False
+                cleanup_failed = True
+        report["cleanup"] = cleanup
+        if cleanup_failed:
+            report["result"] = "FAIL"
+            if "error" not in report:
+                report["error"] = "RuntimeError: cleanup assertion failed"
+            print("FAIL: Commerce risk fixture cleanup assertion", file=sys.stderr)
         report["completed_at"] = datetime.now(timezone.utc).isoformat()
         (run_dir / "test_report_v1.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
-    return 0
+    return 0 if report["result"] == "PASS" else 1
 
 
 if __name__ == "__main__":
