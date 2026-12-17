@@ -35,6 +35,15 @@ def make_run(root: Path) -> Path:
             "reference_id": "G0_H60_TRAIN_S_A_DISTRIBUTION_V3",
             "status": "DRAFT_REFERENCE",
             "sha256": "a" * 64,
+            "source_calendar_compatibility": {
+                "status": "VERIFIED",
+                "source_timezone": "America/Sao_Paulo",
+                "purchase_month_timezone": "America/Sao_Paulo",
+                "timestamp_policy": "PRESERVE_SOURCE_CALENDAR",
+                "evidence_ref": "source-calendar-review-001",
+                "evidence_artifact": "source_timezone_verification.md",
+                "evidence_sha256": "d" * 64,
+            },
             "source_lineage": {
                 "source_run_id": "olist-run-001",
                 "source_data_version": "olist-2016-2018-v1",

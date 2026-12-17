@@ -34,6 +34,7 @@ from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
 
 COMMERCE_BATCH_DRIFT_PROTOCOL_VERSION = "E19_COMMERCE_DRIFT_V3"
 COMMERCE_BATCH_COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"
+COMMERCE_REFERENCE_CALENDAR_POLICY = "PRESERVE_SOURCE_CALENDAR"
 
 
 async def fetch_collection_items(
@@ -1206,13 +1207,31 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "source_scope", "source_stage_status", "source_approval_status",
     )
     source_lineage = reference.get("source_lineage") if isinstance(reference, dict) else None
+    source_calendar = reference.get("source_calendar_compatibility") if isinstance(reference, dict) else None
     reference_sha256 = reference.get("sha256") if isinstance(reference, dict) else None
+    source_calendar_is_valid = (
+        isinstance(source_calendar, dict)
+        and source_calendar.get("status") == "VERIFIED"
+        and source_calendar.get("source_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE
+        and source_calendar.get("purchase_month_timezone") == COMMERCE_BATCH_COHORT_MONTH_TIMEZONE
+        and source_calendar.get("timestamp_policy") == COMMERCE_REFERENCE_CALENDAR_POLICY
+        and isinstance(source_calendar.get("evidence_ref"), str)
+        and bool(source_calendar["evidence_ref"].strip())
+        and isinstance(source_calendar.get("evidence_artifact"), str)
+        and bool(source_calendar["evidence_artifact"].strip())
+        and Path(source_calendar["evidence_artifact"]).name == source_calendar["evidence_artifact"]
+        and "/" not in source_calendar["evidence_artifact"]
+        and "\\" not in source_calendar["evidence_artifact"]
+        and isinstance(source_calendar.get("evidence_sha256"), str)
+        and re.fullmatch(r"[0-9a-fA-F]{64}", source_calendar["evidence_sha256"]) is not None
+    )
     reference_is_valid = (
         isinstance(reference, dict)
         and reference.get("reference_id") == "G0_H60_TRAIN_S_A_DISTRIBUTION_V3"
         and reference.get("status") == "DRAFT_REFERENCE"
         and isinstance(reference_sha256, str)
         and re.fullmatch(r"[0-9a-fA-F]{64}", reference_sha256) is not None
+        and source_calendar_is_valid
     )
     reference_source_lineage = None
     source_lineage_is_valid = False
@@ -1308,6 +1327,16 @@ def list_commerce_batch_report(output_dir: Path) -> dict[str, Any]:
         "reference_status": reference.get("status") if isinstance(reference, dict) else None,
         "reference_sha256": reference_sha256,
         "reference_source_lineage": reference_source_lineage,
+        "reference_source_calendar_compatibility": (
+            {
+                key: source_calendar[key]
+                for key in (
+                    "status", "source_timezone", "purchase_month_timezone", "timestamp_policy",
+                    "evidence_ref", "evidence_artifact", "evidence_sha256",
+                )
+            }
+            if source_calendar_is_valid else None
+        ),
     }
     return {
         "available": True,

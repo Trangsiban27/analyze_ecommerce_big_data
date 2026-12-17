@@ -38,6 +38,8 @@ DRIFT_PROTOCOL_STATUS = "PRE_REGISTERED_DESCRIPTIVE_ONLY"
 COHORT_MONTH_TIMEZONE = "America/Sao_Paulo"
 DRIFT_MINIMUM_COHORT_N = 500
 DRIFT_PSI_ALPHA = 0.5
+REFERENCE_CALENDAR_TIMEZONE = "America/Sao_Paulo"
+REFERENCE_CALENDAR_POLICY = "PRESERVE_SOURCE_CALENDAR"
 
 EVENT_SCHEMA = StructType([
     StructField("event_id", StringType(), True),
@@ -309,11 +311,45 @@ def validate_reference_source_lineage(value: object) -> dict[str, str]:
     return lineage
 
 
+def validate_reference_source_calendar(value: object) -> dict[str, str]:
+    """Fail closed unless the reference month feature is verified for the E19 calendar."""
+    if not isinstance(value, dict):
+        raise ValueError("Commerce reference baseline has no verified source calendar compatibility")
+    if (
+        value.get("status") != "VERIFIED"
+        or value.get("source_timezone") != REFERENCE_CALENDAR_TIMEZONE
+        or value.get("purchase_month_timezone") != REFERENCE_CALENDAR_TIMEZONE
+        or value.get("timestamp_policy") != REFERENCE_CALENDAR_POLICY
+        or not isinstance(value.get("evidence_ref"), str)
+        or not value["evidence_ref"].strip()
+        or not isinstance(value.get("evidence_artifact"), str)
+        or not value["evidence_artifact"].strip()
+        or Path(value["evidence_artifact"]).name != value["evidence_artifact"]
+        or "/" in value["evidence_artifact"]
+        or "\\" in value["evidence_artifact"]
+        or not isinstance(value.get("evidence_sha256"), str)
+        or re.fullmatch(r"[0-9a-fA-F]{64}", value["evidence_sha256"]) is None
+    ):
+        raise ValueError("Commerce reference baseline source calendar is not verified for America/Sao_Paulo")
+    return {
+        "status": "VERIFIED",
+        "source_timezone": REFERENCE_CALENDAR_TIMEZONE,
+        "purchase_month_timezone": REFERENCE_CALENDAR_TIMEZONE,
+        "timestamp_policy": REFERENCE_CALENDAR_POLICY,
+        "evidence_ref": value["evidence_ref"].strip(),
+        "evidence_artifact": value["evidence_artifact"],
+        "evidence_sha256": value["evidence_sha256"].lower(),
+    }
+
+
 def load_reference_baseline() -> tuple[dict, Path, str]:
     path = Path(os.environ.get("COMMERCE_REFERENCE_BASELINE_PATH", DEFAULT_REFERENCE_BASELINE))
     baseline_bytes = path.read_bytes()
     baseline = json.loads(baseline_bytes.decode("utf-8"))
     source_lineage = validate_reference_source_lineage(baseline.get("source_lineage"))
+    source_calendar_compatibility = validate_reference_source_calendar(
+        baseline.get("source_calendar_compatibility"),
+    )
     ranges = baseline.get("numeric_min_max")
     distributions = baseline.get("numeric_distributions")
     if (
@@ -344,6 +380,7 @@ def load_reference_baseline() -> tuple[dict, Path, str]:
         ):
             raise ValueError(f"Invalid reference distribution counts for {feature}")
     baseline["source_lineage"] = source_lineage
+    baseline["source_calendar_compatibility"] = source_calendar_compatibility
     return baseline, path, hashlib.sha256(baseline_bytes).hexdigest()
 
 
@@ -998,6 +1035,7 @@ def run(output_dir: Path, horizon_days: int) -> Path:
                 "n_reference": reference_baseline["n_reference"],
                 "feature_contract_status": reference_baseline["feature_contract_status"],
                 "source_lineage": reference_baseline["source_lineage"],
+                "source_calendar_compatibility": reference_baseline["source_calendar_compatibility"],
                 "file": reference_path.name,
                 "sha256": reference_sha256,
             },

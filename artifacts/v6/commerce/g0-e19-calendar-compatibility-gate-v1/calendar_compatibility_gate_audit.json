@@ -1,0 +1,49 @@
+{
+  "audit_id": "v6-e19-calendar-compatibility-gate-v1",
+  "created_on": "2026-12-17",
+  "status": "PASS_SOURCE_GUARD_BLOCKS_UNVERIFIED_SOURCE",
+  "scope": "Static inspection of the G0 reference builder, Commerce Spark baseline loader/manifest, Research API report validator, checked-in G0 metadata, and V6/E19 documentation.",
+  "checks": [
+    {
+      "check": "Reference builder requires the same explicit verified São Paulo calendar in protocol and feature contract",
+      "status": "PASS_SOURCE"
+    },
+    {
+      "check": "Evidence artifact must be hash-listed in G0 and match its declared SHA-256",
+      "status": "PASS_SOURCE"
+    },
+    {
+      "check": "Spark rejects missing/mismatched calendar metadata and records validated metadata in the run manifest",
+      "status": "PASS_SOURCE"
+    },
+    {
+      "check": "API does not approve E19 reference provenance without valid calendar metadata",
+      "status": "PASS_SOURCE"
+    },
+    {
+      "check": "Current checked-in G0 has no source-lineage approval or calendar verification and remains blocked",
+      "status": "CONFIRMED_STATIC"
+    }
+  ],
+  "current_g0_status": {
+    "source_lineage": null,
+    "source_calendar_compatibility": null,
+    "feature_contract_time_assumption": "local calendar in source; timezone not verified",
+    "expected_reference_builder_result": "BLOCKED",
+    "e19_status": "NOT_EVALUABLE_YET"
+  },
+  "validation": {
+    "python_ast_parse": "PASS",
+    "git_diff_check": "PASS",
+    "test_suite_executed": false,
+    "source_csv_read": false,
+    "spark_or_r_run": false,
+    "api_or_database_run": false,
+    "browser_or_compose_run": false
+  },
+  "limitations": [
+    "This audit does not identify the actual Olist timestamp timezone.",
+    "No source evidence currently exists in G0 to satisfy the new attestation.",
+    "Source-level guard evidence does not establish runtime acceptance or predictive quality."
+  ]
+}

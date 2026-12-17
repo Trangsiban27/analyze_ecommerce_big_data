@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 
 import numpy as np
@@ -27,6 +28,8 @@ CORE_FEATURES = ("purchase_month", "purchase_weekday", "customer_state", "custom
                  "item_count", "seller_count", "total_price", "total_freight")
 REFERENCE_BINS = 10
 STATE_MIN_REFERENCE_SHARE = 0.02
+REFERENCE_CALENDAR_TIMEZONE = "America/Sao_Paulo"
+REFERENCE_CALENDAR_POLICY = "PRESERVE_SOURCE_CALENDAR"
 
 
 def sha256(path: Path) -> str:
@@ -38,6 +41,47 @@ def verified_file(g0_dir: Path, manifest: dict, filename: str) -> Path:
     if sha256(path) != manifest["artifacts_sha256"][filename]:
         raise ValueError(f"G0 artifact hash mismatch: {filename}")
     return path
+
+
+def validate_source_calendar_compatibility(
+    value: object, role: str, g0_dir: Path, manifest: dict,
+) -> dict[str, str]:
+    """Require an auditable attestation that G0 month features share the E19 calendar."""
+    if not isinstance(value, dict):
+        raise ValueError(f"{role} source calendar compatibility is missing.")
+    required = {
+        "status": "VERIFIED",
+        "source_timezone": REFERENCE_CALENDAR_TIMEZONE,
+        "purchase_month_timezone": REFERENCE_CALENDAR_TIMEZONE,
+        "timestamp_policy": REFERENCE_CALENDAR_POLICY,
+    }
+    for field, expected in required.items():
+        if value.get(field) != expected:
+            raise ValueError(f"{role} source calendar compatibility has invalid {field}.")
+    evidence_ref = value.get("evidence_ref")
+    evidence_artifact = value.get("evidence_artifact")
+    evidence_sha256 = value.get("evidence_sha256")
+    if not isinstance(evidence_ref, str) or not evidence_ref.strip():
+        raise ValueError(f"{role} source calendar compatibility is missing its evidence reference.")
+    if (
+        not isinstance(evidence_artifact, str)
+        or not evidence_artifact.strip()
+        or Path(evidence_artifact).name != evidence_artifact
+        or "/" in evidence_artifact
+        or "\\" in evidence_artifact
+    ):
+        raise ValueError(f"{role} source calendar compatibility has an invalid evidence artifact path.")
+    if not isinstance(evidence_sha256, str) or re.fullmatch(r"[0-9a-fA-F]{64}", evidence_sha256) is None:
+        raise ValueError(f"{role} source calendar compatibility has an invalid evidence hash.")
+    evidence_path = verified_file(g0_dir, manifest, evidence_artifact)
+    if sha256(evidence_path) != evidence_sha256.lower():
+        raise ValueError(f"{role} source calendar evidence hash does not match its G0 artifact.")
+    return {
+        **required,
+        "evidence_ref": evidence_ref.strip(),
+        "evidence_artifact": evidence_artifact,
+        "evidence_sha256": evidence_sha256.lower(),
+    }
 
 
 def numeric_distribution(values: pd.Series) -> dict:
@@ -85,6 +129,9 @@ def build(g0_dir: Path) -> dict:
     protocol_path = g0_dir / "protocol_manifest.json"
     protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
     source_lineage = validate_source_lineage(protocol.get("source_lineage"), "G0 protocol")
+    source_calendar = validate_source_calendar_compatibility(
+        protocol.get("source_calendar_compatibility"), "G0 protocol", g0_dir, protocol,
+    )
     split_path = verified_file(g0_dir, protocol, "split_manifest.json")
     split_manifest = json.loads(split_path.read_text(encoding="utf-8"))
     if validate_source_lineage(split_manifest.get("source_lineage"), "G0 split manifest") != source_lineage:
@@ -95,6 +142,11 @@ def build(g0_dir: Path) -> dict:
     contract = json.loads(contract_path.read_text(encoding="utf-8"))
     if tuple(contract.get("predictors", ())) != CORE_FEATURES:
         raise ValueError("G0 A_core feature contract differs from the expected Commerce comparison contract.")
+    contract_calendar = validate_source_calendar_compatibility(
+        contract.get("source_calendar_compatibility"), "G0 feature contract", g0_dir, protocol,
+    )
+    if contract_calendar != source_calendar:
+        raise ValueError("G0 protocol and feature contract source calendar attestations differ.")
 
     features = pd.read_parquet(feature_path, columns=["order_id", *CORE_FEATURES])
     membership = pd.read_parquet(
@@ -152,6 +204,7 @@ def build(g0_dir: Path) -> dict:
         "source": "G0 development A_core H60 train S_A; membership and feature artifacts hash-verified",
         "n_reference": int(len(reference)),
         "source_lineage": source_lineage,
+        "source_calendar_compatibility": source_calendar,
         "feature_contract_status": contract["status"],
         "feature_contract": list(CORE_FEATURES),
         "distribution_method": {
