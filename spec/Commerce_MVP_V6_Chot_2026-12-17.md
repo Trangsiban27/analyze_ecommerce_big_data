@@ -50,8 +50,8 @@
 ## Còn lại để đóng chức năng 13
 
 1. **Hoàn tất:** G0 → G1 → E1 → E8 đã tái sinh theo đúng digest/lineage của snapshot Olist đã duyệt. Research dashboard đọc cặp E1/E8, xác nhận input hashes; protocol vẫn draft, test independence vẫn partially exposed. Timestamp timezone nguồn chưa được xác minh; kết quả retrospective không phải đánh giá online hay bằng chứng chất lượng.
-2. **Đang triển khai:** `02_spark/repair.py` đã được sửa để nhận registry `READY / APPROVED / RAW_READY`, kiểm tra raw counts trước khi lấy khóa, đồng bộ source manifest sang `PENDING_REVIEW` khi publish, và khôi phục raw pointer/approval nếu repair lỗi. Runtime trước thao tác chỉ có role đọc và source-approval; sau khi user cho phép sẽ tạo writer least-privilege cho các collection của pipeline. Repair chưa chạy ở thời điểm ghi report.
-3. Sau repair, tạo clean-feature và precompute outputs; candidate `REPAIRED` phải được Admin duyệt trước khi Research bật lại. Tiếp đó chạy J1–J4/E12, tái sinh G0→G1→E1→E8 với lineage stage `REPAIRED`, xác nhận API/UI Researcher rồi mới nâng chức năng 13 lên VERIFIED.
+2. **Hoàn tất repair:** Candidate đã chuyển sang `REPAIRED / PENDING_REVIEW`; `source_manifest_contract` trả không lỗi, raw counts vẫn khớp đủ 5 collection, và clean counts khớp registry: 99.433 orders, 32.951 products, 3.095 sellers, 19.011 ZIP, 6.343 city, 14 repair log. Chưa có clean-feature/precompute publish và chưa được Admin duyệt, nên Research vẫn fail-closed.
+3. Kế tiếp: tạo clean-feature; chuẩn bị candidate cho Admin review. Sau khi được duyệt, chạy clean precompute + J1–J4/E12, tái sinh G0→G1→E1→E8 với lineage stage `REPAIRED`, xác nhận API/UI Researcher rồi mới nâng chức năng 13 lên VERIFIED.
 
 Không nâng Research lên VERIFIED bằng cách gắn lineage giả cho artifacts cũ hoặc hiển thị output không khớp registry. Candidate/source details và các ranh giới bất biến nằm trong các report dẫn trên.
 
