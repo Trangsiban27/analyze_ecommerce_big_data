@@ -546,7 +546,11 @@ def run_scenario(args, evidence):
     event_types = {row["event_type"] for row in evidence.events}
     assert required_events <= event_types, f"Missing order events: {sorted(required_events - event_types)}"
     expected_audit_transitions = {("CONFIRMED", "SHIPPED"), ("SHIPPED", "DELIVERED")}
-    audit_transitions = {(row.get("from_status"), row.get("to_status")) for row in evidence.audit}
+    audit_transitions = {
+        (row["from_status"], row["to_status"])
+        for row in evidence.audit
+        if row.get("from_status") is not None and row.get("to_status") is not None
+    }
     assert expected_audit_transitions <= audit_transitions
     evidence.fulfillment_actor_roles = {
         row["to_status"]: row["actor_role"]
