@@ -45,12 +45,13 @@
 - Olist source approval and lineage: [source approval report](../artifacts/v6/commerce/g0-source-approval-20261217/report.md)
 - Authenticated Research read: [live-read report](../artifacts/v6/commerce/g0-research-live-read-acceptance-20261217/report.md)
 - G0/G1/E1/E8 regenerated from the approved snapshot and shown in the Research dashboard: [artifact-generation report](../artifacts/v6/commerce/g0-research-artifact-generation-20261217/report.md)
+- Repair publisher alignment with the approved source and review contract: [repair publisher report](../artifacts/v6/commerce/g0-repair-publisher-compatibility-20261217/report.md)
 
 ## Còn lại để đóng chức năng 13
 
 1. **Hoàn tất:** G0 → G1 → E1 → E8 đã tái sinh theo đúng digest/lineage của snapshot Olist đã duyệt. Research dashboard đọc cặp E1/E8, xác nhận input hashes; protocol vẫn draft, test independence vẫn partially exposed. Timestamp timezone nguồn chưa được xác minh; kết quả retrospective không phải đánh giá online hay bằng chứng chất lượng.
-2. **Còn thiếu:** E12 runner cần source stage REPAIRED và clean-feature run đã đăng ký. Nguồn hiện là READY / APPROVED / RAW_READY. `02_spark/repair.py` có writer nhưng chỉ nhận registry `BUILDING / RAW_READY`; registry hiện là `READY / APPROVED / RAW_READY`. Khi publish, script đặt registry thành PENDING_REVIEW nhưng không chuyển trạng thái approval của source manifest, nên review contract hiện sẽ từ chối cặp trạng thái này. Script cũng overwrite các collection dẫn xuất. Runtime chỉ có Mongo role `olist_analytics_reader` và `source_manifest_approver`, không có role ghi các collection repair/feature. Chưa chạy repair và chưa thay đổi dữ liệu/pointer.
-3. Kế tiếp: sửa quy trình repair để nhận đúng approved source, publish candidate nhất quán với source-manifest review và có rollback/backup; cần cấp Mongo role least-privilege ghi các collection clean/feature cần thiết. Sau đó Admin phải duyệt repaired candidate trước khi Research bật lại; tiếp tục chạy J1–J4/E12, xuất artifacts gắn lineage và xác nhận API/UI Researcher.
+2. **Đang triển khai:** `02_spark/repair.py` đã được sửa để nhận registry `READY / APPROVED / RAW_READY`, kiểm tra raw counts trước khi lấy khóa, đồng bộ source manifest sang `PENDING_REVIEW` khi publish, và khôi phục raw pointer/approval nếu repair lỗi. Runtime trước thao tác chỉ có role đọc và source-approval; sau khi user cho phép sẽ tạo writer least-privilege cho các collection của pipeline. Repair chưa chạy ở thời điểm ghi report.
+3. Sau repair, tạo clean-feature và precompute outputs; candidate `REPAIRED` phải được Admin duyệt trước khi Research bật lại. Tiếp đó chạy J1–J4/E12, tái sinh G0→G1→E1→E8 với lineage stage `REPAIRED`, xác nhận API/UI Researcher rồi mới nâng chức năng 13 lên VERIFIED.
 
 Không nâng Research lên VERIFIED bằng cách gắn lineage giả cho artifacts cũ hoặc hiển thị output không khớp registry. Candidate/source details và các ranh giới bất biến nằm trong các report dẫn trên.
 

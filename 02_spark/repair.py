@@ -115,14 +115,15 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
     data_version = pointer.get("data_version")
     manifest_sha256 = pointer.get("source_manifest_sha256")
     if (
-        pointer.get("status") != "BUILDING"
+        pointer.get("status") != "READY"
         or pointer.get("scope") != "RAW_DATASET"
         or pointer.get("stage_status") != "RAW_READY"
+        or pointer.get("approval_status") != "APPROVED"
         or not isinstance(source_run_id, str)
         or not isinstance(data_version, str)
         or not isinstance(manifest_sha256, str)
     ):
-        raise RuntimeError("Olist registry is not at RAW_READY for a complete raw dataset.")
+        raise RuntimeError("Olist registry is not an approved RAW_READY source; refusing repair.")
 
     manifest = database[SOURCE_MANIFESTS].find_one(
         {
@@ -130,6 +131,7 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
             "build_status": "READY",
             "scope": "RAW_DATASET",
             "data_version": data_version,
+            "approval_status": "APPROVED",
             "source_manifest_sha256": manifest_sha256,
         }
     )
@@ -145,13 +147,29 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
     ):
         raise RuntimeError("The current raw source manifest has incomplete or inconsistent collection counts.")
 
+    # Validate the complete raw generation before taking the writer lock. A
+    # count/lineage mismatch must not leave the Research source unavailable.
+    for name in RAW_SOURCE_COLLECTIONS:
+        expected = expected_counts.get(name)
+        total = int(database[name].count_documents({}))
+        matching = int(
+            database[name].count_documents(
+                {"source_run_id": source_run_id, "data_version": data_version}
+            )
+        )
+        if not isinstance(expected, int) or total != expected or matching != total:
+            raise RuntimeError(
+                f"Raw collection {name!r} does not match source run {source_run_id}."
+            )
+
     repair_run_id = uuid4().hex
     claimed = registry.update_one(
         {
             "_id": "olist",
-            "status": "BUILDING",
+            "status": "READY",
             "scope": "RAW_DATASET",
             "stage_status": "RAW_READY",
+            "approval_status": "APPROVED",
             "run_id": source_run_id,
             "data_version": data_version,
             "source_manifest_sha256": manifest_sha256,
@@ -172,25 +190,19 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
     )
     if claimed.matched_count != 1:
         raise RuntimeError("Olist source changed or another writer holds the lock; refusing repair.")
-
-    for name in RAW_SOURCE_COLLECTIONS:
-        expected = expected_counts.get(name)
-        total = int(database[name].count_documents({}))
-        matching = int(
-            database[name].count_documents(
-                {"source_run_id": source_run_id, "data_version": data_version}
-            )
-        )
-        if not isinstance(expected, int) or total != expected or matching != total:
-            raise RuntimeError(
-                f"Raw collection {name!r} does not match source run {source_run_id}."
-            )
+    feature_outputs = pointer.get("feature_outputs")
     return {
         "source_run_id": source_run_id,
         "repair_run_id": repair_run_id,
         "data_version": data_version,
         "source_manifest_sha256": manifest_sha256,
         "raw_collection_counts": expected_counts,
+        "source_approval_record": manifest.get("approval_record"),
+        "registry_approval_record": pointer.get("approval_record"),
+        "previous_clean_feature_output": (
+            feature_outputs.get("clean") if isinstance(feature_outputs, dict) else None
+        ),
+        "previous_precompute_outputs": pointer.get("precompute_outputs"),
     }
 
 
@@ -251,11 +263,29 @@ def _verify_clean_outputs(
 
 
 def _publish_repair_ready(database: Any, context: dict[str, Any], output_counts: dict[str, int]) -> None:
+    manifest_result = database[SOURCE_MANIFESTS].update_one(
+        {
+            "_id": context["source_run_id"],
+            "build_status": "READY",
+            "scope": "RAW_DATASET",
+            "data_version": context["data_version"],
+            "source_manifest_sha256": context["source_manifest_sha256"],
+            "approval_status": "APPROVED",
+        },
+        {
+            "$set": {"approval_status": "PENDING_REVIEW"},
+            "$unset": {"approval_record": ""},
+        },
+    )
+    if manifest_result.matched_count != 1:
+        raise RuntimeError("The approved source manifest changed before repaired outputs could be reviewed.")
+
     result = database[SOURCE_MANIFEST_REGISTRY].update_one(
         {
             "_id": "olist",
-            "status": "BUILDING",
+            "status": "READY",
             "stage_status": "REPAIR_BUILDING",
+            "approval_status": "APPROVED",
             "run_id": context["source_run_id"],
             "source_manifest_sha256": context["source_manifest_sha256"],
             "writer_lock_owner": context["repair_run_id"],
@@ -271,11 +301,76 @@ def _publish_repair_ready(database: Any, context: dict[str, Any], output_counts:
                 "repair_ready_at": datetime.now(timezone.utc),
                 "updated_at": datetime.now(timezone.utc),
             },
-            "$unset": {"writer_lock_owner": "", "writer_lock_acquired_at": ""},
+            "$unset": {
+                "writer_lock_owner": "",
+                "writer_lock_acquired_at": "",
+                "approval_record": "",
+            },
         },
     )
     if result.matched_count != 1:
         raise RuntimeError("Current Olist source changed before repair could publish; registry remains unavailable.")
+
+
+def _restore_raw_source_after_repair_failure(database: Any, context: dict[str, Any]) -> None:
+    """Restore the previously approved RAW_READY pointer after a failed repair."""
+    lock_filter = {
+        "_id": "olist",
+        "run_id": context["source_run_id"],
+        "data_version": context["data_version"],
+        "source_manifest_sha256": context["source_manifest_sha256"],
+        "stage_status": "REPAIR_BUILDING",
+        "writer_lock_owner": context["repair_run_id"],
+    }
+    pointer = database[SOURCE_MANIFEST_REGISTRY].find_one(lock_filter, {"_id": 1})
+    if not pointer:
+        raise RuntimeError("Repair failed after the source lock changed; manual registry recovery is required.")
+
+    manifest_filter = {
+        "_id": context["source_run_id"],
+        "source_manifest_sha256": context["source_manifest_sha256"],
+        "approval_status": {"$in": ["APPROVED", "PENDING_REVIEW"]},
+    }
+    manifest_update: dict[str, dict[str, Any]] = {
+        "$set": {"approval_status": "APPROVED"},
+        "$unset": {"repair_candidate": ""},
+    }
+    if context.get("source_approval_record") is not None:
+        manifest_update["$set"]["approval_record"] = context["source_approval_record"]
+    else:
+        manifest_update["$unset"]["approval_record"] = ""
+    manifest_restored = database[SOURCE_MANIFESTS].update_one(manifest_filter, manifest_update)
+    if manifest_restored.matched_count != 1:
+        raise RuntimeError("Could not restore the original source-manifest approval after repair failure.")
+
+    set_fields: dict[str, Any] = {
+        "status": "READY",
+        "stage_status": "RAW_READY",
+        "approval_status": "APPROVED",
+        "updated_at": datetime.now(timezone.utc),
+    }
+    unset_fields: dict[str, str] = {
+        "writer_lock_owner": "",
+        "writer_lock_acquired_at": "",
+    }
+    if context.get("registry_approval_record") is not None:
+        set_fields["approval_record"] = context["registry_approval_record"]
+    else:
+        unset_fields["approval_record"] = ""
+    if context.get("previous_clean_feature_output") is not None:
+        set_fields["feature_outputs.clean"] = context["previous_clean_feature_output"]
+    else:
+        unset_fields["feature_outputs.clean"] = ""
+    if context.get("previous_precompute_outputs") is not None:
+        set_fields["precompute_outputs"] = context["previous_precompute_outputs"]
+    else:
+        unset_fields["precompute_outputs"] = ""
+    restored = database[SOURCE_MANIFEST_REGISTRY].update_one(
+        lock_filter,
+        {"$set": set_fields, "$unset": unset_fields},
+    )
+    if restored.matched_count != 1:
+        raise RuntimeError("Could not restore the original RAW_READY registry after repair failure.")
 
 
 def _existing_flag(df: DataFrame, flag_name: str) -> Column:
@@ -994,7 +1089,11 @@ def run_repair(spark: SparkSession, mongo_uri: str = URI) -> list[dict[str, Any]
         database = client[MONGO_DATABASE]
         context = _claim_raw_source_for_repair(database)
         context["repair_code_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-        return _run_repair_locked(spark, database, context)
+        try:
+            return _run_repair_locked(spark, database, context)
+        except Exception:
+            _restore_raw_source_after_repair_failure(database, context)
+            raise
 
 
 def _run_repair_locked(
