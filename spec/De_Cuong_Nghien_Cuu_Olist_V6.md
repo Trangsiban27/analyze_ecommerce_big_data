@@ -1535,6 +1535,8 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 
 ## 7.4.3. Bảng chờ nghiệm thu Commerce V6 — không phải metric ML
 
+Phạm vi từng chức năng cho mục tiêu Commerce MVP kỹ thuật ngày 17/12/2026, gồm đối chiếu source và điều kiện nghiệm thu còn mở, được chốt riêng tại [đặc tả Commerce MVP](Commerce_MVP_V6_Chot_2026-12-17.md).
+
 | Hạng mục | Đơn vị đo/điều kiện nghiệm thu | Trạng thái hiện tại |
 |---|---|---|
 | Customer→checkout→order | T29–T32 + Order persisted | `PARTIAL_V6`; 10 simulated checkouts confirmed. T29–T32 source guards and smoke scenarios are present, but runtime acceptance was not verified in the latest audits because the local Commerce gateway was unavailable; concurrency/idempotency acceptance remains unverified ([T29 audit](../artifacts/v6/commerce/g0-t29-auth-rbac-v1/report.md), [T30 audit](../artifacts/v6/commerce/g0-t30-catalog-cart-v1/report.md), [T31 audit](../artifacts/v6/commerce/g0-t31-checkout-integrity-v1/report.md), [T32 audit](../artifacts/v6/commerce/g0-t32-concurrency-idempotency-v1/report.md)). |
