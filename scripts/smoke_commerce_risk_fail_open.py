@@ -75,11 +75,31 @@ def wait_for_risk(admin, order_id: str, timeout: int = 75) -> dict:
     raise AssertionError(f"risk assessment did not reach a terminal status; last={last and last.get('status')}")
 
 
+def wait_for_exhausted_risk_retry(admin, order_id: str, timeout: int = 120) -> dict:
+    deadline = monotonic() + timeout
+    last = None
+    while monotonic() < deadline:
+        last, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/risk")
+        if (last["status"] == "UNAVAILABLE" and last.get("reason_code") == "SCORER_UNAVAILABLE"
+                and last.get("attempt_count") == 3 and last.get("next_retry_at") is None):
+            return last
+        sleep(0.5)
+    raise AssertionError(
+        "risk retries did not exhaust as SCORER_UNAVAILABLE; "
+        f"last_status={last and last.get('status')}, "
+        f"last_reason={last and last.get('reason_code')}, "
+        f"last_attempt={last and last.get('attempt_count')}"
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True,
                         help="Dedicated isolated project: olist-mvp-acceptance-risk-unconfigured-YYYYMMDD")
     parser.add_argument("--origin", required=True, help="Loopback gateway origin for this project")
+    parser.add_argument("--scenario", choices=("unconfigured-bundle", "scorer-outage"),
+                        default="unconfigured-bundle",
+                        help="Leave the scorer unconfigured, or stop its API after verifying configuration")
     parser.add_argument("--report-dir", help="Optional report parent directory")
     args = parser.parse_args()
     if not PROJECT_RE.fullmatch(args.project):
@@ -97,15 +117,18 @@ def main() -> int:
     source_commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
                                    text=True, capture_output=True).stdout.strip()
     report = {
-        "test_id": "T36-commerce-risk-bundle-not-configured-fail-open",
+        "test_id": ("T36-commerce-risk-bundle-not-configured-fail-open"
+                    if args.scenario == "unconfigured-bundle" else "T36-commerce-risk-scorer-outage-fail-open"),
         "run_id": run_id,
         "source_commit": source_commit,
         "project": args.project,
         "gateway_origin": origin,
+        "scenario": args.scenario,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "result": "FAIL",
         "evidence_status": "NO_RELEASE_EVIDENCE",
         "harness_direct_database_writes": 0,
+        "checkout_and_order_records_created_via_customer_apis": True,
         "checks": [],
     }
     try:
@@ -129,6 +152,16 @@ def main() -> int:
             "result": "PASS",
             "risk_input_kind": "COMMERCE_DEMO",
         })
+        if args.scenario == "scorer-outage":
+            stopped = compose(args.project, "stop", "analytics-api")
+            if stopped.returncode:
+                raise RuntimeError("could not stop analytics-api in the exact isolated Compose project")
+            report["isolated_services_stopped"] = ["analytics-api"]
+            report["checks"].append({
+                "name": "analytics_api_stopped_in_dedicated_project",
+                "result": "PASS",
+                "isolated_services_stopped": ["analytics-api"],
+            })
 
         customer = smoke.client()
         email = f"risk-unconfigured-{uuid4().hex}@example.test"
@@ -176,20 +209,23 @@ def main() -> int:
                   payload={"email": "admin.ops@olist.demo",
                            "password": smoke.SETTINGS["COMMERCE_ADMIN_PASSWORD"], "portal": "admin"})
 
-        assessment = wait_for_risk(admin, order_id)
+        assessment = (wait_for_exhausted_risk_retry(admin, order_id)
+                      if args.scenario == "scorer-outage" else wait_for_risk(admin, order_id))
         assessment_fields = (
             "model_id", "bundle_hash", "data_version", "evidence", "raw_score", "raw_margin",
             "calibrated_score", "threshold", "shap_space", "shap_base_value", "shap_contributions",
         )
-        if (assessment["status"] != "UNAVAILABLE" or assessment.get("reason_code") != "BUNDLE_NOT_CONFIGURED"
+        expected_reason = "SCORER_UNAVAILABLE" if args.scenario == "scorer-outage" else "BUNDLE_NOT_CONFIGURED"
+        expected_attempt_count = 3 if args.scenario == "scorer-outage" else 1
+        if (assessment["status"] != "UNAVAILABLE" or assessment.get("reason_code") != expected_reason
                 or assessment.get("order_id") != order_id
                 or assessment.get("source_system") != "commerce_demo"
                 or assessment.get("input_kind") != "COMMERCE_DEMO"
                 or assessment.get("feature_version") != "A_CORE_CHECKOUT_V1"
-                or not assessment.get("event_id") or assessment.get("attempt_count") != 1
+                or not assessment.get("event_id") or assessment.get("attempt_count") != expected_attempt_count
                 or assessment.get("next_retry_at") is not None
                 or any(assessment.get(name) is not None for name in assessment_fields)):
-            raise AssertionError("risk assessment is not a score-free, non-retrying BUNDLE_NOT_CONFIGURED result")
+            raise AssertionError("risk assessment does not match the score-free terminal fail-open result")
         report["checks"].append({
             "name": "unavailable_assessment_has_no_score_and_no_retry",
             "result": "PASS",
@@ -202,12 +238,17 @@ def main() -> int:
         })
 
         monitoring, _ = smoke.api(admin, "/api/admin/monitoring")
-        if (monitoring["scoring_bundle_status"] != "NOT_CONFIGURED"
+        allowed_monitoring_status = {"UNAVAILABLE"} if args.scenario == "scorer-outage" else {"NOT_CONFIGURED"}
+        if (monitoring["scoring_bundle_status"] not in allowed_monitoring_status
                 or monitoring["scoring_bundle_model_id"] is not None
                 or monitoring["scoring_bundle_hash"] is not None
                 or monitoring["scoring_bundle_evidence"] is not None):
-            raise AssertionError("Admin monitoring does not report the scorer as NOT_CONFIGURED")
-        report["checks"].append({"name": "admin_monitoring_reports_no_bundle", "result": "PASS"})
+            raise AssertionError("Admin monitoring incorrectly reports a configured scorer or release bundle")
+        report["checks"].append({
+            "name": "admin_monitoring_reports_no_configured_bundle",
+            "result": "PASS",
+            "scoring_bundle_status": monitoring["scoring_bundle_status"],
+        })
 
         confirmed = wait_for_order(customer, order_id)
         if confirmed.get("payment_status") != "SUCCEEDED":
