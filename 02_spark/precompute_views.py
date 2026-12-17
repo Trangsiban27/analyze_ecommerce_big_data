@@ -1160,9 +1160,9 @@ def run_precompute(
             orders_pdf = orders_pdf[list(ORDERS_VIEW_FIELDS)]
 
             lineage_frames = {
-                "route": _stamp_precompute_lineage(route_matrix_sdf),
-                "sellers": _stamp_precompute_lineage(agg_sellers_sdf),
-                "geo_grid": _stamp_precompute_lineage(geo_grid_sdf),
+                "route": _stamp_precompute_lineage(route_matrix_sdf, context),
+                "sellers": _stamp_precompute_lineage(agg_sellers_sdf, context),
+                "geo_grid": _stamp_precompute_lineage(geo_grid_sdf, context),
             }
             route_pdf = lineage_frames["route"].toPandas()
             sellers_pdf = lineage_frames["sellers"].toPandas()
