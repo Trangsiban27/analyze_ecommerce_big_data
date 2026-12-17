@@ -539,8 +539,7 @@ def run_scenario(args, evidence):
     assert {("CONFIRMED", "SHIPPED"), ("SHIPPED", "DELIVERED")} <= transitions
     review_path = f"/api/user/orders/{shipment_id}/reviews"
     payload = {"score": 5, "comment": "Smoke test"}
-    non_owner = carts[1 - winner][0]
-    smoke.api(non_owner, review_path, 404, method="POST", payload=payload)
+    smoke.api(second, review_path, 404, method="POST", payload=payload)
     evidence.non_owner_review_denied = True
     review, review_headers = smoke.api(first, review_path, method="POST", payload=payload)
     evidence.capture("shipment_review", review_headers)
