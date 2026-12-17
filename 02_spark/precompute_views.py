@@ -92,6 +92,14 @@ RISK_POPULATION_LABELS = {
 
 SOURCE_MANIFESTS = "source_manifests"
 SOURCE_MANIFEST_REGISTRY = "source_manifest_registry"
+
+
+def _source_approval_state(pointer: dict[str, Any]) -> tuple[str, str]:
+    """Accept only the paired pre-review or approved registry states."""
+    state = (pointer.get("status"), pointer.get("approval_status"))
+    if state not in {("BUILDING", "PENDING_REVIEW"), ("READY", "APPROVED")}:
+        raise RuntimeError("Olist source is not in a recognized review state.")
+    return state
 PRECOMPUTE_OUTPUTS = ("orders_view", "route_matrix", "agg_sellers", "geo_grid")
 
 
@@ -707,11 +715,10 @@ def _claim_precompute_source(
     data_version = pointer.get("data_version")
     manifest_sha256 = pointer.get("source_manifest_sha256")
     base_stage = pointer.get("stage_status")
+    source_status, approval_status = _source_approval_state(pointer)
     allowed_stages = {"RAW_READY", "REPAIRED"} if variant == "raw" else {"REPAIRED"}
     if (
-        pointer.get("status") != "BUILDING"
-        or pointer.get("scope") != "RAW_DATASET"
-        or pointer.get("approval_status") != "PENDING_REVIEW"
+        pointer.get("scope") != "RAW_DATASET"
         or base_stage not in allowed_stages
         or not isinstance(source_run_id, str)
         or not isinstance(data_version, str)
@@ -725,7 +732,7 @@ def _claim_precompute_source(
             "build_status": "READY",
             "scope": "RAW_DATASET",
             "data_version": data_version,
-            "approval_status": "PENDING_REVIEW",
+            "approval_status": approval_status,
             "source_manifest_sha256": manifest_sha256,
         }
     )
@@ -785,9 +792,9 @@ def _claim_precompute_source(
     claimed = registry.update_one(
         {
             "_id": "olist",
-            "status": "BUILDING",
+            "status": source_status,
             "scope": "RAW_DATASET",
-            "approval_status": "PENDING_REVIEW",
+            "approval_status": approval_status,
             "stage_status": base_stage,
             "run_id": source_run_id,
             "data_version": data_version,
@@ -841,6 +848,8 @@ def _claim_precompute_source(
         "precompute_run_id": precompute_run_id,
         "data_version": data_version,
         "source_manifest_sha256": manifest_sha256,
+        "source_status": source_status,
+        "approval_status": approval_status,
         "feature_run_id": feature_record["feature_run_id"],
         "feature_collection": expected_feature_collection,
         "feature_row_count": feature_record["row_count"],
@@ -925,9 +934,9 @@ def _release_precompute_claim(db: Any, context: dict[str, Any]) -> None:
     result = db[SOURCE_MANIFEST_REGISTRY].update_one(
         {
             "_id": "olist",
-            "status": "BUILDING",
+            "status": context["source_status"],
             "scope": "RAW_DATASET",
-            "approval_status": "PENDING_REVIEW",
+            "approval_status": context["approval_status"],
             "stage_status": "PRECOMPUTE_BUILDING",
             "run_id": context["source_run_id"],
             "data_version": context["data_version"],
@@ -951,9 +960,9 @@ def _invalidate_precompute_outputs(db: Any, context: dict[str, Any]) -> None:
     result = db[SOURCE_MANIFEST_REGISTRY].update_one(
         {
             "_id": "olist",
-            "status": "BUILDING",
+            "status": context["source_status"],
             "scope": "RAW_DATASET",
-            "approval_status": "PENDING_REVIEW",
+            "approval_status": context["approval_status"],
             "stage_status": "PRECOMPUTE_BUILDING",
             "run_id": context["source_run_id"],
             "data_version": context["data_version"],
@@ -991,9 +1000,9 @@ def _publish_precompute_ready(
     result = db[SOURCE_MANIFEST_REGISTRY].update_one(
         {
             "_id": "olist",
-            "status": "BUILDING",
+            "status": context["source_status"],
             "scope": "RAW_DATASET",
-            "approval_status": "PENDING_REVIEW",
+            "approval_status": context["approval_status"],
             "stage_status": "PRECOMPUTE_BUILDING",
             "run_id": context["source_run_id"],
             "data_version": context["data_version"],

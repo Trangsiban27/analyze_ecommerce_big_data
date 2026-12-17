@@ -1,0 +1,35 @@
+# Olist source approval · 2026-12-17
+
+## Result
+
+The exact Olist raw snapshot the user authorized is approved for the shared `olist-approved` Research scope.
+
+- Run: `f35607e5ab324790989cc982bf8697b0`
+- Scope: `RAW_DATASET`
+- Stage: `RAW_READY`
+- SHA-256: `c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110`
+- Registry and manifest: `READY / APPROVED`
+- Integrity: digest matched the pre-approval candidate; no integrity error
+- Audit: Admin audit contains `SOURCE_MANIFEST_APPROVAL` / `APPROVE` for this run and digest
+
+Approval followed the protected Admin source-review API after checking the exact run and digest. No Researcher account or role was created or granted.
+
+## Research feature gate
+
+Approval alone does not make Research usable. The live Research workspace continues to fail closed until current, lineage-matched raw feature output is published and a basic read acceptance succeeds. Endpoints that explicitly require `orders_view` additionally need precompute outputs; that is a separate gate.
+
+A static audit found both `02_spark/features.py` and `02_spark/precompute_views.py` only accepted `BUILDING / PENDING_REVIEW`, while the approved pointer is `READY / APPROVED`. The writer claim/publish/release filters now accept only these two paired states:
+
+- `BUILDING / PENDING_REVIEW`
+- `READY / APPROVED`
+
+The current source state is preserved across the writer lock. The lock changes the stage to `FEATURE_BUILDING` or `PRECOMPUTE_BUILDING`, so Research remains fail-closed during publication, then restores the original stage and approval after checks pass. The feature writer replaces `olist.order_features_orders` and clears the raw feature/precompute registry pointers while it runs; it does not modify the five raw source collections. The precompute writer replaces `orders_view`, `route_matrix`, `agg_sellers`, and `geo_grid`; it is a separate operation and has not been run.
+
+The code change is source-reviewed; neither Spark writer has run against this approved snapshot yet. If a writer fails after taking its lock, the registry deliberately remains fail-closed for operator recovery. Do not roll the approved source pointer back to pending.
+
+## Scope decisions
+
+- T41 remains `BLOCKED_REFERENCE` outside this MVP; no timezone is inferred from naïve timestamps.
+- E19 remains `NOT_EVALUABLE_YET`.
+- The technical MVP accepts the existing `TECHNICAL_FIXTURE` success path and T36 fail-open evidence; a bundle with `EVALUATED_V6` is not required, and no model-quality claim is made.
+- Browser host is unavailable in this session. HTTP 200 for Shop/Admin paths and static assets is reachability evidence only, not checkout or Admin UI interaction acceptance.
