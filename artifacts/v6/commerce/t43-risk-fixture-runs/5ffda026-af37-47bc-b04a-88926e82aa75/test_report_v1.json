@@ -1,0 +1,106 @@
+{
+  "test_id": "T43-commerce-order-to-risk-technical-fixture",
+  "run_id": "5ffda026-af37-47bc-b04a-88926e82aa75",
+  "source_commit": "6e15015e3bdc6cf7be7d15d2af25a11a6d692924",
+  "project": "olist-mvp-acceptance-risk-20261217",
+  "gateway_origin": "http://127.0.0.1:8098",
+  "started_at": "2026-12-17T07:55:02.232657+00:00",
+  "result": "PASS",
+  "evidence": "TECHNICAL_FIXTURE",
+  "direct_database_writes": 0,
+  "checks": [
+    {
+      "name": "dedicated_loopback_gateway_binding",
+      "result": "PASS"
+    },
+    {
+      "name": "simulated_input_and_pinned_read_only_fixture_configuration",
+      "result": "PASS",
+      "bundle_hash": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7",
+      "evidence": "TECHNICAL_FIXTURE"
+    },
+    {
+      "name": "normal_customer_checkout_and_order_created",
+      "result": "PASS"
+    },
+    {
+      "name": "orderplaced_worker_scored_and_admin_readback_reconciled",
+      "result": "PASS",
+      "status": "EXPERIMENTAL",
+      "input_kind": "SIMULATED_INPUT",
+      "evidence": "TECHNICAL_FIXTURE",
+      "model_id": "v6_a_core_dev_4a498bda7d57_g2_parity_fixture",
+      "bundle_hash": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7",
+      "raw_score": 0.5766608119010925,
+      "calibrated_score": 0.2575606222890789,
+      "threshold": 0.2998183149688145,
+      "shap_contribution_count": 8,
+      "shap_margin_reconciled": true
+    },
+    {
+      "name": "admin_risk_assessment_list_lineage",
+      "result": "PASS",
+      "total_matching": 1,
+      "page_item_count": 1,
+      "order_found": true,
+      "source_system": "commerce_demo",
+      "input_kind": "SIMULATED_INPUT",
+      "evidence": "TECHNICAL_FIXTURE",
+      "model_id": "v6_a_core_dev_4a498bda7d57_g2_parity_fixture",
+      "bundle_hash": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7"
+    },
+    {
+      "name": "admin_risk_detail_matches_assessment",
+      "result": "PASS",
+      "status": "EXPERIMENTAL",
+      "input_kind": "SIMULATED_INPUT",
+      "evidence": "TECHNICAL_FIXTURE",
+      "model_id": "v6_a_core_dev_4a498bda7d57_g2_parity_fixture",
+      "bundle_hash": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7",
+      "shap_contribution_count": 8
+    },
+    {
+      "name": "assigned_staff_scope_and_risk_detail_redaction",
+      "result": "PASS",
+      "assigned_order_count": 1,
+      "staff_risk_status": "EXPERIMENTAL",
+      "staff_projection_safe": true,
+      "admin_risk_list_denied": true,
+      "admin_risk_detail_denied": true
+    },
+    {
+      "name": "admin_monitoring_fixture_lineage_and_scope_counts",
+      "result": "PASS",
+      "bundle_status": "CONFIGURED",
+      "bundle_model_id": "v6_a_core_dev_4a498bda7d57_g2_parity_fixture",
+      "bundle_hash": "1787bc7400ba4cb2ece0377b1cf651693f0b97dc6cb25d1839d6e2d5a5796af7",
+      "bundle_evidence": "TECHNICAL_FIXTURE",
+      "placed_orders": 1,
+      "placed_simulated_input_count": 1,
+      "risk_experimental_count": 1,
+      "risk_simulated_input_count": 1,
+      "risk_technical_fixture_count": 1,
+      "pending_risk_events": 0,
+      "retrying_risk_events": 0,
+      "stuck_risk_events": 0,
+      "matured_commerce_orders": 0,
+      "review_labels_eligible_in_horizon": 0,
+      "online_quality_status": "NOT_EVALUABLE_YET",
+      "payment_webhook_monitoring_status": "AVAILABLE",
+      "rejected_payment_webhooks_24h": 0
+    }
+  ],
+  "fixture": {
+    "customer_id": "82609d30-7849-467c-8a5f-5698dfc91ede",
+    "order_id": "1a6b848b-b61b-41bb-a8da-daa5c0c60bbc",
+    "product_id": "b98992ea80b467987a7fbb88e7f2076a",
+    "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90",
+    "quote_total_minor": 15700,
+    "place_correlation_id": "a31f4768-0461-4999-bb63-d31b8199a7ec"
+  },
+  "cleanup": {
+    "assignment_revoked": true,
+    "staff_role_revoked": true
+  },
+  "completed_at": "2026-12-17T07:55:04.299844+00:00"
+}
