@@ -186,7 +186,8 @@ def create_customer():
     smoke.api(session, "/api/auth/login", method="POST",
               payload={"email": email, "password": password, "portal": "shop"})
     address, _ = smoke.api(session, "/api/user/me/addresses", 201, method="POST", payload={
-        "label": "Smoke", "street": "Rua Demo", "number": "1", "city": "São Paulo",
+        "label": "Smoke", "recipient_name": "Cliente de demonstração",
+        "recipient_phone": "+5511999990000", "street": "Rua Demo", "number": "1", "city": "São Paulo",
         "state": "SP", "zip_code": "01001-000",
     })
     return session, address["address_id"]
