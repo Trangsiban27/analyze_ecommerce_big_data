@@ -214,7 +214,7 @@ services:
         condition: service_completed_successfully
 
   analytics-api:
-    image: olist-commerce-analytics-api:${APP_VERSION:-week1}
+    image: olist-commerce-analytics-api:${COMMERCE_ANALYTICS_API_VERSION:-${APP_VERSION:-week1}}
     build: ./api
     environment:
       MONGO_URI: ${ANALYTICS_MONGO_URI:?Run scripts/configure_olist_mongo.py}
