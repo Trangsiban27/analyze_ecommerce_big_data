@@ -71,18 +71,27 @@ def payment_read(project: str, order_id: str) -> dict:
     raise RuntimeError("payment service returned no payment fixture")
 
 
-def public_webhook(origin: str, secret: bytes, payment: dict, order_id: str) -> tuple[int, dict, str]:
+def public_webhook(
+    origin: str,
+    secret: bytes,
+    payment: dict,
+    order_id: str,
+    *,
+    total_minor: int | None = None,
+    signing_secret: bytes | None = None,
+) -> tuple[int, dict, str]:
     event = {
         "provider_event_id": payment["provider_event_id"],
         "order_id": order_id,
         "status": "SUCCEEDED",
-        "total_minor": payment["total_minor"],
+        "total_minor": payment["total_minor"] if total_minor is None else total_minor,
         "currency": payment["currency"],
         "provider_transaction_id": payment["provider_transaction_id"],
     }
     body = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
     timestamp = int(time())
-    signature = hmac.new(secret, str(timestamp).encode() + b"." + body, hashlib.sha256).hexdigest()
+    signature = hmac.new(signing_secret or secret, str(timestamp).encode() + b"." + body,
+                         hashlib.sha256).hexdigest()
     correlation_id = str(uuid4())
     request = Request(origin + "/payments/webhooks/provider", data=body, method="POST", headers={
         "Content-Type": "application/json", "X-Sandbox-Signature": f"t={timestamp},v1={signature}",
@@ -180,6 +189,48 @@ def main() -> int:
         report["checks"].append({"name": "service_created_pending_payment_read_only", "result": "PASS",
                                  "payment_id": payment["payment_id"], "direct_database_writes": 0})
 
+        admin = smoke.client()
+        smoke.api(admin, "/api/auth/login", method="POST", origin=origin,
+                  payload={"email": "admin.ops@olist.demo", "password": smoke.SETTINGS["COMMERCE_ADMIN_PASSWORD"], "portal": "admin"})
+
+        def assert_rejection_left_order_pending(name: str, correlation_id: str, http_status: int) -> None:
+            still_pending = wait_for_order(customer, order_id, "PENDING_PAYMENT")
+            if still_pending.get("payment_status") != "PENDING":
+                raise AssertionError(f"{name} changed the order payment status")
+            current_payment = payment_read(args.project, order_id)
+            if any(current_payment.get(key) != payment.get(key) for key in required_fields):
+                raise AssertionError(f"{name} changed the service-created payment")
+            events, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/events")
+            event_types = {row["event_type"] for row in events}
+            if {"PaymentSucceeded", "OrderConfirmed"} & event_types:
+                raise AssertionError(f"{name} emitted a payment success or order confirmation event")
+            report["checks"].append({
+                "name": name,
+                "result": "PASS",
+                "http_status": http_status,
+                "correlation_id": correlation_id,
+                "order_status": still_pending["status"],
+                "payment_status": still_pending["payment_status"],
+                "payment_unchanged": True,
+                "success_events_absent": True,
+            })
+
+        invalid_status, _, invalid_correlation = public_webhook(
+            origin, secret_text.encode(), payment, order_id,
+            signing_secret=secret_text.encode() + b"invalid-test-signature",
+        )
+        if invalid_status != 401:
+            raise AssertionError("public webhook must reject an invalid HMAC")
+        assert_rejection_left_order_pending("invalid_hmac_order_payment_unchanged", invalid_correlation, invalid_status)
+
+        wrong_amount = payment["total_minor"] + 1
+        amount_status, _, amount_correlation = public_webhook(
+            origin, secret_text.encode(), payment, order_id, total_minor=wrong_amount,
+        )
+        if amount_status != 409:
+            raise AssertionError("public webhook must reject a correctly signed amount conflict")
+        assert_rejection_left_order_pending("wrong_amount_order_payment_unchanged", amount_correlation, amount_status)
+
         status, receipt, callback_correlation = public_webhook(origin, secret_text.encode(), payment, order_id)
         if status != 200 or receipt.get("duplicate") is not False or receipt.get("status") != "SUCCEEDED":
             raise AssertionError("public webhook did not accept a new signed callback")
@@ -189,9 +240,6 @@ def main() -> int:
         confirmed = wait_for_order(customer, order_id, "CONFIRMED")
         if confirmed.get("payment_status") != "SUCCEEDED":
             raise AssertionError("order worker did not reconcile the accepted callback")
-        admin = smoke.client()
-        smoke.api(admin, "/api/auth/login", method="POST", origin=origin,
-                  payload={"email": "admin.ops@olist.demo", "password": smoke.SETTINGS["COMMERCE_ADMIN_PASSWORD"], "portal": "admin"})
         events, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/events")
         by_type = {row["event_type"]: row for row in events}
         if not {"OrderPlaced", "PaymentSucceeded", "OrderConfirmed"} <= set(by_type):
