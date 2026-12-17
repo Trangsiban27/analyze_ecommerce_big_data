@@ -231,6 +231,25 @@ def main() -> int:
             raise AssertionError("public webhook must reject a correctly signed amount conflict")
         assert_rejection_left_order_pending("wrong_amount_order_payment_unchanged", amount_correlation, amount_status)
 
+        monitoring, _ = smoke.api(admin, "/api/admin/monitoring")
+        expected_reasons = {"INVALID_WEBHOOK_SIGNATURE", "PAYMENT_AMOUNT_CONFLICT"}
+        safe_fields = {"occurred_at", "correlation_id", "reason_code", "body_size_bytes"}
+        recent_rejections = monitoring["recent_payment_webhook_rejections"]
+        observed_reasons = {row["reason_code"] for row in recent_rejections}
+        if monitoring["payment_webhook_monitoring_status"] != "AVAILABLE":
+            raise AssertionError("Admin monitoring could not read payment webhook rejection telemetry")
+        if monitoring["rejected_payment_webhooks_24h"] < 2 or not expected_reasons <= observed_reasons:
+            raise AssertionError("Admin monitoring is missing one or more rejected callback reasons")
+        if any(set(row) != safe_fields for row in recent_rejections):
+            raise AssertionError("Admin monitoring rejection rows contain fields outside the safe projection")
+        report["checks"].append({
+            "name": "admin_webhook_rejection_monitoring_safe_projection",
+            "result": "PASS",
+            "rejected_attempts_24h": monitoring["rejected_payment_webhooks_24h"],
+            "reason_codes": sorted(expected_reasons),
+            "safe_fields": sorted(safe_fields),
+        })
+
         status, receipt, callback_correlation = public_webhook(origin, secret_text.encode(), payment, order_id)
         if status != 200 or receipt.get("duplicate") is not False or receipt.get("status") != "SUCCEEDED":
             raise AssertionError("public webhook did not accept a new signed callback")

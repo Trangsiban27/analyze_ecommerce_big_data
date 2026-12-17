@@ -195,12 +195,81 @@ def main() -> int:
             "shap_margin_reconciled": True,
         })
 
+        risk_page, _ = smoke.api(
+            admin, "/api/admin/risk-assessments?status=EXPERIMENTAL&page=1&limit=10")
+        listed_assessments = [row for row in risk_page["items"] if row["order_id"] == order_id]
+        if risk_page["total_matching"] != 1 or len(listed_assessments) != 1:
+            raise AssertionError("fresh isolated risk queue must contain exactly this order once")
+        listed = listed_assessments[0]
+        if (listed["source_system"] != "commerce_demo"
+                or listed["input_kind"] != "SIMULATED_INPUT"
+                or listed["evidence"] != "TECHNICAL_FIXTURE"
+                or listed["bundle_hash"] != FIXTURE_HASH
+                or listed["model_id"] != FIXTURE_MODEL):
+            raise AssertionError("risk assessment list does not preserve this order's fixture lineage")
+        report["checks"].append({
+            "name": "admin_risk_assessment_list_lineage",
+            "result": "PASS",
+            "total_matching": risk_page["total_matching"],
+            "page_item_count": len(risk_page["items"]),
+            "order_found": True,
+            "source_system": listed["source_system"],
+            "input_kind": listed["input_kind"],
+            "evidence": listed["evidence"],
+            "model_id": listed["model_id"],
+            "bundle_hash": listed["bundle_hash"],
+        })
+
         monitoring, _ = smoke.api(admin, "/api/admin/monitoring")
         if (monitoring["scoring_bundle_status"] != "CONFIGURED"
                 or monitoring["scoring_bundle_hash"] != FIXTURE_HASH
-                or monitoring["scoring_bundle_evidence"] != "TECHNICAL_FIXTURE"):
+                or monitoring["scoring_bundle_evidence"] != "TECHNICAL_FIXTURE"
+                or monitoring["scoring_bundle_model_id"] != FIXTURE_MODEL
+                or monitoring["scoring_bundle_feature_version"] != FIXTURE_FEATURE_VERSION):
             raise AssertionError("Admin monitoring does not report the same configured technical fixture")
-        report["checks"].append({"name": "admin_monitoring_fixture_lineage", "result": "PASS"})
+
+        placed_input_counts = monitoring["placed_input_kind_counts"]
+        risk_status_counts = monitoring["risk_status_counts"]
+        risk_input_counts = monitoring["risk_input_kind_counts"]
+        risk_evidence_counts = monitoring["risk_evidence_counts"]
+        if (monitoring["placed_orders"] < 1
+                or placed_input_counts.get("SIMULATED_INPUT", 0) < 1
+                or risk_status_counts.get("EXPERIMENTAL", 0) < 1
+                or risk_input_counts.get("SIMULATED_INPUT", 0) < 1
+                or risk_evidence_counts.get("TECHNICAL_FIXTURE", 0) < 1):
+            raise AssertionError("Admin monitoring counts do not include the fixture-scored simulated order")
+        if any(monitoring[key] != 0 for key in (
+                "pending_risk_events", "retrying_risk_events", "stuck_risk_events")):
+            raise AssertionError("Admin monitoring reports unfinished risk work after assessment")
+        if (monitoring["matured_commerce_orders"] != 0
+                or monitoring["review_labels_eligible_in_horizon"] != 0):
+            raise AssertionError("simulated fixture order changed Commerce online-quality denominators")
+        if monitoring["online_quality_status"] != "NOT_EVALUABLE_YET":
+            raise AssertionError("technical fixture acceptance must not claim online quality evaluation")
+        if monitoring["payment_webhook_monitoring_status"] != "AVAILABLE":
+            raise AssertionError("payment webhook monitoring is not available")
+
+        report["checks"].append({
+            "name": "admin_monitoring_fixture_lineage_and_scope_counts",
+            "result": "PASS",
+            "bundle_status": monitoring["scoring_bundle_status"],
+            "bundle_model_id": monitoring["scoring_bundle_model_id"],
+            "bundle_hash": monitoring["scoring_bundle_hash"],
+            "bundle_evidence": monitoring["scoring_bundle_evidence"],
+            "placed_orders": monitoring["placed_orders"],
+            "placed_simulated_input_count": placed_input_counts.get("SIMULATED_INPUT", 0),
+            "risk_experimental_count": risk_status_counts.get("EXPERIMENTAL", 0),
+            "risk_simulated_input_count": risk_input_counts.get("SIMULATED_INPUT", 0),
+            "risk_technical_fixture_count": risk_evidence_counts.get("TECHNICAL_FIXTURE", 0),
+            "pending_risk_events": monitoring["pending_risk_events"],
+            "retrying_risk_events": monitoring["retrying_risk_events"],
+            "stuck_risk_events": monitoring["stuck_risk_events"],
+            "matured_commerce_orders": monitoring["matured_commerce_orders"],
+            "review_labels_eligible_in_horizon": monitoring["review_labels_eligible_in_horizon"],
+            "online_quality_status": monitoring["online_quality_status"],
+            "payment_webhook_monitoring_status": monitoring["payment_webhook_monitoring_status"],
+            "rejected_payment_webhooks_24h": monitoring["rejected_payment_webhooks_24h"],
+        })
 
         report["result"] = "PASS"
         print(f"PASS: isolated Commerce order received technical fixture risk assessment ({run_id})")

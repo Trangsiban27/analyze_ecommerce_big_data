@@ -45,6 +45,9 @@ class RunEvidence:
         self.staff_assignment_verified = False
         self.staff_scope_verified = False
         self.staff_projection_verified = False
+        self.staff_risk_summary_redacted = False
+        self.admin_delivered_queue_contains_order = False
+        self.non_owner_review_denied = False
         self.fulfillment_actor_roles = {}
         self.staff_cleanup_context = None
 
@@ -140,6 +143,9 @@ class RunEvidence:
                 "staff_assignment_verified": self.staff_assignment_verified,
                 "staff_scope_verified": self.staff_scope_verified,
                 "staff_projection_verified": self.staff_projection_verified,
+                "staff_risk_summary_redacted": self.staff_risk_summary_redacted,
+                "admin_delivered_queue_contains_order": self.admin_delivered_queue_contains_order,
+                "non_owner_review_denied": self.non_owner_review_denied,
                 "correlation_ids": self.correlation_ids,
                 "reconciliation": self.reconciliation,
             },
@@ -494,7 +500,16 @@ def run_scenario(args, evidence):
     assert staff_order["order_id"] == shipment_id
     evidence.staff_projection_verified = True
     risk_summary, _ = smoke.api(staff, f"/api/staff/orders/{shipment_id}/risk-summary")
-    assert risk_summary["order_id"] == shipment_id
+    safe_risk_summary_fields = {"order_id", "risk_status", "reason_code", "assessed_at"}
+    unsafe_risk_fields = {
+        "raw_score", "calibrated_score", "threshold", "risk_score", "raw_margin",
+        "shap_base_value", "shap_contributions", "shap_values", "explanation",
+    }
+    if (risk_summary.get("order_id") != shipment_id or "risk_status" not in risk_summary
+            or not set(risk_summary).issubset(safe_risk_summary_fields)
+            or unsafe_risk_fields.intersection(risk_summary)):
+        raise AssertionError("Staff risk summary contains missing identity or non-redacted score/SHAP fields.")
+    evidence.staff_risk_summary_redacted = True
     shipped, ship_headers = smoke.api(
         staff, f"/api/staff/orders/{shipment_id}/ship", method="POST",
     )
@@ -507,6 +522,11 @@ def run_scenario(args, evidence):
     )
     evidence.capture("shipment_deliver", deliver_headers)
     assert delivered["status"] == "DELIVERED"
+    delivered_admin_queue, _ = smoke.api(admin, "/api/admin/orders?status=DELIVERED")
+    if not any(row["order_id"] == shipment_id and row["status"] == "DELIVERED"
+               for row in delivered_admin_queue["items"]):
+        raise AssertionError("Admin DELIVERED order queue is missing the delivered shipment.")
+    evidence.admin_delivered_queue_contains_order = True
     smoke.api(staff, f"/api/staff/orders/{shipment_id}", 404)
     admin_order, _ = smoke.api(admin, f"/api/admin/orders/{shipment_id}")
     assert admin_order["status"] == "DELIVERED" and admin_order["delivered_at"]
@@ -519,6 +539,9 @@ def run_scenario(args, evidence):
     assert {("CONFIRMED", "SHIPPED"), ("SHIPPED", "DELIVERED")} <= transitions
     review_path = f"/api/user/orders/{shipment_id}/reviews"
     payload = {"score": 5, "comment": "Smoke test"}
+    non_owner = carts[1 - winner][0]
+    smoke.api(non_owner, review_path, 404, method="POST", payload=payload)
+    evidence.non_owner_review_denied = True
     review, review_headers = smoke.api(first, review_path, method="POST", payload=payload)
     evidence.capture("shipment_review", review_headers)
     assert review.get("review_id")
