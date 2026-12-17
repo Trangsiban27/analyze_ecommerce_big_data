@@ -1,0 +1,199 @@
+{
+  "audit_id": "v6-t39-research-commerce-isolation-audit-v2",
+  "spec_test_id": "T39",
+  "priority": "P0-C",
+  "run_id": "v6-t39-synthetic-isolation-r2",
+  "created_at_utc": "2026-12-17T08:13:56.867465+00:00",
+  "environment": {
+    "interpreter": ".venv/bin/python",
+    "persistence": "temporary/in-memory only"
+  },
+  "fixture": {
+    "mixed_source_rows": 2,
+    "commerce_companion_rows": 1,
+    "post_purchase_fields_parameterized": 18,
+    "unsupported_payload_fields_parameterized": 6
+  },
+  "fixture_sha256": "01e349e40f3c87e274a912da74ac5ff644ec9260860c19be87284648f0561c78",
+  "status": "PARTIAL_V6",
+  "regressions": {
+    "checkout_api": {
+      "status": "PASS_SYNTHETIC",
+      "summary": "14 passed, 1 warning in 3.10s",
+      "test_output_sha256": "29e3e5f3f6ef40e71ca02942b39fca877533e0b6dca0cb49c883b580e024b4db"
+    },
+    "research_ml": {
+      "status": "PASS_SYNTHETIC",
+      "summary": "47 passed in 4.98s",
+      "test_output_sha256": "d16460552816ab68267ee4009a43118b6cca0847033d4f63735427f005b3a7bb"
+    },
+    "spark_source": {
+      "status": "PASS_SYNTHETIC",
+      "summary": "1 passed, 6 deselected in 0.52s",
+      "test_output_sha256": "28b3e4545f1bad31862f3e5868facd194cb618da612cbba79f71189867b53c13"
+    }
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 16,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "spark_research_source_allowlist",
+        "status": "PASS",
+        "file": "02_spark/features.py",
+        "required_fragments": 4,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "split_builder_rejects_non_olist_source_and_provenance",
+        "status": "PASS",
+        "file": "04_ml/make_splits.py",
+        "required_fragments": 8,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "split_cli_preserves_and_validates_parquet_provenance",
+        "status": "PASS",
+        "file": "04_ml/make_splits.py",
+        "required_fragments": 5,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "development_preflight_pins_source_file_hashes",
+        "status": "PASS",
+        "file": "04_ml/v6_development_protocol.py",
+        "required_fragments": 3,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "research_api_uses_olist_namespace",
+        "status": "PASS",
+        "file": "docker-compose.yml",
+        "required_fragments": 3,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "commerce_services_use_separate_database_namespaces",
+        "status": "PASS",
+        "file": "compose.commerce.yml",
+        "required_fragments": 3,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "commerce_analytics_api_uses_external_olist_mongo",
+        "status": "PASS",
+        "file": "compose.commerce.yml",
+        "required_fragments": 2,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "commerce_bootstrap_removes_legacy_olist_reader",
+        "status": "PASS",
+        "file": "infra/commerce/users.js",
+        "required_fragments": 1,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "commerce_principals_are_scoped_to_commerce_roles",
+        "status": "PASS",
+        "file": "infra/commerce/users.js",
+        "required_fragments": 2,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "research_analytics_user_uses_custom_allowlist_role",
+        "status": "PASS",
+        "file": "infra/mongo/10-analytics-user.js",
+        "required_fragments": 4,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "checkout_schema_and_feature_contract_reject_post_purchase_inputs",
+        "status": "PASS",
+        "file": "api/app/ml/commerce_risk.py",
+        "required_fragments": 2,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "e18_compatibility_reader_fails_on_post_purchase_fields",
+        "status": "PASS",
+        "file": "04_ml/run_v6_e18_lite.py",
+        "required_fragments": 7,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "regressions_cover_mixed_sources_source_tampering_and_outcome_leakage",
+        "status": "PASS",
+        "file": "04_ml/tests/test_t39_research_isolation.py",
+        "required_fragments": 14,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "source_hash_tampering_has_direct_regression",
+        "status": "PASS",
+        "file": "04_ml/tests/test_v6_development.py",
+        "required_fragments": 2,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "spark_database_override_has_direct_regression",
+        "status": "PASS",
+        "file": "02_spark/tests/test_repair.py",
+        "required_fragments": 2,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      },
+      {
+        "check": "api_regressions_reject_checkout_labels_and_tainted_bundle",
+        "status": "PASS",
+        "file": "api/tests/test_commerce_risk.py",
+        "required_fragments": 6,
+        "missing_fragments": [],
+        "forbidden_fragments_present": []
+      }
+    ]
+  },
+  "covered_acceptance_conditions": {
+    "spark_collection_limited_to_olist_orders": "PASS_SYNTHETIC",
+    "split_builder_rejects_commerce_label_and_explicit_mixed_provenance": "PASS_SYNTHETIC",
+    "split_cli_preserves_and_validates_exact_primary_and_companion_source_collection": "PASS_SYNTHETIC",
+    "companion_split_source_validated": "PASS_SYNTHETIC",
+    "g0_source_hash_tampering_rejected": "PASS_SYNTHETIC",
+    "checkout_and_e18_reject_post_purchase_outcomes": "PASS_SYNTHETIC",
+    "post_purchase_bundle_rejected": "PASS_SYNTHETIC",
+    "database_principal_separation_source_review": "PASS",
+    "live_database_and_cohort_reconciliation": "NOT_VERIFIED"
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "reason": "Synthetic regressions do not reconcile live Commerce collections against Olist research cohort inputs."
+  },
+  "error_count": 0,
+  "limitations": [
+    "The production split CLI requires the Spark source_collection column and checks that primary and companion Parquets contain only their expected collection; direct build_splits callers may omit optional provenance columns, so pinned G0 source hashes and approved pipeline inputs remain important.",
+    "The checkout and E18 tests establish field-contract rejection, not prediction quality or production deployment behavior.",
+    "No MongoDB or Commerce gateway data was mutated or reconciled in this audit."
+  ]
+}

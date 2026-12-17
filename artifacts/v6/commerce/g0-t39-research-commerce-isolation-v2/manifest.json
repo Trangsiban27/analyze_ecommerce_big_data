@@ -1,0 +1,28 @@
+{
+  "audit_id": "v6-t39-research-commerce-isolation-audit-v2",
+  "status": "PARTIAL_V6",
+  "code_sha256": {
+    "02_spark/features.py": "c49ea16bc216621fb31bfa4ca3f1fe3234d043830fd61b8679f557da269bcaa2",
+    "04_ml/make_splits.py": "23d9d5b2aeed5453c76003920ea410820b79a60380a89112ffffae0328ae5fe6",
+    "04_ml/run_v6_e18_lite.py": "dc50a67035b8730315fa671327b15db5a80fd2c1b8bc3ed1567a0d6ab9158c19",
+    "02_spark/tests/test_repair.py": "f3e5fe993fae39d7c2a3bbd6f9adeb98e216fcdcc1fa411f2866b46705ccc1b5",
+    "04_ml/v6_development_protocol.py": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9",
+    "04_ml/tests/test_t39_research_isolation.py": "01e349e40f3c87e274a912da74ac5ff644ec9260860c19be87284648f0561c78",
+    "04_ml/tests/test_v6_development.py": "a00c9266d31f4b7c8c1fe0c5b7b028d697918232249e8bc11f2695721787c8dd",
+    "api/tests/test_commerce_risk.py": "eb4851d7a6feb306922b848dc19741127aa90a294c3033d35b0185e4039d9046",
+    "scripts/run_v6_t39_research_commerce_isolation_audit.py": "2fabcafc9b327ac978af9a8f951319bc62f9af25a973459071d8c9a1f6edece3",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "5e0dfeba3e509069f5acf886804e52c9dd9837d80979d531e19413d84f9e36aa",
+    "docker-compose.yml": "50b8ac6c199c9b4635f7cbfcc49d7d90a72e021daba35f7949d28badd6dd2507",
+    "compose.commerce.yml": "bd4ece3495ccf526d70c8c444f8d9375bdd52d411e2478ef68f7a3607ec27fa6",
+    "infra/commerce/users.js": "a81749e3622a46c13241deb5e11cab0ee9d0204fd8ae3cd31cd32ee8c6b1334f",
+    "infra/mongo/10-analytics-user.js": "1407c0efbc6874f961db87d315c81a92162009d54f5303b9f75eaa4e7f0ce27e"
+  },
+  "artifact_sha256": {
+    "t39_audit.json": "d0a07b48a6fe75e939e6ed85df38d9adcc143f3554a5198b006111c1539a80db",
+    "audit_output.txt": "f47d02d926ea532d3c64e36d3327c92ebf8972f7efffa9462c64f6119a1fc670",
+    "checkout_api_test_output.txt": "29e3e5f3f6ef40e71ca02942b39fca877533e0b6dca0cb49c883b580e024b4db",
+    "research_ml_test_output.txt": "d16460552816ab68267ee4009a43118b6cca0847033d4f63735427f005b3a7bb",
+    "spark_source_test_output.txt": "28b3e4545f1bad31862f3e5868facd194cb618da612cbba79f71189867b53c13",
+    "report.md": "2b461d25c832573869bb61749cbf39a3449e4697d6f230d033a31442702960e7"
+  }
+}

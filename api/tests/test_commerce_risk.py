@@ -1,11 +1,15 @@
 """Exercise the private V6 contract with an explicitly synthetic XGBoost bundle."""
 
+import base64
+import hmac
 import json
+import time
 from datetime import datetime
 from hashlib import sha256
 import importlib.util
 from pathlib import Path
 import sys
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 import numpy as np
@@ -151,12 +155,46 @@ SNAPSHOT = {
     "estimated_delivery_at": "2025-11-21T01:30:00Z",
 }
 ENDPOINT = "/internal/commerce-risk/score"
-HEADERS = {"X-Service-Token": "unit-test-service-token"}
+SERVICE_TOKEN_SECRET = "unit-test-commerce-order-risk-token-secret"
+
+
+def scoped_headers(scope: str, body: bytes | None = None) -> dict[str, str]:
+    now = int(time.time())
+    claims = {
+        "iss": "order",
+        "sub": "order",
+        "aud": "risk",
+        "scope": scope,
+        "iat": now,
+        "exp": now + 60,
+        "jti": str(uuid4()),
+    }
+    if scope == "risk.score.run":
+        assert body is not None
+        claims["resource"] = {"body_sha256": sha256(body).hexdigest()}
+    else:
+        assert body is None
+
+    payload = json.dumps(claims, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    encoded_payload = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+    signature = hmac.digest(SERVICE_TOKEN_SECRET.encode("utf-8"), encoded_payload.encode("ascii"), "sha256")
+    encoded_signature = base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
+    return {"X-Service-Token": f"{encoded_payload}.{encoded_signature}"}
+
+
+def score_request(client: TestClient, payload: dict) -> object:
+    body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    headers = {"Content-Type": "application/json", **scoped_headers("risk.score.run", body)}
+    return client.post(ENDPOINT, content=body, headers=headers)
+
+
+def status_headers() -> dict[str, str]:
+    return scoped_headers("risk.bundle.status.read")
 
 
 def test_score_fixture_matches_booster_and_calibration(tmp_path):
     expected = write_bundle(tmp_path)
-    client = TestClient(create_app(Settings(commerce_service_token=HEADERS["X-Service-Token"],
+    client = TestClient(create_app(Settings(commerce_order_risk_token_secret=SERVICE_TOKEN_SECRET,
                                             commerce_risk_bundle_dir=tmp_path, commerce_risk_bundle_sha256=expected)))
     placed = datetime.fromisoformat("2025-11-14T01:30:00+00:00")
     order = {
@@ -172,7 +210,7 @@ def test_score_fixture_matches_booster_and_calibration(tmp_path):
     event_payload = workflow.order_placed_snapshot(order, placed)
     occurred_at = "2025-11-14T01:30:00.001Z"
     snapshot = {**event_payload, "occurred_at": occurred_at}
-    response = client.post(ENDPOINT, json=snapshot, headers=HEADERS)
+    response = score_request(client, snapshot)
     assert response.status_code == 200
     result = response.json()
     assert result["status"] == "EXPERIMENTAL"
@@ -214,21 +252,20 @@ def test_score_fixture_matches_booster_and_calibration(tmp_path):
         ({"placed_at": "2025-11-14T01:31:00Z"}, "INVALID_SNAPSHOT"),
     ):
         payload = {**snapshot, **fields}
-        assert client.post(ENDPOINT, json=payload, headers=HEADERS).json() == {
+        assert score_request(client, payload).json() == {
             "status": "UNAVAILABLE", "reason_code": reason,
         }
     # Valid Brazilian categories absent from the fitted vocabulary fall back to the fitted `other` buckets.
-    fallback = client.post(ENDPOINT, json={**snapshot, "customer_state": "BA", "customer_zip_prefix": "99999"}, headers=HEADERS)
+    fallback = score_request(client, {**snapshot, "customer_state": "BA", "customer_zip_prefix": "99999"})
     assert fallback.json()["status"] == "EXPERIMENTAL"
-    assert client.post(ENDPOINT, json={**snapshot, "review_score": 1}, headers=HEADERS).status_code == 422
-    assert client.post(ENDPOINT, json={key: value for key, value in snapshot.items() if key != "seller_count"},
-                       headers=HEADERS).status_code == 422
+    assert score_request(client, {**snapshot, "review_score": 1}).status_code == 422
+    assert score_request(client, {key: value for key, value in snapshot.items() if key != "seller_count"}).status_code == 422
     assert client.post(ENDPOINT, json=snapshot).status_code == 403
 
 
 def test_checkout_rejects_post_purchase_labels_and_outcomes(tmp_path):
     expected = write_bundle(tmp_path)
-    client = TestClient(create_app(Settings(commerce_service_token=HEADERS["X-Service-Token"],
+    client = TestClient(create_app(Settings(commerce_order_risk_token_secret=SERVICE_TOKEN_SECRET,
                                             commerce_risk_bundle_dir=tmp_path, commerce_risk_bundle_sha256=expected)))
     forbidden = {
         "review_score": 1,
@@ -245,7 +282,7 @@ def test_checkout_rejects_post_purchase_labels_and_outcomes(tmp_path):
     }
 
     for field, value in forbidden.items():
-        response = client.post(ENDPOINT, json={**SNAPSHOT, field: value}, headers=HEADERS)
+        response = score_request(client, {**SNAPSHOT, field: value})
         assert response.status_code == 422, field
         assert "raw_score" not in response.json() and "shap_contributions" not in response.json()
 
@@ -258,10 +295,10 @@ def test_bundle_with_post_purchase_feature_is_unservable(tmp_path):
     preprocess["scenario_a_numeric_features"].append("review_score")
     preprocess_path.write_text(json.dumps(preprocess), encoding="utf-8")
     expected = artifact_digest({name: (tmp_path / name).read_bytes() for name in ARTIFACTS})
-    client = TestClient(create_app(Settings(commerce_service_token=HEADERS["X-Service-Token"],
+    client = TestClient(create_app(Settings(commerce_order_risk_token_secret=SERVICE_TOKEN_SECRET,
                                             commerce_risk_bundle_dir=tmp_path, commerce_risk_bundle_sha256=expected)))
 
-    result = client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS).json()
+    result = score_request(client, SNAPSHOT).json()
     assert result == {"status": "UNAVAILABLE", "reason_code": "BUNDLE_MISMATCH"}
 
 
@@ -271,9 +308,9 @@ def test_default_and_wrong_digest_return_no_score(tmp_path):
         (None, None, "BUNDLE_NOT_CONFIGURED"),
         (tmp_path, "0" * 64, "BUNDLE_MISMATCH"),
     ):
-        client = TestClient(create_app(Settings(commerce_service_token=HEADERS["X-Service-Token"],
+        client = TestClient(create_app(Settings(commerce_order_risk_token_secret=SERVICE_TOKEN_SECRET,
                                                 commerce_risk_bundle_dir=directory, commerce_risk_bundle_sha256=digest)))
-        assert client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS).json() == {
+        assert score_request(client, SNAPSHOT).json() == {
             "status": "UNAVAILABLE", "reason_code": reason,
         }
 
@@ -281,18 +318,18 @@ def test_default_and_wrong_digest_return_no_score(tmp_path):
 def test_evaluated_bundle_requires_locked_protocol_and_hashed_t11_t12_t21_t22_evidence(tmp_path):
     expected = write_evaluated_bundle(tmp_path)
     client = TestClient(create_app(Settings(
-        commerce_service_token=HEADERS["X-Service-Token"],
+        commerce_order_risk_token_secret=SERVICE_TOKEN_SECRET,
         commerce_risk_bundle_dir=tmp_path,
         commerce_risk_bundle_sha256=expected,
     )))
 
-    status = client.get("/internal/commerce-risk/status", headers=HEADERS)
+    status = client.get("/internal/commerce-risk/status", headers=status_headers())
     assert status.status_code == 200
     assert status.json()["status"] == "CONFIGURED"
     assert status.json()["feature_version"] == "A_CORE_CHECKOUT_V1"
     assert status.json()["evidence"] == "EVALUATED_V6"
 
-    response = client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS)
+    response = score_request(client, SNAPSHOT)
     assert response.status_code == 200
     assert response.json()["evidence"] == "EVALUATED_V6"
 
@@ -307,12 +344,12 @@ def test_evaluated_bundle_requires_locked_protocol_and_hashed_t11_t12_t21_t22_ev
 def test_evaluated_bundle_with_invalid_release_gate_fails_closed(tmp_path, tamper):
     expected = write_evaluated_bundle(tmp_path, tamper=tamper)
     client = TestClient(create_app(Settings(
-        commerce_service_token=HEADERS["X-Service-Token"],
+        commerce_order_risk_token_secret=SERVICE_TOKEN_SECRET,
         commerce_risk_bundle_dir=tmp_path,
         commerce_risk_bundle_sha256=expected,
     )))
 
-    assert client.get("/internal/commerce-risk/status", headers=HEADERS).json()["status"] == "INVALID"
-    assert client.post(ENDPOINT, json=SNAPSHOT, headers=HEADERS).json() == {
+    assert client.get("/internal/commerce-risk/status", headers=status_headers()).json()["status"] == "INVALID"
+    assert score_request(client, SNAPSHOT).json() == {
         "status": "UNAVAILABLE", "reason_code": "BUNDLE_MISMATCH",
     }
