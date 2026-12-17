@@ -379,16 +379,17 @@ set -a; source .env; set +a
 .venv/bin/python 01_ingest/load_to_mongo.py --mongo-uri "$MONGO_ADMIN_URI"
 ```
 
-Loader dùng admin URI cho thao tác ghi và database `olist`. Nó tạo bốn collection:
+Loader dùng admin URI cho thao tác ghi và database `olist`. Full run thay thế tối đa năm collection raw mục tiêu:
 
 - `orders`: đơn hàng cùng customer, items, payments, reviews và timestamps.
 - `products`: sản phẩm cùng tên danh mục tiếng Bồ Đào Nha và tiếng Anh.
 - `sellers`: thông tin người bán.
 - `geo_zip`: gom tọa độ theo mã bưu chính, lưu centroid và số dòng nguồn.
+- `geolocation_raw`: từng dòng geolocation gốc, giữ `source_run_id` để kiểm tra lineage.
 
-Loader ghi theo batch 5.000 document, tạo index và kiểm tra **99.441 đơn** cùng **112.650 item nhúng**. Timestamps trong CSV không có múi giờ; loader giữ nguyên giờ nguồn và lưu BSON Date với UTC.
+Loader ghi theo batch 5.000 document, tạo index và kiểm tra **99.441 đơn**, **112.650 item nhúng** cùng **1.000.163 dòng `geolocation_raw`**. Timestamps trong CSV không có múi giờ; loader giữ nguyên giờ nguồn và lưu BSON Date với UTC.
 
-Để nạp lại, thêm `--replace`. Lệnh này xóa bốn collection mục tiêu trong database `olist` trước khi nạp dữ liệu mới:
+Để nạp lại, thêm `--replace`. Lệnh này xóa năm collection mục tiêu (`orders`, `products`, `sellers`, `geo_zip`, `geolocation_raw`) trong database `olist` trước khi nạp dữ liệu mới:
 
 ```bash
 set -a; source .env; set +a
