@@ -47,8 +47,7 @@ for (const [username, database, password, role, customRole] of [
   ["catalog_service", "commerce_catalog", process.env.CATALOG_DB_PASSWORD, "readWrite", "catalog_service_runtime"],
   ["customer_service", "commerce_customers", process.env.CUSTOMER_DB_PASSWORD, "readWrite", "customer_service_runtime"],
   ["order_service", "commerce_orders", process.env.ORDER_DB_PASSWORD, "readWrite", "order_service_runtime"],
-  ["payment_service", "commerce_payments", process.env.PAYMENT_DB_PASSWORD, "readWrite", "payment_service_runtime"],
-  ["analytics_service", "olist", process.env.ANALYTICS_DB_PASSWORD, "read", null]
+  ["payment_service", "commerce_payments", process.env.PAYMENT_DB_PASSWORD, "readWrite", "payment_service_runtime"]
 ]) {
   if (!password) throw new Error("Missing password for " + username);
   const target = db.getSiblingDB(database);
@@ -59,6 +58,13 @@ for (const [username, database, password, role, customRole] of [
     // Reconcile roles on every bootstrap so stale or manually added grants are removed.
     target.updateUser(username, {roles: assignedRoles});
   }
+}
+
+// Commerce Analytics connects to the separate Olist Mongo through ANALYTICS_MONGO_URI.
+// Remove the unused legacy reader from this Commerce Mongo volume if it exists.
+const legacyOlistDb = db.getSiblingDB("olist");
+if (legacyOlistDb.getUser("analytics_service")) {
+  legacyOlistDb.dropUser("analytics_service");
 }
 
 const adminDb = db.getSiblingDB("admin");

@@ -14,9 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMERCE_BOOTSTRAP = ROOT / "infra/commerce/users.js"
 OLIST_BOOTSTRAP = ROOT / "infra/mongo/10-analytics-user.js"
 OLIST_PROVISIONER = ROOT / "scripts/configure_olist_mongo.py"
+OLIST_SCOPE = ROOT / "api/app/olist_mongo_scope.py"
+OLIST_INSPECTOR = ROOT / "api/app/services/mongo_service.py"
 COMMERCE_COMPOSE = ROOT / "compose.commerce.yml"
 OLIST_COMPOSE = ROOT / "docker-compose.yml"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t40-mongo-principal-rbac-v1"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t40-mongo-principal-rbac-v2"
 
 PRIVILEGE_RE = re.compile(
     r'\{resource:\s*\{db:\s*"([^"]+)",\s*collection:\s*"([^"]+)"\},\s*'
@@ -51,7 +53,40 @@ def source_checks() -> tuple[list[dict[str, str]], list[str]]:
     olist = OLIST_BOOTSTRAP.read_text(encoding="utf-8")
     provisioner = OLIST_PROVISIONER.read_text(encoding="utf-8")
     commerce_privileges = privileges(commerce)
+    olist_scope = OLIST_SCOPE.read_text(encoding="utf-8")
+    olist_inspector = OLIST_INSPECTOR.read_text(encoding="utf-8")
     failures: list[str] = []
+    scope_match = re.search(
+        r"const analyticsCollections = \[(.*?)\];", olist, re.DOTALL
+    )
+    bootstrap_collections = (
+        set(re.findall(r'"([^\"]+)"', scope_match.group(1)))
+        if scope_match else set()
+    )
+    python_scope_match = re.search(
+        r"OLIST_MONGO_INSPECTOR_COLLECTIONS: frozenset\[str\] = frozenset\(\s*\{(.*?)\n\s*\}\s*\)",
+        olist_scope,
+        re.DOTALL,
+    )
+    python_collections = (
+        set(re.findall(r'"([^\"]+)"', python_scope_match.group(1)))
+        if python_scope_match else set()
+    )
+    analytics_bootstrap = (
+        olist.split("const analyticsReaderRole =", 1)[1].split(
+            "const sourceApprovalPassword", 1
+        )[0]
+        if "const analyticsReaderRole =" in olist and "const sourceApprovalPassword" in olist
+        else ""
+    )
+    analytics_provisioner = (
+        provisioner.split("def ensure_analytics_reader_role", 1)[1].split(
+            "def ensure_source_approval_role", 1
+        )[0]
+        if "def ensure_analytics_reader_role" in provisioner and "def ensure_source_approval_role" in provisioner
+        else ""
+    )
+    write_actions = {"insert", "update", "remove", "dropCollection", "dropDatabase"}
 
     checks = [
         {
@@ -75,11 +110,45 @@ def source_checks() -> tuple[list[dict[str, str]], list[str]]:
             ) and 'const assignedRoles = customRole ? [{role: customRole, db: database}] : [{role, db: database}];' in commerce else "FAIL",
         },
         {
-            "check": "Olist init script and configure_olist_mongo reconcile roles for existing users",
+            "check": "Olist analytics user is reconciled to the custom allowlist-only reader role",
             "status": "PASS" if all(fragment in olist for fragment in (
-                'analyticsDb.updateUser(username, {roles: [{role: "read", db: databaseName}]});',
-                'analyticsDb.updateUser("source_approval_service", {roles: [{role: sourceApprovalRole, db: databaseName}]});',
-            )) and 'database.command("updateUser", username, pwd=password, roles=roles)' in provisioner else "FAIL",
+                'const analyticsReaderRole = "olist_analytics_reader";',
+                '{resource: {db: databaseName, collection: ""}, actions: ["listCollections"]}',
+                'actions: ["find", "listIndexes"]',
+                'analyticsDb.updateUser(username, {roles: [{role: analyticsReaderRole, db: databaseName}]});',
+            )) and all(fragment in provisioner for fragment in (
+                'ANALYTICS_ROLE = "olist_analytics_reader"',
+                'ensure_analytics_reader_role(client[DATABASE])',
+                '[{"role": ANALYTICS_ROLE, "db": DATABASE}]',
+                'database.command("updateUser", username, pwd=password, roles=roles)',
+            )) else "FAIL",
+        },
+        {
+            "check": "Commerce bootstrap drops the unused legacy analytics_service account from its Olist database",
+            "status": "PASS" if (
+                'legacyOlistDb.dropUser("analytics_service");' in commerce
+                and '"analytics_service", "olist", process.env.ANALYTICS_DB_PASSWORD, "read"' not in commerce
+            ) else "FAIL",
+        },
+        {
+            "check": "Python and fresh-volume bootstrap use the same 36-name collection scope",
+            "status": "PASS" if len(python_collections) == 36 and bootstrap_collections == python_collections else "FAIL",
+        },
+        {
+            "check": "Olist analytics custom role contains no write actions",
+            "status": "PASS" if (
+                analytics_bootstrap and analytics_provisioner
+                and not any(f'"{action}"' in analytics_bootstrap for action in write_actions)
+                and not any(f'"{action}"' in analytics_provisioner for action in write_actions)
+            ) else "FAIL",
+        },
+        {
+            "check": "Admin Mongo Inspector filters enumeration and metadata operations through the audited scope",
+            "status": "PASS" if all(fragment in olist_inspector for fragment in (
+                'from app.olist_mongo_scope import OLIST_MONGO_INSPECTOR_COLLECTIONS',
+                'filter={"name": {"$in": sorted(OLIST_MONGO_INSPECTOR_COLLECTIONS)}}',
+                '& OLIST_MONGO_INSPECTOR_COLLECTIONS',
+            )) else "FAIL",
         },
         {
             "check": "Olist source-approval user is reconciled to the collection-scoped approver role",
@@ -117,12 +186,20 @@ def source_checks() -> tuple[list[dict[str, str]], list[str]]:
             ) else "FAIL",
         },
         {
-            "check": "Olist analytics database is read-only and source approval audit is append-only",
+            "check": "Source approval remains separate and its audit collection is append-only",
             "status": "PASS" if (
-                'roles: [{ role: "read", db: databaseName }]' in olist
+                'analyticsDb.updateUser("source_approval_service", {roles: [{role: sourceApprovalRole, db: databaseName}]});' in olist
                 and 'actions: ["find", "insert", "createCollection"]' in olist
                 and '{resource: {db: databaseName, collection: "source_manifest_registry"}, actions: ["find", "update"]}' in olist
                 and '{resource: {db: databaseName, collection: "source_manifests"}, actions: ["find", "update"]}' in olist
+            ) else "FAIL",
+        },
+        {
+            "check": "Commerce Analytics API uses the separate configured Olist Mongo URI",
+            "status": "PASS" if (
+                'MONGO_URI: ${ANALYTICS_MONGO_URI:?Run scripts/configure_olist_mongo.py}'
+                in COMMERCE_COMPOSE.read_text(encoding="utf-8")
+                and 'commerce_uri = host_uri.replace("127.0.0.1", "host.docker.internal")' in provisioner
             ) else "FAIL",
         },
     ]
@@ -139,7 +216,7 @@ def main() -> int:
     checks, failures = source_checks()
     OUTPUT.mkdir(parents=True)
     audit = {
-        "audit_id": "v6-t40-mongo-principal-rbac-v1",
+        "audit_id": "v6-t40-mongo-principal-rbac-v2",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "status": "PASS_SOURCE_AUDIT" if not failures else "FAIL_SOURCE_AUDIT",
         "scope": "Static review of Commerce and Olist Mongo user/role bootstrap and provisioning source; no database connection or mutation.",
@@ -147,8 +224,9 @@ def main() -> int:
         "failures": failures,
         "limitations": [
             "The Commerce audit principal retains find-only access to its three declared event/assessment collections.",
-            "The Olist analytics principal uses Mongo's database-wide read role; source approval is a separate collection-scoped principal. API approval, namespace, lineage, and response-field gates remain the application enforcement boundary.",
-            "Source configuration does not prove the currently running Mongo users have these effective grants. No Mongo runtime probe was run.",
+            "The active Olist analytics principal is configured with an allowlist-only custom role; namespace, manifest approval, lineage, and response-field gates remain application enforcement boundaries.",
+            "The Commerce Mongo bootstrap explicitly drops the unused legacy `analytics_service@olist` account, including on existing named volumes, and no Commerce container uses that principal. The Analytics API consumes `ANALYTICS_MONGO_URI` for the separate Olist Mongo. This source audit does not verify whether a running volume has executed the cleanup yet.",
+            "Source configuration does not prove the currently running Mongo users have these effective grants. No Mongo runtime probe was run by this source audit.",
         ],
     }
     (OUTPUT / "mongo_principal_rbac_audit.json").write_text(
@@ -167,16 +245,17 @@ def main() -> int:
         "",
         "Existing Commerce service users are reconciled to the declared runtime roles each time the Compose `mongo-init` job runs. The Commerce analytics reader is likewise reset to only `commerce_outbox_reader`. Olist's existing-user path in `configure_olist_mongo.py` replaces the analytics and source-approval roles, and the fresh-volume bootstrap now follows the same rule. Append-only Commerce audit/webhook collections have no `update` or `remove` grant in source.",
         "",
-        "`analytics_service` still uses Mongo's built-in database-wide `read` role on `olist`; the source-approval principal is separate and limited to source-manifest registry/manifests/audit collections. Approved namespace, lineage, and response-field restrictions are enforced by the API, not by row-level Mongo privileges.",
+        "The active `analytics_service` user on the standalone Olist Mongo uses `olist_analytics_reader`: `find` and `listIndexes` on the audited 36 collections, plus database-level `listCollections`; it has no write actions. The Inspector uses the same scope. Source approval remains a separate collection-scoped principal, and approved namespace, lineage, and response-field restrictions remain application gates.",
+        "The Commerce Mongo bootstrap removes the unused legacy `analytics_service@olist` from its local Olist database. This explicit `dropUser` also reconciles existing named volumes, where deleting a create-user entry alone would have left the account behind. `compose.commerce.yml` points the active Analytics API to `ANALYTICS_MONGO_URI` on the separate Olist Mongo.",
         "",
-        "This is source evidence only. Effective Mongo grants, Compose startup, and service access remain `NOT_VERIFIED`.",
+        "This is source evidence only. Effective Mongo grants, Compose startup, and service access remain `NOT_VERIFIED` here; see the MVP progress ledger for the separate runtime role verification.",
         "",
         "See [machine-readable checks](mongo_principal_rbac_audit.json).",
         "",
     ]
     (OUTPUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
     sources = [
-        COMMERCE_BOOTSTRAP, OLIST_BOOTSTRAP, OLIST_PROVISIONER,
+        COMMERCE_BOOTSTRAP, OLIST_BOOTSTRAP, OLIST_PROVISIONER, OLIST_SCOPE, OLIST_INSPECTOR,
         ROOT / "infra/commerce/mongo-init.sh", COMMERCE_COMPOSE, OLIST_COMPOSE,
         Path(__file__),
     ]

@@ -102,10 +102,12 @@ def test_commerce_and_research_compose_databases_and_principals_are_separate():
     assert "olist_mongo_data:/data/db" in research_compose
     assert "commerce_orders?replicaSet=commerce" in commerce_compose
     assert "MONGO_URI: ${ANALYTICS_MONGO_URI:?Run scripts/configure_olist_mongo.py}" in commerce_compose
-    assert 'MONGO_DATABASE: olist' in commerce_compose
     assert '"order_service", "commerce_orders"' in commerce_users
-    assert '"analytics_service", "olist", process.env.ANALYTICS_DB_PASSWORD, "read"' in commerce_users
-    assert 'roles: [{ role: "read", db: databaseName }]' in research_user
+    assert '"analytics_service", "olist", process.env.ANALYTICS_DB_PASSWORD, "read"' not in commerce_users
+    assert 'legacyOlistDb.dropUser("analytics_service");' in commerce_users
+    assert 'const analyticsReaderRole = "olist_analytics_reader";' in research_user
+    assert 'actions: ["find", "listIndexes"]' in research_user
+    assert 'analyticsDb.updateUser(username, {roles: [{role: analyticsReaderRole, db: databaseName}]});' in research_user
 
 
 def placed_event(**extra_fields):

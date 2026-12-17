@@ -37,7 +37,6 @@ services:
       CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?}
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
-      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?}
       COMMERCE_ANALYTICS_DB_PASSWORD: ${COMMERCE_ANALYTICS_DB_PASSWORD:?Run scripts/configure_commerce.py}
     volumes:
       - ./infra/commerce:/bootstrap:ro
