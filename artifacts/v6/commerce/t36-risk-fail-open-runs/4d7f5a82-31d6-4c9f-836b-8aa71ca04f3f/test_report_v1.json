@@ -1,0 +1,60 @@
+{
+  "test_id": "T36-commerce-risk-bundle-not-configured-fail-open",
+  "run_id": "4d7f5a82-31d6-4c9f-836b-8aa71ca04f3f",
+  "source_commit": "fc15f0668350b1d2c3dfb09ac0f92f061f93fc2d",
+  "project": "olist-mvp-acceptance-risk-unconfigured-20261217",
+  "gateway_origin": "http://127.0.0.1:8098",
+  "started_at": "2026-12-17T07:16:37.117745+00:00",
+  "result": "PASS",
+  "evidence_status": "NO_RELEASE_EVIDENCE",
+  "harness_direct_database_writes": 0,
+  "checks": [
+    {
+      "name": "dedicated_loopback_gateway_binding",
+      "result": "PASS"
+    },
+    {
+      "name": "scorer_not_configured_and_checkout_callback_enabled",
+      "result": "PASS",
+      "risk_input_kind": "COMMERCE_DEMO"
+    },
+    {
+      "name": "normal_customer_checkout_accepted",
+      "result": "PASS"
+    },
+    {
+      "name": "unavailable_assessment_has_no_score_and_no_retry",
+      "result": "PASS",
+      "status": "UNAVAILABLE",
+      "reason_code": "BUNDLE_NOT_CONFIGURED",
+      "input_kind": "COMMERCE_DEMO",
+      "attempt_count": 1,
+      "next_retry_at": null,
+      "score_and_shap_fields_empty": true
+    },
+    {
+      "name": "admin_monitoring_reports_no_bundle",
+      "result": "PASS"
+    },
+    {
+      "name": "fail_open_order_and_payment_lifecycle",
+      "result": "PASS",
+      "final_order_status": "CONFIRMED",
+      "payment_status": "SUCCEEDED",
+      "event_types": [
+        "OrderConfirmed",
+        "OrderPlaced",
+        "PaymentSucceeded"
+      ]
+    }
+  ],
+  "fixture": {
+    "customer_id": "4d348c96-6f2f-4981-9857-344f27e1df1a",
+    "order_id": "f0f96c17-8c5f-4b01-9251-19720338c3b8",
+    "product_id": "b98992ea80b467987a7fbb88e7f2076a",
+    "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90",
+    "quote_total_minor": 15700,
+    "place_correlation_id": "983c5e54-ed54-4145-bb32-baed541f22b9"
+  },
+  "completed_at": "2026-12-17T07:16:38.950172+00:00"
+}

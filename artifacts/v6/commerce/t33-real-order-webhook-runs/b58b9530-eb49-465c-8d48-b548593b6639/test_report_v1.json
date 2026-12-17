@@ -1,0 +1,69 @@
+{
+  "test_id": "T33-public-webhook-real-order",
+  "run_id": "b58b9530-eb49-465c-8d48-b548593b6639",
+  "source_commit": "fc15f0668350b1d2c3dfb09ac0f92f061f93fc2d",
+  "project": "olist-mvp-acceptance-order-webhook-20261218",
+  "gateway_origin": "http://127.0.0.1:8097",
+  "started_at": "2026-12-17T07:15:31.571302+00:00",
+  "result": "PASS",
+  "checks": [
+    {
+      "name": "real_customer_order_placed",
+      "result": "PASS",
+      "order_id": "c058e322-3112-4590-aa9f-f83ec8c867e7",
+      "customer_id": "38c664a0-94b8-4a12-976a-c3f7c37191ec",
+      "place_correlation_id": "51365438-e3cb-4b63-9729-0ec8d8ddd9cb"
+    },
+    {
+      "name": "service_created_pending_payment_read_only",
+      "result": "PASS",
+      "payment_id": "2993beb9-e44b-4cd9-8990-8e86eb58cb8b",
+      "direct_database_writes": 0
+    },
+    {
+      "name": "invalid_hmac_order_payment_unchanged",
+      "result": "PASS",
+      "http_status": 401,
+      "correlation_id": "624d3d4f-96b2-4bbb-bda1-76b565740540",
+      "order_status": "PENDING_PAYMENT",
+      "payment_status": "PENDING",
+      "payment_unchanged": true,
+      "success_events_absent": true
+    },
+    {
+      "name": "wrong_amount_order_payment_unchanged",
+      "result": "PASS",
+      "http_status": 409,
+      "correlation_id": "310d6769-2634-4a20-990a-006cb4679098",
+      "order_status": "PENDING_PAYMENT",
+      "payment_status": "PENDING",
+      "payment_unchanged": true,
+      "success_events_absent": true
+    },
+    {
+      "name": "fresh_signed_public_callback",
+      "result": "PASS",
+      "http_status": 200,
+      "callback_correlation_id": "ea1869a0-8458-4991-9d69-2c14da289984"
+    },
+    {
+      "name": "order_payment_event_reconciliation",
+      "result": "PASS",
+      "final_order_status": "CONFIRMED",
+      "payment_status": "SUCCEEDED",
+      "event_types": [
+        "OrderConfirmed",
+        "OrderPlaced",
+        "PaymentSucceeded"
+      ]
+    }
+  ],
+  "fixture": {
+    "order_id": "c058e322-3112-4590-aa9f-f83ec8c867e7",
+    "payment_id": "2993beb9-e44b-4cd9-8990-8e86eb58cb8b",
+    "product_id": "b98992ea80b467987a7fbb88e7f2076a",
+    "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90",
+    "callback_correlation_id": "ea1869a0-8458-4991-9d69-2c14da289984"
+  },
+  "completed_at": "2026-12-17T07:15:38.269042+00:00"
+}
