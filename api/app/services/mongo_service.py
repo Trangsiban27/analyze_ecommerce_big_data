@@ -10,6 +10,7 @@ from bson.decimal128 import Decimal128
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.db import serialize_bson
+from app.olist_mongo_scope import OLIST_MONGO_INSPECTOR_COLLECTIONS
 
 
 def bson_type(value: Any) -> str:
@@ -65,7 +66,15 @@ async def fetch_mongo_overview(
     collections: list[dict[str, Any]] = []
     indexes: list[dict[str, Any]] = []
 
-    for coll_name in sorted(await db.list_collection_names()):
+    allowed_names = sorted(
+        set(
+            await db.list_collection_names(
+                filter={"name": {"$in": sorted(OLIST_MONGO_INSPECTOR_COLLECTIONS)}}
+            )
+        )
+        & OLIST_MONGO_INSPECTOR_COLLECTIONS
+    )
+    for coll_name in allowed_names:
         coll = db[coll_name]
         count = int(await coll.estimated_document_count())
         collections.append({"collection": coll_name, "document_count": count})

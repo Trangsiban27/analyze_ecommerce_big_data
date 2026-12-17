@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import secrets
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -14,11 +15,16 @@ from pymongo.errors import OperationFailure, PyMongoError, ServerSelectionTimeou
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "api"))
+from app.olist_mongo_scope import OLIST_MONGO_INSPECTOR_COLLECTIONS  # noqa: E402
+
+
 ENV_PATH = ROOT / ".env"
 COMMERCE_ENV_PATH = ROOT / ".env.commerce"
 DATABASE = "olist"
 ROOT_USER = "olist_root"
 ANALYTICS_USER = "analytics_service"
+ANALYTICS_ROLE = "olist_analytics_reader"
 SOURCE_APPROVAL_USER = "source_approval_service"
 
 
@@ -68,6 +74,25 @@ def ensure_user(database, username: str, password: str, roles: list[dict[str, st
         database.command("createUser", username, pwd=password, roles=roles)
 
 
+def ensure_analytics_reader_role(database) -> None:
+    collections = sorted(OLIST_MONGO_INSPECTOR_COLLECTIONS)
+    privileges = [
+        {"resource": {"db": DATABASE, "collection": ""}, "actions": ["listCollections"]},
+        *[
+            {
+                "resource": {"db": DATABASE, "collection": collection},
+                "actions": ["find", "listIndexes"],
+            }
+            for collection in collections
+        ],
+    ]
+    existing = database.command("rolesInfo", {"role": ANALYTICS_ROLE, "db": DATABASE})
+    if existing.get("roles"):
+        database.command("updateRole", ANALYTICS_ROLE, privileges=privileges, roles=[])
+    else:
+        database.command("createRole", ANALYTICS_ROLE, privileges=privileges, roles=[])
+
+
 def ensure_source_approval_role(database) -> None:
     privileges = [
         {"resource": {"db": DATABASE, "collection": "source_manifest_registry"}, "actions": ["find", "update"]},
@@ -113,11 +138,12 @@ def provision_existing_mongo(root_uri: str, analytics_password: str, source_appr
             read_env(ENV_PATH)["MONGO_ROOT_PASSWORD"],
             [{"role": "root", "db": "admin"}],
         )
+        ensure_analytics_reader_role(client[DATABASE])
         ensure_user(
             client[DATABASE],
             ANALYTICS_USER,
             analytics_password,
-            [{"role": "read", "db": DATABASE}],
+            [{"role": ANALYTICS_ROLE, "db": DATABASE}],
         )
         ensure_source_approval_role(client[DATABASE])
         ensure_user(
@@ -233,7 +259,7 @@ def main() -> None:
     if mode == "not_running":
         print("Đã tạo .env local; Mongo chưa chạy. Init script sẽ tạo analytics_service và source_approval_service trên volume mới.")
     elif mode == "currently_unauthenticated":
-        print("Đã provision olist_root, analytics_service (role read) và source_approval_service (collection-scoped); cần recreate Mongo để bật auth.")
+        print("Đã provision olist_root, analytics_service (collection-scoped read-only) và source_approval_service (collection-scoped); cần recreate Mongo để bật auth.")
     else:
         print("Đã đồng bộ tài khoản Mongo Olist; analytics_service chỉ đọc, source_approval_service có quyền review giới hạn theo collection.")
 
