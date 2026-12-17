@@ -145,16 +145,31 @@ def main() -> int:
                      "recipient_phone": "+5511999990000", "street": "Rua Demo", "number": "1",
                      "city": "São Paulo", "state": "SP", "zip_code": "01001-000"})
 
-        products, _ = smoke.api(customer, "/api/user/catalog/products?limit=20")
-        selected = next((item for item in products["items"] if item.get("available", 0) > 0), None)
-        if not selected:
-            raise AssertionError("isolated seeded catalog has no available product")
-        product, _ = smoke.api(customer, f"/api/user/catalog/products/{selected['product_id']}")
-        offer = next((row for row in product["offers"] if row["sku"] == selected["sku"]), None)
-        if not offer or offer.get("available", 0) < 1:
-            raise AssertionError("selected seeded SKU is not available in product detail")
-        smoke.api(customer, f"/api/user/cart/items/{selected['sku']}", method="PUT", origin=origin,
-                  payload={"qty": 1})
+        selected_pair = None
+        for page_number in range(1, 6):
+            products, _ = smoke.api(
+                customer, f"/api/user/catalog/products?page={page_number}&limit=100")
+            available = [item for item in products["items"] if item.get("available", 0) > 0]
+            selected_pair = next((
+                (first, second)
+                for index, first in enumerate(available)
+                for second in available[index + 1:]
+                if first["product_id"] != second["product_id"]
+                and first["seller_id"] != second["seller_id"]
+            ), None)
+            if selected_pair:
+                break
+        if not selected_pair:
+            raise AssertionError("isolated seeded catalog has no available two-seller product pair")
+
+        selected, second_selected = selected_pair
+        for listing in selected_pair:
+            product, _ = smoke.api(customer, f"/api/user/catalog/products/{listing['product_id']}")
+            offer = next((row for row in product["offers"] if row["sku"] == listing["sku"]), None)
+            if not offer or offer.get("available", 0) < 1:
+                raise AssertionError("selected seeded SKU is not available in product detail")
+            smoke.api(customer, f"/api/user/cart/items/{listing['sku']}", method="PUT", origin=origin,
+                      payload={"qty": 1})
         quote, _ = smoke.api(customer, "/api/user/checkout/quote", 201, method="POST", origin=origin,
                              payload={"address_id": address["address_id"]})
         order, placed_headers = smoke.api(customer, "/api/user/orders", 202, method="POST", origin=origin,
@@ -163,15 +178,29 @@ def main() -> int:
         order_id = order["order_id"]
         if order["total_minor"] != quote["total_minor"] or order["currency"] != "BRL":
             raise AssertionError("placed order does not reconcile with the server quote")
+        order_items = order.get("items", [])
+        item_count = len(order_items)
+        seller_count = len({item["seller_id"] for item in order_items})
+        if item_count != 2 or seller_count != 2:
+            raise AssertionError("live checkout did not preserve the two-item/two-seller fixture")
         report["fixture"] = {
             "customer_id": profile["customer_id"],
             "order_id": order_id,
             "product_id": selected["product_id"],
             "sku": selected["sku"],
+            "product_ids": [selected["product_id"], second_selected["product_id"]],
+            "skus": [selected["sku"], second_selected["sku"]],
+            "item_count": item_count,
+            "seller_count": seller_count,
             "quote_total_minor": quote["total_minor"],
             "place_correlation_id": placed_headers.get("X-Correlation-Id"),
         }
-        report["checks"].append({"name": "normal_customer_checkout_and_order_created", "result": "PASS"})
+        report["checks"].append({
+            "name": "normal_two_line_two_seller_customer_checkout",
+            "result": "PASS",
+            "item_count": item_count,
+            "seller_count": seller_count,
+        })
 
         admin = smoke.client()
         smoke.api(admin, "/api/auth/login", method="POST", origin=origin,
@@ -193,6 +222,10 @@ def main() -> int:
         contributions = assessment.get("shap_contributions") or []
         if assessment.get("shap_space") != "log_odds" or not contributions:
             raise AssertionError("assessment is missing SHAP explanation data")
+        contribution_values = {row.get("feature"): row.get("display_value") for row in contributions}
+        if (float(contribution_values.get("item_count", -1)) != item_count
+                or float(contribution_values.get("seller_count", -1)) != seller_count):
+            raise AssertionError("live scorer SHAP values do not reflect the two-line/two-seller A_core snapshot")
         contribution_sum = sum(float(row["shap_value"]) for row in contributions)
         reconstructed_margin = float(assessment["shap_base_value"]) + contribution_sum
         if abs(reconstructed_margin - float(assessment["raw_margin"])) > 1e-5:
@@ -208,8 +241,11 @@ def main() -> int:
             "raw_score": assessment["raw_score"],
             "calibrated_score": assessment["calibrated_score"],
             "threshold": assessment["threshold"],
+            "snapshot_item_count": item_count,
+            "snapshot_seller_count": seller_count,
             "shap_contribution_count": len(contributions),
             "shap_margin_reconciled": True,
+            "shap_displays_a_core_counts": True,
         })
 
         risk_page, _ = smoke.api(
