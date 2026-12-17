@@ -13,4 +13,4 @@ The user-designated Commerce account now exists. A read-only lookup confirmed th
 - Audit GET returned the matching action and before/after roles.
 - The Admin demo session was logged out after the operation.
 
-No password was used by the operator or written to this report. Do not infer a model-quality result from this access grant. To close Research acceptance, the user must sign in to the Research portal themselves and confirm that the approved Olist workspace loads; the live read has not yet been exercised under the designated user's session.
+No password was used by the operator or written to this report. This report records only the role grant, not a model-quality or data-read result. The follow-up authenticated read is documented separately in [live-read acceptance](../g0-research-live-read-acceptance-20261217/report.md).
