@@ -2440,6 +2440,31 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 
 **Kết luận khi chưa đủ bằng chứng:** `NOT_READY_FOR_FINAL_EVALUATION`. Khi đạt gate nhưng test exposed, dùng `READY_FOR_RETROSPECTIVE_REPORTING`, **không** ghi `INDEPENDENT_VALIDATION_PASS`.
 
+## I6. Audit mức sẵn sàng khóa protocol (18/12/2026)
+
+Audit metadata/hash hiện trạng đối chiếu G0, G1, E1 và blocker packet T26. Kết quả `READY_FOR_OWNER_REVIEW_NOT_LOCKED`: tám trong mười hai trường từng thiếu có ứng viên được bằng chứng hiện có hỗ trợ. Đây là giá trị được ghi nhận hồi cứu từ các lần chạy hiện hữu, chưa phải protocol đã khóa và không tạo ra bằng chứng đánh giá độc lập.
+
+| Trường | Giá trị/ứng viên có bằng chứng | Bằng chứng và giới hạn |
+|---|---|---|
+| `calibration_policy` | Platt trên `val_calibrate`; identity nếu score hằng hoặc fit suy biến | E1 `evaluation_protocol.json`; mô tả hành vi của run đã chạy. |
+| `decision_threshold_rule` | Score tại ranh giới 5% trên `val_calibrate` | E1 `evaluation_protocol.json`; ghi nhận hồi cứu. |
+| `feature_contract_hash` | `657d9a6b81bd5bffa3edef0912fecd53183c44d3ae63d82e9cc3b900cf428e02` | Hash feature contract khớp G0 manifest. |
+| `hyperparameter_budget` | Candidate grid trong G1 protocol manifest | Chỉ chứng minh budget của development run hiện có; không hồi tố thành preregistration. Xem [acceptance](../artifacts/v6/research/protocol-lock-readiness-20261218-v1/acceptance.json). |
+| `seed` | `42` | G1 protocol manifest; seed bootstrap trong E1 cũng là 42. |
+| `selection_metric` | `AP_low` trên `val_tune`; hòa tuyệt đối thì lấy cấu hình xuất hiện trước | G1 protocol manifest; ghi nhận lựa chọn của development run. |
+| `split_manifest_hash` | `bd5bbb8150c13337494707055545ab646c65be8ff772a8f3783152f73fe79c4f` | Hash split manifest khớp G0 manifest. |
+| `topK_primary` | `0.05` | G0 protocol manifest và E1 cùng ghi K chính 5%. |
+
+Bốn trường dưới đây **không tự điền** từ bằng chứng hiện tại:
+
+1. `t_observation_end`: `2018-09-02T23:59:59` chỉ là cutoff proxy theo coverage; chưa có bằng chứng snapshot hoàn tất tại thời điểm đó. Chủ đề tài cần quyết định có chấp nhận mô tả proxy này cho báo cáo hồi cứu hay không.
+2. `timezone_policy`: ứng viên hiện tại là `preserve_source_calendar_naive`, nhưng timezone của timestamp nguồn chưa được xác minh. Quyết định `America/Sao_Paulo` cho cohort tháng E19 chỉ là quy ước nhóm tháng, không chứng thực timezone của timestamp CSV.
+3. `approved_by` và `approved_at`: cần người có thẩm quyền cung cấp qua quyết định có thật; không suy ra từ tài khoản đang đăng nhập hoặc thời gian tạo artifact.
+
+Audit chỉ đọc metadata/hash, không đọc test labels/metrics và không sửa protocol. Tuy nhiên test metrics đã tồn tại, trạng thái exposure là `partially_exposed`; vì vậy mọi sign-off ở thời điểm này chỉ là ghi nhận hồi cứu. Cho đến khi chủ đề tài quyết định hai giả định cutoff/timezone và ký xác nhận, trạng thái protocol giữ `draft`. T41 vẫn `BLOCKED_REFERENCE`, E19 vẫn `NOT_EVALUABLE_YET`.
+
+Bằng chứng máy đọc được: [report](../artifacts/v6/research/protocol-lock-readiness-20261218-v1/report.md), [acceptance](../artifacts/v6/research/protocol-lock-readiness-20261218-v1/acceptance.json), [manifest/hash](../artifacts/v6/research/protocol-lock-readiness-20261218-v1/manifest.json), [runner](../04_ml/audit_v6_protocol_lock_readiness.py).
+
 ---
 
 # PHỤ LỤC J. NHẬT KÝ THAY ĐỔI V4 → V5
