@@ -2524,6 +2524,8 @@ Bốn trường dưới đây **không tự điền** từ bằng chứng hiện
 
 Audit chỉ đọc metadata/hash, không đọc test labels/metrics và không sửa protocol. Test metrics đã tồn tại, exposure là `partially_exposed`; do đó sign-off sau này cũng chỉ ghi nhận retrospective, không thể đổi lịch sử thành preregistration hay independent validation. Trạng thái protocol tiếp tục `draft` cho tới khi cutoff proxy/timezone policy được giải quyết bằng chứng hoặc được chủ đề tài chấp thuận rõ cho báo cáo hồi cứu, và người có thẩm quyền ký duyệt. MVP Commerce không phụ thuộc việc khóa này; kết quả model vẫn không được gọi `MEASURED_V6` hoặc độc lập. T41 vẫn `BLOCKED_REFERENCE`, E19 vẫn `NOT_EVALUABLE_YET`.
 
+**Quyết định chủ đề tài — 18/12/2026 22:19 ICT:** giữ `protocol_lock_status=draft` và giữ cả bốn mục trên ở trạng thái chờ owner review. Không dùng cutoff proxy hoặc `preserve_source_calendar_naive` như giá trị đã được phê duyệt; không điền `approved_by`/`approved_at`. Quyết định timezone `America/Sao_Paulo` chỉ áp dụng cho cohort tháng E19, không xác nhận timezone của timestamp Olist.
+
 Bằng chứng máy đọc được: [report](../artifacts/v6/research/protocol-lock-readiness-20261218-v1/report.md), [acceptance](../artifacts/v6/research/protocol-lock-readiness-20261218-v1/acceptance.json), [manifest/hash](../artifacts/v6/research/protocol-lock-readiness-20261218-v1/manifest.json), [runner](../04_ml/audit_v6_protocol_lock_readiness.py).
 
 ---
