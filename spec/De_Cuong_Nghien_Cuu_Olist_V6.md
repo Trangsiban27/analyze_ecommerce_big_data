@@ -1184,18 +1184,18 @@ Commerce events -> MongoDB analytics read -> PySpark(batch, P0)
 
 ## 6.1. Mã nguồn hiện có và vị trí triển khai V6
 
-| Hạng mục | Mã nguồn hiện có | Phần cần bổ sung |
+| Hạng mục | Mã nguồn và artifact V6 hiện hành | Trạng thái / ranh giới bằng chứng |
 |---|---|---|
-| Ingest/profiling | [`load_to_mongo.py`](../01_ingest/load_to_mongo.py), [`profile_data.py`](../01_ingest/profile_data.py) | Định danh ổn định cho bản ghi review gốc khi cần tie-break và truy xuất. |
-| Repair/ETL | [`repair.py`](../02_spark/repair.py), [`features.py`](../02_spark/features.py), [`transformers.py`](../02_spark/transformers.py), [`queries.py`](../02_spark/queries.py) | Dùng chung bảng nhãn chuẩn. Tách hợp đồng A/B và audit JOIN/thời điểm. |
-| R | [`03_r_analysis/`](../03_r_analysis) | Tái xuất cohort V6 từ toàn bộ đơn cho E8, lưu `sessionInfo` và tính DeLong trên prediction có cùng đơn, nhãn và split. |
-| ML và hiệu chỉnh | [`make_splits.py`](../04_ml/make_splits.py), [`common.py`](../04_ml/common.py), [`train_spark.py`](../04_ml/train_spark.py), [`train_serving.py`](../04_ml/train_serving.py), [`evaluate.py`](../04_ml/evaluate.py) | Lọc nhãn theo giờ xuất hiện, tập ghép cặp, top-K và xuất chính bundle đã đánh giá. |
-| SHAP và read models | [`shap_batch.py`](../02_spark/shap_batch.py), [`precompute_views.py`](../02_spark/precompute_views.py), [`explain_eval.py`](../04_ml/explain_eval.py) | Tái tạo theo cùng model/feature version và đối chiếu với serving. |
-| MapReduce/benchmark | [`mapreduce/`](../mapreduce), [`benchmarks/`](../benchmarks) | Tái đo khi thay nguồn/tác vụ. Ghi cấu hình, thời gian và kiểm tra parity. |
-| API và web | [`api/`](../api), [`web/`](../web), [`docker-compose.yml`](../docker-compose.yml) | W1–W4 và hợp đồng predict ở §5.7–5.8. |
-| Commerce | [`compose.commerce.yml`](../compose.commerce.yml), [`olist-commerce-microservices.md`](olist-commerce-microservices.md) | Theo dõi checkout, event và cảnh báo đơn mới theo kế hoạch Commerce. |
+| Ingest/profiling và nhãn chuẩn | [`load_to_mongo.py`](../01_ingest/load_to_mongo.py), [`profile_data.py`](../01_ingest/profile_data.py), [`mongo_schema.py`](../01_ingest/mongo_schema.py), [`run_v6_e9.py`](../04_ml/run_v6_e9.py) | Đã có `review_id`, tie-break deterministically theo thời điểm trả lời/ID review/source row, audit review dùng chung và label availability. [E9 current-lineage](../artifacts/v6/research/e9-retrospective-h60-approved-08901c8f5be346f9825c966a4f36670d-v7/report.md). Timezone timestamp gốc vẫn chưa được nguồn có thẩm quyền xác nhận (`T41 BLOCKED_REFERENCE`). |
+| Repair/ETL, feature và split | [`repair.py`](../02_spark/repair.py), [`features.py`](../02_spark/features.py), [`transformers.py`](../02_spark/transformers.py), [`queries.py`](../02_spark/queries.py), [`make_splits.py`](../04_ml/make_splits.py), [`v6_core_data.py`](../04_ml/v6_core_data.py) | Hợp đồng label, A_core/A_extended, temporal split, Raw-vs-Repaired pairing và lineage có implementation cùng artifact G0/E9. [Chương 2 crosswalk v10](../artifacts/v6/research/g0-chapter-2-crosswalk-20261218-v10/report.md). |
+| R và phân tích thống kê | [`03_r_analysis/`](../03_r_analysis), [`run_v6_chapter4_r.py`](../04_ml/run_v6_chapter4_r.py) | Bundle current-lineage tái lập EDA, selection, kiểm định, R_A/R_B, ordinal diagnostic, DeLong, paired cluster bootstrap và `sessionInfo`. [Chương 4 current-lineage](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/report.md). |
+| ML và hiệu chỉnh | [`common.py`](../04_ml/common.py), [`train_spark.py`](../04_ml/train_spark.py), [`train_serving.py`](../04_ml/train_serving.py), [`evaluate.py`](../04_ml/evaluate.py), [`run_v6_development.py`](../04_ml/run_v6_development.py), [`run_v6_retrospective.py`](../04_ml/run_v6_retrospective.py) | H=60, train/tune/calibration/test flow, top-K và model metrics có code/artifact. Bundle G1 là `DEVELOPMENT_ONLY`; protocol `draft` và exposure `partially_exposed`, nên chưa thể phát hành là model đã đánh giá độc lập. |
+| SHAP và read models | [`shap_batch.py`](../02_spark/shap_batch.py), [`precompute_views.py`](../02_spark/precompute_views.py), [`explain_eval.py`](../04_ml/explain_eval.py), [`run_v6_g2_serving_parity.py`](../04_ml/run_v6_g2_serving_parity.py) | T12, E3/E11 và G2 kiểm tra ID/hash/feature/score/SHAP trên fixture, cùng nguồn được duyệt. [G2 current-lineage parity](../artifacts/v6/research/g2-serving-parity-current-20261218-v1/report.md). Đây không phải T28 release parity cho `EVALUATED_V6`. |
+| MapReduce/benchmark | [`mapreduce/`](../mapreduce), [`benchmarks/`](../benchmarks), [`run_v6_e10_lite.py`](../04_ml/run_v6_e10_lite.py), [`run_v6_e10_scale.py`](../02_spark/run_v6_e10_scale.py) | E10-lite/full và E12 hiện hành có report/manifest; parity E12 PASS ở ×1, timing 9/9 cells. ×2/×5 chỉ timing và benchmark local một host. |
+| API và web | [`api/`](../api), [`web/`](../web), [`compose.commerce.yml`](../compose.commerce.yml), [`stats.py`](../api/app/routers/stats.py), [`ResearchOverviewPage.tsx`](../web/src/pages/ResearchOverviewPage.tsx) | W1–W4 có API/fixture/browser evidence; W1 cache dùng source-generation key và polling, W2/W3/W4 đã có browser acceptance. W1 browser chưa kiểm tra sau lần Admin duyệt generation mới. |
+| Commerce | [`compose.commerce.yml`](../compose.commerce.yml), [`services/`](../services), [`contracts/events/`](../contracts/events), [`Commerce_MVP_V6_Chot_2026-12-17.md`](Commerce_MVP_V6_Chot_2026-12-17.md) | 13/13 tiêu chí MVP được VERIFIED theo checklist; T29–T42 có runtime/fixture/browser evidence tùy gate. T41 không xác nhận online quality; T43 là acceptance mở rộng sau bảng T29–T42. |
 
-Các điểm vào legacy và cách chỉ định đích riêng ở Phụ lục B. Mỗi run V6 phải lưu nhãn, H, cohort, các mốc `t_fit/t_tune/t_lock`, `t_observation_end`, trạng thái khóa và tính độc lập, `feature_tier`, phiên bản dữ liệu và artifact model theo Phụ lục B/G.
+Các điểm vào legacy và cách chỉ định đích riêng ở Phụ lục B. Mỗi run V6 phải lưu nhãn, H, cohort, các mốc `t_fit/t_tune/t_lock`, `t_observation_end`, trạng thái khóa và tính độc lập, `feature_tier`, phiên bản dữ liệu và artifact model theo Phụ lục B/G. Đối chiếu source inventory cho thấy các khoảng trống implementation nêu ở bản thiết kế ban đầu đã được lấp bằng runner/artifact được dẫn tại đây; các trạng thái protocol, exposure, release và online-quality vẫn là giới hạn nghiên cứu, không đổi thành PASS kỹ thuật.
 
 ## 6.2. Ma trận kiểm thử dữ liệu, mô hình và luồng Commerce
 
@@ -1232,7 +1232,7 @@ Các điểm vào legacy và cách chỉ định đích riêng ở Phụ lục B
 
 ### 6.2.0. Kiểm thử mở rộng V6: T29–T42 — Commerce giao dịch và AI
 
-| ID | Thành phần | Điều kiện PASS (chưa chạy ở thời điểm biên soạn V6) | Ưu tiên |
+| ID | Thành phần | Điều kiện PASS | Ưu tiên |
 |---|---|---|---|
 | **T29** | Registration/Login/RBAC | theo ma trận §5.9.1.1: public registration luôn tạo `USER`; không nhận role từ payload/portal; kiểm thử permission bundle, tài khoản đa role và allow/deny từng nhóm; khách A không đọc/sửa đơn khách B; role thiếu/lạ/bị thu hồi bị deny; Admin không tự cấp `ADMIN`; thay role ghi audit và session cũ bị revoke ngay | P0-C |
 | **T30** | Product/Cart | catalog/stock/price hợp lệ; cart không nhận số lượng âm, hàng hết hoặc ID giả | P0-C |
@@ -1248,6 +1248,8 @@ Các điểm vào legacy và cách chỉ định đích riêng ở Phụ lục B
 | **T40** | Security & audit | ownership/RBAC theo ma trận; role grant/revoke ghi audit và revoke session ngay; service token sai audience/action, hết hạn hoặc revoked bị deny; append-only payment/review/audit; secret redaction, không lưu card/CVV, log tối thiểu, webhook auth và quyền Mongo runtime | P0-C |
 | **T41** | Monitoring/maturity | đơn chưa đủ H hoặc chưa review giữ nhãn null; drift/coverage/score monitor không thành AP giả | P1-C |
 | **T42** | Full E2E | customer đăng ký→cart→order→sandbox pay→ship→deliver→review, theo dõi event/correlation ID/receipt cùng 1 đơn | P0-C |
+
+**Cập nhật nghiệm thu V6:** bảng trên là điều kiện thiết kế, không phải trạng thái tự động của test. Các gate Commerce có runtime/fixture/browser artifacts được tổng hợp ở [Commerce MVP checklist](Commerce_MVP_V6_Chot_2026-12-17.md), hiện 13/13 chức năng được VERIFIED theo scope đã chốt. T36/T37 chỉ xác nhận fail-open và feature/serving parity kỹ thuật; T41 xác nhận xử lý maturity/null an toàn nhưng không chứng minh online AP, timezone nguồn hay đủ cohort E19. T28 fail-closed regression không thay release acceptance của một bundle `EVALUATED_V6`, hiện MVP không yêu cầu bundle đó.
 
 **Bằng chứng:** test tự động và log E2E có `order_id`, `run_id`/`model_id` khi liên quan, commit, environment, `result=PASS/FAIL`, thời gian, fixture hash; UI screenshot không thay thế đối soát database và API. Các test chưa chạy đều có trạng thái `NOT_VERIFIED`.
 
