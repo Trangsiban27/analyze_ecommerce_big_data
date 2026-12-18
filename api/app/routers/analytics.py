@@ -32,6 +32,8 @@ from app.services.analytics_service import (
     fetch_pipeline_benchmarks,
     fetch_v6_research_dashboard,
     fetch_v6_research_collection,
+    fetch_v6_e3_retrospective,
+    fetch_v6_e11_seed_stability,
     fetch_week7_experiments,
     fetch_xai_global,
     fetch_xai_validation,
@@ -240,6 +242,26 @@ async def experiments_week7(
     return {**data, "cached": hit}
 
 
+@router.get("/experiments/e3-retrospective", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
+async def experiments_e3_retrospective(
+    db: AsyncDatabase = Depends(get_db_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    source = await resolve_approved_source_context(
+        db, "clean_orders", require_feature=True, require_repaired=True
+    )
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
+    return fetch_v6_e3_retrospective(settings.v6_research_dir, source_lineage)
+
+
 @router.get("/benchmarks/pipeline", response_model=ArtifactStatusResponse,
             dependencies=[Depends(require_permission("research.read"))])
 async def benchmarks_pipeline(
@@ -295,6 +317,26 @@ async def benchmarks_api_cache(
         ),
     )
     return {**data, "cached": hit}
+
+
+@router.get("/xai/seed-stability", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
+async def xai_seed_stability(
+    db: AsyncDatabase = Depends(get_db_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    source = await resolve_approved_source_context(
+        db, "clean_orders", require_feature=True, require_repaired=True
+    )
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
+    return fetch_v6_e11_seed_stability(settings.v6_research_dir, source_lineage)
 
 
 @router.get("/xai/global", response_model=ArtifactStatusResponse,

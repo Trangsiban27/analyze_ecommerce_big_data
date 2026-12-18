@@ -1700,6 +1700,179 @@ async def fetch_week7_experiments(
     )
 
 
+def _load_lineage_pinned_v6_artifact(
+    research_dir: Path,
+    artifact_dir_name: str,
+    experiment_name: str,
+    source_lineage: dict[str, str],
+    required_outputs: tuple[str, ...],
+) -> tuple[Path, dict[str, Any]] | None:
+    """Load an immutable V6 artifact only when its manifest, lineage and output hashes match."""
+    folder = research_dir / artifact_dir_name
+    manifest = _safe_load_json(folder / "manifest.json")
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("experiment") != experiment_name
+        or manifest.get("source_lineage") != source_lineage
+    ):
+        return None
+    output_hashes = manifest.get("outputs_sha256")
+    if not isinstance(output_hashes, dict):
+        return None
+    for filename in required_outputs:
+        # Required output names are fixed by code; reject any manifest path traversal.
+        if Path(filename).name != filename or not _sha256_matches(folder / filename, output_hashes.get(filename)):
+            return None
+    return folder, manifest
+
+
+def fetch_v6_e3_retrospective(research_dir: Path, source_lineage: dict[str, str]) -> dict[str, Any]:
+    """Expose only aggregate, hash-verified E3 retrospective results for the approved lineage."""
+    module = "e3_retrospective"
+    folder_name = "e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1"
+    required = ("e3_summary.json", "e3_retrospective_group_metrics.csv", "e3_retrospective_cluster_ci.csv")
+    pinned = _load_lineage_pinned_v6_artifact(
+        research_dir, folder_name, "E3_V6_RETROSPECTIVE", source_lineage, required,
+    )
+    if pinned is None:
+        return {
+            "module": module,
+            "available": False,
+            "message": "Chưa có E3 retrospective artifact khớp nguồn Olist đã duyệt hoặc hash không hợp lệ.",
+            "items": [],
+        }
+    folder, manifest = pinned
+    summary = _safe_load_json(folder / "e3_summary.json")
+    if (
+        not isinstance(summary, dict)
+        or summary.get("status") != "RETROSPECTIVE_OBSERVATION_PROXY"
+        or summary.get("source_lineage") != source_lineage
+        or summary.get("test_independence_status") != "partially_exposed"
+    ):
+        return {"module": module, "available": False,
+                "message": "E3 artifact không thỏa trạng thái retrospective đã đăng ký.", "items": []}
+
+    raw_groups = _read_csv_rows(folder / "e3_retrospective_group_metrics.csv")
+    raw_intervals = _read_csv_rows(folder / "e3_retrospective_cluster_ci.csv")
+    if not raw_groups or not raw_intervals:
+        return {"module": module, "available": False,
+                "message": "E3 artifact thiếu bảng metric hoặc khoảng tin cậy.", "items": []}
+
+    group_fields = (
+        "variant", "kind", "group", "reference_variant", "n_orders", "n_positive", "prevalence",
+        "average_precision", "recall_at_5pct", "precision_at_5pct", "delta_ap_vs_reference",
+        "test_independence_status",
+    )
+    groups = [
+        {key: _csv_value(row.get(key)) for key in group_fields if key in row}
+        for row in raw_groups
+    ]
+    interval_fields = (
+        "contrast", "left_variant", "right_variant", "metric", "delta", "ci95_lower", "ci95_upper",
+        "n_clusters", "n_orders", "bootstrap_draws_used",
+    )
+    intervals = [
+        {key: _csv_value(row.get(key)) for key in interval_fields if key in row}
+        for row in raw_intervals
+        if row.get("metric") == "ap"
+    ]
+    cohort = summary.get("test_cohort") if isinstance(summary.get("test_cohort"), dict) else {}
+    audit = summary.get("e1_a_core_score_reproduction") if isinstance(summary.get("e1_a_core_score_reproduction"), dict) else {}
+    item = {
+        "experiment": "E3_V6_RETROSPECTIVE",
+        "status": "RETROSPECTIVE_OBSERVATION_PROXY",
+        "evidence_scope": "RETROSPECTIVE_ONLY",
+        "H_primary_days": summary.get("H_primary_days"),
+        "formal_protocol_lock_status": summary.get("formal_protocol_lock_status"),
+        "test_independence_status": summary.get("test_independence_status"),
+        "cohort": {
+            key: cohort.get(key)
+            for key in ("n_orders", "n_positive", "n_negative", "prevalence", "scenario")
+            if key in cohort
+        },
+        "candidate_selection": summary.get("candidate_selection"),
+        "a_core_score_reproduction": {
+            key: audit.get(key) for key in ("rows", "max_abs_raw_score_difference") if key in audit
+        },
+        "groups": groups,
+        "ap_cluster_intervals": intervals,
+        "bootstrap": {
+            key: summary.get("bootstrap", {}).get(key)
+            for key in ("samples_requested", "seed", "n_clusters")
+            if isinstance(summary.get("bootstrap"), dict) and key in summary["bootstrap"]
+        },
+        "artifact_manifest_sha256": hashlib.sha256((folder / "manifest.json").read_bytes()).hexdigest(),
+        "artifact_generated_at_utc": manifest.get("generated_at_utc"),
+        "warning": "Test đã partially_exposed; đây không phải validation độc lập. A_extended có thuộc tính catalog/địa lý dạng snapshot.",
+    }
+    return {
+        "module": module,
+        "available": True,
+        "message": "Đã nạp E3 retrospective; lineage và các bảng tổng hợp đã khớp hash. Chỉ diễn giải như kết quả hồi cứu.",
+        "items": [item],
+    }
+
+
+def fetch_v6_e11_seed_stability(research_dir: Path, source_lineage: dict[str, str]) -> dict[str, Any]:
+    """Expose aggregate E11 seed-stability results from train/val_tune only."""
+    module = "e11_seed_stability"
+    folder_name = "e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1"
+    required = ("e11_summary.json", "e11_group_importance_stability.csv")
+    pinned = _load_lineage_pinned_v6_artifact(
+        research_dir, folder_name, "E11_SHAP_SEED_STABILITY", source_lineage, required,
+    )
+    if pinned is None:
+        return {
+            "module": module,
+            "available": False,
+            "message": "Chưa có E11 seed-stability artifact khớp nguồn Olist đã duyệt hoặc hash không hợp lệ.",
+            "items": [],
+        }
+    folder, manifest = pinned
+    summary = _safe_load_json(folder / "e11_summary.json")
+    if (
+        not isinstance(summary, dict)
+        or summary.get("status") != "DEVELOPMENT_ONLY"
+        or summary.get("source_lineage") != source_lineage
+        or summary.get("test_labels_read") is not False
+        or summary.get("test_metrics_computed") is not False
+    ):
+        return {"module": module, "available": False,
+                "message": "E11 artifact không thỏa điều kiện development-only.", "items": []}
+
+    raw_groups = _read_csv_rows(folder / "e11_group_importance_stability.csv")
+    if not raw_groups:
+        return {"module": module, "available": False,
+                "message": "E11 artifact thiếu bảng grouped SHAP stability.", "items": []}
+    group_fields = ("group", "mean_group_shap", "sd_group_shap", "min_group_shap", "max_group_shap",
+                    "mean_rank", "min_rank", "max_rank")
+    groups = [{key: _csv_value(row.get(key)) for key in group_fields if key in row} for row in raw_groups]
+    item = {
+        "experiment": "E11_SHAP_SEED_STABILITY",
+        "status": "DEVELOPMENT_ONLY",
+        "evidence_scope": "TRAIN_VAL_TUNE_ONLY",
+        "H_primary_days": summary.get("H_primary_days"),
+        "protocol_lock_status": summary.get("protocol_lock_status"),
+        "test_independence_status": summary.get("test_independence_status"),
+        "test_labels_read": False,
+        "test_metrics_computed": False,
+        "seeds": summary.get("seeds"),
+        "val_tune_ap": summary.get("val_tune_ap"),
+        "rank_stability": summary.get("rank_stability"),
+        "shap": summary.get("shap"),
+        "groups": groups,
+        "artifact_manifest_sha256": hashlib.sha256((folder / "manifest.json").read_bytes()).hexdigest(),
+        "artifact_generated_at_utc": manifest.get("generated_at_utc"),
+        "warning": "Seed stability on this development design only; it does not establish population stability or causal importance.",
+    }
+    return {
+        "module": module,
+        "available": True,
+        "message": "Đã nạp E11 grouped SHAP seed stability từ train/val_tune; không dùng test labels hoặc metrics.",
+        "items": [item],
+    }
+
+
 async def fetch_pipeline_benchmarks(
     db: AsyncDatabase,
     ml_output_dir: Path,
