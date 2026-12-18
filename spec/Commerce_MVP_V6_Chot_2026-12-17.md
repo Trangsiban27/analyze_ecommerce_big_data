@@ -35,7 +35,7 @@
 | 10 | Admin risk workspace | VERIFIED | Risk queue/filter/detail, ranking, Admin-only score, Staff assignment-scoped summary và denial đã được xác nhận bằng browser/T38/T43 trên fixture có nhãn. Không chứng minh chất lượng dự đoán. |
 | 11 | RBAC, audit và cô lập dữ liệu | VERIFIED | T29/T39/T40/T42 runtime/source coverage; role grant/revoke audit và session invalidation; Staff/customer ownership scope; customer truy cập /admin/catalog bị 403; Olist reader chỉ đọc đúng allowlist 36 collection và view orders, truy vấn ngoài scope bị từ chối. |
 | 12 | Giám sát vận hành Commerce | VERIFIED | Monitoring hiển thị queue/retry, webhook rejection safe fields, risk provenance/input kind và H=60 maturity; fixture không được tính là eligible label. T33/T43 runtime reports. |
-| 13 | Research workspace trên Olist đã duyệt | PARTIAL | Repair, clean feature (96.470 dòng, kèm `repair_run_id`) và bốn clean read model đã rebuild/đối chiếu đúng lineage; candidate vẫn `REPAIRED / PENDING_REVIEW`. Còn chờ Admin review, benchmark J1–J4/E12, tái sinh artifacts theo repaired lineage và live Research acceptance. |
+| 13 | Research workspace trên Olist đã duyệt | PARTIAL | Repair, clean feature (96.470 dòng, kèm `repair_run_id`) và bốn clean read model đã rebuild/đối chiếu đúng lineage; candidate `REPAIRED / READY / APPROVED`. Còn benchmark J1–J4/E12, tái sinh artifacts theo repaired lineage và live Research acceptance. |
 
 ### Các report nghiệm thu trọng yếu
 
@@ -43,6 +43,7 @@
 - Core Commerce E2E: [T42 test_report_v6.json](../artifacts/v6/commerce/t42-smoke-runs/ecd771ac-7cb7-4bd5-82fa-546659b0f8df/test_report_v6.json)
 - Admin Catalog API mutation/stale-write: [test_report_v1.json](../artifacts/v6/commerce/admin-catalog-smoke-runs/e73c37d8-4882-4293-9ba8-bf15901cb5b8/test_report_v1.json)
 - Olist source approval and lineage: [source approval report](../artifacts/v6/commerce/g0-source-approval-20261217/report.md)
+- Repaired-stage Admin approval: [repaired-source approval report](../artifacts/v6/commerce/g0-source-approval-repaired-20261218/report.md)
 - Authenticated Research read: [live-read report](../artifacts/v6/commerce/g0-research-live-read-acceptance-20261217/report.md)
 - G0/G1/E1/E8 regenerated from the approved snapshot and shown in the Research dashboard: [artifact-generation report](../artifacts/v6/commerce/g0-research-artifact-generation-20261217/report.md)
 - Repair publisher alignment with the approved source and review contract: [repair publisher report](../artifacts/v6/commerce/g0-repair-publisher-compatibility-20261217/report.md)
@@ -52,16 +53,16 @@
 ## Còn lại để đóng chức năng 13
 
 1. **Hoàn tất:** G0 → G1 → E1 → E8 đã tái sinh theo đúng digest/lineage của snapshot Olist đã duyệt. Research dashboard đọc cặp E1/E8, xác nhận input hashes; protocol vẫn draft, test independence vẫn partially exposed. Timestamp timezone nguồn chưa được xác minh; kết quả retrospective không phải đánh giá online hay bằng chứng chất lượng.
-2. **Hoàn tất repair, clean-feature và precompute:** Candidate ở `REPAIRED / PENDING_REVIEW`; `source_manifest_contract` hợp lệ, raw counts khớp đủ 5 collection, clean counts: 99.433 orders, 32.951 products, 3.095 sellers, 19.011 ZIP, 6.343 city, 14 repair log. Clean order-feature có 96.470 dòng; bốn read model có 96.470 orders, 410 route pairs, 2.970 seller aggregates, 1.272 geo cells. Chi tiết/hash tại [clean feature](../artifacts/v6/commerce/g0-clean-feature-generation-20261217/report.md) và [precompute](../artifacts/v6/commerce/g0-clean-precompute-20261217/report.md).
+2. **Hoàn tất repair, clean-feature và precompute:** Candidate `REPAIRED / READY / APPROVED`; `source_manifest_contract` hợp lệ, raw counts khớp đủ 5 collection, clean counts: 99.433 orders, 32.951 products, 3.095 sellers, 19.011 ZIP, 6.343 city, 14 repair log. Clean order-feature có 96.470 dòng; bốn read model có 96.470 orders, 410 route pairs, 2.970 seller aggregates, 1.272 geo cells. Chi tiết/hash tại [clean feature](../artifacts/v6/commerce/g0-clean-feature-generation-20261217/report.md) và [precompute](../artifacts/v6/commerce/g0-clean-precompute-20261217/report.md).
 3. **Hoàn tất lineage fix:** feature registry clean đã ghi `repair_run_id` trùng active repair; precompute guard mới đã chạy qua và bốn read model đã rebuild. Xem hai report clean-feature/precompute.
-4. **Còn lại:** Admin review candidate repaired; sau khi được duyệt, chạy J1–J4/E12, tái sinh G0→G1→E1→E8 với lineage stage `REPAIRED`, xác nhận API/UI Researcher rồi mới nâng chức năng 13 lên VERIFIED.
+4. **Còn lại:** Candidate repaired đã được Admin duyệt; chạy J1–J4/E12, tái sinh G0→G1→E1→E8 với lineage stage `REPAIRED`, xác nhận API/UI Researcher rồi mới nâng chức năng 13 lên VERIFIED.
 
 Không nâng Research lên VERIFIED bằng cách gắn lineage giả cho artifacts cũ hoặc hiển thị output không khớp registry. Candidate/source details và các ranh giới bất biến nằm trong các report dẫn trên.
 
 ## MVP status
 
 - Commerce customer/Admin workflows: đã nghiệm thu trên project Docker riêng olist-v6-demo ở cổng 8090; project network và Mongo volumes riêng đã dọn. Gateway dùng chung trên cổng 8088 trả /health status=ok sau cleanup.
-- 12/13 mục VERIFIED = 92,3%; mục Research #13 còn chờ Admin review, E12/J1–J4 và live acceptance.
+- 12/13 mục VERIFIED = 92,3%; mục Research #13 còn chờ E12/J1–J4, tái sinh artifacts repaired-lineage và live acceptance.
 - Ước tính toàn đề cương nghiên cứu V6 riêng: khoảng 63% (khoảng 55–68%; không có trọng số chính thức), theo [bảng tiến độ toàn đề cương](V6_Tien_Do_2026-12-18.md).
-- Header Analytics API trên stack acceptance báo “Không kiểm tra được MongoDB”; tooltip xác nhận đây chỉ là probe Mongo của Analytics API. Các flow Commerce nêu trong browser report hoàn tất; riêng probe này không được tính là PASS.
+- Sau khi sửa API base/gateway và rebuild stack, health-check trên Admin source-review báo MongoDB sẵn sàng; `current` và `audit` trả HTTP 200. Đây chưa phải live Researcher acceptance; các flow Commerce trong browser report vẫn là bằng chứng nghiệm thu riêng.
 - Hoàn tất MVP kỹ thuật chưa phải kết luận dự báo online đã đạt chất lượng. E19 vẫn NOT_EVALUABLE_YET, T41 vẫn BLOCKED_REFERENCE ngoài phạm vi.
