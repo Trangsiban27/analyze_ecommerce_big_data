@@ -60,6 +60,7 @@ async def stats_overview(
             state=state,
             category=category,
             max_time_ms=settings.mongo_max_time_ms,
+            source_context=source_context,
         ),
     )
     return {**data, "data_version": source_context["data_version"], "cached": hit}
@@ -101,6 +102,7 @@ async def stats_timeseries(
             state=state,
             category=category,
             max_time_ms=settings.mongo_max_time_ms,
+            source_context=source_context,
         ),
     )
     return {**data, "cached": hit}

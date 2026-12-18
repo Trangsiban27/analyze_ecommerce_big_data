@@ -90,8 +90,9 @@ async def fetch_overview_kpis(
     state: str | None = None,
     category: str | None = None,
     max_time_ms: int = 10_000,
+    source_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    context = await resolve_approved_source_context(db, source)
+    context = source_context or await resolve_approved_source_context(db, source)
     orders_coll = context["orders_collection"]
     feature_coll = context["feature_collection"]
     resolved_source = context["source"]
@@ -224,8 +225,9 @@ async def fetch_timeseries(
     state: str | None = None,
     category: str | None = None,
     max_time_ms: int = 10_000,
+    source_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    context = await resolve_approved_source_context(db, source)
+    context = source_context or await resolve_approved_source_context(db, source)
     feature_coll = context["feature_collection"]
     resolved_source = context["source"]
     match = combine_filters(
