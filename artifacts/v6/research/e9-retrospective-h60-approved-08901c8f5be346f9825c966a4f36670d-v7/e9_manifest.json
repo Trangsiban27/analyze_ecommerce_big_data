@@ -1,0 +1,125 @@
+{
+  "run_id": "v6-e9-retrospective-h60-r1",
+  "evaluation_protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "evaluation_run_id": "v6-e1-retrospective-h60-r1",
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "H_primary_days": 60,
+  "t_observation_end": {
+    "primary": "2018-09-02T23:59:59",
+    "cutoff_minus_7_days": "2018-08-26T23:59:59"
+  },
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "v6_spec_sha256": "0d18b320215550d2cc724cf24d7392c5c78f266cd1c98b49bb6b0aea5e734d59",
+  "source_pipeline_mode": "CSV source audit; repair rules counted but no MongoDB writes",
+  "active_repair_generation": {
+    "status": "PASS_CURRENT_GENERATION",
+    "checks": {
+      "full_snapshot_r1_audit_passes": true,
+      "active_generation_audit_passes": true,
+      "active_code_hash_matches_workspace": true,
+      "active_repair_run_matches_transform": true,
+      "active_source_lineage_matches_transform": true,
+      "active_counts_match_transform": true
+    },
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "repair_code_sha256": "a3ec2bc6da404b6b40fd16aba315ec948a4876e8316193621feda3ca9ea92b52",
+    "active_clean_counts": {
+      "clean_orders": 99441,
+      "clean_products": 32951,
+      "clean_sellers": 3095,
+      "clean_geo_zip": 19011,
+      "clean_geo_city": 6343,
+      "repair_log": 16
+    },
+    "r1_audit_dir": "artifacts/v6/research/g0-ch2-r1-transform-audit-20261218-v6",
+    "r1_audit_sha256": "e0c44b7a623be165f6e631408556f7af02916fa8933e62d129789eac1a0b11fe",
+    "active_generation_audit_dir": "artifacts/v6/research/g0-ch2-active-repair-generation-20261218-v5",
+    "active_generation_audit_sha256": "0ca4ae01d26bdb9104982661c8405a62e608a29e8f02f37bbe908a1237f25628"
+  },
+  "pipeline_code_sha256": {
+    "04_ml/run_v6_e9.py": "57d2acadd70a10c84d073c02ce31d0537d0a26fb71a0a30c7639f804ec78a0a6",
+    "02_spark/repair.py": "a3ec2bc6da404b6b40fd16aba315ec948a4876e8316193621feda3ca9ea92b52",
+    "02_spark/features.py": "bf644a468cf871f2dc479c60163c6cfedd29318d705251f43bee623452a3cd70",
+    "04_ml/audit_v6.py": "4003bbf2ccf7ee914cb85a9832b13609b1c3d96903fd31589ebc359ab4c0bd8a",
+    "04_ml/preflight_v6.py": "7031a2d725c9fb44754a2b43da877e51a76e9cf592bccad0faf2835b7ae24db1",
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+    "04_ml/run_v6_retrospective.py": "d836f09aac7d1418a32ef2f5ea7657394d422ad92b61ad728b13d7511fa1d011",
+    "04_ml/v6_development_protocol.py": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9",
+    "04_ml/run_v6_ch2_r1_transform_audit.py": "a47f848108557530d0d1f71e9e7f89d8def8b80ef25921ed453e18a9e8f9b994",
+    "04_ml/run_v6_ch2_active_repair_generation_audit.py": "520a89ac81ab80a59349beda7d598641c16b292e993a9fda779b540811ef3200"
+  },
+  "input_artifacts_sha256": {
+    "e1": {
+      "cohort_coverage.csv": "c26d0b92bc6314a51f4747581d8c1cc2a87d15e97127bee1519c3c8173c56b39",
+      "model_thresholds.json": "652330ed7bd485729fbddbfd4ef19ff0280cd4436682a7b6c327ff6e62ff8922",
+      "paired_cluster_bootstrap.csv": "02ae0682651d9e23df23aab4be63939b1b7c7e259db598b79f4899857e6785e7",
+      "reliability.csv": "c609248f3aca4eae178cf9b9281ebf3c4d5bc1305480c9882a2d18229416e367",
+      "test_membership.parquet": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+      "test_metrics.csv": "f612b56f8e064406c3a6d6ee6794e9c79ef39df207902b03e8f9d4b57338adc8",
+      "test_predictions.parquet": "56066744b6a5b3aa9970d20faacb28c6e999393dccdada50bfe856f841ddafd8",
+      "test_source_join.json": "1bac0b13ce3d227e42eae7523445c301dbd6391df31e7a4a67cdf31701de948d",
+      "top_k.csv": "794a6e337f2002126c985c0ee263b8611d38257ec2d426a80aae0379fadf6fd1"
+    },
+    "e2_manifest_sha256": "a2e981db7dcbfd714b6e226f0bf01388617f61b29d0f0c11af1bef0a986662df",
+    "e8_manifest_sha256": "536109ec4b84ce2cb4e5306d5c08544adea1138d2e1ad9055fa7be5d987a24d9",
+    "r1_audit_sha256": "e0c44b7a623be165f6e631408556f7af02916fa8933e62d129789eac1a0b11fe",
+    "active_generation_audit_sha256": "0ca4ae01d26bdb9104982661c8405a62e608a29e8f02f37bbe908a1237f25628"
+  },
+  "environment": {
+    "python": "3.14.5",
+    "pandas": "3.1.1",
+    "numpy": "2.5.4"
+  },
+  "integrity_checks": {
+    "canonical_labels_match_independent_parser": true,
+    "money_totals_exactly_conserved": true,
+    "all_order_joins_preserve_cardinality": true,
+    "membership_matches_g0_and_e1_all_splits": true,
+    "each_split_partition_sums_to_candidate": true,
+    "labels_non_null_only_in_S_A": true,
+    "review_labels_unique_per_order": true,
+    "candidate_test_ids_match_e1_seal": true
+  },
+  "artifact_sha256": {
+    "data_quality_report.json": "5882c12b05dd83da54f924a0b32dad44d45a38052c39989b235110f86cfddee6",
+    "feature_missingness.csv": "6d5d57ba1faaf74227e5cc239d1b4c08ef9c04cfb091c165f4fd8bc652b3407f",
+    "geography.json": "e9b123f8553203f257ff1178494f0989772d8aba95d6309e095f7f1f14e5f4a4",
+    "integrity_checks.csv": "5afc615dd75b9615da271e2c81d64eb0b24aa31cc0bfae640196f5daaf8811e1",
+    "join_cardinality.csv": "e1885c4b90feed30e95ab8986cf80c769a8a1be69aa4db2a756cba4c8870c878",
+    "label_distribution.csv": "c4529786229f6b0128afc9e7e72cb5abe7f38f9dfdc4d8e1ce8bf4d9a35fc5ca",
+    "payment_mismatch.csv": "44a9e7c41a3f83dcb7cf65702ec079592307850913bc99650f9cb24f51b953ef",
+    "repair_log.csv": "8096149431e2aa028e3674ce7635662801fb5a05f50b3e7e661c3c25ea1737cd",
+    "report.md": "e9d32e071c7cbebcc7987f37b02b8af3c67240a2113ba6a2b5e9e365a7c03031",
+    "review_pipeline.csv": "01e0f70078669ec9ad81399fe6c88b38ae603acc77a8dda8f1757391032e0aab",
+    "source_inventory.csv": "e3b0fe6c9e3aab46f7b2b59bf7a701b737ed50b4ed86b527d4d7e7667d765d0e",
+    "source_join_qa.json": "05c68679581a1da7d21125a33e7b35c37bd29206b98936c169fc9accff42ff8a",
+    "source_missingness.csv": "99fa087b37704d4c5777cdc1a37af17f0db43512268d18ef5c704f6665610a35",
+    "split_coverage.csv": "db2b52e9d596b0cf4d284584063fff98ed3f57234d4d9eb4375ff5d23fe2dcf5",
+    "zip_centroid_sensitivity.csv": "f33c5a9690b267c910e213b2b265dade1122d8a4fba7dc7b9fb1be869690fc79",
+    "zip_geography.csv": "b34430dc28203447a384569f24ba83566c1d716eee3b7cc30278574c5b8c28e3"
+  }
+}

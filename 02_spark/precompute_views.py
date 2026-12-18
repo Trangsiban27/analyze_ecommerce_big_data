@@ -793,6 +793,32 @@ def _claim_precompute_source(
     if any(type(source_counts.get(name)) is not int for name in source_collections):
         raise RuntimeError("Precompute source collection counts are incomplete.")
 
+    for name in source_collections:
+        expected = source_counts[name]
+        total = int(db[name].count_documents({}))
+        matching = int(
+            db[name].count_documents(
+                {"source_run_id": source_run_id, "data_version": data_version}
+            )
+        )
+        if total != expected or matching != total:
+            raise RuntimeError(f"Precompute input {name!r} does not match the current source run.")
+
+    feature_collection = db[expected_feature_collection]
+    feature_total = int(feature_collection.count_documents({}))
+    feature_matching = int(
+        feature_collection.count_documents(
+            {
+                "source_run_id": source_run_id,
+                "data_version": data_version,
+                "source_manifest_sha256": manifest_sha256,
+                "feature_run_id": feature_record["feature_run_id"],
+            }
+        )
+    )
+    if feature_total != feature_record["row_count"] or feature_matching != feature_total:
+        raise RuntimeError("Feature collection changed after its registry output was published.")
+
     precompute_run_id = uuid4().hex
     claimed = registry.update_one(
         {
@@ -821,32 +847,6 @@ def _claim_precompute_source(
     )
     if claimed.matched_count != 1:
         raise RuntimeError("Olist source changed or another writer holds the lock; refusing precompute.")
-
-    for name in source_collections:
-        expected = source_counts[name]
-        total = int(db[name].count_documents({}))
-        matching = int(
-            db[name].count_documents(
-                {"source_run_id": source_run_id, "data_version": data_version}
-            )
-        )
-        if total != expected or matching != total:
-            raise RuntimeError(f"Precompute input {name!r} does not match the current source run.")
-
-    feature_collection = db[expected_feature_collection]
-    feature_total = int(feature_collection.count_documents({}))
-    feature_matching = int(
-        feature_collection.count_documents(
-            {
-                "source_run_id": source_run_id,
-                "data_version": data_version,
-                "source_manifest_sha256": manifest_sha256,
-                "feature_run_id": feature_record["feature_run_id"],
-            }
-        )
-    )
-    if feature_total != feature_record["row_count"] or feature_matching != feature_total:
-        raise RuntimeError("Feature collection changed after its registry output was published.")
 
     return {
         "source_run_id": source_run_id,
@@ -1065,16 +1065,21 @@ def run_precompute(
     t0 = time.perf_counter()
     ensure_pyspark_python314_compat()
     client = MongoClient(mongo_uri, serverSelectionTimeoutMS=5_000)
+    context = None
+    lock_active = False
     try:
         client.admin.command("ping")
         db = client[database]
         context = _claim_precompute_source(
             db, variant=variant, features_collection=features_collection
         )
+        lock_active = True
         context["expected_source_counts"] = {
             name: context["source_counts"][name] for name in context["source_collections"]
         }
-        spark = create_spark_session("olist-precompute-views")
+        spark = create_spark_session(
+            "olist-precompute-views", mongo_uri=mongo_uri,
+        )
         try:
             spark.conf.set("spark.mongodb.read.connection.uri", mongo_uri)
             spark.conf.set("spark.mongodb.write.connection.uri", mongo_uri)
@@ -1144,6 +1149,7 @@ def run_precompute(
                     "elapsed_seconds": round(time.perf_counter() - t0, 2),
                 }
                 _release_precompute_claim(db, context)
+                lock_active = False
                 return summary
 
             orders_pdf = orders_view_sdf.toPandas()
@@ -1265,8 +1271,10 @@ def run_precompute(
             )
             _verify_precompute_outputs(db, output_counts, context)
             _publish_precompute_ready(db, context, output_counts)
+            lock_active = False
         else:
             _release_precompute_claim(db, context)
+            lock_active = False
 
         return {
             "dry_run": False,
@@ -1280,6 +1288,16 @@ def run_precompute(
             "elapsed_seconds": round(time.perf_counter() - t0, 2),
         }
     finally:
+        if lock_active and context is not None:
+            try:
+                _release_precompute_claim(db, context)
+            except Exception as cleanup_exc:
+                active_exception = sys.exception()
+                if active_exception is None:
+                    raise
+                active_exception.add_note(
+                    f"Precompute registry lock cleanup failed: {type(cleanup_exc).__name__}."
+                )
         client.close()
 
 

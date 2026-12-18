@@ -1,0 +1,218 @@
+{
+  "artifact_id": "v6-ch2-commerce-runtime-acceptance-v1",
+  "checks": [
+    {
+      "correlation_id": "508a1c63-05bd-4652-8ab2-5e7ade8860b6",
+      "http_status": 200,
+      "name": "dedicated_product_available",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "0219a9f2-006b-4167-b514-cf8ec8f60879",
+      "http_status": 201,
+      "name": "customer_a_registration",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "11b14f4f-cf8f-41af-87dc-cfbfabe4d313",
+      "http_status": 200,
+      "name": "customer_a_login",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "2f9855ae-19eb-4fc4-96b9-5a93cf0d354a",
+      "http_status": 201,
+      "name": "customer_a_address",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "6311376d-9db3-4aa4-b2f2-7af36444977a",
+      "http_status": 201,
+      "name": "customer_b_registration",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "fff0cef4-b4fb-4a84-8b14-bddc278ca8ef",
+      "http_status": 200,
+      "name": "customer_b_login",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "1ad43f11-cb68-4c0b-b9cf-a7816b39d7a6",
+      "http_status": 201,
+      "name": "customer_b_address",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "755f37a8-9210-4722-b742-faca0a29a1ff",
+      "http_status": 404,
+      "name": "T30_nonexistent_product_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "1a1a42b1-a2c7-4435-9669-b56669965646",
+      "http_status": 400,
+      "name": "T30_invalid_quantity_0_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "6860a99b-868d-4b1c-a644-98fffda93b76",
+      "http_status": 400,
+      "name": "T30_invalid_quantity_-1_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "cc88e6fb-9c8a-4a2f-a355-be533b17015f",
+      "http_status": 409,
+      "name": "T30_unknown_sku_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "3c9ae91a-3b66-46a9-adb1-ded1f142653f",
+      "http_status": 409,
+      "name": "T30_quantity_above_fixture_stock_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "6d1d43bc-431b-4115-aaca-e14626ea01a9",
+      "http_status": 200,
+      "name": "customer_a_cart_one_unit",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "0a9b20e3-d946-4083-8c7c-6750faa5b9cf",
+      "http_status": 201,
+      "name": "customer_a_quote",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "03f34cdd-ac40-4f84-aa8f-8372152bc085",
+      "http_status": 200,
+      "name": "customer_b_cart_one_unit",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "fb8859cd-a5c0-4033-94c1-4c4ba11551f6",
+      "http_status": 201,
+      "name": "customer_b_quote",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "e1395923-e36f-42f7-96bf-5c8371d00292",
+      "http_status": 400,
+      "name": "T31_customer_1_client_reprice_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "d29d89db-eae3-4a91-89f1-6bca6645c4d3",
+      "http_status": 400,
+      "name": "T31_customer_2_client_reprice_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "7994f82b-a80f-460c-b7b5-94e95a57c3ca",
+      "http_status": 200,
+      "name": "admin_inventory_read",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "50d26128-0695-41f5-bca5-d92d087a94c5",
+      "http_status": 202,
+      "name": "T32_customer_2_checkout",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "1db0e803-e0d5-4734-b3cf-81a4eac3581c",
+      "http_status": 202,
+      "name": "T32_customer_1_checkout",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "c3cc50d5-2373-4bff-bfd9-d870d2565000",
+      "http_status": 200,
+      "name": "T32_customer_1_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "dfe5cb2e-1814-44b5-9652-cfb49fd1c7cc",
+      "http_status": 200,
+      "name": "T32_customer_1_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "3bbd9b1d-c8a3-4afe-8ae3-e5a0ef89c545",
+      "http_status": 200,
+      "name": "T32_customer_2_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "ab52620b-87e1-4038-a0d6-a525c193f1ad",
+      "http_status": 202,
+      "name": "T32_exact_same_key_retry_returns_same_order",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "9b0500cc-aa1f-426a-8303-81ccdba6d47f",
+      "http_status": 409,
+      "name": "T32_changed_payment_same_key_conflict",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "1fd4f76e-5d36-4ae1-a11c-1655513558fa",
+      "http_status": 200,
+      "name": "T32_winner_after_retry_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "08eaa412-0e5d-4cae-9fd5-f100fc6ed353",
+      "http_status": 200,
+      "name": "T32_loser_after_retry_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "ea5fff79-0bf3-4ef6-ac3d-ed5c732171f1",
+      "http_status": 200,
+      "name": "T32_customer_1_order_count",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "e628f5b7-26fe-4ba4-b703-031a1ea60f4d",
+      "http_status": 200,
+      "name": "T32_customer_2_order_count",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "f95cfb0c-acae-4b7c-bd02-552e7b1d98e3",
+      "http_status": 200,
+      "name": "admin_inventory_read",
+      "status": "PASS"
+    }
+  ],
+  "checks_failed": 1,
+  "checks_passed": 31,
+  "completed_at_utc": "2026-12-18T03:06:35.972502+00:00",
+  "error": {
+    "message": "One-unit race oversold or double-reserved inventory: {'sku': 'b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90', 'on_hand': 0, 'reserved': 0, 'available': 0}",
+    "type": "AssertionError"
+  },
+  "mutated_only_isolated_demo_db": true,
+  "run_id": "92ab996a-d92a-4672-a59a-3e63542cf78c",
+  "scope": "Only isolated Compose project olist-v6-demo at http://127.0.0.1:8090; no shared olist-commerce service or database accessed.",
+  "shared_commerce_db_accessed": false,
+  "source": {
+    "commit": "619f1d96c5695f86bbbb45dc5739da9abc859a57",
+    "dirty_entry_count": 23,
+    "script_path": "scripts/run_v6_ch2_commerce_runtime_acceptance.py",
+    "script_sha256": "cf34d25966a2e8ceb149861ad3b669aad7a9502be84098614cb374dce0874ac2",
+    "working_tree_clean": false
+  },
+  "started_at_utc": "2026-12-18T03:06:35.294330+00:00",
+  "status": "FAIL",
+  "test_ids": [
+    "T30",
+    "T31",
+    "T32",
+    "T34",
+    "T35"
+  ]
+}

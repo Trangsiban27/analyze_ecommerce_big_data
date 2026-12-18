@@ -1,0 +1,38 @@
+{
+  "artifact_id": "v6-ch2-commerce-runtime-acceptance-v1",
+  "checks": [
+    {
+      "correlation_id": "c64d3fe1-f593-484e-9d68-fee6142f36dd",
+      "http_status": 200,
+      "name": "dedicated_product_available",
+      "status": "PASS"
+    }
+  ],
+  "checks_failed": 1,
+  "checks_passed": 1,
+  "completed_at_utc": "2026-12-18T05:20:33.854733+00:00",
+  "error": {
+    "message": "The isolated dedicated fixture must have exactly one available unit at start",
+    "type": "AssertionError"
+  },
+  "mutated_only_isolated_demo_db": true,
+  "run_id": "5fe26992-562e-450b-a605-a696efc4e59e",
+  "scope": "Only isolated Compose project olist-v6-demo at http://127.0.0.1:8090; no shared olist-commerce service or database accessed.",
+  "shared_commerce_db_accessed": false,
+  "source": {
+    "commit": "57bebd63e27881d4de74fb5a1120338d24557714",
+    "dirty_entry_count": 45,
+    "script_path": "scripts/run_v6_ch2_commerce_runtime_acceptance.py",
+    "script_sha256": "c73c4fbeddc4e243fce58789edfe5cf162909ad8d4441d806f12f69ad6c1062d",
+    "working_tree_clean": false
+  },
+  "started_at_utc": "2026-12-18T05:20:33.777985+00:00",
+  "status": "FAIL",
+  "test_ids": [
+    "T30",
+    "T31",
+    "T32",
+    "T34",
+    "T35"
+  ]
+}

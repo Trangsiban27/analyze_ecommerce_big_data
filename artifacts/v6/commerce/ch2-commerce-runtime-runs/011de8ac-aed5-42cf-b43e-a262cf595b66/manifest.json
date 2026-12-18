@@ -1,0 +1,12 @@
+{
+  "artifact_id": "v6-ch2-commerce-runtime-acceptance-v1",
+  "compose_project": "olist-v6-demo",
+  "database_mutations_by_test": "isolated_demo_only",
+  "gateway_origin": "http://127.0.0.1:8090",
+  "report_sha256": "70bb6d4070333b372cd1b34eda5ee7b7d45078b7cca10ebcbcd072e9c93cc214",
+  "repository_commit": "57bebd63e27881d4de74fb5a1120338d24557714",
+  "run_id": "011de8ac-aed5-42cf-b43e-a262cf595b66",
+  "runner_sha256": "c73c4fbeddc4e243fce58789edfe5cf162909ad8d4441d806f12f69ad6c1062d",
+  "shared_commerce_db_accessed": false,
+  "status": "PASS"
+}

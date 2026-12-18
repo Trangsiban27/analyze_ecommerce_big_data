@@ -127,6 +127,17 @@ def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
         expected_counts = raw_counts
         required_inputs = RAW_FEATURE_INPUTS
 
+    for name in required_inputs:
+        expected = expected_counts[name]
+        total = int(database[name].count_documents({}))
+        matching = int(
+            database[name].count_documents(
+                {"source_run_id": source_run_id, "data_version": data_version}
+            )
+        )
+        if total != expected or matching != total:
+            raise RuntimeError(f"Feature input {name!r} does not match the current source run.")
+
     feature_run_id = uuid4().hex
     claimed = registry.update_one(
         {
@@ -156,17 +167,6 @@ def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
     if claimed.matched_count != 1:
         raise RuntimeError("Olist source changed or another writer holds the lock; refusing feature extraction.")
 
-    for name in required_inputs:
-        expected = expected_counts[name]
-        total = int(database[name].count_documents({}))
-        matching = int(
-            database[name].count_documents(
-                {"source_run_id": source_run_id, "data_version": data_version}
-            )
-        )
-        if total != expected or matching != total:
-            raise RuntimeError(f"Feature input {name!r} does not match the current source run.")
-
     return {
         "source_run_id": source_run_id,
         "feature_run_id": feature_run_id,
@@ -180,6 +180,28 @@ def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
         "expected_input_counts": expected_counts,
         "repair_run_id": pointer.get("repair_run_id") if variant == "clean" else None,
     }
+
+
+def _release_feature_claim(database: Any, context: dict[str, Any]) -> None:
+    result = database[SOURCE_MANIFEST_REGISTRY].update_one(
+        {
+            "_id": "olist",
+            "status": context["source_status"],
+            "scope": "RAW_DATASET",
+            "approval_status": context["approval_status"],
+            "stage_status": "FEATURE_BUILDING",
+            "run_id": context["source_run_id"],
+            "data_version": context["data_version"],
+            "source_manifest_sha256": context["source_manifest_sha256"],
+            "writer_lock_owner": context["feature_run_id"],
+        },
+        {
+            "$set": {"stage_status": context["base_stage"], "updated_at": datetime.now(timezone.utc)},
+            "$unset": {"writer_lock_owner": "", "writer_lock_acquired_at": ""},
+        },
+    )
+    if result.matched_count != 1:
+        raise RuntimeError("Feature build failed and its registry lock could not be safely released.")
 
 
 def _filter_feature_input(
@@ -882,49 +904,56 @@ def run_feature_extraction(
         client.admin.command("ping")
         database = client[MONGO_DATABASE]
         context = _claim_feature_source(database, variant)
-        context["feature_code_sha256"] = _feature_pipeline_sha256()
+        try:
+            context["feature_code_sha256"] = _feature_pipeline_sha256()
 
-        features = build_order_features(
-            spark,
-            orders_collection=orders_collection,
-            variant=variant,
-            source_context=context,
-        )
-        parquet_path, row_count = write_order_features(
-            features,
-            orders_collection=orders_collection,
-            output_dir=output_dir,
-            output_collection=output_collection,
-        )
-
-        parquet_rows = spark.read.parquet(str(parquet_path))
-        parquet_total = parquet_rows.count()
-        parquet_matching = parquet_rows.filter(
-            (F.col("source_run_id") == F.lit(context["source_run_id"]))
-            & (F.col("data_version") == F.lit(context["data_version"]))
-            & (F.col("feature_run_id") == F.lit(context["feature_run_id"]))
-            & (
-                F.col("source_manifest_sha256")
-                == F.lit(context["source_manifest_sha256"])
+            features = build_order_features(
+                spark,
+                orders_collection=orders_collection,
+                variant=variant,
+                source_context=context,
             )
-        ).count()
-        if parquet_total != row_count or parquet_matching != parquet_total:
-            raise RuntimeError("Feature Parquet output does not match the current source run and row count.")
-        parquet_artifact_sha256 = _parquet_artifact_sha256(parquet_path)
+            parquet_path, row_count = write_order_features(
+                features,
+                orders_collection=orders_collection,
+                output_dir=output_dir,
+                output_collection=output_collection,
+            )
 
-        database[output_collection].create_index(
-            [("source_run_id", 1), ("data_version", 1), ("feature_run_id", 1)]
-        )
-        _verify_feature_output(database, output_collection, row_count, context)
-        _publish_feature_ready(
-            database,
-            context,
-            output_collection,
-            row_count,
-            parquet_path,
-            parquet_artifact_sha256,
-        )
-        return parquet_path, row_count
+            parquet_rows = spark.read.parquet(str(parquet_path))
+            parquet_total = parquet_rows.count()
+            parquet_matching = parquet_rows.filter(
+                (F.col("source_run_id") == F.lit(context["source_run_id"]))
+                & (F.col("data_version") == F.lit(context["data_version"]))
+                & (F.col("feature_run_id") == F.lit(context["feature_run_id"]))
+                & (
+                    F.col("source_manifest_sha256")
+                    == F.lit(context["source_manifest_sha256"])
+                )
+            ).count()
+            if parquet_total != row_count or parquet_matching != parquet_total:
+                raise RuntimeError("Feature Parquet output does not match the current source run and row count.")
+            parquet_artifact_sha256 = _parquet_artifact_sha256(parquet_path)
+
+            database[output_collection].create_index(
+                [("source_run_id", 1), ("data_version", 1), ("feature_run_id", 1)]
+            )
+            _verify_feature_output(database, output_collection, row_count, context)
+            _publish_feature_ready(
+                database,
+                context,
+                output_collection,
+                row_count,
+                parquet_path,
+                parquet_artifact_sha256,
+            )
+            return parquet_path, row_count
+        except Exception as exc:
+            try:
+                _release_feature_claim(database, context)
+            except Exception as release_exc:
+                exc.add_note(f"Feature registry lock cleanup failed: {type(release_exc).__name__}.")
+            raise
 
 
 def main() -> None:
@@ -968,7 +997,9 @@ def main() -> None:
     if ("orders" if variant == "raw" else "clean_orders") != orders_collection:
         raise ValueError("Feature source collection and variant must match.")
 
-    spark = create_spark_session(f"features-{orders_collection}")
+    spark = create_spark_session(
+        f"features-{orders_collection}", mongo_uri=args.mongo_uri,
+    )
     try:
         output_collection = (
             args.output_collection

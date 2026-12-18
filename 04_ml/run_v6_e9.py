@@ -246,6 +246,56 @@ def relation_audit(source, order_ids, source_join_audit):
     return pd.DataFrame(relations), mismatch_table, check
 
 
+def _zip_coordinate_profiles(frame):
+    """Match repair.py's coordinate-wise median/MAD summary for each ZIP."""
+    columns = [
+        "coordinate_count", "latitude_median", "longitude_median", "latitude_mad",
+        "longitude_mad", "latitude_robust_sigma", "longitude_robust_sigma",
+        "robust_outlier_count", "robust_outlier_fraction",
+    ]
+    if frame.empty:
+        return pd.DataFrame(columns=columns).rename_axis("zip_normalized")
+    profiles = frame.groupby("zip_normalized", sort=True).agg(
+        coordinate_count=("latitude", "size"),
+        latitude_median=("latitude", "median"),
+        longitude_median=("longitude", "median"),
+    )
+    deviations = frame.join(profiles[["latitude_median", "longitude_median"]], on="zip_normalized")
+    deviations["_latitude_abs_deviation"] = (
+        deviations["latitude"] - deviations["latitude_median"]
+    ).abs()
+    deviations["_longitude_abs_deviation"] = (
+        deviations["longitude"] - deviations["longitude_median"]
+    ).abs()
+    dispersions = deviations.groupby("zip_normalized", sort=True).agg(
+        latitude_mad=("_latitude_abs_deviation", "median"),
+        longitude_mad=("_longitude_abs_deviation", "median"),
+    )
+    deviations = deviations.join(dispersions, on="zip_normalized")
+    latitude_outlier = np.where(
+        deviations["latitude_mad"].eq(0),
+        deviations["_latitude_abs_deviation"].gt(0),
+        deviations["_latitude_abs_deviation"].gt(3.5 * 1.4826 * deviations["latitude_mad"]),
+    )
+    longitude_outlier = np.where(
+        deviations["longitude_mad"].eq(0),
+        deviations["_longitude_abs_deviation"].gt(0),
+        deviations["_longitude_abs_deviation"].gt(3.5 * 1.4826 * deviations["longitude_mad"]),
+    )
+    deviations["_coordinate_outlier"] = latitude_outlier | longitude_outlier
+    outliers = deviations.groupby("zip_normalized", sort=True)["_coordinate_outlier"].agg(
+        robust_outlier_count="sum",
+    )
+    profiles = profiles.join(dispersions).join(outliers)
+    profiles["latitude_robust_sigma"] = profiles["latitude_mad"] * 1.4826
+    profiles["longitude_robust_sigma"] = profiles["longitude_mad"] * 1.4826
+    profiles["robust_outlier_fraction"] = (
+        profiles["robust_outlier_count"] / profiles["coordinate_count"]
+    )
+    profiles["robust_outlier_count"] = profiles["robust_outlier_count"].astype("int64")
+    return profiles
+
+
 def geography_audit(source, customers, all_orders, test_labeled):
     geo = pd.read_csv(source / "olist_geolocation_dataset.csv", dtype="string")
     geo["zip_normalized"] = normalize_zip(geo["geolocation_zip_code_prefix"])
@@ -258,14 +308,39 @@ def geography_audit(source, customers, all_orders, test_labeled):
     geo_unique = geo.loc[~exact_dup_mask].copy()
     lat_min, lat_max = BRAZIL_BOUNDS["latitude"]
     lng_min, lng_max = BRAZIL_BOUNDS["longitude"]
+    raw_coords_present = geo["latitude"].notna() & geo["longitude"].notna()
+    raw_in_bounds = (raw_coords_present & geo["latitude"].between(lat_min, lat_max) &
+                     geo["longitude"].between(lng_min, lng_max))
     coords_present = geo_unique["latitude"].notna() & geo_unique["longitude"].notna()
     in_bounds = (coords_present & geo_unique["latitude"].between(lat_min, lat_max) &
                  geo_unique["longitude"].between(lng_min, lng_max))
     bounded = geo_unique.loc[in_bounds & geo_unique["zip_normalized"].notna()].copy()
-    centroids = bounded.groupby("zip_normalized").agg(
-        latitude=("latitude", "mean"), longitude=("longitude", "mean"),
-        coordinate_count=("latitude", "size"),
+    raw_bounded = geo.loc[raw_in_bounds & geo["zip_normalized"].notna()].copy()
+    centroids = _zip_coordinate_profiles(bounded)
+    raw_profiles = _zip_coordinate_profiles(raw_bounded)
+    sensitivity = centroids.join(raw_profiles.add_suffix("_raw"), how="left")
+    sensitivity["dedup_sensitivity_latitude_degrees"] = (
+        sensitivity["latitude_median"] - sensitivity["latitude_median_raw"]
     )
+    sensitivity["dedup_sensitivity_longitude_degrees"] = (
+        sensitivity["longitude_median"] - sensitivity["longitude_median_raw"]
+    )
+    lat1 = np.radians(sensitivity["latitude_median"].to_numpy(dtype=float))
+    lat2 = np.radians(sensitivity["latitude_median_raw"].to_numpy(dtype=float))
+    dlat = lat1 - lat2
+    dlon = np.radians(sensitivity["dedup_sensitivity_longitude_degrees"].to_numpy(dtype=float))
+    haversine_a = np.sin(dlat / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin(dlon / 2) ** 2
+    sensitivity["dedup_sensitivity_km"] = 2 * 6371.0088 * np.arcsin(
+        np.sqrt(np.clip(haversine_a, 0.0, 1.0))
+    )
+    sensitivity.index.name = "zip_normalized"
+    zip_sensitivity = sensitivity.reset_index()[[
+        "zip_normalized", "coordinate_count", "coordinate_count_raw", "latitude_median",
+        "longitude_median", "latitude_median_raw", "longitude_median_raw",
+        "latitude_mad", "longitude_mad", "latitude_robust_sigma", "longitude_robust_sigma",
+        "robust_outlier_count", "robust_outlier_fraction", "dedup_sensitivity_latitude_degrees",
+        "dedup_sensitivity_longitude_degrees", "dedup_sensitivity_km",
+    ]]
     customer_zip = customers.set_index("customer_id")["customer_zip_code_prefix"]
     customer_zip = normalize_zip(customer_zip)
     known_zips = set(centroids.index.astype(str))
@@ -278,13 +353,24 @@ def geography_audit(source, customers, all_orders, test_labeled):
     test_orders = order_customer[order_customer["order_id"].isin(test_labeled)]
     summary = {
         "source_geolocation_rows": len(geo), "exact_duplicate_rows_removed_by_r1_11": int(exact_dup_mask.sum()),
-        "rows_without_parseable_coordinates": int((~coords_present).sum()),
+        "rows_without_parseable_coordinates": int((~raw_coords_present).sum()),
         "out_of_brazil_bounds_after_exact_dedup_r1_12": int((coords_present & ~in_bounds).sum()),
         "brazil_bounds": BRAZIL_BOUNDS,
         "valid_in_bounds_coordinate_rows": int(in_bounds.sum()),
         "rows_with_zip_changed_by_normalization": int(geo["geolocation_zip_code_prefix"].astype("string").str.strip().fillna("<missing>").ne(
             geo["zip_normalized"].fillna("<missing>")).sum()),
         "clean_zip_centroid_count_r1_13": len(centroids),
+        "coordinatewise_median_used": True,
+        "mad_outlier_threshold_multiplier": 3.5,
+        "robust_outlier_count": int(centroids["robust_outlier_count"].sum()),
+        "robust_outlier_fraction": float(
+            centroids["robust_outlier_count"].sum() / centroids["coordinate_count"].sum()
+        ) if int(centroids["coordinate_count"].sum()) else 0.0,
+        "zip_profiles_with_nonzero_dedup_sensitivity": int(
+            zip_sensitivity["dedup_sensitivity_km"].gt(0).sum()
+        ),
+        "max_dedup_sensitivity_km": float(zip_sensitivity["dedup_sensitivity_km"].max()) if len(zip_sensitivity) else 0.0,
+        "median_dedup_sensitivity_km": float(zip_sensitivity["dedup_sensitivity_km"].median()) if len(zip_sensitivity) else 0.0,
         "customer_rows": len(customers), "customer_rows_with_missing_zip": int(customer_zip.isna().sum()),
         "customer_distinct_zip_count": int(customer_zip.nunique(dropna=True)),
         "customer_distinct_zips_without_clean_geolocation": len(unmatched_distinct),
@@ -305,7 +391,7 @@ def geography_audit(source, customers, all_orders, test_labeled):
         "n_orders_with_clean_geolocation": int(frame["has_valid_coordinates"].sum()),
         "match_rate_of_population": float(frame["has_valid_coordinates"].mean()),
     } for population, frame in (("all_source_orders", order_customer), ("test_S_A", test_orders))])
-    return summary, zip_match
+    return summary, zip_match, zip_sensitivity
 
 
 def repair_rules(source, orders, review_stats, join_stats, payment_summary, geo_summary, missingness):
@@ -329,8 +415,8 @@ def repair_rules(source, orders, review_stats, join_stats, payment_summary, geo_
     }
     policy_status = {
         "R1.5": "METHOD_DIVERGENCE",
-        "R1.11": "POLICY_GAP",
-        "R1.13": "POLICY_GAP",
+        "R1.11": "IMPLEMENTED_WITH_RAW_VS_DEDUP_SENSITIVITY",
+        "R1.13": "IMPLEMENTED_MEDIAN_MAD",
     }
     def add(rule, source_name, action, affected, denominator, note):
         rules.append({"implementation_rule": rule, "v6_spec_rule": v6_crosswalk[rule],
@@ -380,13 +466,13 @@ def repair_rules(source, orders, review_stats, join_stats, payment_summary, geo_
         "Counts rows using the two fixed override mappings in repair.py.")
     add("R1.11", "geolocation", "deduplicate exact zip/coordinate/city/state rows",
         geo_summary["exact_duplicate_rows_removed_by_r1_11"], geo_summary["source_geolocation_rows"],
-        "The implementation removes exact duplicate rows before estimation. V6 R1.9 says not to assume all repeats are errors and requires with/without-dedup sensitivity; see policy_status.")
+        "Exact deduplication is measured as one profile; a parallel raw profile is retained to quantify its effect on the ZIP coordinate median.")
     add("R1.12", "geolocation", "drop out-of-bounds coordinates after deduplication",
         geo_summary["out_of_brazil_bounds_after_exact_dedup_r1_12"], geo_summary["source_geolocation_rows"],
         "Missing coordinates are counted separately.")
-    add("R1.13", "geolocation", "aggregate valid coordinates to ZIP centroids using arithmetic mean",
+    add("R1.13", "geolocation", "aggregate valid coordinates to ZIP medians and MAD dispersion",
         geo_summary["clean_zip_centroid_count_r1_13"], geo_summary["valid_in_bounds_coordinate_rows"],
-        "repair.py uses mean latitude/longitude after exact-row deduplication. V6 R1.9 requires median/robust estimation and with/without-dedup sensitivity; this implementation does not meet that policy. Affected is output centroid count; source denominator is valid coordinate rows.")
+        "The active repair uses coordinate-wise medians, 3.5 × 1.4826 × MAD outlier summaries, and stores raw-vs-deduplicated centroid sensitivity. Affected counts output ZIP profiles; source denominator is valid in-bounds coordinate rows.")
     seller = pd.read_csv(source / SELLERS, dtype="string")
     seller_changed = seller["seller_city"].fillna("<missing>").ne(seller["seller_city"].map(normalize_city).fillna("<missing>"))
     customer = pd.read_csv(source / CUSTOMERS, dtype="string")
@@ -509,6 +595,66 @@ def json_safe(data):
     return json.loads(json.dumps(data, default=lambda value: value.item() if isinstance(value, np.generic) else str(value)))
 
 
+def verify_current_repair_generation(r1_audit_dir, active_generation_dir):
+    r1_audit_path = r1_audit_dir / "audit.json"
+    active_audit_path = active_generation_dir / "audit.json"
+    r1 = load_json(r1_audit_path)
+    active = load_json(active_audit_path)
+    pointer = active.get("active_registry", {})
+    source_lineage = r1.get("source_lineage", {})
+    counts = r1.get("counts", {})
+    checks = {
+        "full_snapshot_r1_audit_passes": r1.get("status") == "PASS" and all(r1.get("checks", {}).values()),
+        "active_generation_audit_passes": (
+            active.get("status") == "PASS_CURRENT_GENERATION"
+            and all(active.get("checks", {}).values())
+        ),
+        "active_code_hash_matches_workspace": (
+            pointer.get("repair_code_sha256")
+            == r1.get("repair_code_sha256")
+            == sha_file(ROOT / "02_spark/repair.py")
+        ),
+        "active_repair_run_matches_transform": (
+            pointer.get("repair_run_id") == source_lineage.get("repair_run_id")
+        ),
+        "active_source_lineage_matches_transform": all(
+            source_lineage.get(source_key) == pointer.get(pointer_key)
+            for source_key, pointer_key in (
+                ("source_run_id", "run_id"),
+                ("source_data_version", "data_version"),
+                ("source_manifest_sha256", "source_manifest_sha256"),
+            )
+        ),
+        "active_counts_match_transform": all(
+            active.get("active_clean_counts", {}).get(collection) == counts.get(transform_key)
+            for collection, transform_key in (
+                ("clean_orders", "clean_orders"),
+                ("clean_products", "clean_products"),
+                ("clean_sellers", "clean_sellers"),
+                ("clean_geo_zip", "clean_geo_zip"),
+                ("clean_geo_city", "clean_geo_city"),
+                ("repair_log", "repair_log_entries"),
+            )
+        ),
+    }
+    if not all(checks.values()):
+        raise ValueError(f"Current approved repair generation does not match E9 inputs: {checks!r}")
+    return {
+        "status": "PASS_CURRENT_GENERATION",
+        "checks": checks,
+        "source_run_id": pointer.get("run_id"),
+        "source_data_version": pointer.get("data_version"),
+        "source_manifest_sha256": pointer.get("source_manifest_sha256"),
+        "repair_run_id": pointer.get("repair_run_id"),
+        "repair_code_sha256": pointer.get("repair_code_sha256"),
+        "active_clean_counts": active.get("active_clean_counts"),
+        "r1_audit_dir": str(r1_audit_dir.relative_to(ROOT)),
+        "r1_audit_sha256": sha_file(r1_audit_path),
+        "active_generation_audit_dir": str(active_generation_dir.relative_to(ROOT)),
+        "active_generation_audit_sha256": sha_file(active_audit_path),
+    }
+
+
 def report_text(report, inventory, coverage, join, geo, payment):
     source_order = inventory.loc[inventory["source_file"].eq(ORDERS)].iloc[0]
     source_reviews = inventory.loc[inventory["source_file"].eq(REVIEWS)].iloc[0]
@@ -523,7 +669,7 @@ def report_text(report, inventory, coverage, join, geo, payment):
     missing = report["review_audit"]
     return f"""# E9 V6 · Audit nguồn, repair, JOIN và H60
 
-E9 dùng đúng hash nguồn trong protocol E1, H = {report['H_primary_days']} ngày và hai mốc quan sát đã khóa. Mỗi mã đơn có một phân hoạch duy nhất ở từng cohort. Nhãn và membership tính lại từ CSV phải khớp artifact G0/E1 theo từng `order_id`. Test vẫn là đánh giá hồi cứu, `partially_exposed`; giao thức chính thức còn `draft`. [Manifest E9](e9_manifest.json)
+E9 dùng đúng hash nguồn trong protocol E1, H = {report['H_primary_days']} ngày và hai mốc quan sát đã khóa. Mỗi mã đơn có một phân hoạch duy nhất ở từng cohort. Nhãn và membership tính lại từ CSV phải khớp artifact G0/E1 theo từng `order_id`. Active R1 run `{report['active_repair_generation']['repair_run_id']}` và code hash `{report['active_repair_generation']['repair_code_sha256']}` khớp full-snapshot/active-generation audits. Test vẫn là đánh giá hồi cứu, `partially_exposed`; giao thức chính thức còn `draft`. [Manifest E9](e9_manifest.json)
 
 ## Nguồn và nhãn canonical
 
@@ -541,17 +687,25 @@ Left JOIN order-level items, payments và features giữ nguyên {join['n_source
 
 ## ZIP và tọa độ
 
-Sau bỏ dòng geolocation trùng chính xác và loại tọa độ ngoài bounding box Brazil, implementation tạo {geo['clean_zip_centroid_count_r1_13']:,} ZIP centroid bằng trung bình lat/lng. Có {geo['customer_distinct_zips_without_clean_geolocation']:,} ZIP khách hàng không khớp centroid sạch. Tọa độ hợp lệ có trên {geo['orders_with_clean_coordinate_match_rate']:.2%} đơn nguồn và {geo['test_sa_clean_coordinate_match_rate']:.2%} đơn test `S_A`. V6 §2.6 R1.9 yêu cầu median/robust estimator và độ nhạy có/không dedup; repair hiện tại chỉ chạy exact-dedup + mean nên đây là khoảng trống chính sách, chưa đạt yêu cầu địa lý V6. [Coverage ZIP](zip_geography.csv) · [Chi tiết địa lý](geography.json)
+Sau loại tọa độ ngoài bounding box Brazil, implementation tạo {geo['clean_zip_centroid_count_r1_13']:,} ZIP centroid bằng median riêng cho vĩ độ/kinh độ. MAD × 1,4826 và ngưỡng 3,5 được dùng để tóm tắt độ phân tán/ngoại lai; {geo['robust_outlier_count']:,} coordinate rows được đánh dấu. So profile có/không exact-dedup, {geo['zip_profiles_with_nonzero_dedup_sensitivity']:,} ZIP có centroid dịch chuyển; độ dịch chuyển lớn nhất là {geo['max_dedup_sensitivity_km']:.3f} km. Có {geo['customer_distinct_zips_without_clean_geolocation']:,} ZIP khách hàng không khớp centroid sạch. Tọa độ ZIP khớp trên {geo['orders_with_clean_coordinate_match_rate']:.2%} đơn nguồn và {geo['test_sa_clean_coordinate_match_rate']:.2%} đơn test `S_A`. Đây là phương pháp hiện hành theo V6 R1.9, được tái lập trên CSV và đối chiếu với full-snapshot R1/active-generation audits. [Coverage ZIP](zip_geography.csv) · [Sensitivity theo ZIP](zip_centroid_sensitivity.csv) · [Chi tiết địa lý](geography.json)
 
 ## Phạm vi và đối chiếu repair log
 
-`repair_log.csv` đếm số hàng thỏa điều kiện R1 trên snapshot CSV; trạng thái này không xác nhận một lần chạy repair thực tế trên MongoDB/Spark. Cột `v6_spec_rule` đối chiếu mã trong `02_spark/repair.py` với mã ở V6 §2.6 vì hai bộ số hiệu khác nhau; `policy_status` đánh dấu khác biệt phương pháp. Cụ thể, code R1.5 giữ review cuối trong clean-order array trong khi nhãn canonical V6 dùng review hợp lệ đầu tiên, và R1.11/R1.13 chưa đáp ứng chính sách robust geolocation. `V6_R1.7_ZIP` là audit riêng cho chuẩn hóa ZIP; code R1.7 là cờ payment mismatch. R1.13 đếm số ZIP centroid output; R1.14 đếm số tên thành phố được chuẩn hóa ở customer, seller và geolocation. [Repair rule hits](repair_log.csv) · [Kiểm tra, version và khác biệt chính sách](data_quality_report.json)
+`repair_log.csv` đếm số hàng thỏa điều kiện R1 trên snapshot CSV; trạng thái này không tự xác nhận lần chạy MongoDB/Spark. Bằng chứng generation thực tế nằm trong full-snapshot và active-generation audits. Cột `v6_spec_rule` đối chiếu mã trong `02_spark/repair.py` với mã ở V6 §2.6 vì hai bộ số hiệu khác nhau; `policy_status` ghi divergence còn lại và cách đáp ứng R1.9. Cụ thể, code R1.5 giữ review cuối trong clean-order array trong khi nhãn canonical V6 dùng review hợp lệ đầu tiên; labels/splits vì vậy dựa trên bảng nhãn chuẩn riêng. R1.11/R1.13 hiện tạo median/MAD và sensitivity profile có/không exact-dedup. `V6_R1.7_ZIP` là audit riêng cho chuẩn hóa ZIP; code R1.7 là cờ payment mismatch. R1.13 đếm số ZIP centroid output; R1.14 đếm số tên thành phố được chuẩn hóa ở customer, seller và geolocation. [Repair rule hits](repair_log.csv) · [Kiểm tra, version và khác biệt chính sách](data_quality_report.json)
 """
 
 
-def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
+def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha,
+        r1_audit_dir, active_generation_dir):
+    (source, g0, g1, retrospective, e2_dir, e8_dir, output,
+     r1_audit_dir, active_generation_dir) = tuple(
+        argument if argument.is_absolute() else ROOT / argument
+        for argument in (source, g0, g1, retrospective, e2_dir, e8_dir, output,
+                         r1_audit_dir, active_generation_dir)
+    )
     if output.exists():
         raise FileExistsError(f"An E9 audit already exists: {output}")
+    active_repair_generation = verify_current_repair_generation(r1_audit_dir, active_generation_dir)
     lock_path = retrospective / "evaluation_protocol.json"
     validate_hashes(retrospective, {lock_path.name: protocol_sha})
     protocol = load_json(lock_path)
@@ -642,7 +796,9 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
     primary_test_ids = set(memberships["test_primary"].loc[
         memberships["test_primary"]["label_main"].notna(), "order_id",
     ])
-    geography, zip_coverage = geography_audit(source, customers, all_order_ids, primary_test_ids)
+    geography, zip_coverage, zip_sensitivity = geography_audit(
+        source, customers, all_order_ids, primary_test_ids,
+    )
     repair_log = repair_rules(source, orders, review_stats, relation_stats, payment_table, geography, missingness)
     coverage_stats = {
         "n_source_order_rows": original_order_rows, "n_source_unique_order_ids": int(orders["order_id"].nunique()),
@@ -656,7 +812,8 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
         "H_primary_days": protocol["H_primary_days"], "t_observation_end": protocol["scenarios"],
         "label_policy_version": protocol["label_policy"], "data_version": protocol["run_id"],
         "source_sha256": protocol["source_sha256"],
-        "repair_execution_claim": "Source CSV rule-hit audit; MongoDB/Spark repair execution was not observed in this run.",
+        "repair_execution_claim": "E9 is a CSV source audit; current full-snapshot Spark transform and active Mongo generation are separately verified by linked audits.",
+        "active_repair_generation": active_repair_generation,
         "policy_divergences": [
             {
                 "implementation_rule": "R1.5", "v6_spec_rule": "V6 R1.3",
@@ -666,15 +823,15 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
             },
             {
                 "implementation_rule": "R1.11", "v6_spec_rule": "V6 R1.9",
-                "status": "POLICY_GAP",
-                "finding": "repair.py removes exact duplicate geolocation rows before estimating coordinates.",
-                "impact": "No with/without-dedup sensitivity is implemented in this repair path.",
+                "status": "IMPLEMENTED_WITH_RAW_VS_DEDUP_SENSITIVITY",
+                "finding": "The repair stores coordinate profiles with and without exact-row deduplication and reports their distance by ZIP.",
+                "impact": "Duplicate frequency is preserved in the raw profile; the selected clean point uses the documented deduplicated profile.",
             },
             {
                 "implementation_rule": "R1.13", "v6_spec_rule": "V6 R1.9",
-                "status": "POLICY_GAP",
-                "finding": "repair.py aggregates latitude and longitude with arithmetic mean after exact-row deduplication.",
-                "impact": "The V6 median/robust estimator and the required with/without-dedup sensitivity are not implemented in this repair path.",
+                "status": "IMPLEMENTED_MEDIAN_MAD",
+                "finding": "The repair aggregates latitude and longitude with coordinate-wise medians and reports MAD-based dispersion/outliers.",
+                "impact": "Robust dispersion and raw-vs-deduplicated coordinate deltas are retained for uncertainty review.",
             },
         ],
     }
@@ -691,6 +848,7 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
         join_table.to_csv(stage / "join_cardinality.csv", index=False)
         payment_table.to_csv(stage / "payment_mismatch.csv", index=False)
         zip_coverage.to_csv(stage / "zip_geography.csv", index=False)
+        zip_sensitivity.to_csv(stage / "zip_centroid_sensitivity.csv", index=False)
         repair_log.to_csv(stage / "repair_log.csv", index=False)
         write_json(stage / "data_quality_report.json", summary)
         write_json(stage / "geography.json", geography)
@@ -713,7 +871,9 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
         (stage / "report.md").write_text(report, encoding="utf-8")
         code_files = (Path(__file__), ROOT / "02_spark/repair.py", ROOT / "02_spark/features.py",
                       ROOT / "04_ml/audit_v6.py", ROOT / "04_ml/preflight_v6.py", ROOT / "04_ml/v6_core_data.py",
-                      ROOT / "04_ml/run_v6_retrospective.py", ROOT / "04_ml/v6_development_protocol.py")
+                      ROOT / "04_ml/run_v6_retrospective.py", ROOT / "04_ml/v6_development_protocol.py",
+                      ROOT / "04_ml/run_v6_ch2_r1_transform_audit.py",
+                      ROOT / "04_ml/run_v6_ch2_active_repair_generation_audit.py")
         manifest = {
             "run_id": "v6-e9-retrospective-h60-r1", "evaluation_protocol_sha256": protocol_sha,
             "evaluation_run_id": protocol["run_id"], "scope": protocol["scope"],
@@ -724,10 +884,13 @@ def run(source, g0, g1, retrospective, e2_dir, e8_dir, output, protocol_sha):
             "label_policy_version": protocol["label_policy"], "source_sha256": protocol["source_sha256"],
             "v6_spec_sha256": sha_file(ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"),
             "source_pipeline_mode": "CSV source audit; repair rules counted but no MongoDB writes",
+            "active_repair_generation": active_repair_generation,
             "pipeline_code_sha256": {str(path.relative_to(ROOT)): sha_file(path) for path in code_files},
             "input_artifacts_sha256": {"e1": e1_run["artifact_sha256"],
                                        "e2_manifest_sha256": sha_file(e2_dir / "e2_manifest.json"),
-                                       "e8_manifest_sha256": sha_file(e8_dir / "e8_manifest.json")},
+                                       "e8_manifest_sha256": sha_file(e8_dir / "e8_manifest.json"),
+                                       "r1_audit_sha256": active_repair_generation["r1_audit_sha256"],
+                                       "active_generation_audit_sha256": active_repair_generation["active_generation_audit_sha256"]},
             "environment": {"python": platform.python_version(), "pandas": pd.__version__, "numpy": np.__version__},
             "integrity_checks": dict(check_rows),
             "artifact_sha256": {path.name: sha_file(path) for path in sorted(stage.iterdir()) if path.is_file()},
@@ -746,8 +909,17 @@ if __name__ == "__main__":
     parser.add_argument("--retrospective-dir", type=Path, default=ROOT / "artifacts/v6/research/e1-retrospective-h60-v1")
     parser.add_argument("--e2-dir", type=Path, default=ROOT / "artifacts/v6/research/e2-retrospective-h60-v1")
     parser.add_argument("--e8-dir", type=Path, default=ROOT / "artifacts/v6/research/e8-retrospective-h60-v1")
+    parser.add_argument(
+        "--r1-audit-dir", type=Path,
+        default=ROOT / "artifacts/v6/research/g0-ch2-r1-transform-audit-20261218-v6",
+    )
+    parser.add_argument(
+        "--active-generation-audit-dir", type=Path,
+        default=ROOT / "artifacts/v6/research/g0-ch2-active-repair-generation-20261218-v5",
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--protocol-sha256", required=True)
     args = parser.parse_args()
     run(args.source, args.g0_dir, args.g1_dir, args.retrospective_dir,
-        args.e2_dir, args.e8_dir, args.output_dir, args.protocol_sha256)
+        args.e2_dir, args.e8_dir, args.output_dir, args.protocol_sha256,
+        args.r1_audit_dir, args.active_generation_audit_dir)
