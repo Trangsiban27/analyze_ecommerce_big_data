@@ -326,8 +326,7 @@ def run(uri: str, output_dir: Path) -> dict[str, Any]:
             "repeat_application_differences": idempotency,
             "checks": checks,
             "limitations": [
-                "The output frames were not written to MongoDB or promoted to the approved registry.",
-                "The approved clean collections remain the prior generation; this audit does not replace them.",
+                "This audit did not write MongoDB; active publication and approval are verified separately by the active-generation audit.",
                 "Olist source timezone attestation remains BLOCKED_REFERENCE; delivery timestamp interpretation is still an assumption.",
             ],
         }
