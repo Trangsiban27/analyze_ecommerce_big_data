@@ -1,0 +1,458 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-18T09:45:50.413073+07:00",
+  "read_only": true,
+  "page_size": 24,
+  "deep_offset_target": 1200,
+  "scope_status": {
+    "catalog": {
+      "status": "CONNECTED",
+      "database": "commerce_catalog"
+    },
+    "customer": {
+      "status": "CONNECTED",
+      "database": "commerce_customers"
+    },
+    "order": {
+      "status": "CONNECTED",
+      "database": "commerce_orders"
+    }
+  },
+  "results": [
+    {
+      "case_id": "catalog.admin_products.first",
+      "collection": "catalog_listings",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "published_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 25,
+      "total_keys_examined": 25,
+      "total_docs_examined": 25,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "admin_newest"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "catalog.admin_products.deep_offset",
+      "collection": "catalog_listings",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "published_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 1200,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 25,
+      "total_keys_examined": 1225,
+      "total_docs_examined": 25,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT",
+        "SKIP"
+      ],
+      "index_names": [
+        "admin_newest"
+      ],
+      "blocking_sort": false,
+      "matching_documents": 34448
+    },
+    {
+      "case_id": "catalog.admin_products.deep_keyset",
+      "collection": "catalog_listings",
+      "filter_fields": [
+        "_id",
+        "published_at"
+      ],
+      "sort": [
+        {
+          "field": "published_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "keyset_after_deep_boundary",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 25,
+      "total_keys_examined": 25,
+      "total_docs_examined": 25,
+      "execution_time_ms": 23,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT",
+        "SORT_MERGE",
+        "SUBPLAN"
+      ],
+      "index_names": [
+        "admin_newest"
+      ],
+      "blocking_sort": false,
+      "matching_documents": 34448
+    },
+    {
+      "case_id": "catalog.shop_products.first",
+      "collection": "catalog_listings",
+      "filter_fields": [
+        "visible"
+      ],
+      "sort": [
+        {
+          "field": "published_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 25,
+      "total_keys_examined": 25,
+      "total_docs_examined": 25,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "newest"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "catalog.shop_products.deep_offset",
+      "collection": "catalog_listings",
+      "filter_fields": [
+        "visible"
+      ],
+      "sort": [
+        {
+          "field": "published_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 1200,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 25,
+      "total_keys_examined": 1225,
+      "total_docs_examined": 1225,
+      "execution_time_ms": 1,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT",
+        "SKIP"
+      ],
+      "index_names": [
+        "newest"
+      ],
+      "blocking_sort": false,
+      "matching_documents": 34448
+    },
+    {
+      "case_id": "catalog.shop_products.deep_keyset",
+      "collection": "catalog_listings",
+      "filter_fields": [
+        "_id",
+        "published_at",
+        "visible"
+      ],
+      "sort": [
+        {
+          "field": "published_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "keyset_after_deep_boundary",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 25,
+      "total_keys_examined": 25,
+      "total_docs_examined": 25,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT",
+        "SORT_MERGE"
+      ],
+      "index_names": [
+        "admin_newest",
+        "newest"
+      ],
+      "blocking_sort": false,
+      "matching_documents": 34448
+    },
+    {
+      "case_id": "customer.admin_customers.first",
+      "collection": "customers",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 2,
+      "total_keys_examined": 2,
+      "total_docs_examined": 2,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "customer_created"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "customer.admin_customers.deep_offset",
+      "collection": "customers",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 2,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    },
+    {
+      "case_id": "customer.admin_active_customers.first",
+      "collection": "customers",
+      "filter_fields": [
+        "account_status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 2,
+      "total_keys_examined": 2,
+      "total_docs_examined": 2,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "customer_status"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "customer.admin_active_customers.deep_offset",
+      "collection": "customers",
+      "filter_fields": [
+        "account_status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 2,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    },
+    {
+      "case_id": "order.admin_orders.first",
+      "collection": "orders",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 10,
+      "total_keys_examined": 10,
+      "total_docs_examined": 10,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "admin_created"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "order.admin_orders.deep_offset",
+      "collection": "orders",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 10,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    },
+    {
+      "case_id": "order.admin_status.first",
+      "collection": "orders",
+      "filter_fields": [
+        "status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 10,
+      "total_keys_examined": 10,
+      "total_docs_examined": 10,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "status_created"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "order.admin_status.deep_offset",
+      "collection": "orders",
+      "filter_fields": [
+        "status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 10,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    }
+  ],
+  "mongo_mutation_count": 0,
+  "connection_strings_recorded": false
+}

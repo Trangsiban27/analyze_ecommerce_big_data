@@ -44,5 +44,8 @@ OLIST_MONGO_INSPECTOR_COLLECTIONS: frozenset[str] = frozenset(
         "agg_payment_mix",
         "agg_state_comparison",
         "query_timings",
+        "v6_labels",
+        "v6_split_membership",
+        "v6_quality_reports",
     }
 )

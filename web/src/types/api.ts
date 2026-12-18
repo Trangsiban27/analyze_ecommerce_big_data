@@ -17,6 +17,8 @@ export interface SourceManifestCandidate {
   source_manifest_sha256: string | null
   output_collection_counts: Record<string, number> | null
   repair_output_collection_counts: Record<string, number> | null
+  repair_run_id: string | null
+  repair_code_sha256: string | null
   reviewable: boolean
   integrity_error: string | null
   attempt: {
@@ -39,6 +41,9 @@ export interface SourceManifestAuditItem {
   run_id: string
   data_version: string
   source_manifest_sha256: string
+  repair_run_id?: string | null
+  repair_code_sha256?: string | null
+  repair_output_collection_counts?: Record<string, number> | null
   scope: string
   stage_status: string
   previous_approval_status: string

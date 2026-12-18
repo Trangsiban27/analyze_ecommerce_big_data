@@ -328,6 +328,12 @@ class ArtifactStatusResponse(BaseModel):
     cached: bool = False
 
 
+class V6ResearchCollectionResponse(ArtifactStatusResponse):
+    snapshot_id: str | None = None
+    page_size: int | None = None
+    next_after_order_id: str | None = None
+
+
 class PredictRequest(BaseModel):
     item_count: int = Field(default=1, ge=1, le=50)
     seller_count: int = Field(default=1, ge=1, le=20)

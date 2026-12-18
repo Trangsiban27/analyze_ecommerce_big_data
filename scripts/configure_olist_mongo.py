@@ -29,6 +29,20 @@ SOURCE_APPROVAL_USER = "source_approval_service"
 MAPREDUCE_PUBLISHER_USER = "mapreduce_publisher_service"
 MAPREDUCE_PUBLISHER_ROLE = "olist_mapreduce_publisher"
 MAPREDUCE_COLLECTIONS = ("mapreduce_results", "mapreduce_benchmarks")
+V6_SNAPSHOT_PUBLISHER_USER = "v6_snapshot_publisher_service"
+V6_SNAPSHOT_PUBLISHER_ROLE = "olist_v6_snapshot_publisher"
+V6_SNAPSHOT_COLLECTIONS = ("v6_labels", "v6_split_membership", "v6_quality_reports")
+REPAIR_WRITER_USER = "olist_repair_service"
+REPAIR_WRITER_ROLE = "olist_repair_publisher"
+REPAIR_READ_COLLECTIONS = (
+    "orders", "products", "sellers", "geo_zip", "geolocation_raw",
+)
+REPAIR_WRITE_COLLECTIONS = (
+    "clean_orders", "clean_products", "clean_sellers", "clean_geo_zip",
+    "clean_geo_city", "repair_log", "repair_generation_archives",
+    "archive_clean_orders", "archive_clean_products", "archive_clean_sellers",
+    "archive_clean_geo_zip", "archive_clean_geo_city", "archive_repair_log",
+)
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -124,11 +138,65 @@ def ensure_mapreduce_publisher_role(database) -> None:
         database.command("createRole", MAPREDUCE_PUBLISHER_ROLE, privileges=privileges, roles=[])
 
 
+def ensure_v6_snapshot_publisher_role(database) -> None:
+    """Allow append-only publication to the three versioned V6 collections."""
+    privileges = [
+        {
+            "resource": {"db": DATABASE, "collection": collection},
+            "actions": ["createCollection", "createIndex", "find", "insert", "listIndexes"],
+        }
+        for collection in V6_SNAPSHOT_COLLECTIONS
+    ]
+    existing = database.command(
+        "rolesInfo", {"role": V6_SNAPSHOT_PUBLISHER_ROLE, "db": DATABASE}
+    )
+    if existing.get("roles"):
+        database.command(
+            "updateRole", V6_SNAPSHOT_PUBLISHER_ROLE, privileges=privileges, roles=[]
+        )
+    else:
+        database.command(
+            "createRole", V6_SNAPSHOT_PUBLISHER_ROLE, privileges=privileges, roles=[]
+        )
+
+
+def ensure_repair_writer_role(database) -> None:
+    """Grant the repair runner only raw read, registry updates and clean writes."""
+    privileges = [
+        {"resource": {"db": DATABASE, "collection": ""}, "actions": ["listCollections"]},
+        *[
+            {"resource": {"db": DATABASE, "collection": collection}, "actions": ["find", "listIndexes"]}
+            for collection in REPAIR_READ_COLLECTIONS
+        ],
+        *[
+            {"resource": {"db": DATABASE, "collection": collection}, "actions": ["find", "update"]}
+            for collection in ("source_manifest_registry", "source_manifests")
+        ],
+        *[
+            {
+                "resource": {"db": DATABASE, "collection": collection},
+                "actions": [
+                    "find", "insert", "update", "remove", "createCollection",
+                    "createIndex", "listIndexes", "dropCollection",
+                ],
+            }
+            for collection in REPAIR_WRITE_COLLECTIONS
+        ],
+    ]
+    existing = database.command("rolesInfo", {"role": REPAIR_WRITER_ROLE, "db": DATABASE})
+    if existing.get("roles"):
+        database.command("updateRole", REPAIR_WRITER_ROLE, privileges=privileges, roles=[])
+    else:
+        database.command("createRole", REPAIR_WRITER_ROLE, privileges=privileges, roles=[])
+
+
 def provision_existing_mongo(
     root_uri: str,
     analytics_password: str,
     source_approval_password: str,
     mapreduce_publisher_password: str,
+    v6_snapshot_publisher_password: str,
+    repair_writer_password: str,
 ) -> str:
     root_client = MongoClient(root_uri, serverSelectionTimeoutMS=2500)
     try:
@@ -182,6 +250,20 @@ def provision_existing_mongo(
             mapreduce_publisher_password,
             [{"role": MAPREDUCE_PUBLISHER_ROLE, "db": DATABASE}],
         )
+        ensure_v6_snapshot_publisher_role(client[DATABASE])
+        ensure_user(
+            client[DATABASE],
+            V6_SNAPSHOT_PUBLISHER_USER,
+            v6_snapshot_publisher_password,
+            [{"role": V6_SNAPSHOT_PUBLISHER_ROLE, "db": DATABASE}],
+        )
+        ensure_repair_writer_role(client[DATABASE])
+        ensure_user(
+            client[DATABASE],
+            REPAIR_WRITER_USER,
+            repair_writer_password,
+            [{"role": REPAIR_WRITER_ROLE, "db": DATABASE}],
+        )
         return mode
     finally:
         client.close()
@@ -233,6 +315,8 @@ def main() -> None:
     analytics_password = current.get("ANALYTICS_DB_PASSWORD") or secrets.token_urlsafe(32)
     source_approval_password = current.get("SOURCE_APPROVAL_DB_PASSWORD") or secrets.token_urlsafe(32)
     mapreduce_publisher_password = current.get("MAPREDUCE_PUBLISHER_DB_PASSWORD") or secrets.token_urlsafe(32)
+    v6_snapshot_publisher_password = current.get("V6_SNAPSHOT_PUBLISHER_DB_PASSWORD") or secrets.token_urlsafe(32)
+    repair_writer_password = current.get("REPAIR_DB_PASSWORD") or secrets.token_urlsafe(32)
     research_pseudonym_secret = current.get("RESEARCH_PSEUDONYM_SECRET") or secrets.token_hex(32)
     research_pseudonym_namespace = current.get("RESEARCH_PSEUDONYM_NAMESPACE") or "olist-v6"
     data_version = current.get("DATA_VERSION") or "1"
@@ -240,6 +324,8 @@ def main() -> None:
     encoded_analytics = quote_plus(analytics_password)
     encoded_source_approval = quote_plus(source_approval_password)
     encoded_mapreduce_publisher = quote_plus(mapreduce_publisher_password)
+    encoded_v6_snapshot_publisher = quote_plus(v6_snapshot_publisher_password)
+    encoded_repair_writer = quote_plus(repair_writer_password)
     root_uri = (
         f"mongodb://{ROOT_USER}:{encoded_root}@127.0.0.1:27017/admin?authSource=admin"
     )
@@ -263,6 +349,10 @@ def main() -> None:
         f"mongodb://{MAPREDUCE_PUBLISHER_USER}:{encoded_mapreduce_publisher}"
         f"@mongodb:27017/{DATABASE}?authSource={DATABASE}"
     )
+    v6_snapshot_publisher_uri = (
+        f"mongodb://{V6_SNAPSHOT_PUBLISHER_USER}:{encoded_v6_snapshot_publisher}"
+        f"@127.0.0.1:27017/{DATABASE}?authSource={DATABASE}"
+    )
     write_env(
         ENV_PATH,
         {
@@ -270,6 +360,8 @@ def main() -> None:
             "ANALYTICS_DB_PASSWORD": analytics_password,
             "SOURCE_APPROVAL_DB_PASSWORD": source_approval_password,
             "MAPREDUCE_PUBLISHER_DB_PASSWORD": mapreduce_publisher_password,
+            "V6_SNAPSHOT_PUBLISHER_DB_PASSWORD": v6_snapshot_publisher_password,
+            "REPAIR_DB_PASSWORD": repair_writer_password,
             "MONGO_DATABASE": DATABASE,
             "MONGO_URI": host_uri,
             "MONGO_ADMIN_URI": root_uri,
@@ -277,6 +369,11 @@ def main() -> None:
             "SOURCE_APPROVAL_API_URI": source_approval_api_uri,
             "MAPREDUCE_PUBLISHER_MONGO_URI": mapreduce_publisher_uri,
             "MAPREDUCE_PUBLISHER_API_URI": mapreduce_publisher_api_uri,
+            "V6_SNAPSHOT_PUBLISHER_MONGO_URI": v6_snapshot_publisher_uri,
+            "REPAIR_MONGO_URI": (
+                f"mongodb://{REPAIR_WRITER_USER}:{encoded_repair_writer}"
+                f"@127.0.0.1:27017/{DATABASE}?authSource={DATABASE}"
+            ),
             "RESEARCH_PSEUDONYM_SECRET": research_pseudonym_secret,
             "RESEARCH_PSEUDONYM_NAMESPACE": research_pseudonym_namespace,
             "DATA_VERSION": data_version,
@@ -288,6 +385,8 @@ def main() -> None:
         analytics_password,
         source_approval_password,
         mapreduce_publisher_password,
+        v6_snapshot_publisher_password,
+        repair_writer_password,
     )
     if COMMERCE_ENV_PATH.exists():
         commerce_values = read_env(COMMERCE_ENV_PATH)

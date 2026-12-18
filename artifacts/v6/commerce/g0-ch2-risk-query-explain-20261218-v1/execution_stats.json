@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-18T10:46:29.430006+07:00",
+  "read_only": true,
+  "page_size": 24,
+  "deep_offset_target": 1200,
+  "scope_status": {
+    "order": {
+      "status": "CONNECTED",
+      "database": "commerce_orders"
+    }
+  },
+  "results": [
+    {
+      "case_id": "order.admin_orders.first",
+      "collection": "orders",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 4,
+      "total_keys_examined": 4,
+      "total_docs_examined": 4,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "admin_created"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "order.admin_orders.deep_offset",
+      "collection": "orders",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 4,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    },
+    {
+      "case_id": "order.admin_status.first",
+      "collection": "orders",
+      "filter_fields": [
+        "status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 2,
+      "total_keys_examined": 2,
+      "total_docs_examined": 2,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "status_created"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "order.admin_status.deep_offset",
+      "collection": "orders",
+      "filter_fields": [
+        "status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 2,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    },
+    {
+      "case_id": "order.admin_risk_attempt_history.first",
+      "collection": "risk_assessments",
+      "filter_fields": [
+        "source_system",
+        "status"
+      ],
+      "sort": [
+        {
+          "field": "calibrated_score",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": 1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 3,
+      "total_keys_examined": 3,
+      "total_docs_examined": 3,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "risk_status_score_order"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "order.admin_risk_attempt_history.deep_offset",
+      "collection": "risk_assessments",
+      "filter_fields": [
+        "source_system",
+        "status"
+      ],
+      "sort": [
+        {
+          "field": "calibrated_score",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": 1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 3,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    },
+    {
+      "case_id": "order.risk_latest_attempt",
+      "collection": "risk_assessments",
+      "filter_fields": [
+        "source_system",
+        "order_id"
+      ],
+      "sort": [
+        {
+          "field": "attempt_count",
+          "direction": -1
+        },
+        {
+          "field": "assessed_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "latest_attempt_for_order",
+      "skip": 0,
+      "limit": 1,
+      "status": "OK",
+      "n_returned": 1,
+      "total_keys_examined": 1,
+      "total_docs_examined": 1,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "risk_order_latest_attempt"
+      ],
+      "blocking_sort": false
+    }
+  ]
+}

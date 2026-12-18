@@ -1,0 +1,7 @@
+check,passed
+baseline_e9_artifact_hashes_verified,True
+r1_full_snapshot_audit_passed,True
+mongo_spark_full_snapshot_join_passed,True
+risk_attempt_runtime_passed,True
+risk_query_explain_passed_for_observed_workload,True
+active_r1_generation_matches_current_transform,False

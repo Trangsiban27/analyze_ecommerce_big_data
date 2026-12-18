@@ -1,0 +1,68 @@
+{
+  "artifact_id": "v6-e9-chapter2-quality-reconciliation-v6",
+  "status": "PARTIAL_GENERATION_NOT_PROMOTED",
+  "generated_at_utc": "2026-12-18T04:23:58.789611+00:00",
+  "source_lineage": {
+    "data_version": "1",
+    "raw_collection_counts": {
+      "geo_zip": 19015,
+      "geolocation_raw": 1000163,
+      "orders": 99441,
+      "products": 32951,
+      "sellers": 3095
+    },
+    "registry_approval_status": "APPROVED",
+    "registry_stage_status": "REPAIRED",
+    "registry_status": "READY",
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "writer_lock_present": false
+  },
+  "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "inputs": {
+    "e9_v2_manifest_sha256": "34067200e549b68c0a745349f16cdc7f45dd28a04166c21a7513879f131e1d3e",
+    "r1_v4_audit_sha256": "5585e3e7bc755fe87b9fd18f87934dc0108fce6dcbfdb54a852590348d734f48",
+    "mongo_spark_v4_manifest_sha256": "cb8ac30e465a8c5bc35df1e00262bc3bf86f6e3621166b149d0a632c918b7e87",
+    "active_repair_generation_audit_sha256": "8ccfb5ad9aced28113bec98401d4058c860ab625687f3ffe1cfc63dad4667db0",
+    "t36_runtime_acceptance_sha256": "8f52a67aa912ffdbe3f1081c865f128a25e31efa8f11ce3dc952407ea806a011",
+    "risk_query_explain_manifest_sha256": "45bbf8777c7ff07cb82a4f373cae61642c2a90518ff1e592e817ad8fa9985185"
+  },
+  "checks": {
+    "baseline_e9_artifact_hashes_verified": true,
+    "r1_full_snapshot_audit_passed": true,
+    "mongo_spark_full_snapshot_join_passed": true,
+    "risk_attempt_runtime_passed": true,
+    "risk_query_explain_passed_for_observed_workload": true,
+    "active_r1_generation_matches_current_transform": false
+  },
+  "code_sha256": {
+    "04_ml/reconcile_v6_ch2_quality_report.py": "d68fa9b088502bd2b53adbab80da571e0d68327c83b8118224cb0f5f840ea5d3",
+    "02_spark/repair.py": "97d04e455032c4e6b7adfb17335df0f8c14f67d5c176d74307232fdb64cd2672",
+    "04_ml/run_v6_ch2_r1_transform_audit.py": "7235e67fa675eb36c0e2e10ac64ae80211871b31f2448b8d4d6f2770f9c67800",
+    "04_ml/run_v6_ch2_order_aggregations_audit.py": "ce789289b955d0e101cc74c2a120cdb38fd1febedc39093fa4042410faca03a0",
+    "scripts/run_v6_ch2_t36_runtime_acceptance.py": "108d17a0ffb68145f99bf6d5374d7c4abd427aa0e03ec09957432d73f044c8cc",
+    "scripts/audit_commerce_explain.py": "df6bb2a328ffb393a7d53c65f1c259ad72b1b9b7819f183a9d407e5bcf77c15c"
+  },
+  "artifact_sha256": {
+    "chapter2_reconciliation_checks.csv": "f922322132a893b70bc032a8d33c016065c5b13f32b6ae4d8206e0927061df05",
+    "data_quality_report.json": "67361e97adb034c805054173152e745ab5902456d0287d439b96536a82ad0ef5",
+    "feature_missingness.csv": "6d5d57ba1faaf74227e5cc239d1b4c08ef9c04cfb091c165f4fd8bc652b3407f",
+    "geography.json": "8bde699c3cff5d2f5ad3165b0de7beea2f20678efbcf31fa0f11533360a90531",
+    "geography_source_audit_e9v2.json": "76d9fb1f2128e1062553494a5f83fa2134cbba54122bd7a624eea403de00b077",
+    "integrity_checks.csv": "5afc615dd75b9615da271e2c81d64eb0b24aa31cc0bfae640196f5daaf8811e1",
+    "join_cardinality.csv": "e1885c4b90feed30e95ab8986cf80c769a8a1be69aa4db2a756cba4c8870c878",
+    "label_distribution.csv": "c4529786229f6b0128afc9e7e72cb5abe7f38f9dfdc4d8e1ce8bf4d9a35fc5ca",
+    "payment_mismatch.csv": "44a9e7c41a3f83dcb7cf65702ec079592307850913bc99650f9cb24f51b953ef",
+    "repair_log.csv": "4410406951d3e4a6a8bfdccd09174a220f8a68f2334766199a3d90a225c58348",
+    "repair_source_rule_hits_e9v2.csv": "ada68c2cb56bcce83d72f6767e76f0b76c4c821bfad14e7fe15581cae9814dd0",
+    "report.md": "76c691c25ffd57eeab682321bf5df3cfd36d023531fd43974819fad2d82b0318",
+    "review_pipeline.csv": "01e0f70078669ec9ad81399fe6c88b38ae603acc77a8dda8f1757391032e0aab",
+    "source_csv_baseline_report.md": "828dc631c83c1baca40d8ad09a34a26685214516eea4283663d401915b2ecca2",
+    "source_inventory.csv": "e3b0fe6c9e3aab46f7b2b59bf7a701b737ed50b4ed86b527d4d7e7667d765d0e",
+    "source_join_qa.json": "05c68679581a1da7d21125a33e7b35c37bd29206b98936c169fc9accff42ff8a",
+    "source_missingness.csv": "99fa087b37704d4c5777cdc1a37af17f0db43512268d18ef5c704f6665610a35",
+    "split_coverage.csv": "db2b52e9d596b0cf4d284584063fff98ed3f57234d4d9eb4375ff5d23fe2dcf5",
+    "zip_geography_source_audit_e9v2.csv": "b34430dc28203447a384569f24ba83566c1d716eee3b7cc30278574c5b8c28e3"
+  }
+}

@@ -29,6 +29,7 @@ from app.research_views import (
     SHAP_ORDER_PROJECTION,
     sanitize_research_document,
 )
+from app.research_scope import OLIST_V6_RESEARCH_COLLECTIONS
 from app.schemas.models import PredictRequest
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
 
@@ -81,6 +82,104 @@ async def fetch_collection_items(
         "available": True,
         "message": f"Đã nạp {len(docs)} bản ghi từ `{collection_name}`.",
         "items": docs,
+    }
+
+
+async def fetch_v6_research_collection(
+    db: AsyncDatabase,
+    *,
+    collection_name: str,
+    source_lineage: dict[str, str],
+    repair_run_id: str,
+    snapshot_id: str | None = None,
+    page_size: int = 50,
+    after_order_id: str | None = None,
+    split: str | None = None,
+    scenario: str | None = None,
+) -> dict[str, Any]:
+    """Read only rows from the latest matching V6 snapshot with a COMPLETE marker."""
+    if collection_name not in OLIST_V6_RESEARCH_COLLECTIONS:
+        raise ValueError("Collection is outside the V6 Research read allowlist.")
+    if not 1 <= page_size <= 200:
+        raise ValueError("page_size must be between 1 and 200.")
+    if collection_name != "v6_split_membership" and (split is not None or scenario is not None):
+        raise ValueError("split/scenario filters only apply to v6_split_membership.")
+
+    lineage_filter = {
+        f"source_lineage.{key}": value for key, value in source_lineage.items()
+    }
+    lineage_filter["repair_run_id"] = repair_run_id
+    marker_filter: dict[str, Any] = {
+        "status": "COMPLETE",
+        "record_type": "V6_LABEL_SPLIT_PUBLICATION_COMPLETE",
+        **lineage_filter,
+    }
+    if snapshot_id:
+        marker_filter["snapshot_id"] = snapshot_id
+
+    marker = await db["v6_quality_reports"].find_one(
+        marker_filter,
+        RESEARCH_MONGO_PROJECTIONS["v6_quality_reports"],
+        sort=[("generated_at", -1), ("_id", -1)],
+        max_time_ms=10_000,
+    )
+    safe_marker = sanitize_research_document(
+        "v6_quality_reports", serialize_bson(marker) if marker is not None else None
+    )
+    if not isinstance(safe_marker, dict) or not isinstance(safe_marker.get("snapshot_id"), str):
+        return {
+            "module": f"v6_{collection_name}",
+            "available": False,
+            "message": "Chưa có snapshot V6 COMPLETE khớp nguồn Olist đã duyệt.",
+            "items": [],
+            "snapshot_id": None,
+            "page_size": page_size,
+            "next_after_order_id": None,
+        }
+
+    selected_snapshot = safe_marker["snapshot_id"]
+    if collection_name == "v6_quality_reports":
+        return {
+            "module": "v6_quality_reports",
+            "available": True,
+            "message": "Đã nạp quality report của snapshot V6 COMPLETE.",
+            "items": [safe_marker],
+            "snapshot_id": selected_snapshot,
+            "page_size": 1,
+            "next_after_order_id": None,
+        }
+
+    query: dict[str, Any] = {"snapshot_id": selected_snapshot, **lineage_filter}
+    if collection_name == "v6_split_membership":
+        query["scenario"] = scenario or "primary"
+        if split is not None:
+            query["split"] = split
+    if after_order_id:
+        query["order_id"] = {"$gt": after_order_id}
+
+    cursor = (
+        db[collection_name]
+        .find(query, RESEARCH_MONGO_PROJECTIONS[collection_name], max_time_ms=10_000)
+        .sort("order_id", 1)
+        .limit(page_size + 1)
+    )
+    rows: list[dict[str, Any]] = []
+    async for document in cursor:
+        safe_document = sanitize_research_document(
+            collection_name, serialize_bson(document)
+        )
+        if safe_document is not None:
+            rows.append(safe_document)
+    has_more = len(rows) > page_size
+    items = rows[:page_size]
+    return {
+        "module": f"v6_{collection_name}",
+        "available": True,
+        "message": f"Đã nạp {len(items)} bản ghi trong snapshot V6 COMPLETE.",
+        "items": items,
+        "snapshot_id": selected_snapshot,
+        "page_size": page_size,
+        "next_after_order_id": items[-1].get("order_id") if has_more and items else None,
     }
 
 

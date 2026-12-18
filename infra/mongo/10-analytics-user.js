@@ -122,3 +122,77 @@ if (!analyticsDb.getUser("mapreduce_publisher_service")) {
     roles: [{role: mapreducePublisherRole, db: databaseName}]
   });
 }
+
+const v6SnapshotPublisherPassword = process.env.V6_SNAPSHOT_PUBLISHER_DB_PASSWORD;
+if (!v6SnapshotPublisherPassword) {
+  throw new Error("Missing V6_SNAPSHOT_PUBLISHER_DB_PASSWORD for the V6 snapshot publisher");
+}
+const v6SnapshotPublisherRole = "olist_v6_snapshot_publisher";
+const v6SnapshotPublisherCollections = ["v6_labels", "v6_split_membership", "v6_quality_reports"];
+const v6SnapshotPublisherPrivileges = v6SnapshotPublisherCollections.map(collection => ({
+  resource: {db: databaseName, collection},
+  actions: ["createCollection", "createIndex", "find", "insert", "listIndexes"]
+}));
+if (!analyticsDb.getRole(v6SnapshotPublisherRole)) {
+  analyticsDb.createRole({role: v6SnapshotPublisherRole, privileges: v6SnapshotPublisherPrivileges, roles: []});
+} else {
+  analyticsDb.updateRole(v6SnapshotPublisherRole, {privileges: v6SnapshotPublisherPrivileges, roles: []});
+}
+if (!analyticsDb.getUser("v6_snapshot_publisher_service")) {
+  analyticsDb.createUser({
+    user: "v6_snapshot_publisher_service",
+    pwd: v6SnapshotPublisherPassword,
+    roles: [{role: v6SnapshotPublisherRole, db: databaseName}]
+  });
+} else {
+  analyticsDb.updateUser("v6_snapshot_publisher_service", {
+    pwd: v6SnapshotPublisherPassword,
+    roles: [{role: v6SnapshotPublisherRole, db: databaseName}]
+  });
+}
+
+const repairWriterPassword = process.env.REPAIR_DB_PASSWORD;
+if (!repairWriterPassword) {
+  throw new Error("Missing REPAIR_DB_PASSWORD for the Olist repair writer");
+}
+const repairWriterRole = "olist_repair_publisher";
+const repairReadCollections = [
+  "orders", "products", "sellers", "geo_zip", "geolocation_raw"
+];
+const repairWriteCollections = [
+  "clean_orders", "clean_products", "clean_sellers", "clean_geo_zip", "clean_geo_city",
+  "repair_log", "repair_generation_archives", "archive_clean_orders", "archive_clean_products",
+  "archive_clean_sellers", "archive_clean_geo_zip", "archive_clean_geo_city", "archive_repair_log"
+];
+const repairWriterPrivileges = [
+  {resource: {db: databaseName, collection: ""}, actions: ["listCollections"]},
+  ...repairReadCollections.map(collection => ({
+    resource: {db: databaseName, collection},
+    actions: ["find", "listIndexes"]
+  })),
+  ...["source_manifest_registry", "source_manifests"].map(collection => ({
+    resource: {db: databaseName, collection},
+    actions: ["find", "update"]
+  })),
+  ...repairWriteCollections.map(collection => ({
+    resource: {db: databaseName, collection},
+    actions: ["find", "insert", "update", "remove", "createCollection", "createIndex", "listIndexes", "dropCollection"]
+  }))
+];
+if (!analyticsDb.getRole(repairWriterRole)) {
+  analyticsDb.createRole({role: repairWriterRole, privileges: repairWriterPrivileges, roles: []});
+} else {
+  analyticsDb.updateRole(repairWriterRole, {privileges: repairWriterPrivileges, roles: []});
+}
+if (!analyticsDb.getUser("olist_repair_service")) {
+  analyticsDb.createUser({
+    user: "olist_repair_service",
+    pwd: repairWriterPassword,
+    roles: [{role: repairWriterRole, db: databaseName}]
+  });
+} else {
+  analyticsDb.updateUser("olist_repair_service", {
+    pwd: repairWriterPassword,
+    roles: [{role: repairWriterRole, db: databaseName}]
+  });
+}

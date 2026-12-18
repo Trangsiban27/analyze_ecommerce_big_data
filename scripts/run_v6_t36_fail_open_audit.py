@@ -18,7 +18,7 @@ WORKFLOW = ROOT / "services/order/workflow.py"
 RISK = ROOT / "services/order/risk.py"
 RISK_TEST = ROOT / "services/order/tests/test_risk_fail_open.py"
 SPEC = ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t36-fail-open-v1"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t36-fail-open-v4"
 
 
 def sha256(path: Path) -> str:
@@ -114,6 +114,19 @@ def main() -> None:
             'assessed_at=now(), attempt_count=attempts, next_retry_at=next_attempt',
             '"risk_done_at": None if next_attempt else now()',
         )),
+        check("each_risk_attempt_is_append_only_and_idempotent", RISK, (
+            'db.risk_assessments.create_index(',
+            'name="risk_attempt_unique"',
+            'partialFilterExpression={"attempt_id": {"$exists": True}}',
+            'attempt_id = f"{event[\'event_id\']}:{attempts}"',
+            '"$setOnInsert": assessment',
+            'db.risk_assessments.update_one(',
+        )),
+        check("monitoring_keeps_latest_assessment_per_order", RISK, (
+            'def latest_attempt_per_order_pipeline(match: dict)',
+            '*latest_attempt_per_order_pipeline({"source_system": COMMERCE_SOURCE})',
+            '{"$match": {"status": "EXPERIMENTAL"}}',
+        )),
         check("duplicate_placed_event_does_not_overwrite_assessment", RISK, (
             'existing["event_id"] != event["event_id"] or existing.get("next_retry_at") is None',
             '"risk_done_at": now()',
@@ -147,7 +160,7 @@ def main() -> None:
     (OUTPUT / "audit_output.txt").write_text(log, encoding="utf-8")
 
     audit = {
-        "audit_id": "v6-t36-fail-open-audit-v1",
+        "audit_id": "v6-t36-fail-open-audit-v4",
         "spec_test_id": "T36",
         "priority": "P0-C",
         "run_id": "v6-t36-synthetic-fail-open-r1",

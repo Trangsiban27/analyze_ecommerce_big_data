@@ -947,7 +947,7 @@ export function CommerceRiskPage() {
     {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
       : result.data.items.length ? (
         <AdminTable title="Kết quả chấm điểm đơn Commerce" fields={['Mã đơn', 'Trạng thái', 'Điểm thử nghiệm', 'Dữ liệu tại', 'Lần thử', 'Cập nhật assessment', 'Lý do']}>
-          {result.data.items.map((item) => <tr key={item.order_id}>
+          {result.data.items.map((item) => <tr key={item.attempt_id ?? item.order_id}>
             <th scope="row" className="px-4 py-3"><Link to={`/commerce-orders/${item.order_id}`}>{item.order_id}</Link></th>
             <td className="px-4 py-3"><RiskStatus assessment={item} /></td>
             <td className="px-4 py-3 tabular-nums">{riskScore(item.calibrated_score)}</td>

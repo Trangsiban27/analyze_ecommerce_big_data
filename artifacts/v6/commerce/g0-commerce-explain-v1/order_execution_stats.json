@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-18T09:45:50.413073+07:00",
+  "read_only": true,
+  "page_size": 24,
+  "deep_offset_target": 1200,
+  "scope_status": {
+    "order": {
+      "status": "CONNECTED",
+      "database": "commerce_orders"
+    }
+  },
+  "results": [
+    {
+      "case_id": "order.admin_orders.first",
+      "collection": "orders",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 10,
+      "total_keys_examined": 10,
+      "total_docs_examined": 10,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "admin_created"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "order.admin_orders.deep_offset",
+      "collection": "orders",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 10,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    },
+    {
+      "case_id": "order.admin_status.first",
+      "collection": "orders",
+      "filter_fields": [
+        "status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 10,
+      "total_keys_examined": 10,
+      "total_docs_examined": 10,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "status_created"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "order.admin_status.deep_offset",
+      "collection": "orders",
+      "filter_fields": [
+        "status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 10,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    }
+  ]
+}

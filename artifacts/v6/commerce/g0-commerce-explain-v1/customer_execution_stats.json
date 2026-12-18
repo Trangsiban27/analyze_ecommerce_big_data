@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-18T09:45:14.653437+07:00",
+  "read_only": true,
+  "page_size": 24,
+  "deep_offset_target": 1200,
+  "scope_status": {
+    "customer": {
+      "status": "CONNECTED",
+      "database": "commerce_customers"
+    }
+  },
+  "results": [
+    {
+      "case_id": "customer.admin_customers.first",
+      "collection": "customers",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 2,
+      "total_keys_examined": 2,
+      "total_docs_examined": 2,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "customer_created"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "customer.admin_customers.deep_offset",
+      "collection": "customers",
+      "filter_fields": [],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 2,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    },
+    {
+      "case_id": "customer.admin_active_customers.first",
+      "collection": "customers",
+      "filter_fields": [
+        "account_status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "first_page",
+      "skip": 0,
+      "limit": 25,
+      "status": "OK",
+      "n_returned": 2,
+      "total_keys_examined": 2,
+      "total_docs_examined": 2,
+      "execution_time_ms": 0,
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "LIMIT"
+      ],
+      "index_names": [
+        "customer_status"
+      ],
+      "blocking_sort": false
+    },
+    {
+      "case_id": "customer.admin_active_customers.deep_offset",
+      "collection": "customers",
+      "filter_fields": [
+        "account_status"
+      ],
+      "sort": [
+        {
+          "field": "created_at",
+          "direction": -1
+        },
+        {
+          "field": "_id",
+          "direction": -1
+        }
+      ],
+      "pagination": "deep_offset",
+      "skip": 0,
+      "limit": 25,
+      "matching_documents": 2,
+      "status": "NOT_ENOUGH_DATA",
+      "required_minimum": 48
+    }
+  ]
+}

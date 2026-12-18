@@ -145,6 +145,8 @@ export function SourceManifestReviewPage() {
             {candidate.stage_status === 'REPAIRED' && (
               <div className="rounded-xl border border-[var(--border-color)] p-4">
                 <h3 className="m-0 text-sm font-semibold">Số lượng sau repair</h3>
+                <p className="mb-0 mt-2 break-all font-mono text-[11px] text-[var(--text-muted)]">Repair run: {candidate.repair_run_id ?? '—'}</p>
+                <p className="mb-0 mt-1 break-all font-mono text-[11px] text-[var(--text-muted)]">SHA-256 mã R1: {candidate.repair_code_sha256 ?? '—'}</p>
                 <div className="mt-2 text-xs">{countsLabel(candidate.repair_output_collection_counts) ?? <span className="text-[var(--text-muted)]">Chưa có</span>}</div>
               </div>
             )}
@@ -207,7 +209,8 @@ export function SourceManifestReviewPage() {
           <article key={`${item.correlation_id}-${item.occurred_at}`} className="grid gap-1 border-t border-[var(--border-color)] pt-3 text-xs sm:grid-cols-2">
             <p className="m-0 font-semibold">{item.action === 'APPROVE' ? 'Duyệt nguồn' : 'Thu hồi nguồn'} · quyết định {item.target_approval_status}</p>
             <p className="m-0 text-[var(--text-muted)] sm:text-right">{formatDateTime(item.occurred_at)} · {item.actor_id} ({item.actor_roles.join(', ')})</p>
-            <p className="m-0 break-all font-mono text-[var(--text-muted)]">{item.run_id} · {item.source_manifest_sha256}</p>
+            <p className="m-0 break-all font-mono text-[var(--text-muted)]">{item.run_id} · {item.source_manifest_sha256}{item.repair_run_id ? ` · repair ${item.repair_run_id}` : ''}</p>
+            {item.repair_code_sha256 && <p className="m-0 break-all font-mono text-[var(--text-muted)] sm:col-span-2">SHA-256 mã R1: {item.repair_code_sha256}</p>}
             <p className="m-0 sm:text-right">Lý do: {item.reason}</p>
             <p className="m-0 break-all text-[var(--text-muted)] sm:col-span-2">Correlation ID: {item.correlation_id}</p>
           </article>

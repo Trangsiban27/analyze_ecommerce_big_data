@@ -259,6 +259,9 @@ def main() -> int:
         confirmed = wait_for_order(customer, order_id, "CONFIRMED")
         if confirmed.get("payment_status") != "SUCCEEDED":
             raise AssertionError("order worker did not reconcile the accepted callback")
+        settled_payment = payment_read(args.project, order_id)
+        if not settled_payment or settled_payment.get("status") != "SUCCEEDED":
+            raise AssertionError("payment record did not reconcile with the accepted callback")
         events, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/events")
         by_type = {row["event_type"]: row for row in events}
         if not {"OrderPlaced", "PaymentSucceeded", "OrderConfirmed"} <= set(by_type):
@@ -271,9 +274,95 @@ def main() -> int:
                                  "final_order_status": confirmed["status"],
                                  "payment_status": confirmed["payment_status"],
                                  "event_types": sorted({"OrderPlaced", "PaymentSucceeded", "OrderConfirmed"})})
+
+        duplicate_status, duplicate_receipt, duplicate_correlation = public_webhook(
+            origin, secret_text.encode(), payment, order_id,
+        )
+        if (duplicate_status != 200 or duplicate_receipt.get("duplicate") is not True
+                or duplicate_receipt.get("status") != "SUCCEEDED"):
+            raise AssertionError("identical provider-event replay must return the original successful receipt")
+        duplicate_payment = payment_read(args.project, order_id)
+        if any(duplicate_payment.get(key) != settled_payment.get(key) for key in required_fields):
+            raise AssertionError("identical provider-event replay changed the persisted payment")
+        duplicate_events, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/events")
+        duplicate_success_count = sum(row["event_type"] == "PaymentSucceeded" for row in duplicate_events)
+        if duplicate_success_count != 1:
+            raise AssertionError("identical webhook replay emitted more than one PaymentSucceeded event")
+        report["checks"].append({
+            "name": "identical_provider_event_replay_is_idempotent",
+            "result": "PASS",
+            "http_status": duplicate_status,
+            "duplicate": True,
+            "payment_succeeded_event_count": duplicate_success_count,
+            "correlation_id": duplicate_correlation,
+        })
+
+        changed_status, _, changed_correlation = public_webhook(
+            origin, secret_text.encode(), payment, order_id,
+            total_minor=payment["total_minor"] + 1,
+        )
+        if changed_status != 409:
+            raise AssertionError("reusing a provider event ID with a changed payload must return conflict")
+        unchanged = payment_read(args.project, order_id)
+        still_confirmed = wait_for_order(customer, order_id, "CONFIRMED")
+        changed_events, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/events")
+        changed_success_count = sum(row["event_type"] == "PaymentSucceeded" for row in changed_events)
+        if (any(unchanged.get(key) != settled_payment.get(key) for key in required_fields)
+                or still_confirmed.get("payment_status") != "SUCCEEDED"
+                or changed_success_count != 1):
+            raise AssertionError("changed-payload event-ID reuse mutated payment/order state or duplicated success")
+        report["checks"].append({
+            "name": "provider_event_id_changed_payload_rejected_without_mutation",
+            "result": "PASS",
+            "http_status": changed_status,
+            "order_status": still_confirmed["status"],
+            "payment_status": still_confirmed["payment_status"],
+            "payment_unchanged": True,
+            "payment_succeeded_event_count": changed_success_count,
+            "correlation_id": changed_correlation,
+        })
+
+        shipped, _ = smoke.api(
+            admin, f"/api/admin/orders/{order_id}/ship", method="POST", origin=origin,
+        )
+        delivered, _ = smoke.api(
+            admin, f"/api/admin/orders/{order_id}/deliver", method="POST", origin=origin,
+        )
+        if shipped.get("status") != "SHIPPED" or delivered.get("status") != "DELIVERED" or not delivered.get("delivered_at"):
+            raise AssertionError("valid admin fulfillment transitions did not produce a timestamped delivery")
+        review_path = f"/api/user/orders/{order_id}/reviews"
+        review_payload = {"score": 5, "comment": "Webhook replay acceptance review"}
+        created_review, _ = smoke.api(
+            customer, review_path, method="POST", origin=origin, payload=review_payload,
+        )
+        replayed_review, _ = smoke.api(
+            customer, review_path, method="POST", origin=origin, payload=review_payload,
+        )
+        if not created_review.get("review_id") or created_review != replayed_review:
+            raise AssertionError("identical delivered-order review retry was not idempotent")
+        conflict_review, _ = smoke.api(
+            customer, review_path, 409, method="POST", origin=origin,
+            payload={**review_payload, "score": 4},
+        )
+        if conflict_review.get("error", {}).get("code") != "REVIEW_EXISTS":
+            raise AssertionError("changed review payload must be rejected for the already-reviewed order")
+        review_events, _ = smoke.api(admin, f"/api/admin/orders/{order_id}/events")
+        review_event_count = sum(row["event_type"] == "ReviewSubmitted" for row in review_events)
+        if review_event_count != 1:
+            raise AssertionError("review creation or replay emitted duplicate ReviewSubmitted events")
+        report["checks"].append({
+            "name": "delivered_review_is_singleton_and_identical_retry_is_idempotent",
+            "result": "PASS",
+            "final_order_status": delivered["status"],
+            "delivered_at_present": True,
+            "identical_retry_same_review_id": True,
+            "changed_payload_conflict": True,
+            "review_submitted_event_count": review_event_count,
+        })
         report["result"] = "PASS"
         report["fixture"] = {"order_id": order_id, "payment_id": payment["payment_id"],
                              "product_id": args.product_id, "sku": args.sku,
+                             "review_id": created_review["review_id"],
                              "callback_correlation_id": callback_correlation}
         print(f"PASS: public webhook reconciled with real order ({run_id})")
     except Exception as exc:
@@ -283,6 +372,18 @@ def main() -> int:
     finally:
         report["completed_at"] = datetime.now(timezone.utc).isoformat()
         (run_dir / "test_report_v1.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+        report_path = run_dir / "test_report_v1.json"
+        manifest = {
+            "artifact_id": "v6-t33-webhook-runtime-replay-v1",
+            "run_id": run_id,
+            "result": report["result"],
+            "runner": str(Path(__file__).relative_to(ROOT)),
+            "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+            "isolated_project": args.project,
+            "shared_commerce_db_accessed": False,
+        }
+        (run_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     return 0
 
 

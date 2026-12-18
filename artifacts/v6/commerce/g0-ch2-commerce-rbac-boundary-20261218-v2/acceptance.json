@@ -1,0 +1,65 @@
+{
+  "artifact_id": "v6-ch2-commerce-rbac-boundary-acceptance-v1",
+  "checks": {
+    "analytics_api_uses_read_only_olist_principal": "PASS",
+    "complete_research_snapshot_readable": "PASS",
+    "cross_database_reads_denied": "PASS",
+    "four_commerce_service_principals_confined_to_own_database": "PASS",
+    "live_commerce_order_absent_from_olist_raw_labels_and_splits": "PASS"
+  },
+  "commerce_principals": [
+    {
+      "cross_scope_read_denied": true,
+      "db_scope": "commerce_catalog",
+      "principal": "catalog_service",
+      "role": "catalog_service_runtime",
+      "service": "catalog"
+    },
+    {
+      "cross_scope_read_denied": true,
+      "db_scope": "commerce_customers",
+      "principal": "customer_service",
+      "role": "customer_service_runtime",
+      "service": "customer"
+    },
+    {
+      "cross_scope_read_denied": true,
+      "db_scope": "commerce_orders",
+      "principal": "order_service",
+      "role": "order_service_runtime",
+      "service": "order"
+    },
+    {
+      "cross_scope_read_denied": true,
+      "db_scope": "commerce_payments",
+      "principal": "payment_service",
+      "role": "payment_service_runtime",
+      "service": "payment"
+    }
+  ],
+  "commerce_project": "olist-mvp-acceptance-order-webhook-20261218",
+  "evidence_inputs": {
+    "label_split_publication": "artifacts/v6/research/g0-v6-label-split-mongo-publish-20261218-v1/publication.json",
+    "label_split_publication_sha256": "922defbd53a32cb5516e8f5ee3f801ef8e277e667c9173564fd9fabf327c1692",
+    "t33_webhook_replay_report": "artifacts/v6/commerce/t33-webhook-replay-runs/d2fa483d-d625-4a40-953d-8977dead1045/test_report_v1.json",
+    "t33_webhook_replay_report_sha256": "3baecad651559bd8e7c286941e218cd421a386c327e9e38d35a12ecdf700f24d"
+  },
+  "generated_at_utc": "2026-12-18T03:30:39+00:00",
+  "read_only": true,
+  "source_boundary": {
+    "commerce_order_absent_from_olist_raw_labels_splits": true,
+    "commerce_order_sha256": "a4097fd5a180f8c53d79171adc25587054794f0c1164a22a6fd2e4f4672fd032",
+    "complete_snapshot_visible": true,
+    "match_counts": {
+      "labels": 0,
+      "raw_orders": 0,
+      "split_membership": 0
+    },
+    "principal": "analytics_service",
+    "role": "olist_analytics_reader",
+    "scope": "separate Olist Mongo, read-only",
+    "service": "analytics-api",
+    "snapshot_id": "f35607e5ab324790989cc982bf8697b0:1:e7fb235783874f9baaf44c5084c18d6e:08c62034c406"
+  },
+  "status": "PASS"
+}

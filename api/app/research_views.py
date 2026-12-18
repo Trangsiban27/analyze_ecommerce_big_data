@@ -34,6 +34,107 @@ SHAP_ORDER_PROJECTION = {
     "contributions": 1,
 }
 
+V6_LINEAGE_PROJECTION = {
+    **{f"source_lineage.{field}": 1 for field in SOURCE_LINEAGE_FIELDS},
+    "snapshot_id": 1,
+    "run_id": 1,
+    "source_run_id": 1,
+    "source_data_version": 1,
+    "source_manifest_sha256": 1,
+    "source_scope": 1,
+    "source_stage_status": 1,
+    "source_approval_status": 1,
+    "data_version": 1,
+    "protocol_id": 1,
+    "protocol_version": 1,
+    "label_version": 1,
+    "split_version": 1,
+    "feature_version": 1,
+    "repair_run_id": 1,
+    "pipeline_sha256": 1,
+}
+
+V6_CANONICAL_LABEL_FIELDS = (
+    "review_id_selected",
+    "review_creation_date",
+    "review_answer_timestamp",
+    "label_available_at",
+    "review_score",
+    "label_main",
+    "label_sens",
+)
+V6_SPLIT_FIELDS = (
+    "split",
+    "scenario",
+    "horizon_days",
+    "t_eval",
+    "followup_end",
+    "matured",
+    "disposition",
+    "eligible_b",
+    "late_review_observed",
+)
+V6_QC_SUMMARY_FIELDS = (
+    "n_source_rows",
+    "n_unique_orders",
+    "n_orders_with_multiple_reviews",
+    "n_shared_review_ids",
+    "n_rows_filtered",
+    "n_missing_review_creation_date",
+    "n_missing_review_answer_timestamp",
+    "n_invalid_review_timing",
+    "n_payment_mismatch",
+    "n_unmatched_zip",
+    "valid_geolocation_order_pct",
+    "n_eligible_a",
+    "n_eligible_b",
+    "n_candidate",
+    "n_matured",
+    "n_labeled",
+    "n_positive",
+    "n_negative",
+    "n_right_censored",
+    "n_delivery_unobserved_at_eval",
+    "n_delivered_after_h",
+    "n_missing_review_in_h",
+    "coverage_of_matured",
+)
+V6_QC_DISPOSITION_FIELDS = (
+    "RIGHT_CENSORED",
+    "DELIVERY_UNOBSERVED_AT_EVAL",
+    "DELIVERED_AFTER_H",
+    "NOT_DELIVERED_IN_H",
+    "MISSING_REVIEW_IN_H",
+    "S_A",
+    "S_B",
+)
+V6_QC_SPLITS = ("train", "val_tune", "val_calibrate", "test")
+V6_QC_LABEL_COUNT_FIELDS = ("positive", "negative", "unlabeled", "total")
+V6_QC_MISSING_RATE_FIELDS = (
+    "review_creation_date",
+    "review_answer_timestamp",
+    "delivery_timestamp",
+    "geolocation",
+    "product_category",
+)
+
+V6_QC_SUMMARY_PROJECTION = {
+    **{f"summary.{field}": 1 for field in V6_QC_SUMMARY_FIELDS},
+    **{
+        f"summary.disposition_counts.{field}": 1
+        for field in V6_QC_DISPOSITION_FIELDS
+    },
+    **{
+        f"summary.label_main_by_split.{split}.{field}": 1
+        for split in V6_QC_SPLITS
+        for field in V6_QC_LABEL_COUNT_FIELDS
+    },
+    **{
+        f"summary.missing_rates.{field}": 1
+        for field in V6_QC_MISSING_RATE_FIELDS
+    },
+}
+
 EXPERIMENT_FIELDS = (
     "run_id", "model_name", "model_family", "scenario", "target", "variant",
     "split_mode", "ablation_drop", "seed", "data_version", "n_train", "n_val",
@@ -43,6 +144,32 @@ EXPERIMENT_FIELDS = (
 )
 
 RESEARCH_MONGO_PROJECTIONS: dict[str, dict[str, int]] = {
+    "v6_labels": {
+        "_id": 0,
+        **V6_LINEAGE_PROJECTION,
+        "order_id": 1,
+        **{field: 1 for field in V6_CANONICAL_LABEL_FIELDS},
+        "horizon_days": 1,
+        "t_eval": 1,
+    },
+    "v6_split_membership": {
+        "_id": 0,
+        **V6_LINEAGE_PROJECTION,
+        "order_id": 1,
+        **{field: 1 for field in V6_CANONICAL_LABEL_FIELDS},
+        **{field: 1 for field in V6_SPLIT_FIELDS},
+    },
+    "v6_quality_reports": {
+        "_id": 0,
+        **V6_LINEAGE_PROJECTION,
+        "report_id": 1,
+        "report_type": 1,
+        "generated_at": 1,
+        "status": 1,
+        "horizon_days": 1,
+        "t_observation_end": 1,
+        **V6_QC_SUMMARY_PROJECTION,
+    },
     "experiment_results": {
         "_id": 0,
         **{field: 1 for field in EXPERIMENT_FIELDS},
@@ -242,6 +369,125 @@ def _pick_rows(value: Any, fields: tuple[str, ...]) -> list[dict[str, Any]]:
 
 def _safe_lineage(value: Any) -> dict[str, Any]:
     return _pick(value, SOURCE_LINEAGE_FIELDS)
+
+
+def _safe_v6_metadata(document: dict[str, Any]) -> dict[str, Any]:
+    metadata_fields = (
+        "snapshot_id", "run_id", "source_run_id", "source_data_version", "source_manifest_sha256",
+        "source_scope", "source_stage_status", "source_approval_status", "data_version",
+        "protocol_id", "protocol_version", "protocol_sha256", "evaluation_run_id",
+        "label_version", "label_policy_version", "split_version", "H_primary_days",
+        "feature_version", "repair_run_id", "pipeline_sha256",
+    )
+    result = {
+        field: document[field]
+        for field in metadata_fields
+        if field in document and isinstance(document[field], str)
+    }
+    lineage = document.get("source_lineage")
+    if isinstance(lineage, dict):
+        safe_lineage = {
+            field: lineage[field]
+            for field in SOURCE_LINEAGE_FIELDS
+            if field in lineage and isinstance(lineage[field], str)
+        }
+        if safe_lineage:
+            result["source_lineage"] = safe_lineage
+    return result
+
+
+def _safe_numeric_fields(value: Any, fields: tuple[str, ...]) -> dict[str, int | float]:
+    if not isinstance(value, dict):
+        return {}
+    return {
+        field: value[field]
+        for field in fields
+        if isinstance(value.get(field), (int, float))
+        and not isinstance(value[field], bool)
+        and (type(value[field]) is int or math.isfinite(value[field]))
+    }
+
+
+def _safe_v6_fields(document: dict[str, Any], fields: tuple[str, ...]) -> dict[str, Any]:
+    string_fields = {
+        "review_id_selected", "review_creation_date", "review_answer_timestamp",
+        "label_available_at", "split", "scenario", "t_eval", "followup_end", "disposition",
+    }
+    bool_fields = {"matured", "eligible_b", "late_review_observed"}
+    result: dict[str, Any] = {}
+    for field in fields:
+        if field not in document:
+            continue
+        value = document[field]
+        if field in string_fields and isinstance(value, str):
+            result[field] = value
+        elif field in bool_fields and isinstance(value, bool):
+            result[field] = value
+        elif field == "review_score" and type(value) is int and 1 <= value <= 5:
+            result[field] = value
+        elif field in {"label_main", "label_sens"} and (value is None or (type(value) is int and value in (0, 1))):
+            result[field] = value
+        elif field == "horizon_days" and type(value) is int and value > 0:
+            result[field] = value
+    return result
+
+
+def sanitize_v6_label(document: Any) -> dict[str, Any] | None:
+    if not isinstance(document, dict) or not isinstance(document.get("order_id"), str):
+        return None
+    result = {"order_id": document["order_id"], **_safe_v6_metadata(document)}
+    result.update(_safe_v6_fields(document, V6_CANONICAL_LABEL_FIELDS + ("horizon_days", "t_eval")))
+    return result
+
+
+def sanitize_v6_split_membership(document: Any) -> dict[str, Any] | None:
+    if not isinstance(document, dict) or not isinstance(document.get("order_id"), str):
+        return None
+    result = {"order_id": document["order_id"], **_safe_v6_metadata(document)}
+    result.update(_safe_v6_fields(document, V6_CANONICAL_LABEL_FIELDS + V6_SPLIT_FIELDS))
+    return result
+
+
+def sanitize_v6_quality_report(document: Any) -> dict[str, Any] | None:
+    if not isinstance(document, dict):
+        return None
+    fields = (
+        "report_id", "report_type", "generated_at", "status", "horizon_days",
+        "t_observation_end",
+    )
+    result = {**_safe_v6_metadata(document)}
+    result.update({
+        field: document[field]
+        for field in fields
+        if field in document and isinstance(document[field], (str, int, float, bool))
+    })
+    raw_summary = document.get("summary")
+    summary = _safe_numeric_fields(raw_summary, V6_QC_SUMMARY_FIELDS)
+    if isinstance(raw_summary, dict):
+        disposition_counts = _safe_numeric_fields(
+            raw_summary.get("disposition_counts"), V6_QC_DISPOSITION_FIELDS
+        )
+        if disposition_counts:
+            summary["disposition_counts"] = disposition_counts
+        raw_labels = raw_summary.get("label_main_by_split")
+        if isinstance(raw_labels, dict):
+            label_counts = {
+                split: safe_counts
+                for split in V6_QC_SPLITS
+                if (safe_counts := _safe_numeric_fields(
+                    raw_labels.get(split), V6_QC_LABEL_COUNT_FIELDS
+                ))
+            }
+            if label_counts:
+                summary["label_main_by_split"] = label_counts
+        missing_rates = _safe_numeric_fields(
+            raw_summary.get("missing_rates"), V6_QC_MISSING_RATE_FIELDS
+        )
+        if missing_rates:
+            summary["missing_rates"] = missing_rates
+    if summary:
+        result["summary"] = summary
+    return result or None
 
 
 def sanitize_experiment(document: Any) -> dict[str, Any] | None:
@@ -669,6 +915,12 @@ def sanitize_geo_grid_cell(document: Any) -> dict[str, Any]:
 
 
 def sanitize_research_document(collection_name: str, document: Any) -> dict[str, Any] | None:
+    if collection_name == "v6_labels":
+        return sanitize_v6_label(document)
+    if collection_name == "v6_split_membership":
+        return sanitize_v6_split_membership(document)
+    if collection_name == "v6_quality_reports":
+        return sanitize_v6_quality_report(document)
     if collection_name == "experiment_results":
         return sanitize_experiment(document)
     if collection_name == "shap_summary":

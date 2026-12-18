@@ -100,9 +100,11 @@ export interface Page<T> {
 }
 
 export interface CommerceRisk {
+  attempt_id: string | null
   order_id: string
   source_system: 'commerce_demo'
   status: 'PENDING' | 'NOT_APPLICABLE' | 'EXPERIMENTAL' | 'UNAVAILABLE'
+  decision_status: 'PENDING' | 'NOT_APPLICABLE' | 'EXPERIMENTAL' | 'UNAVAILABLE' | null
   input_kind: 'COMMERCE_DEMO' | 'SIMULATED_INPUT' | 'UNKNOWN'
   as_of: string | null
   assessed_at: string | null

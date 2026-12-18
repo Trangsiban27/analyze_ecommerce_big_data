@@ -1,0 +1,27 @@
+{
+  "artifact_id": "v6-ch2-mongo-spark-order-aggregation-audit-v3",
+  "artifact_sha256": {
+    "aggregation_audit.json": "a7d542efdd297ad540d51d39db9e51a528f8f31acaebc30b1efea8bffc15cf68",
+    "report.md": "425c7cd6dfdd18000f7a339b40016bb939c0f88c33229a5ce5d914e128649bf5"
+  },
+  "dependencies_sha256": {
+    "02_spark/child_arrays.py": "d077fafe4ec1d02234750a2192f78736279cbf67cbeae917b7dbbdad0418eb1a",
+    "04_ml/run_v6_ch2_mongo_spark_audit.py": "57477545c6eeebd3294af166aa9e5ec4d629001770ed1f90dc61d2c596a1b51c",
+    "evaluation_protocol.json": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821"
+  },
+  "mongo_write_attempted": false,
+  "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "read_only": true,
+  "runner": "04_ml/run_v6_ch2_order_aggregations_audit.py",
+  "runner_sha256": "ce789289b955d0e101cc74c2a120cdb38fd1febedc39093fa4042410faca03a0",
+  "source_lineage": {
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS"
+}
