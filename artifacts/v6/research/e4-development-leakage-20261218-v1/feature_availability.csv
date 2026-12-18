@@ -1,0 +1,7 @@
+field,source,as_of_status,decision
+order_purchase_timestamp,olist_orders_dataset.csv,PLACEMENT_EVENT,Calendar month/weekday may be derived at placement; source timezone attestation remains blocked under T41.
+order_approved_at,olist_orders_dataset.csv,NOT_GUARANTEED_AT_PLACEMENT,Approval may occur after purchase; exclude from A_core.
+"payment_value, payment_type, payment_installments, payment_sequential",olist_order_payments_dataset.csv,UNKNOWN_AT_PLACEMENT,"Payment rows contain no transaction/event timestamp, so availability at the exact placement instant cannot be established; exclude from A_core."
+"order_delivered_customer_date, review_answer_timestamp",orders/reviews source tables,POST_EVENT,Future delivery/review outcomes; forbidden for Scenario A.
+"review_score, review_comment_message",olist_order_reviews_dataset.csv,POST_EVENT,The review score defines Y_main and comment text is written after purchase; controlled E4 demonstration only.
+order_estimated_delivery_date,olist_orders_dataset.csv,UNVERIFIED_SNAPSHOT,"No version history proves the estimate available at placement; sensitivity-only, excluded from A_core."

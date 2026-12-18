@@ -1,0 +1,4 @@
+variant_id,extra_feature,scope,fit_split,reported_split,n_train,n_validation,n_validation_positive,validation_prevalence,ap_low,roc_auc,brier,feature_contract_rejected_extra,delta_ap_vs_a_core
+A_core_baseline,,DEVELOPMENT_ONLY,train,val_tune,14096,8613,907,0.10530593289213978,0.18665609298116434,0.5920487221830038,0.09197234218522761,,0.0
+A_core_plus_post_event_comment_length,review_comment_length,DEVELOPMENT_ONLY,train,val_tune,14096,8613,907,0.10530593289213978,0.3684302543441145,0.7816946859947618,0.07985630169776504,True,0.1817741613629502
+A_core_plus_direct_target_positive_control,review_score,DEVELOPMENT_ONLY,train,val_tune,14096,8613,907,0.10530593289213978,1.0,0.9999999999999999,3.3522129582847025e-05,True,0.8133439070188356
