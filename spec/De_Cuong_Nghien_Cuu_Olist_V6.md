@@ -1282,8 +1282,8 @@ Mức sẵn sàng tổng thể vẫn là `NOT_READY_FOR_FINAL_EVALUATION`: proto
 
 ## 6.2.2. Tiêu chuẩn triển khai Commerce: phân biệt acceptance và hiệu quả AI
 
-- **Business acceptance (P0-C):** test T29–T35, T40, T42 PASS. Đơn, kho, tiền và review nhất quán; luồng thất bại và retry không sinh doanh thu giả.
-- **AI integration acceptance (P0-C):** T36–T39 PASS và các test T11/T12/T21/T22 kế thừa từ V5 cũng PASS theo V6. Mọi điểm risk đã lưu có metadata/bundle; lỗi model không phá luồng commerce.
+- **Business acceptance (P0-C):** tiêu chí Commerce MVP đã được nghiệm thu **13/13** theo checklist và scope đã duyệt. I5 vẫn giữ trạng thái rộng hơn theo từng test thiết kế: T30–T33/T35 có runtime acceptance trong phạm vi ghi rõ; T34 `PARTIAL_V6` vì chưa nghiệm thu đầy đủ cancel/refund/retry; T40 là MVP-scoped, T42 là một isolated E2E. Vì vậy không hiểu 13/13 MVP là PASS toàn bộ biến thể nghiệp vụ trong T29–T42.
+- **AI integration acceptance (P0-C):** scope MVP được chấp nhận bằng technical fixture/fail-open; T36/T37 là kỹ thuật, T38 theo phạm vi fixture đã kiểm tra, T39 `PARTIAL_WITH_SOURCE_FIXTURES`, T43 bổ sung checkout-to-risk fixture. T11/T12/T21/T22 cũng chỉ có parity/lineage fixture và acceptance `LEGACY_RUN` theo I5. Score/bundle giữ `EXPERIMENTAL`/`DEVELOPMENT_ONLY`; đây không phải `EVALUATED_V6`, serving parity release hay model-quality PASS.
 - **Offline science acceptance (P0-R):** giữ toàn bộ gate chọn H, temporal, chống leakage, MongoDB/PySpark/R, kết quả E1/E2/E5/E7/E8/E9/E14 theo giao thức V6. Không đổi gate nghiên cứu vì website có thêm trang.
 - **Online quality acceptance (P1-C):** T41 và E19 chỉ khi tập đơn thực có nhãn đủ H. Không cho `LIVE_OBSERVATIONAL` bằng chứng thay `MEASURED_V6` Olist.
 
