@@ -1,0 +1,38 @@
+{
+  "artifact_id": "v6-protocol-owner-decision-20261218-v1",
+  "status": "OWNER_APPROVED_RETROSPECTIVE_ONLY",
+  "approved_by": "Project owner (explicit approval via conversation)",
+  "approved_at": "2026-12-18T22:42:43+07:00",
+  "scope": "RETROSPECTIVE_REPORTING_ONLY",
+  "decisions": {
+    "t_observation_end": {
+      "value": "2018-09-02T23:59:59",
+      "classification": "RETROSPECTIVE_COVERAGE_PROXY",
+      "owner_approved": true,
+      "source_snapshot_completion_verified": false
+    },
+    "timezone_policy": {
+      "value": "preserve_source_calendar_naive",
+      "classification": "PROCESSING_ASSUMPTION",
+      "owner_approved": true,
+      "source_timezone_attested": false,
+      "meaning": "Preserve calendar values as recorded in the source CSV; do not convert or claim a verified source timezone."
+    },
+    "approved_by": "Project owner (explicit approval via conversation)",
+    "approved_at": "2026-12-18T22:42:43+07:00"
+  },
+  "research_status": {
+    "protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "result_scope": "RETROSPECTIVE_ONLY",
+    "independent_validation_claim": false,
+    "source_timezone_attestation": "BLOCKED_REFERENCE",
+    "e19": "NOT_EVALUABLE_YET"
+  },
+  "decision_limits": [
+    "Approval applies only to retrospective reporting and does not recreate preregistration.",
+    "The cutoff is not evidence of the source snapshot completion timestamp.",
+    "The timestamp handling policy does not attest the timezone of the Olist source CSV.",
+    "No historical E1/G1 run manifest or metric is rewritten by this decision."
+  ]
+}
