@@ -38,7 +38,7 @@ def test_repair_writer_role_is_scoped_to_raw_and_repair_collections():
     reads = {
         privilege["resource"]["collection"]
         for privilege in privileges
-        if privilege["actions"] == ["find", "listIndexes"]
+        if privilege["actions"] == ["find", "listIndexes", "collStats"]
     }
     writes = {
         privilege["resource"]["collection"]

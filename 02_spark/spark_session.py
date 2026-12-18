@@ -99,15 +99,18 @@ def configure_java_runtime() -> None:
     )
 
 
-def create_spark_session(app_name: str = "olist") -> SparkSession:
+def create_spark_session(
+    app_name: str = "olist", *, mongo_uri: str | None = None
+) -> SparkSession:
     """Create/reuse Spark with the MongoDB connector, UTC timezone, and event logging."""
     configure_java_runtime()
+    connection_uri = mongo_uri or URI
     builder = (
         SparkSession.builder.master("local[*]")
         .appName(app_name)
         .config("spark.jars.packages", MONGO_CONNECTOR)
-        .config("spark.mongodb.read.connection.uri", URI)
-        .config("spark.mongodb.write.connection.uri", URI)
+        .config("spark.mongodb.read.connection.uri", connection_uri)
+        .config("spark.mongodb.write.connection.uri", connection_uri)
         .config("spark.sql.session.timeZone", SPARK_SQL_TIMEZONE)
         .config("spark.sql.shuffle.partitions", SPARK_SQL_SHUFFLE_PARTITIONS)
         .config("spark.driver.memory", "4g")

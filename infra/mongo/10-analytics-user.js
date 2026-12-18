@@ -168,7 +168,8 @@ const repairWriterPrivileges = [
   {resource: {db: databaseName, collection: ""}, actions: ["listCollections"]},
   ...repairReadCollections.map(collection => ({
     resource: {db: databaseName, collection},
-    actions: ["find", "listIndexes"]
+    // Mongo Spark's default partitioner reads storage stats for each raw input.
+    actions: ["find", "listIndexes", "collStats"]
   })),
   ...["source_manifest_registry", "source_manifests"].map(collection => ({
     resource: {db: databaseName, collection},

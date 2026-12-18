@@ -165,7 +165,12 @@ def ensure_repair_writer_role(database) -> None:
     privileges = [
         {"resource": {"db": DATABASE, "collection": ""}, "actions": ["listCollections"]},
         *[
-            {"resource": {"db": DATABASE, "collection": collection}, "actions": ["find", "listIndexes"]}
+            {
+                "resource": {"db": DATABASE, "collection": collection},
+                # Mongo Spark's default partitioner uses collection storage stats.
+                # Keep that privilege limited to the five raw source collections.
+                "actions": ["find", "listIndexes", "collStats"],
+            }
             for collection in REPAIR_READ_COLLECTIONS
         ],
         *[

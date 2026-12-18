@@ -1749,7 +1749,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    spark = create_spark_session("olist-tier-r1-repair")
+    spark = create_spark_session("olist-tier-r1-repair", mongo_uri=args.mongo_uri)
     try:
         run_repair(spark, mongo_uri=args.mongo_uri)
     finally:
