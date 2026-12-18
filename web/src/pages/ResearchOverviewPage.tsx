@@ -15,14 +15,32 @@ export function ResearchOverviewPage() {
   const overviewQuery = useQuery({
     queryKey: ['research-overview', 'orders'],
     queryFn: () => apiClient.overview({ source: 'orders' }),
+    refetchInterval: 30_000,
   })
   const timeseriesQuery = useQuery({
     queryKey: ['research-overview-timeseries', 'orders', 'month'],
     queryFn: () => apiClient.timeseries({ source: 'orders', granularity: 'month' }),
+    refetchInterval: 30_000,
   })
 
   const overview = overviewQuery.data
+  const timeseries = timeseriesQuery.data
   const points = timeseriesQuery.data?.points ?? []
+  const generationMismatch = Boolean(
+    overview?.source_generation
+    && timeseries?.source_generation
+    && overview.source_generation !== timeseries.source_generation,
+  )
+
+  useEffect(() => {
+    if (!generationMismatch) return undefined
+    const timer = window.setTimeout(() => {
+      void overviewQuery.refetch()
+      void timeseriesQuery.refetch()
+    }, 1_000)
+    return () => window.clearTimeout(timer)
+  }, [generationMismatch, overviewQuery.refetch, timeseriesQuery.refetch])
+
   const trendOption = useMemo<EChartsOption>(() => ({
     tooltip: { trigger: 'axis', confine: true },
     legend: { top: 0, data: ['Số đơn', 'Giao trễ', 'Đánh giá 1–2★'] },
@@ -112,7 +130,15 @@ export function ResearchOverviewPage() {
           <span>Nguồn: <strong className="font-medium text-[var(--text-primary)]">{formatSourceLabel(overview.source)} ({overview.source})</strong></span>
           <span>Bảng feature: <code className="font-mono text-[var(--text-primary)]">{overview.feature_collection}</code></span>
           <span>Phiên bản dữ liệu: <code className="font-mono text-[var(--text-primary)]">{overview.data_version}</code></span>
+          <span className="break-all">Generation nguồn: <code className="font-mono text-[var(--text-primary)]">{overview.source_generation}</code></span>
           <span>{overview.cached ? 'Đọc từ cache cùng phiên bản nguồn' : 'Đọc từ nguồn hiện hành'}</span>
+          <span role="status" aria-live="polite">
+            {generationMismatch
+              ? 'Generation vừa đổi; đang đồng bộ KPI và biểu đồ…'
+              : overviewQuery.isFetching || timeseriesQuery.isFetching
+              ? 'Đang kiểm tra snapshot nguồn…'
+              : 'Tự kiểm tra generation mỗi 30 giây khi trang đang hoạt động'}
+          </span>
         </section>
       )}
 

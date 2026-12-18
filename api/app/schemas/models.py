@@ -36,6 +36,7 @@ class OverviewKPIResponse(BaseModel):
     source: str
     feature_collection: str
     data_version: str
+    source_generation: str
     order_count: int
     delivered_count: int
     revenue: float
@@ -65,6 +66,7 @@ class TimeseriesPoint(BaseModel):
 class TimeseriesResponse(BaseModel):
     source: str
     granularity: str
+    source_generation: str
     points: list[TimeseriesPoint]
     cached: bool = False
 

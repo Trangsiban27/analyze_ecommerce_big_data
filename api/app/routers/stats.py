@@ -63,7 +63,12 @@ async def stats_overview(
             source_context=source_context,
         ),
     )
-    return {**data, "data_version": source_context["data_version"], "cached": hit}
+    return {
+        **data,
+        "data_version": source_context["data_version"],
+        "source_generation": source_context["cache_identity"],
+        "cached": hit,
+    }
 
 
 @router.get("/timeseries", response_model=TimeseriesResponse,
@@ -105,7 +110,11 @@ async def stats_timeseries(
             source_context=source_context,
         ),
     )
-    return {**data, "cached": hit}
+    return {
+        **data,
+        "source_generation": source_context["cache_identity"],
+        "cached": hit,
+    }
 
 
 @router.get("/spark-sql", response_model=SparkSQLBundleResponse,

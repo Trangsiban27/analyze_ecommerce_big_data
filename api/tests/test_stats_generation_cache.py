@@ -93,6 +93,12 @@ def test_stats_cache_misses_and_loads_from_the_pinned_source_generation(
         "olist-approved:run-2",
     ]
     assert loaded == ["olist-approved:run-1", "olist-approved:run-2"]
+    assert [response["source_generation"] for response in responses] == [
+        "olist-approved:run-1",
+        "olist-approved:run-1",
+        "olist-approved:run-2",
+        "olist-approved:run-2",
+    ]
     if endpoint == "overview":
         assert all(response["data_version"] == "reused-version" for response in responses)
         assert [response["order_count"] for response in responses] == [100, 100, 200, 200]

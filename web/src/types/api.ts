@@ -73,6 +73,7 @@ export interface OverviewKPIResponse {
   source: string;
   feature_collection: string;
   data_version: string;
+  source_generation: string;
   order_count: number;
   delivered_count: number;
   revenue: number;
@@ -102,6 +103,7 @@ export interface TimeseriesPoint {
 export interface TimeseriesResponse {
   source: string;
   granularity: string;
+  source_generation: string;
   points: TimeseriesPoint[];
   cached: boolean;
 }
