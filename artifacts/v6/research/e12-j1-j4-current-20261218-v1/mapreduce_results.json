@@ -1,0 +1,3067 @@
+{
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+  "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+  "generated_at": "2026-12-18T07:16:24.305438+00:00",
+  "jobs": [
+    "J1",
+    "J2",
+    "J3",
+    "J4"
+  ],
+  "parity": {
+    "_id": "parity_summary",
+    "job": "PARITY",
+    "generated_at": "2026-12-18T07:16:24.305438+00:00",
+    "all_passed": true,
+    "float_tol": 1e-08,
+    "max_int_diff": 0,
+    "max_float_diff": 1.3969838619232178e-09,
+    "jobs": {
+      "J1": {
+        "job": "J1",
+        "engines": [
+          "MR-Py",
+          "MR-MP",
+          "MR-RDD",
+          "DF"
+        ],
+        "key_count": 19011,
+        "passed": true,
+        "float_tol": 1e-08,
+        "max_int_diff": 0,
+        "max_float_diff": 5.820766091346741e-11,
+        "per_engine": {
+          "MR-Py": {
+            "key_count": 19011,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-MP": {
+            "key_count": 19011,
+            "max_int_diff": 0,
+            "max_float_diff": 3.637978807091713e-12
+          },
+          "MR-RDD": {
+            "key_count": 19011,
+            "max_int_diff": 0,
+            "max_float_diff": 3.2741809263825417e-11
+          },
+          "DF": {
+            "key_count": 19011,
+            "max_int_diff": 0,
+            "max_float_diff": 5.820766091346741e-11
+          }
+        }
+      },
+      "J2": {
+        "job": "J2",
+        "engines": [
+          "MR-Py",
+          "MR-MP",
+          "MR-RDD",
+          "DF"
+        ],
+        "key_count": 410,
+        "passed": true,
+        "float_tol": 1e-08,
+        "max_int_diff": 0,
+        "max_float_diff": 1.3969838619232178e-09,
+        "per_engine": {
+          "MR-Py": {
+            "key_count": 410,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-MP": {
+            "key_count": 410,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-RDD": {
+            "key_count": 410,
+            "max_int_diff": 0,
+            "max_float_diff": 1.3969838619232178e-09
+          },
+          "DF": {
+            "key_count": 410,
+            "max_int_diff": 0,
+            "max_float_diff": 1.3969838619232178e-09
+          }
+        }
+      },
+      "J3": {
+        "job": "J3",
+        "engines": [
+          "MR-Py",
+          "MR-MP",
+          "MR-RDD",
+          "DF"
+        ],
+        "key_count": 21854,
+        "passed": true,
+        "float_tol": 1e-08,
+        "max_int_diff": 0,
+        "max_float_diff": 0.0,
+        "per_engine": {
+          "MR-Py": {
+            "key_count": 21854,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-MP": {
+            "key_count": 21854,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-RDD": {
+            "key_count": 21854,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "DF": {
+            "key_count": 21854,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          }
+        }
+      },
+      "J4": {
+        "job": "J4",
+        "engines": [
+          "MR-Py",
+          "MR-MP",
+          "MR-RDD",
+          "DF"
+        ],
+        "key_count": 1270,
+        "passed": true,
+        "float_tol": 1e-08,
+        "max_int_diff": 0,
+        "max_float_diff": 0.0,
+        "per_engine": {
+          "MR-Py": {
+            "key_count": 1270,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-MP": {
+            "key_count": 1270,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-RDD": {
+            "key_count": 1270,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "DF": {
+            "key_count": 1270,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          }
+        }
+      }
+    },
+    "source_lineage": {
+      "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+      "source_data_version": "1",
+      "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+      "source_scope": "RAW_DATASET",
+      "source_stage_status": "REPAIRED",
+      "source_approval_status": "APPROVED"
+    },
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d"
+  },
+  "results": [
+    {
+      "_id": "J1_geo_zip_summary",
+      "job": "J1",
+      "title": "Geolocation ZIP Centroid & Bounds Aggregation",
+      "source_collection": "geolocation_raw",
+      "stats": {
+        "raw_rows": 1000163,
+        "dedup_in_bounds_rows": 738305,
+        "unique_zip_prefixes": 19011,
+        "brazil_bounds": {
+          "lat_min": -33.75,
+          "lat_max": 5.27,
+          "lng_min": -73.99,
+          "lng_max": -32.39
+        }
+      },
+      "top_zips_by_density": [
+        {
+          "zip_code_prefix": "38400",
+          "row_count": 779,
+          "sum_lat": -14733.160028663382,
+          "sum_lng": -37608.770848433465,
+          "mean_lat": -18.912914029092917,
+          "mean_lng": -48.278268098117415,
+          "min_lat": -18.934024499999992,
+          "max_lat": -18.885780911227492,
+          "min_lng": -48.30409803876278,
+          "max_lng": -48.23361225000001,
+          "lat_span": 0.048244,
+          "lng_span": 0.070486
+        },
+        {
+          "zip_code_prefix": "35500",
+          "row_count": 751,
+          "sum_lat": -15125.493609107894,
+          "sum_lng": -33707.64780423095,
+          "mean_lat": -20.14047085100918,
+          "mean_lng": -44.8836854916524,
+          "min_lat": -20.176276153568544,
+          "max_lat": -20.112422075106362,
+          "min_lng": -44.910908474270286,
+          "max_lng": -44.84497676732696,
+          "lat_span": 0.063854,
+          "lng_span": 0.065932
+        },
+        {
+          "zip_code_prefix": "11680",
+          "row_count": 727,
+          "sum_lat": -17050.69277722768,
+          "sum_lng": -32783.12258710214,
+          "mean_lat": -23.45349763029942,
+          "mean_lng": -45.09370369615149,
+          "min_lat": -23.575472217131647,
+          "max_lat": -23.360978676164056,
+          "min_lng": -45.27279101647333,
+          "max_lng": -44.78648111761174,
+          "lat_span": 0.214494,
+          "lng_span": 0.48631
+        },
+        {
+          "zip_code_prefix": "11740",
+          "row_count": 678,
+          "sum_lat": -16395.686225403053,
+          "sum_lng": -31731.872789799356,
+          "mean_lat": -24.18242806106645,
+          "mean_lng": -46.80217225634123,
+          "min_lat": -24.244557809885126,
+          "max_lat": -24.085035014604834,
+          "min_lng": -46.90943457477731,
+          "max_lng": -46.71604785345375,
+          "lat_span": 0.159523,
+          "lng_span": 0.193387
+        },
+        {
+          "zip_code_prefix": "36400",
+          "row_count": 627,
+          "sum_lat": -12950.922540916969,
+          "sum_lng": -27447.759279658712,
+          "mean_lat": -20.655378853137112,
+          "mean_lng": -43.77633058956732,
+          "min_lat": -20.75257677208237,
+          "max_lat": -19.179103878170803,
+          "min_lng": -43.81612765561235,
+          "max_lng": -41.46777212386336,
+          "lat_span": 1.573473,
+          "lng_span": 2.348356
+        },
+        {
+          "zip_code_prefix": "38408",
+          "row_count": 621,
+          "sum_lat": -11752.049377425914,
+          "sum_lng": -29962.33462057167,
+          "mean_lat": -18.92439513273094,
+          "mean_lng": -48.24852595905261,
+          "min_lat": -18.944356159587986,
+          "max_lat": -18.91073434915459,
+          "min_lng": -48.27527031349182,
+          "max_lng": -48.22072276249653,
+          "lat_span": 0.033622,
+          "lng_span": 0.054548
+        },
+        {
+          "zip_code_prefix": "39400",
+          "row_count": 620,
+          "sum_lat": -10368.030701650843,
+          "sum_lng": -27195.004049660154,
+          "mean_lat": -16.722630163952974,
+          "mean_lng": -43.86290975751638,
+          "min_lat": -16.765367550045532,
+          "max_lat": -16.67101114545697,
+          "min_lng": -43.90178567124474,
+          "max_lng": -43.83469648958924,
+          "lat_span": 0.094356,
+          "lng_span": 0.067089
+        },
+        {
+          "zip_code_prefix": "35162",
+          "row_count": 611,
+          "sum_lat": -11895.58891456416,
+          "sum_lng": -26006.68840059899,
+          "mean_lat": -19.46904896000681,
+          "mean_lng": -42.56413813518656,
+          "min_lat": -19.48754255759131,
+          "max_lat": -19.43803087632108,
+          "min_lng": -42.59743329007107,
+          "max_lng": -42.50807247839426,
+          "lat_span": 0.049512,
+          "lng_span": 0.089361
+        },
+        {
+          "zip_code_prefix": "37200",
+          "row_count": 596,
+          "sum_lat": -12661.964244787605,
+          "sum_lng": -26819.34561611448,
+          "mean_lat": -21.244906450985916,
+          "mean_lng": -44.998902040460536,
+          "min_lat": -21.267978668368155,
+          "max_lat": -21.212066304040857,
+          "min_lng": -45.025395371713984,
+          "max_lng": -44.95187861321307,
+          "lat_span": 0.055912,
+          "lng_span": 0.073517
+        },
+        {
+          "zip_code_prefix": "35900",
+          "row_count": 589,
+          "sum_lat": -11562.630963917243,
+          "sum_lng": -25457.95636883446,
+          "mean_lat": -19.630952400538614,
+          "mean_lng": -43.22233678919263,
+          "min_lat": -19.662132765440244,
+          "max_lat": -19.61123951224617,
+          "min_lng": -43.23892181115244,
+          "max_lng": -43.20228390346807,
+          "lat_span": 0.050893,
+          "lng_span": 0.036638
+        },
+        {
+          "zip_code_prefix": "28970",
+          "row_count": 583,
+          "sum_lat": -13332.637623700193,
+          "sum_lng": -24674.45325930902,
+          "mean_lat": -22.869018222470313,
+          "mean_lng": -42.323247443068645,
+          "min_lat": -22.934328924283715,
+          "max_lat": -22.72298776343411,
+          "min_lng": -42.38201551496504,
+          "max_lng": -42.24213239380905,
+          "lat_span": 0.211341,
+          "lng_span": 0.139883
+        },
+        {
+          "zip_code_prefix": "35700",
+          "row_count": 570,
+          "sum_lat": -11091.12325139206,
+          "sum_lng": -25221.432997479493,
+          "mean_lat": -19.458110967354493,
+          "mean_lng": -44.2481280657535,
+          "min_lat": -19.480825656690197,
+          "max_lat": -19.421246029931066,
+          "min_lng": -44.269549480616,
+          "max_lng": -44.20746817766543,
+          "lat_span": 0.05958,
+          "lng_span": 0.062081
+        },
+        {
+          "zip_code_prefix": "37701",
+          "row_count": 557,
+          "sum_lat": -12136.601063643006,
+          "sum_lng": -25938.013206787804,
+          "mean_lat": -21.7892299167738,
+          "mean_lng": -46.56734866568726,
+          "min_lat": -21.807312222399247,
+          "max_lat": -21.77816757400933,
+          "min_lng": -46.60309305824641,
+          "max_lng": -46.517027789760505,
+          "lat_span": 0.029145,
+          "lng_span": 0.086065
+        },
+        {
+          "zip_code_prefix": "38600",
+          "row_count": 549,
+          "sum_lat": -9456.11312401866,
+          "sum_lng": -25733.96876755721,
+          "mean_lat": -17.224249770525795,
+          "mean_lng": -46.87426005019528,
+          "min_lat": -17.34389110077783,
+          "max_lat": -17.117507999999948,
+          "min_lng": -46.897290075488165,
+          "max_lng": -46.7549421207407,
+          "lat_span": 0.226383,
+          "lng_span": 0.142348
+        },
+        {
+          "zip_code_prefix": "38610",
+          "row_count": 536,
+          "sum_lat": -8770.849127601447,
+          "sum_lng": -25135.998228682285,
+          "mean_lat": -16.363524491793743,
+          "mean_lng": -46.89551908336247,
+          "min_lat": -16.62490539613912,
+          "max_lat": -16.086007583590828,
+          "min_lng": -46.9278285890226,
+          "max_lng": -46.55776359922017,
+          "lat_span": 0.538898,
+          "lng_span": 0.370065
+        },
+        {
+          "zip_code_prefix": "37550",
+          "row_count": 514,
+          "sum_lat": -11429.174048222612,
+          "sum_lng": -23610.12905984895,
+          "mean_lat": -22.235747175530374,
+          "mean_lng": -45.934103229278115,
+          "min_lat": -22.295099962081864,
+          "max_lat": -22.20204624348863,
+          "min_lng": -45.96856903164059,
+          "max_lng": -45.85600804763198,
+          "lat_span": 0.093054,
+          "lng_span": 0.112561
+        },
+        {
+          "zip_code_prefix": "35164",
+          "row_count": 513,
+          "sum_lat": -9979.654253530825,
+          "sum_lng": -21825.082071029232,
+          "mean_lat": -19.453517063412914,
+          "mean_lng": -42.544019631635926,
+          "min_lat": -19.479033801830656,
+          "max_lat": -19.412450143220294,
+          "min_lng": -42.56817907948991,
+          "max_lng": -42.51194300365114,
+          "lat_span": 0.066584,
+          "lng_span": 0.056236
+        },
+        {
+          "zip_code_prefix": "24220",
+          "row_count": 498,
+          "sum_lat": -11406.022628479366,
+          "sum_lng": -21467.413389098787,
+          "mean_lat": -22.903659896544912,
+          "mean_lng": -43.107255801403184,
+          "min_lat": -22.910523086329192,
+          "max_lat": -22.898404234548867,
+          "min_lng": -43.11598202360199,
+          "max_lng": -43.092416700055644,
+          "lat_span": 0.012119,
+          "lng_span": 0.023565
+        },
+        {
+          "zip_code_prefix": "28300",
+          "row_count": 490,
+          "sum_lat": -10389.614369198905,
+          "sum_lng": -20527.99383401615,
+          "mean_lat": -21.203294631018174,
+          "mean_lng": -41.8938649673799,
+          "min_lat": -21.321370524562013,
+          "max_lat": -21.099818248549564,
+          "min_lng": -42.11598954131961,
+          "max_lng": -41.62610386193271,
+          "lat_span": 0.221552,
+          "lng_span": 0.489886
+        },
+        {
+          "zip_code_prefix": "36570",
+          "row_count": 488,
+          "sum_lat": -10128.217960234788,
+          "sum_lng": -20924.400455204726,
+          "mean_lat": -20.754545000481123,
+          "mean_lng": -42.877869785255584,
+          "min_lat": -20.781084050133575,
+          "max_lat": -20.701715570458077,
+          "min_lng": -42.90565789135325,
+          "max_lng": -42.78172323480633,
+          "lat_span": 0.079368,
+          "lng_span": 0.123935
+        },
+        {
+          "zip_code_prefix": "11250",
+          "row_count": 480,
+          "sum_lat": -11432.475415921466,
+          "sum_lng": -22117.78026758859,
+          "mean_lat": -23.817657116503053,
+          "mean_lng": -46.078708890809565,
+          "min_lat": -23.875564311802158,
+          "max_lat": -23.710935679126546,
+          "min_lng": -46.18788084973019,
+          "max_lng": -45.84863400934687,
+          "lat_span": 0.164629,
+          "lng_span": 0.339247
+        },
+        {
+          "zip_code_prefix": "07600",
+          "row_count": 471,
+          "sum_lat": -10989.106431176813,
+          "sum_lng": -21947.197185881694,
+          "mean_lat": -23.33143615961107,
+          "mean_lng": -46.59702162607579,
+          "min_lat": -23.425369777163223,
+          "max_lat": -23.240208400066834,
+          "min_lng": -46.66870780597016,
+          "max_lng": -46.4465008927407,
+          "lat_span": 0.185161,
+          "lng_span": 0.222207
+        },
+        {
+          "zip_code_prefix": "36900",
+          "row_count": 465,
+          "sum_lat": -9417.639964533531,
+          "sum_lng": -19548.97650423902,
+          "mean_lat": -20.252989171039854,
+          "mean_lng": -42.04080968653553,
+          "min_lat": -20.27658456244698,
+          "max_lat": -20.04707475697823,
+          "min_lng": -42.186733101314644,
+          "max_lng": -42.017799043993485,
+          "lat_span": 0.22951,
+          "lng_span": 0.168934
+        },
+        {
+          "zip_code_prefix": "12460",
+          "row_count": 443,
+          "sum_lat": -10072.12308413554,
+          "sum_lng": -20194.596877993616,
+          "mean_lat": -22.736169490147944,
+          "mean_lng": -45.58599746725421,
+          "min_lat": -22.783163885076085,
+          "max_lat": -22.679155717275275,
+          "min_lng": -45.6562738907705,
+          "max_lng": -45.50836811825439,
+          "lat_span": 0.104008,
+          "lng_span": 0.147906
+        },
+        {
+          "zip_code_prefix": "98700",
+          "row_count": 436,
+          "sum_lat": -12377.118955264325,
+          "sum_lng": -23507.465588681665,
+          "mean_lat": -28.38788751207414,
+          "mean_lng": -53.916205478627674,
+          "min_lat": -28.45110769506367,
+          "max_lat": -28.359869514932697,
+          "min_lng": -53.94427382467467,
+          "max_lng": -53.84797891531575,
+          "lat_span": 0.091238,
+          "lng_span": 0.096295
+        }
+      ],
+      "top_zips_by_lat_spread": [
+        {
+          "zip_code_prefix": "68985",
+          "row_count": 3,
+          "mean_lat": -16.331143698263485,
+          "mean_lng": -52.18976676463708,
+          "min_lat": -26.405093339110426,
+          "max_lat": 3.816169956647809,
+          "min_lng": -52.35361143653598,
+          "max_lng": -51.86318485119319,
+          "lat_span": 30.221263,
+          "lng_span": 0.490427
+        },
+        {
+          "zip_code_prefix": "35179",
+          "row_count": 65,
+          "mean_lat": -18.911760955518528,
+          "mean_lng": -43.870906396726916,
+          "min_lat": -30.04810321653236,
+          "max_lat": -0.028419834028347808,
+          "min_lng": -51.440860541883,
+          "max_lng": -42.500182386865575,
+          "lat_span": 30.019683,
+          "lng_span": 8.940678
+        },
+        {
+          "zip_code_prefix": "19274",
+          "row_count": 55,
+          "mean_lat": -21.59918604207209,
+          "mean_lng": -49.69199839755509,
+          "min_lat": -29.68391122008946,
+          "max_lat": -5.067631972103643,
+          "min_lng": -61.93212267817473,
+          "max_lng": -36.66279217358099,
+          "lat_span": 24.616279,
+          "lng_span": 25.269331
+        },
+        {
+          "zip_code_prefix": "98780",
+          "row_count": 118,
+          "mean_lat": -27.819585573757447,
+          "mean_lng": -54.218600137469025,
+          "min_lat": -31.41886478218693,
+          "max_lat": -7.232281376074797,
+          "min_lng": -60.336265245070976,
+          "max_lng": -35.90496503427778,
+          "lat_span": 24.186583,
+          "lng_span": 24.4313
+        },
+        {
+          "zip_code_prefix": "88868",
+          "row_count": 15,
+          "mean_lat": -25.58708143662768,
+          "mean_lng": -48.17945321546945,
+          "min_lat": -28.698795009672736,
+          "max_lat": -4.839350550727645,
+          "min_lng": -51.233606436854274,
+          "max_lng": -35.014650354838736,
+          "lat_span": 23.859444,
+          "lng_span": 16.218956
+        },
+        {
+          "zip_code_prefix": "28145",
+          "row_count": 4,
+          "mean_lat": -20.757345182143847,
+          "mean_lng": -49.88184551275958,
+          "min_lat": -29.858732843705056,
+          "max_lat": -8.741505904812968,
+          "min_lng": -63.90793314364332,
+          "max_lng": -41.264009909114925,
+          "lat_span": 21.117227,
+          "lng_span": 22.643923
+        },
+        {
+          "zip_code_prefix": "83810",
+          "row_count": 5,
+          "mean_lat": -20.38542080127732,
+          "mean_lng": -47.33528056694067,
+          "min_lat": -25.86943999999994,
+          "max_lat": -4.951638123115204,
+          "min_lng": -50.43693038601961,
+          "max_lng": -37.13154453456901,
+          "lat_span": 20.917802,
+          "lng_span": 13.305386
+        },
+        {
+          "zip_code_prefix": "27165",
+          "row_count": 9,
+          "mean_lat": -20.63598923076109,
+          "mean_lng": -45.426530320679,
+          "min_lat": -28.67494702493616,
+          "max_lat": -8.068202999999997,
+          "min_lng": -56.04137001696923,
+          "max_lng": -34.893332999999984,
+          "lat_span": 20.606744,
+          "lng_span": 21.148037
+        },
+        {
+          "zip_code_prefix": "57255",
+          "row_count": 2,
+          "mean_lat": -19.905369731443383,
+          "mean_lng": -43.94830637625486,
+          "min_lat": -29.800343474488418,
+          "max_lat": -10.010395988398345,
+          "min_lng": -51.8709288238264,
+          "max_lng": -36.02568392868332,
+          "lat_span": 19.789947,
+          "lng_span": 15.845245
+        },
+        {
+          "zip_code_prefix": "14915",
+          "row_count": 2,
+          "mean_lat": -11.385679019554887,
+          "mean_lng": -51.34678099570594,
+          "min_lat": -20.882942002905022,
+          "max_lat": -1.888416036204753,
+          "min_lng": -55.121428367116415,
+          "max_lng": -47.572133624295475,
+          "lat_span": 18.994526,
+          "lng_span": 7.549295
+        },
+        {
+          "zip_code_prefix": "28510",
+          "row_count": 2,
+          "mean_lat": -12.509711363246787,
+          "mean_lng": -43.38075883004956,
+          "min_lat": -21.87916999999993,
+          "max_lat": -3.1402527264936424,
+          "min_lng": -44.305127660099174,
+          "max_lng": -42.45638999999994,
+          "lat_span": 18.738917,
+          "lng_span": 1.848738
+        },
+        {
+          "zip_code_prefix": "93608",
+          "row_count": 20,
+          "mean_lat": -28.771317519978453,
+          "mean_lng": -50.46414800112313,
+          "min_lat": -29.92693798179033,
+          "max_lat": -11.275709726625902,
+          "min_lng": -51.15445514217226,
+          "max_lng": -37.447485472975465,
+          "lat_span": 18.651228,
+          "lng_span": 13.70697
+        },
+        {
+          "zip_code_prefix": "55178",
+          "row_count": 3,
+          "mean_lat": -18.240045143725364,
+          "mean_lng": -43.04319484534915,
+          "min_lat": -26.562523472034155,
+          "max_lat": -8.03614354119822,
+          "min_lng": -52.543714226844685,
+          "max_lng": -36.2792107956891,
+          "lat_span": 18.52638,
+          "lng_span": 16.264503
+        },
+        {
+          "zip_code_prefix": "78896",
+          "row_count": 5,
+          "mean_lat": -14.316047506945742,
+          "mean_lng": -50.276245687217,
+          "min_lat": -21.08686108774125,
+          "max_lat": -3.1934535808445275,
+          "min_lng": -56.0720728419238,
+          "max_lng": -41.502370447634405,
+          "lat_span": 17.893408,
+          "lng_span": 14.569702
+        },
+        {
+          "zip_code_prefix": "13375",
+          "row_count": 7,
+          "mean_lat": -20.56936647541443,
+          "mean_lng": -46.02311914850127,
+          "min_lat": -23.570178642795334,
+          "max_lat": -5.754127236182977,
+          "min_lng": -47.56826980444118,
+          "max_lng": -39.62793308384436,
+          "lat_span": 17.816051,
+          "lng_span": 7.940337
+        }
+      ],
+      "parity": {
+        "job": "J1",
+        "engines": [
+          "MR-Py",
+          "MR-MP",
+          "MR-RDD",
+          "DF"
+        ],
+        "key_count": 19011,
+        "passed": true,
+        "float_tol": 1e-08,
+        "max_int_diff": 0,
+        "max_float_diff": 5.820766091346741e-11,
+        "per_engine": {
+          "MR-Py": {
+            "key_count": 19011,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-MP": {
+            "key_count": 19011,
+            "max_int_diff": 0,
+            "max_float_diff": 3.637978807091713e-12
+          },
+          "MR-RDD": {
+            "key_count": 19011,
+            "max_int_diff": 0,
+            "max_float_diff": 3.2741809263825417e-11
+          },
+          "DF": {
+            "key_count": 19011,
+            "max_int_diff": 0,
+            "max_float_diff": 5.820766091346741e-11
+          }
+        }
+      },
+      "source_lineage": {
+        "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+        "source_data_version": "1",
+        "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": "REPAIRED",
+        "source_approval_status": "APPROVED"
+      },
+      "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+      "repair_run_id": "08901c8f5be346f9825c966a4f36670d"
+    },
+    {
+      "_id": "J2_delivery_route_matrix",
+      "job": "J2",
+      "title": "Seller-to-Customer State Delivery Route Matrix",
+      "source_collection": "order_features_clean_orders",
+      "stats": {
+        "total_orders": 96478,
+        "total_reviewed": 95832,
+        "total_routes": 410,
+        "overall_avg_delivery_days": 12.557175764931653,
+        "overall_late_rate_pct": 6.77252845208234,
+        "overall_low_rate_pct": 12.806786877034812
+      },
+      "top_routes_by_volume": [
+        {
+          "seller_state": "SP",
+          "customer_state": "SP",
+          "order_count": 30727,
+          "reviewed_count": 30542,
+          "sum_delivery_days": 244109.56660879834,
+          "late_count": 1428,
+          "low_score_m1_count": 3273,
+          "avg_delivery_days": 7.945757652782968,
+          "late_rate_pct": 4.648134887051624,
+          "low_rate_pct": 10.716390544168686
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "RJ",
+          "order_count": 8154,
+          "reviewed_count": 8064,
+          "sum_delivery_days": 132763.88325231505,
+          "late_count": 1152,
+          "low_score_m1_count": 1624,
+          "avg_delivery_days": 16.28205583177766,
+          "late_rate_pct": 14.1280353200883,
+          "low_rate_pct": 20.13888888888889
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "MG",
+          "order_count": 7438,
+          "reviewed_count": 7391,
+          "sum_delivery_days": 91911.58863425918,
+          "late_count": 393,
+          "low_score_m1_count": 922,
+          "avg_delivery_days": 12.357029932005807,
+          "late_rate_pct": 5.28367840817424,
+          "low_rate_pct": 12.474631308347991
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "RS",
+          "order_count": 3594,
+          "reviewed_count": 3582,
+          "sum_delivery_days": 58117.585416666596,
+          "late_count": 238,
+          "low_score_m1_count": 461,
+          "avg_delivery_days": 16.175225554318562,
+          "late_rate_pct": 6.623991093793487,
+          "low_rate_pct": 12.869905080960358
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PR",
+          "order_count": 3117,
+          "reviewed_count": 3104,
+          "sum_delivery_days": 39831.53821759252,
+          "late_count": 138,
+          "low_score_m1_count": 369,
+          "avg_delivery_days": 12.778805972920281,
+          "late_rate_pct": 4.427333974975938,
+          "low_rate_pct": 11.887886597938145
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "SP",
+          "order_count": 2928,
+          "reviewed_count": 2911,
+          "sum_delivery_days": 32704.230891203675,
+          "late_count": 90,
+          "low_score_m1_count": 291,
+          "avg_delivery_days": 11.169477763389233,
+          "late_rate_pct": 3.0737704918032787,
+          "low_rate_pct": 9.996564754379937
+        },
+        {
+          "seller_state": "MG",
+          "customer_state": "SP",
+          "order_count": 2551,
+          "reviewed_count": 2538,
+          "sum_delivery_days": 27796.97671296298,
+          "late_count": 91,
+          "low_score_m1_count": 249,
+          "avg_delivery_days": 10.905051672406033,
+          "late_rate_pct": 3.5700274617497056,
+          "low_rate_pct": 9.810874704491725
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "SC",
+          "order_count": 2326,
+          "reviewed_count": 2306,
+          "sum_delivery_days": 36820.444583333294,
+          "late_count": 222,
+          "low_score_m1_count": 345,
+          "avg_delivery_days": 15.82994178131268,
+          "late_rate_pct": 9.544282029234738,
+          "low_rate_pct": 14.960971379011275
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "BA",
+          "order_count": 2307,
+          "reviewed_count": 2291,
+          "sum_delivery_days": 45702.36141203703,
+          "late_count": 297,
+          "low_score_m1_count": 417,
+          "avg_delivery_days": 19.81029970179325,
+          "late_rate_pct": 12.873862158647594,
+          "low_rate_pct": 18.201658664338716
+        },
+        {
+          "seller_state": "MG",
+          "customer_state": "MG",
+          "order_count": 1526,
+          "reviewed_count": 1518,
+          "sum_delivery_days": 13273.818449074093,
+          "late_count": 38,
+          "low_score_m1_count": 131,
+          "avg_delivery_days": 8.698439350638331,
+          "late_rate_pct": 2.490170380078637,
+          "low_rate_pct": 8.62977602108037
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "ES",
+          "order_count": 1459,
+          "reviewed_count": 1444,
+          "sum_delivery_days": 23053.952696759254,
+          "late_count": 180,
+          "low_score_m1_count": 209,
+          "avg_delivery_days": 15.801201300040612,
+          "late_rate_pct": 12.337217272104182,
+          "low_rate_pct": 14.473684210526315
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "GO",
+          "order_count": 1421,
+          "reviewed_count": 1414,
+          "sum_delivery_days": 22758.555567129628,
+          "late_count": 106,
+          "low_score_m1_count": 199,
+          "avg_delivery_days": 16.015873024018035,
+          "late_rate_pct": 7.459535538353272,
+          "low_rate_pct": 14.073550212164074
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "DF",
+          "order_count": 1382,
+          "reviewed_count": 1374,
+          "sum_delivery_days": 18321.43359953703,
+          "late_count": 89,
+          "low_score_m1_count": 203,
+          "avg_delivery_days": 13.257187843369776,
+          "late_rate_pct": 6.439942112879884,
+          "low_rate_pct": 14.77438136826783
+        },
+        {
+          "seller_state": "RJ",
+          "customer_state": "SP",
+          "order_count": 1320,
+          "reviewed_count": 1313,
+          "sum_delivery_days": 15587.28018518519,
+          "late_count": 103,
+          "low_score_m1_count": 176,
+          "avg_delivery_days": 11.808545594837264,
+          "late_rate_pct": 7.803030303030303,
+          "low_rate_pct": 13.404417364813405
+        },
+        {
+          "seller_state": "SC",
+          "customer_state": "SP",
+          "order_count": 1313,
+          "reviewed_count": 1310,
+          "sum_delivery_days": 15856.235277777765,
+          "late_count": 48,
+          "low_score_m1_count": 156,
+          "avg_delivery_days": 12.07634065329609,
+          "late_rate_pct": 3.655750190403656,
+          "low_rate_pct": 11.908396946564885
+        },
+        {
+          "seller_state": "MG",
+          "customer_state": "RJ",
+          "order_count": 1138,
+          "reviewed_count": 1130,
+          "sum_delivery_days": 16140.092164351861,
+          "late_count": 94,
+          "low_score_m1_count": 151,
+          "avg_delivery_days": 14.182857789412884,
+          "late_rate_pct": 8.260105448154658,
+          "low_rate_pct": 13.36283185840708
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PE",
+          "order_count": 1131,
+          "reviewed_count": 1119,
+          "sum_delivery_days": 21414.338067129644,
+          "late_count": 111,
+          "low_score_m1_count": 172,
+          "avg_delivery_days": 18.93398591258147,
+          "late_rate_pct": 9.814323607427056,
+          "low_rate_pct": 15.370866845397677
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "RJ",
+          "order_count": 970,
+          "reviewed_count": 957,
+          "sum_delivery_days": 16749.83190972221,
+          "late_count": 117,
+          "low_score_m1_count": 192,
+          "avg_delivery_days": 17.267867948167225,
+          "late_rate_pct": 12.061855670103093,
+          "low_rate_pct": 20.062695924764892
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "CE",
+          "order_count": 969,
+          "reviewed_count": 964,
+          "sum_delivery_days": 20588.65814814813,
+          "late_count": 133,
+          "low_score_m1_count": 162,
+          "avg_delivery_days": 21.24732523028703,
+          "late_rate_pct": 13.72549019607843,
+          "low_rate_pct": 16.804979253112034
+        },
+        {
+          "seller_state": "RJ",
+          "customer_state": "RJ",
+          "order_count": 955,
+          "reviewed_count": 944,
+          "sum_delivery_days": 6319.624247685194,
+          "late_count": 45,
+          "low_score_m1_count": 94,
+          "avg_delivery_days": 6.617407589199156,
+          "late_rate_pct": 4.712041884816754,
+          "low_rate_pct": 9.957627118644067
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "MG",
+          "order_count": 821,
+          "reviewed_count": 817,
+          "sum_delivery_days": 11414.9504050926,
+          "late_count": 32,
+          "low_score_m1_count": 96,
+          "avg_delivery_days": 13.90371547514324,
+          "late_rate_pct": 3.89768574908648,
+          "low_rate_pct": 11.750305997552019
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "PR",
+          "order_count": 714,
+          "reviewed_count": 708,
+          "sum_delivery_days": 5872.09109953705,
+          "late_count": 19,
+          "low_score_m1_count": 56,
+          "avg_delivery_days": 8.224217226242367,
+          "late_rate_pct": 2.661064425770308,
+          "low_rate_pct": 7.909604519774011
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PA",
+          "order_count": 683,
+          "reviewed_count": 674,
+          "sum_delivery_days": 15928.880069444458,
+          "late_count": 82,
+          "low_score_m1_count": 122,
+          "avg_delivery_days": 23.32193275174884,
+          "late_rate_pct": 12.005856515373353,
+          "low_rate_pct": 18.100890207715132
+        },
+        {
+          "seller_state": "RS",
+          "customer_state": "SP",
+          "order_count": 666,
+          "reviewed_count": 665,
+          "sum_delivery_days": 6753.332847222217,
+          "late_count": 8,
+          "low_score_m1_count": 50,
+          "avg_delivery_days": 10.14013941024357,
+          "late_rate_pct": 1.2012012012012012,
+          "low_rate_pct": 7.518796992481203
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "MT",
+          "order_count": 650,
+          "reviewed_count": 645,
+          "sum_delivery_days": 11518.030578703703,
+          "late_count": 38,
+          "low_score_m1_count": 79,
+          "avg_delivery_days": 17.720047044159543,
+          "late_rate_pct": 5.846153846153846,
+          "low_rate_pct": 12.248062015503876
+        }
+      ],
+      "top_routes_by_late_rate": [
+        {
+          "seller_state": "SP",
+          "customer_state": "AL",
+          "order_count": 255,
+          "reviewed_count": 253,
+          "sum_delivery_days": 6388.52892361111,
+          "late_count": 61,
+          "low_score_m1_count": 61,
+          "avg_delivery_days": 25.05305460239651,
+          "late_rate_pct": 23.92156862745098,
+          "low_rate_pct": 24.110671936758894
+        },
+        {
+          "seller_state": "RJ",
+          "customer_state": "CE",
+          "order_count": 54,
+          "reviewed_count": 54,
+          "sum_delivery_days": 1345.51099537037,
+          "late_count": 11,
+          "low_score_m1_count": 13,
+          "avg_delivery_days": 24.91687028463648,
+          "late_rate_pct": 20.37037037037037,
+          "low_rate_pct": 24.074074074074073
+        },
+        {
+          "seller_state": "MA",
+          "customer_state": "SP",
+          "order_count": 123,
+          "reviewed_count": 122,
+          "sum_delivery_days": 1993.6664004629633,
+          "late_count": 25,
+          "low_score_m1_count": 22,
+          "avg_delivery_days": 16.208669922463116,
+          "late_rate_pct": 20.32520325203252,
+          "low_rate_pct": 18.0327868852459
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "MA",
+          "order_count": 492,
+          "reviewed_count": 488,
+          "sum_delivery_days": 10846.855682870366,
+          "late_count": 93,
+          "low_score_m1_count": 109,
+          "avg_delivery_days": 22.046454639980418,
+          "late_rate_pct": 18.902439024390244,
+          "low_rate_pct": 22.33606557377049
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PI",
+          "order_count": 329,
+          "reviewed_count": 325,
+          "sum_delivery_days": 6691.5930324074125,
+          "late_count": 54,
+          "low_score_m1_count": 55,
+          "avg_delivery_days": 20.339188548350798,
+          "late_rate_pct": 16.41337386018237,
+          "low_rate_pct": 16.923076923076923
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "SE",
+          "order_count": 208,
+          "reviewed_count": 208,
+          "sum_delivery_days": 4434.803043981482,
+          "late_count": 34,
+          "low_score_m1_count": 41,
+          "avg_delivery_days": 21.321168480680203,
+          "late_rate_pct": 16.346153846153847,
+          "low_rate_pct": 19.71153846153846
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "BA",
+          "order_count": 143,
+          "reviewed_count": 141,
+          "sum_delivery_days": 3130.6059490740754,
+          "late_count": 21,
+          "low_score_m1_count": 27,
+          "avg_delivery_days": 21.892349294224303,
+          "late_rate_pct": 14.685314685314685,
+          "low_rate_pct": 19.148936170212767
+        },
+        {
+          "seller_state": "MG",
+          "customer_state": "MA",
+          "order_count": 63,
+          "reviewed_count": 62,
+          "sum_delivery_days": 1251.954259259259,
+          "late_count": 9,
+          "low_score_m1_count": 7,
+          "avg_delivery_days": 19.87228982951205,
+          "late_rate_pct": 14.285714285714286,
+          "low_rate_pct": 11.290322580645162
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "RJ",
+          "order_count": 8154,
+          "reviewed_count": 8064,
+          "sum_delivery_days": 132763.88325231505,
+          "late_count": 1152,
+          "low_score_m1_count": 1624,
+          "avg_delivery_days": 16.28205583177766,
+          "late_rate_pct": 14.1280353200883,
+          "low_rate_pct": 20.13888888888889
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "CE",
+          "order_count": 64,
+          "reviewed_count": 63,
+          "sum_delivery_days": 1606.4958101851848,
+          "late_count": 9,
+          "low_score_m1_count": 18,
+          "avg_delivery_days": 25.101497034143513,
+          "late_rate_pct": 14.0625,
+          "low_rate_pct": 28.571428571428573
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "CE",
+          "order_count": 969,
+          "reviewed_count": 964,
+          "sum_delivery_days": 20588.65814814813,
+          "late_count": 133,
+          "low_score_m1_count": 162,
+          "avg_delivery_days": 21.24732523028703,
+          "late_rate_pct": 13.72549019607843,
+          "low_rate_pct": 16.804979253112034
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "BA",
+          "order_count": 2307,
+          "reviewed_count": 2291,
+          "sum_delivery_days": 45702.36141203703,
+          "late_count": 297,
+          "low_score_m1_count": 417,
+          "avg_delivery_days": 19.81029970179325,
+          "late_rate_pct": 12.873862158647594,
+          "low_rate_pct": 18.201658664338716
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "MS",
+          "order_count": 476,
+          "reviewed_count": 476,
+          "sum_delivery_days": 7602.185138888888,
+          "late_count": 59,
+          "low_score_m1_count": 73,
+          "avg_delivery_days": 15.97097718253968,
+          "late_rate_pct": 12.394957983193278,
+          "low_rate_pct": 15.336134453781513
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "ES",
+          "order_count": 1459,
+          "reviewed_count": 1444,
+          "sum_delivery_days": 23053.952696759254,
+          "late_count": 180,
+          "low_score_m1_count": 209,
+          "avg_delivery_days": 15.801201300040612,
+          "late_rate_pct": 12.337217272104182,
+          "low_rate_pct": 14.473684210526315
+        },
+        {
+          "seller_state": "MG",
+          "customer_state": "CE",
+          "order_count": 73,
+          "reviewed_count": 73,
+          "sum_delivery_days": 1515.583391203704,
+          "late_count": 9,
+          "low_score_m1_count": 9,
+          "avg_delivery_days": 20.76141631785896,
+          "late_rate_pct": 12.32876712328767,
+          "low_rate_pct": 12.32876712328767
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "RJ",
+          "order_count": 970,
+          "reviewed_count": 957,
+          "sum_delivery_days": 16749.83190972221,
+          "late_count": 117,
+          "low_score_m1_count": 192,
+          "avg_delivery_days": 17.267867948167225,
+          "late_rate_pct": 12.061855670103093,
+          "low_rate_pct": 20.062695924764892
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PA",
+          "order_count": 683,
+          "reviewed_count": 674,
+          "sum_delivery_days": 15928.880069444458,
+          "late_count": 82,
+          "low_score_m1_count": 122,
+          "avg_delivery_days": 23.32193275174884,
+          "late_rate_pct": 12.005856515373353,
+          "low_rate_pct": 18.100890207715132
+        },
+        {
+          "seller_state": "SC",
+          "customer_state": "BA",
+          "order_count": 78,
+          "reviewed_count": 76,
+          "sum_delivery_days": 1609.4649537037035,
+          "late_count": 9,
+          "low_score_m1_count": 17,
+          "avg_delivery_days": 20.634166073124405,
+          "late_rate_pct": 11.538461538461538,
+          "low_rate_pct": 22.36842105263158
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "PA",
+          "order_count": 53,
+          "reviewed_count": 53,
+          "sum_delivery_days": 1319.171134259259,
+          "late_count": 6,
+          "low_score_m1_count": 9,
+          "avg_delivery_days": 24.890021401118094,
+          "late_rate_pct": 11.320754716981131,
+          "low_rate_pct": 16.9811320754717
+        },
+        {
+          "seller_state": "RJ",
+          "customer_state": "BA",
+          "order_count": 135,
+          "reviewed_count": 133,
+          "sum_delivery_days": 2286.527951388889,
+          "late_count": 15,
+          "low_score_m1_count": 15,
+          "avg_delivery_days": 16.937244084362142,
+          "late_rate_pct": 11.11111111111111,
+          "low_rate_pct": 11.278195488721805
+        },
+        {
+          "seller_state": "MG",
+          "customer_state": "PA",
+          "order_count": 84,
+          "reviewed_count": 81,
+          "sum_delivery_days": 2297.3396412037023,
+          "late_count": 9,
+          "low_score_m1_count": 13,
+          "avg_delivery_days": 27.34928144290122,
+          "late_rate_pct": 10.714285714285714,
+          "low_rate_pct": 16.049382716049383
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "TO",
+          "order_count": 198,
+          "reviewed_count": 197,
+          "sum_delivery_days": 3514.492222222223,
+          "late_count": 21,
+          "low_score_m1_count": 27,
+          "avg_delivery_days": 17.749960718294055,
+          "late_rate_pct": 10.606060606060606,
+          "low_rate_pct": 13.705583756345177
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "PE",
+          "order_count": 86,
+          "reviewed_count": 85,
+          "sum_delivery_days": 1669.462337962963,
+          "late_count": 9,
+          "low_score_m1_count": 14,
+          "avg_delivery_days": 19.412352767011196,
+          "late_rate_pct": 10.465116279069768,
+          "low_rate_pct": 16.470588235294116
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PB",
+          "order_count": 337,
+          "reviewed_count": 333,
+          "sum_delivery_days": 6962.18877314814,
+          "late_count": 35,
+          "low_score_m1_count": 53,
+          "avg_delivery_days": 20.659313866908427,
+          "late_rate_pct": 10.385756676557863,
+          "low_rate_pct": 15.915915915915916
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "RN",
+          "order_count": 332,
+          "reviewed_count": 329,
+          "sum_delivery_days": 6802.628935185189,
+          "late_count": 33,
+          "low_score_m1_count": 44,
+          "avg_delivery_days": 20.489846190316836,
+          "late_rate_pct": 9.939759036144578,
+          "low_rate_pct": 13.373860182370821
+        }
+      ],
+      "top_routes_by_low_rate": [
+        {
+          "seller_state": "PR",
+          "customer_state": "CE",
+          "order_count": 64,
+          "reviewed_count": 63,
+          "sum_delivery_days": 1606.4958101851848,
+          "late_count": 9,
+          "low_score_m1_count": 18,
+          "avg_delivery_days": 25.101497034143513,
+          "late_rate_pct": 14.0625,
+          "low_rate_pct": 28.571428571428573
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "AL",
+          "order_count": 255,
+          "reviewed_count": 253,
+          "sum_delivery_days": 6388.52892361111,
+          "late_count": 61,
+          "low_score_m1_count": 61,
+          "avg_delivery_days": 25.05305460239651,
+          "late_rate_pct": 23.92156862745098,
+          "low_rate_pct": 24.110671936758894
+        },
+        {
+          "seller_state": "RJ",
+          "customer_state": "CE",
+          "order_count": 54,
+          "reviewed_count": 54,
+          "sum_delivery_days": 1345.51099537037,
+          "late_count": 11,
+          "low_score_m1_count": 13,
+          "avg_delivery_days": 24.91687028463648,
+          "late_rate_pct": 20.37037037037037,
+          "low_rate_pct": 24.074074074074073
+        },
+        {
+          "seller_state": "SC",
+          "customer_state": "BA",
+          "order_count": 78,
+          "reviewed_count": 76,
+          "sum_delivery_days": 1609.4649537037035,
+          "late_count": 9,
+          "low_score_m1_count": 17,
+          "avg_delivery_days": 20.634166073124405,
+          "late_rate_pct": 11.538461538461538,
+          "low_rate_pct": 22.36842105263158
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "MA",
+          "order_count": 492,
+          "reviewed_count": 488,
+          "sum_delivery_days": 10846.855682870366,
+          "late_count": 93,
+          "low_score_m1_count": 109,
+          "avg_delivery_days": 22.046454639980418,
+          "late_rate_pct": 18.902439024390244,
+          "low_rate_pct": 22.33606557377049
+        },
+        {
+          "seller_state": "DF",
+          "customer_state": "RJ",
+          "order_count": 96,
+          "reviewed_count": 95,
+          "sum_delivery_days": 1342.3917245370362,
+          "late_count": 7,
+          "low_score_m1_count": 21,
+          "avg_delivery_days": 13.983247130594128,
+          "late_rate_pct": 7.291666666666667,
+          "low_rate_pct": 22.105263157894736
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "RJ",
+          "order_count": 8154,
+          "reviewed_count": 8064,
+          "sum_delivery_days": 132763.88325231505,
+          "late_count": 1152,
+          "low_score_m1_count": 1624,
+          "avg_delivery_days": 16.28205583177766,
+          "late_rate_pct": 14.1280353200883,
+          "low_rate_pct": 20.13888888888889
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "RJ",
+          "order_count": 970,
+          "reviewed_count": 957,
+          "sum_delivery_days": 16749.83190972221,
+          "late_count": 117,
+          "low_score_m1_count": 192,
+          "avg_delivery_days": 17.267867948167225,
+          "late_rate_pct": 12.061855670103093,
+          "low_rate_pct": 20.062695924764892
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "SE",
+          "order_count": 208,
+          "reviewed_count": 208,
+          "sum_delivery_days": 4434.803043981482,
+          "late_count": 34,
+          "low_score_m1_count": 41,
+          "avg_delivery_days": 21.321168480680203,
+          "late_rate_pct": 16.346153846153847,
+          "low_rate_pct": 19.71153846153846
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "BA",
+          "order_count": 143,
+          "reviewed_count": 141,
+          "sum_delivery_days": 3130.6059490740754,
+          "late_count": 21,
+          "low_score_m1_count": 27,
+          "avg_delivery_days": 21.892349294224303,
+          "late_rate_pct": 14.685314685314685,
+          "low_rate_pct": 19.148936170212767
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "MT",
+          "order_count": 60,
+          "reviewed_count": 59,
+          "sum_delivery_days": 1090.1688310185182,
+          "late_count": 3,
+          "low_score_m1_count": 11,
+          "avg_delivery_days": 18.1694805169753,
+          "late_rate_pct": 5.0,
+          "low_rate_pct": 18.64406779661017
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "BA",
+          "order_count": 2307,
+          "reviewed_count": 2291,
+          "sum_delivery_days": 45702.36141203703,
+          "late_count": 297,
+          "low_score_m1_count": 417,
+          "avg_delivery_days": 19.81029970179325,
+          "late_rate_pct": 12.873862158647594,
+          "low_rate_pct": 18.201658664338716
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PA",
+          "order_count": 683,
+          "reviewed_count": 674,
+          "sum_delivery_days": 15928.880069444458,
+          "late_count": 82,
+          "low_score_m1_count": 122,
+          "avg_delivery_days": 23.32193275174884,
+          "late_rate_pct": 12.005856515373353,
+          "low_rate_pct": 18.100890207715132
+        },
+        {
+          "seller_state": "MA",
+          "customer_state": "SP",
+          "order_count": 123,
+          "reviewed_count": 122,
+          "sum_delivery_days": 1993.6664004629633,
+          "late_count": 25,
+          "low_score_m1_count": 22,
+          "avg_delivery_days": 16.208669922463116,
+          "late_rate_pct": 20.32520325203252,
+          "low_rate_pct": 18.0327868852459
+        },
+        {
+          "seller_state": "SC",
+          "customer_state": "RJ",
+          "order_count": 468,
+          "reviewed_count": 463,
+          "sum_delivery_days": 7684.203923611107,
+          "late_count": 43,
+          "low_score_m1_count": 83,
+          "avg_delivery_days": 16.419239153015184,
+          "late_rate_pct": 9.188034188034187,
+          "low_rate_pct": 17.92656587473002
+        },
+        {
+          "seller_state": "RJ",
+          "customer_state": "PR",
+          "order_count": 202,
+          "reviewed_count": 201,
+          "sum_delivery_days": 2611.1022222222214,
+          "late_count": 17,
+          "low_score_m1_count": 35,
+          "avg_delivery_days": 12.926248624862483,
+          "late_rate_pct": 8.415841584158416,
+          "low_rate_pct": 17.412935323383085
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "PA",
+          "order_count": 53,
+          "reviewed_count": 53,
+          "sum_delivery_days": 1319.171134259259,
+          "late_count": 6,
+          "low_score_m1_count": 9,
+          "avg_delivery_days": 24.890021401118094,
+          "late_rate_pct": 11.320754716981131,
+          "low_rate_pct": 16.9811320754717
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PI",
+          "order_count": 329,
+          "reviewed_count": 325,
+          "sum_delivery_days": 6691.5930324074125,
+          "late_count": 54,
+          "low_score_m1_count": 55,
+          "avg_delivery_days": 20.339188548350798,
+          "late_rate_pct": 16.41337386018237,
+          "low_rate_pct": 16.923076923076923
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "CE",
+          "order_count": 969,
+          "reviewed_count": 964,
+          "sum_delivery_days": 20588.65814814813,
+          "late_count": 133,
+          "low_score_m1_count": 162,
+          "avg_delivery_days": 21.24732523028703,
+          "late_rate_pct": 13.72549019607843,
+          "low_rate_pct": 16.804979253112034
+        },
+        {
+          "seller_state": "DF",
+          "customer_state": "MG",
+          "order_count": 103,
+          "reviewed_count": 103,
+          "sum_delivery_days": 961.7921759259257,
+          "late_count": 1,
+          "low_score_m1_count": 17,
+          "avg_delivery_days": 9.337788115785687,
+          "late_rate_pct": 0.970873786407767,
+          "low_rate_pct": 16.50485436893204
+        },
+        {
+          "seller_state": "PR",
+          "customer_state": "PE",
+          "order_count": 86,
+          "reviewed_count": 85,
+          "sum_delivery_days": 1669.462337962963,
+          "late_count": 9,
+          "low_score_m1_count": 14,
+          "avg_delivery_days": 19.412352767011196,
+          "late_rate_pct": 10.465116279069768,
+          "low_rate_pct": 16.470588235294116
+        },
+        {
+          "seller_state": "MG",
+          "customer_state": "PA",
+          "order_count": 84,
+          "reviewed_count": 81,
+          "sum_delivery_days": 2297.3396412037023,
+          "late_count": 9,
+          "low_score_m1_count": 13,
+          "avg_delivery_days": 27.34928144290122,
+          "late_rate_pct": 10.714285714285714,
+          "low_rate_pct": 16.049382716049383
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "PB",
+          "order_count": 337,
+          "reviewed_count": 333,
+          "sum_delivery_days": 6962.18877314814,
+          "late_count": 35,
+          "low_score_m1_count": 53,
+          "avg_delivery_days": 20.659313866908427,
+          "late_rate_pct": 10.385756676557863,
+          "low_rate_pct": 15.915915915915916
+        },
+        {
+          "seller_state": "SP",
+          "customer_state": "AC",
+          "order_count": 57,
+          "reviewed_count": 57,
+          "sum_delivery_days": 1183.7628240740744,
+          "late_count": 2,
+          "low_score_m1_count": 9,
+          "avg_delivery_days": 20.767768843404813,
+          "late_rate_pct": 3.508771929824561,
+          "low_rate_pct": 15.789473684210526
+        },
+        {
+          "seller_state": "MG",
+          "customer_state": "MT",
+          "order_count": 51,
+          "reviewed_count": 51,
+          "sum_delivery_days": 1086.0224652777779,
+          "late_count": 4,
+          "low_score_m1_count": 8,
+          "avg_delivery_days": 21.294558142701526,
+          "late_rate_pct": 7.8431372549019605,
+          "low_rate_pct": 15.686274509803921
+        }
+      ],
+      "parity": {
+        "job": "J2",
+        "engines": [
+          "MR-Py",
+          "MR-MP",
+          "MR-RDD",
+          "DF"
+        ],
+        "key_count": 410,
+        "passed": true,
+        "float_tol": 1e-08,
+        "max_int_diff": 0,
+        "max_float_diff": 1.3969838619232178e-09,
+        "per_engine": {
+          "MR-Py": {
+            "key_count": 410,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-MP": {
+            "key_count": 410,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-RDD": {
+            "key_count": 410,
+            "max_int_diff": 0,
+            "max_float_diff": 1.3969838619232178e-09
+          },
+          "DF": {
+            "key_count": 410,
+            "max_int_diff": 0,
+            "max_float_diff": 1.3969838619232178e-09
+          }
+        }
+      },
+      "source_lineage": {
+        "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+        "source_data_version": "1",
+        "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": "REPAIRED",
+        "source_approval_status": "APPROVED"
+      },
+      "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+      "repair_run_id": "08901c8f5be346f9825c966a4f36670d"
+    },
+    {
+      "_id": "J3_review_word_counts",
+      "job": "J3",
+      "title": "Portuguese Review Comment Word Counts by Rating Group",
+      "source_collection": "clean_orders.reviews",
+      "stats": {
+        "total_orders": 99441,
+        "unique_group_word_pairs": 21854,
+        "counts_by_rating_group": {
+          "low_1_2": {
+            "unique_words": 8916,
+            "total_tokens": 107346
+          },
+          "mid_3": {
+            "unique_words": 4521,
+            "total_tokens": 29199
+          },
+          "high_4_5": {
+            "unique_words": 8417,
+            "total_tokens": 156831
+          }
+        }
+      },
+      "top_complaint_words_low_1_2": [
+        {
+          "word": "nao",
+          "count": 9140
+        },
+        {
+          "word": "produto",
+          "count": 6829
+        },
+        {
+          "word": "recebi",
+          "count": 3503
+        },
+        {
+          "word": "comprei",
+          "count": 1900
+        },
+        {
+          "word": "veio",
+          "count": 1618
+        },
+        {
+          "word": "entrega",
+          "count": 1561
+        },
+        {
+          "word": "ainda",
+          "count": 1449
+        },
+        {
+          "word": "entregue",
+          "count": 1437
+        },
+        {
+          "word": "chegou",
+          "count": 1241
+        },
+        {
+          "word": "prazo",
+          "count": 936
+        },
+        {
+          "word": "compra",
+          "count": 932
+        },
+        {
+          "word": "pedido",
+          "count": 844
+        },
+        {
+          "word": "loja",
+          "count": 794
+        },
+        {
+          "word": "dia",
+          "count": 763
+        },
+        {
+          "word": "lannister",
+          "count": 542
+        },
+        {
+          "word": "quero",
+          "count": 532
+        },
+        {
+          "word": "recomendo",
+          "count": 529
+        },
+        {
+          "word": "sem",
+          "count": 529
+        },
+        {
+          "word": "produtos",
+          "count": 524
+        },
+        {
+          "word": "nada",
+          "count": 523
+        },
+        {
+          "word": "nem",
+          "count": 518
+        },
+        {
+          "word": "site",
+          "count": 514
+        },
+        {
+          "word": "dois",
+          "count": 505
+        },
+        {
+          "word": "contato",
+          "count": 469
+        },
+        {
+          "word": "qualidade",
+          "count": 464
+        }
+      ],
+      "top_mid_words_mid_3": [
+        {
+          "word": "produto",
+          "count": 1733
+        },
+        {
+          "word": "nao",
+          "count": 1634
+        },
+        {
+          "word": "recebi",
+          "count": 574
+        },
+        {
+          "word": "veio",
+          "count": 552
+        },
+        {
+          "word": "entrega",
+          "count": 536
+        },
+        {
+          "word": "bom",
+          "count": 518
+        },
+        {
+          "word": "prazo",
+          "count": 495
+        },
+        {
+          "word": "chegou",
+          "count": 371
+        },
+        {
+          "word": "entregue",
+          "count": 304
+        },
+        {
+          "word": "comprei",
+          "count": 298
+        },
+        {
+          "word": "ainda",
+          "count": 297
+        },
+        {
+          "word": "recomendo",
+          "count": 219
+        },
+        {
+          "word": "bem",
+          "count": 210
+        },
+        {
+          "word": "compra",
+          "count": 188
+        },
+        {
+          "word": "qualidade",
+          "count": 186
+        },
+        {
+          "word": "gostei",
+          "count": 178
+        },
+        {
+          "word": "loja",
+          "count": 168
+        },
+        {
+          "word": "antes",
+          "count": 158
+        },
+        {
+          "word": "boa",
+          "count": 152
+        },
+        {
+          "word": "pedido",
+          "count": 151
+        },
+        {
+          "word": "produtos",
+          "count": 149
+        },
+        {
+          "word": "achei",
+          "count": 142
+        },
+        {
+          "word": "correios",
+          "count": 135
+        },
+        {
+          "word": "dia",
+          "count": 135
+        },
+        {
+          "word": "frete",
+          "count": 134
+        }
+      ],
+      "top_praise_words_high_4_5": [
+        {
+          "word": "produto",
+          "count": 11158
+        },
+        {
+          "word": "prazo",
+          "count": 7194
+        },
+        {
+          "word": "recomendo",
+          "count": 5661
+        },
+        {
+          "word": "antes",
+          "count": 5343
+        },
+        {
+          "word": "bom",
+          "count": 5162
+        },
+        {
+          "word": "entrega",
+          "count": 4972
+        },
+        {
+          "word": "chegou",
+          "count": 4067
+        },
+        {
+          "word": "otimo",
+          "count": 3464
+        },
+        {
+          "word": "bem",
+          "count": 2717
+        },
+        {
+          "word": "super",
+          "count": 2517
+        },
+        {
+          "word": "excelente",
+          "count": 2426
+        },
+        {
+          "word": "tudo",
+          "count": 2280
+        },
+        {
+          "word": "qualidade",
+          "count": 2220
+        },
+        {
+          "word": "entregue",
+          "count": 2212
+        },
+        {
+          "word": "nao",
+          "count": 2194
+        },
+        {
+          "word": "rapida",
+          "count": 1750
+        },
+        {
+          "word": "loja",
+          "count": 1579
+        },
+        {
+          "word": "gostei",
+          "count": 1546
+        },
+        {
+          "word": "recebi",
+          "count": 1496
+        },
+        {
+          "word": "otima",
+          "count": 1400
+        },
+        {
+          "word": "boa",
+          "count": 1276
+        },
+        {
+          "word": "compra",
+          "count": 1238
+        },
+        {
+          "word": "veio",
+          "count": 1201
+        },
+        {
+          "word": "dentro",
+          "count": 1200
+        },
+        {
+          "word": "rapido",
+          "count": 1194
+        }
+      ],
+      "distinctive_complaint_words": [
+        {
+          "word": "enganosa",
+          "low_1_2_count": 53,
+          "high_4_5_count": 0,
+          "low_vs_high_share_ratio": 154.865
+        },
+        {
+          "word": "insatisfeito",
+          "low_1_2_count": 63,
+          "high_4_5_count": 1,
+          "low_vs_high_share_ratio": 61.3616
+        },
+        {
+          "word": "insatisfeita",
+          "low_1_2_count": 97,
+          "high_4_5_count": 2,
+          "low_vs_high_share_ratio": 56.6864
+        },
+        {
+          "word": "falsificado",
+          "low_1_2_count": 55,
+          "high_4_5_count": 1,
+          "low_vs_high_share_ratio": 53.5697
+        },
+        {
+          "word": "providencias",
+          "low_1_2_count": 53,
+          "high_4_5_count": 1,
+          "low_vs_high_share_ratio": 51.6217
+        },
+        {
+          "word": "reembolso",
+          "low_1_2_count": 84,
+          "high_4_5_count": 2,
+          "low_vs_high_share_ratio": 49.0893
+        },
+        {
+          "word": "pessima",
+          "low_1_2_count": 276,
+          "high_4_5_count": 8,
+          "low_vs_high_share_ratio": 47.4392
+        },
+        {
+          "word": "pessimo",
+          "low_1_2_count": 270,
+          "high_4_5_count": 9,
+          "low_vs_high_share_ratio": 41.5229
+        },
+        {
+          "word": "estorno",
+          "low_1_2_count": 92,
+          "high_4_5_count": 3,
+          "low_vs_high_share_ratio": 38.4032
+        },
+        {
+          "word": "pior",
+          "low_1_2_count": 64,
+          "high_4_5_count": 2,
+          "low_vs_high_share_ratio": 37.4014
+        },
+        {
+          "word": "solucao",
+          "low_1_2_count": 107,
+          "high_4_5_count": 4,
+          "low_vs_high_share_ratio": 34.7391
+        },
+        {
+          "word": "dinheiro",
+          "low_1_2_count": 316,
+          "high_4_5_count": 13,
+          "low_vs_high_share_ratio": 34.198
+        },
+        {
+          "word": "incompleto",
+          "low_1_2_count": 89,
+          "high_4_5_count": 4,
+          "low_vs_high_share_ratio": 28.8951
+        },
+        {
+          "word": "resposta",
+          "low_1_2_count": 338,
+          "high_4_5_count": 19,
+          "low_vs_high_share_ratio": 25.3238
+        },
+        {
+          "word": "entrar",
+          "low_1_2_count": 111,
+          "high_4_5_count": 6,
+          "low_vs_high_share_ratio": 24.9492
+        },
+        {
+          "word": "solicito",
+          "low_1_2_count": 75,
+          "high_4_5_count": 4,
+          "low_vs_high_share_ratio": 24.3498
+        },
+        {
+          "word": "enviei",
+          "low_1_2_count": 90,
+          "high_4_5_count": 5,
+          "low_vs_high_share_ratio": 23.9071
+        },
+        {
+          "word": "absurdo",
+          "low_1_2_count": 101,
+          "high_4_5_count": 6,
+          "low_vs_high_share_ratio": 22.7015
+        },
+        {
+          "word": "cancelar",
+          "low_1_2_count": 114,
+          "high_4_5_count": 7,
+          "low_vs_high_share_ratio": 22.2071
+        },
+        {
+          "word": "unidade",
+          "low_1_2_count": 114,
+          "high_4_5_count": 7,
+          "low_vs_high_share_ratio": 22.2071
+        },
+        {
+          "word": "liguei",
+          "low_1_2_count": 51,
+          "high_4_5_count": 3,
+          "low_vs_high_share_ratio": 21.2887
+        },
+        {
+          "word": "horrivel",
+          "low_1_2_count": 80,
+          "high_4_5_count": 5,
+          "low_vs_high_share_ratio": 21.2508
+        },
+        {
+          "word": "retorno",
+          "low_1_2_count": 311,
+          "high_4_5_count": 21,
+          "low_vs_high_share_ratio": 21.1334
+        },
+        {
+          "word": "passou",
+          "low_1_2_count": 122,
+          "high_4_5_count": 8,
+          "low_vs_high_share_ratio": 20.9695
+        },
+        {
+          "word": "volta",
+          "low_1_2_count": 189,
+          "high_4_5_count": 14,
+          "low_vs_high_share_ratio": 19.0433
+        }
+      ],
+      "parity": {
+        "job": "J3",
+        "engines": [
+          "MR-Py",
+          "MR-MP",
+          "MR-RDD",
+          "DF"
+        ],
+        "key_count": 21854,
+        "passed": true,
+        "float_tol": 1e-08,
+        "max_int_diff": 0,
+        "max_float_diff": 0.0,
+        "per_engine": {
+          "MR-Py": {
+            "key_count": 21854,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-MP": {
+            "key_count": 21854,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-RDD": {
+            "key_count": 21854,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "DF": {
+            "key_count": 21854,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          }
+        }
+      },
+      "source_lineage": {
+        "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+        "source_data_version": "1",
+        "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": "REPAIRED",
+        "source_approval_status": "APPROVED"
+      },
+      "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+      "repair_run_id": "08901c8f5be346f9825c966a4f36670d"
+    },
+    {
+      "_id": "J4_category_month_trends",
+      "job": "J4",
+      "title": "Monthly Product Category Low-Rating Trend",
+      "source_collection": "order_features_clean_orders",
+      "stats": {
+        "total_orders": 96478,
+        "total_category_months": 1270,
+        "unique_categories": 74,
+        "unique_months": 23
+      },
+      "top_category_months_by_low_rate": [
+        {
+          "most_expensive_item_category": "audio",
+          "order_year_month": "2018-03",
+          "order_count": 32,
+          "reviewed_count": 32,
+          "low_score_m1_count": 14,
+          "low_rate_pct": 43.75
+        },
+        {
+          "most_expensive_item_category": "office_furniture",
+          "order_year_month": "2017-11",
+          "order_count": 75,
+          "reviewed_count": 75,
+          "low_score_m1_count": 28,
+          "low_rate_pct": 37.333333333333336
+        },
+        {
+          "most_expensive_item_category": "office_furniture",
+          "order_year_month": "2018-02",
+          "order_count": 70,
+          "reviewed_count": 69,
+          "low_score_m1_count": 23,
+          "low_rate_pct": 33.333333333333336
+        },
+        {
+          "most_expensive_item_category": "home_confort",
+          "order_year_month": "2017-11",
+          "order_count": 36,
+          "reviewed_count": 36,
+          "low_score_m1_count": 11,
+          "low_rate_pct": 30.555555555555557
+        },
+        {
+          "most_expensive_item_category": "audio",
+          "order_year_month": "2017-11",
+          "order_count": 33,
+          "reviewed_count": 33,
+          "low_score_m1_count": 10,
+          "low_rate_pct": 30.303030303030305
+        },
+        {
+          "most_expensive_item_category": "home_confort",
+          "order_year_month": "2017-05",
+          "order_count": 31,
+          "reviewed_count": 31,
+          "low_score_m1_count": 9,
+          "low_rate_pct": 29.032258064516128
+        },
+        {
+          "most_expensive_item_category": "garden_tools",
+          "order_year_month": "2017-01",
+          "order_count": 36,
+          "reviewed_count": 36,
+          "low_score_m1_count": 10,
+          "low_rate_pct": 27.77777777777778
+        },
+        {
+          "most_expensive_item_category": "office_furniture",
+          "order_year_month": "2018-01",
+          "order_count": 104,
+          "reviewed_count": 103,
+          "low_score_m1_count": 28,
+          "low_rate_pct": 27.184466019417474
+        },
+        {
+          "most_expensive_item_category": "small_appliances",
+          "order_year_month": "2017-07",
+          "order_count": 30,
+          "reviewed_count": 30,
+          "low_score_m1_count": 8,
+          "low_rate_pct": 26.666666666666668
+        },
+        {
+          "most_expensive_item_category": "unknown",
+          "order_year_month": "2017-12",
+          "order_count": 130,
+          "reviewed_count": 128,
+          "low_score_m1_count": 34,
+          "low_rate_pct": 26.5625
+        },
+        {
+          "most_expensive_item_category": "office_furniture",
+          "order_year_month": "2017-03",
+          "order_count": 58,
+          "reviewed_count": 57,
+          "low_score_m1_count": 15,
+          "low_rate_pct": 26.31578947368421
+        },
+        {
+          "most_expensive_item_category": "luggage_accessories",
+          "order_year_month": "2018-02",
+          "order_count": 43,
+          "reviewed_count": 42,
+          "low_score_m1_count": 11,
+          "low_rate_pct": 26.19047619047619
+        },
+        {
+          "most_expensive_item_category": "office_furniture",
+          "order_year_month": "2017-10",
+          "order_count": 69,
+          "reviewed_count": 67,
+          "low_score_m1_count": 17,
+          "low_rate_pct": 25.37313432835821
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-02",
+          "order_count": 587,
+          "reviewed_count": 581,
+          "low_score_m1_count": 146,
+          "low_rate_pct": 25.129087779690188
+        },
+        {
+          "most_expensive_item_category": "telephony",
+          "order_year_month": "2018-03",
+          "order_count": 317,
+          "reviewed_count": 315,
+          "low_score_m1_count": 79,
+          "low_rate_pct": 25.07936507936508
+        },
+        {
+          "most_expensive_item_category": "office_furniture",
+          "order_year_month": "2018-03",
+          "order_count": 148,
+          "reviewed_count": 148,
+          "low_score_m1_count": 37,
+          "low_rate_pct": 25.0
+        },
+        {
+          "most_expensive_item_category": "unknown",
+          "order_year_month": "2018-01",
+          "order_count": 170,
+          "reviewed_count": 169,
+          "low_score_m1_count": 42,
+          "low_rate_pct": 24.85207100591716
+        },
+        {
+          "most_expensive_item_category": "computers_accessories",
+          "order_year_month": "2018-02",
+          "order_count": 790,
+          "reviewed_count": 785,
+          "low_score_m1_count": 193,
+          "low_rate_pct": 24.585987261146496
+        },
+        {
+          "most_expensive_item_category": "watches_gifts",
+          "order_year_month": "2018-02",
+          "order_count": 304,
+          "reviewed_count": 302,
+          "low_score_m1_count": 73,
+          "low_rate_pct": 24.172185430463575
+        },
+        {
+          "most_expensive_item_category": "baby",
+          "order_year_month": "2018-03",
+          "order_count": 206,
+          "reviewed_count": 204,
+          "low_score_m1_count": 49,
+          "low_rate_pct": 24.019607843137255
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-03",
+          "order_count": 649,
+          "reviewed_count": 640,
+          "low_score_m1_count": 152,
+          "low_rate_pct": 23.75
+        },
+        {
+          "most_expensive_item_category": "watches_gifts",
+          "order_year_month": "2018-03",
+          "order_count": 406,
+          "reviewed_count": 396,
+          "low_score_m1_count": 93,
+          "low_rate_pct": 23.484848484848484
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2017-11",
+          "order_count": 797,
+          "reviewed_count": 788,
+          "low_score_m1_count": 185,
+          "low_rate_pct": 23.477157360406093
+        },
+        {
+          "most_expensive_item_category": "construction_tools_construction",
+          "order_year_month": "2018-03",
+          "order_count": 48,
+          "reviewed_count": 47,
+          "low_score_m1_count": 11,
+          "low_rate_pct": 23.404255319148938
+        },
+        {
+          "most_expensive_item_category": "furniture_decor",
+          "order_year_month": "2018-03",
+          "order_count": 422,
+          "reviewed_count": 419,
+          "low_score_m1_count": 98,
+          "low_rate_pct": 23.389021479713605
+        }
+      ],
+      "top_category_months_by_volume": [
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2017-11",
+          "order_count": 797,
+          "reviewed_count": 788,
+          "low_score_m1_count": 185,
+          "low_rate_pct": 23.477157360406093
+        },
+        {
+          "most_expensive_item_category": "computers_accessories",
+          "order_year_month": "2018-02",
+          "order_count": 790,
+          "reviewed_count": 785,
+          "low_score_m1_count": 193,
+          "low_rate_pct": 24.585987261146496
+        },
+        {
+          "most_expensive_item_category": "health_beauty",
+          "order_year_month": "2018-06",
+          "order_count": 784,
+          "reviewed_count": 781,
+          "low_score_m1_count": 49,
+          "low_rate_pct": 6.274007682458387
+        },
+        {
+          "most_expensive_item_category": "health_beauty",
+          "order_year_month": "2018-08",
+          "order_count": 761,
+          "reviewed_count": 759,
+          "low_score_m1_count": 57,
+          "low_rate_pct": 7.509881422924901
+        },
+        {
+          "most_expensive_item_category": "health_beauty",
+          "order_year_month": "2018-07",
+          "order_count": 697,
+          "reviewed_count": 693,
+          "low_score_m1_count": 77,
+          "low_rate_pct": 11.11111111111111
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-01",
+          "order_count": 685,
+          "reviewed_count": 677,
+          "low_score_m1_count": 104,
+          "low_rate_pct": 15.36189069423929
+        },
+        {
+          "most_expensive_item_category": "health_beauty",
+          "order_year_month": "2018-05",
+          "order_count": 662,
+          "reviewed_count": 661,
+          "low_score_m1_count": 65,
+          "low_rate_pct": 9.833585476550681
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-03",
+          "order_count": 649,
+          "reviewed_count": 640,
+          "low_score_m1_count": 152,
+          "low_rate_pct": 23.75
+        },
+        {
+          "most_expensive_item_category": "sports_leisure",
+          "order_year_month": "2018-03",
+          "order_count": 644,
+          "reviewed_count": 637,
+          "low_score_m1_count": 125,
+          "low_rate_pct": 19.623233908948194
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-06",
+          "order_count": 642,
+          "reviewed_count": 639,
+          "low_score_m1_count": 90,
+          "low_rate_pct": 14.084507042253522
+        },
+        {
+          "most_expensive_item_category": "computers_accessories",
+          "order_year_month": "2018-03",
+          "order_count": 629,
+          "reviewed_count": 626,
+          "low_score_m1_count": 117,
+          "low_rate_pct": 18.690095846645367
+        },
+        {
+          "most_expensive_item_category": "health_beauty",
+          "order_year_month": "2018-04",
+          "order_count": 615,
+          "reviewed_count": 610,
+          "low_score_m1_count": 64,
+          "low_rate_pct": 10.491803278688524
+        },
+        {
+          "most_expensive_item_category": "health_beauty",
+          "order_year_month": "2018-03",
+          "order_count": 605,
+          "reviewed_count": 601,
+          "low_score_m1_count": 138,
+          "low_rate_pct": 22.96173044925125
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-04",
+          "order_count": 597,
+          "reviewed_count": 592,
+          "low_score_m1_count": 93,
+          "low_rate_pct": 15.70945945945946
+        },
+        {
+          "most_expensive_item_category": "health_beauty",
+          "order_year_month": "2018-02",
+          "order_count": 595,
+          "reviewed_count": 591,
+          "low_score_m1_count": 89,
+          "low_rate_pct": 15.05922165820643
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-05",
+          "order_count": 594,
+          "reviewed_count": 587,
+          "low_score_m1_count": 71,
+          "low_rate_pct": 12.095400340715502
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-02",
+          "order_count": 587,
+          "reviewed_count": 581,
+          "low_score_m1_count": 146,
+          "low_rate_pct": 25.129087779690188
+        },
+        {
+          "most_expensive_item_category": "watches_gifts",
+          "order_year_month": "2018-05",
+          "order_count": 584,
+          "reviewed_count": 583,
+          "low_score_m1_count": 87,
+          "low_rate_pct": 14.922813036020584
+        },
+        {
+          "most_expensive_item_category": "computers_accessories",
+          "order_year_month": "2018-01",
+          "order_count": 571,
+          "reviewed_count": 566,
+          "low_score_m1_count": 81,
+          "low_rate_pct": 14.31095406360424
+        },
+        {
+          "most_expensive_item_category": "sports_leisure",
+          "order_year_month": "2018-02",
+          "order_count": 571,
+          "reviewed_count": 569,
+          "low_score_m1_count": 107,
+          "low_rate_pct": 18.804920913884008
+        },
+        {
+          "most_expensive_item_category": "sports_leisure",
+          "order_year_month": "2018-01",
+          "order_count": 567,
+          "reviewed_count": 562,
+          "low_score_m1_count": 86,
+          "low_rate_pct": 15.302491103202847
+        },
+        {
+          "most_expensive_item_category": "health_beauty",
+          "order_year_month": "2018-01",
+          "order_count": 562,
+          "reviewed_count": 557,
+          "low_score_m1_count": 65,
+          "low_rate_pct": 11.669658886894075
+        },
+        {
+          "most_expensive_item_category": "bed_bath_table",
+          "order_year_month": "2018-08",
+          "order_count": 551,
+          "reviewed_count": 547,
+          "low_score_m1_count": 70,
+          "low_rate_pct": 12.79707495429616
+        },
+        {
+          "most_expensive_item_category": "housewares",
+          "order_year_month": "2018-08",
+          "order_count": 542,
+          "reviewed_count": 539,
+          "low_score_m1_count": 46,
+          "low_rate_pct": 8.534322820037106
+        },
+        {
+          "most_expensive_item_category": "sports_leisure",
+          "order_year_month": "2017-11",
+          "order_count": 540,
+          "reviewed_count": 536,
+          "low_score_m1_count": 55,
+          "low_rate_pct": 10.261194029850746
+        }
+      ],
+      "monthly_totals": [
+        {
+          "order_year_month": "2016-09",
+          "order_count": 1,
+          "reviewed_count": 1,
+          "low_score_m1_count": 1,
+          "low_rate_pct": 100.0
+        },
+        {
+          "order_year_month": "2016-10",
+          "order_count": 265,
+          "reviewed_count": 262,
+          "low_score_m1_count": 43,
+          "low_rate_pct": 16.412213740458014
+        },
+        {
+          "order_year_month": "2016-12",
+          "order_count": 1,
+          "reviewed_count": 1,
+          "low_score_m1_count": 0,
+          "low_rate_pct": 0.0
+        },
+        {
+          "order_year_month": "2017-01",
+          "order_count": 750,
+          "reviewed_count": 741,
+          "low_score_m1_count": 89,
+          "low_rate_pct": 12.010796221322536
+        },
+        {
+          "order_year_month": "2017-02",
+          "order_count": 1653,
+          "reviewed_count": 1643,
+          "low_score_m1_count": 182,
+          "low_rate_pct": 11.077297626293365
+        },
+        {
+          "order_year_month": "2017-03",
+          "order_count": 2546,
+          "reviewed_count": 2527,
+          "low_score_m1_count": 284,
+          "low_rate_pct": 11.238622872971904
+        },
+        {
+          "order_year_month": "2017-04",
+          "order_count": 2303,
+          "reviewed_count": 2290,
+          "low_score_m1_count": 296,
+          "low_rate_pct": 12.925764192139738
+        },
+        {
+          "order_year_month": "2017-05",
+          "order_count": 3546,
+          "reviewed_count": 3518,
+          "low_score_m1_count": 354,
+          "low_rate_pct": 10.062535531552019
+        },
+        {
+          "order_year_month": "2017-06",
+          "order_count": 3135,
+          "reviewed_count": 3111,
+          "low_score_m1_count": 334,
+          "low_rate_pct": 10.736097717775635
+        },
+        {
+          "order_year_month": "2017-07",
+          "order_count": 3872,
+          "reviewed_count": 3842,
+          "low_score_m1_count": 382,
+          "low_rate_pct": 9.942738157209787
+        },
+        {
+          "order_year_month": "2017-08",
+          "order_count": 4193,
+          "reviewed_count": 4165,
+          "low_score_m1_count": 391,
+          "low_rate_pct": 9.387755102040817
+        },
+        {
+          "order_year_month": "2017-09",
+          "order_count": 4150,
+          "reviewed_count": 4118,
+          "low_score_m1_count": 423,
+          "low_rate_pct": 10.271976687712481
+        },
+        {
+          "order_year_month": "2017-10",
+          "order_count": 4478,
+          "reviewed_count": 4446,
+          "low_score_m1_count": 492,
+          "low_rate_pct": 11.06612685560054
+        },
+        {
+          "order_year_month": "2017-11",
+          "order_count": 7289,
+          "reviewed_count": 7238,
+          "low_score_m1_count": 1199,
+          "low_rate_pct": 16.565349544072948
+        },
+        {
+          "order_year_month": "2017-12",
+          "order_count": 5513,
+          "reviewed_count": 5461,
+          "low_score_m1_count": 788,
+          "low_rate_pct": 14.429591649880974
+        },
+        {
+          "order_year_month": "2018-01",
+          "order_count": 7069,
+          "reviewed_count": 7013,
+          "low_score_m1_count": 961,
+          "low_rate_pct": 13.703122771994867
+        },
+        {
+          "order_year_month": "2018-02",
+          "order_count": 6555,
+          "reviewed_count": 6507,
+          "low_score_m1_count": 1261,
+          "low_rate_pct": 19.37913016751191
+        },
+        {
+          "order_year_month": "2018-03",
+          "order_count": 7003,
+          "reviewed_count": 6948,
+          "low_score_m1_count": 1471,
+          "low_rate_pct": 21.171560161197466
+        },
+        {
+          "order_year_month": "2018-04",
+          "order_count": 6798,
+          "reviewed_count": 6752,
+          "low_score_m1_count": 796,
+          "low_rate_pct": 11.789099526066352
+        },
+        {
+          "order_year_month": "2018-05",
+          "order_count": 6749,
+          "reviewed_count": 6722,
+          "low_score_m1_count": 723,
+          "low_rate_pct": 10.755727462064861
+        },
+        {
+          "order_year_month": "2018-06",
+          "order_count": 6099,
+          "reviewed_count": 6075,
+          "low_score_m1_count": 607,
+          "low_rate_pct": 9.991769547325102
+        },
+        {
+          "order_year_month": "2018-07",
+          "order_count": 6159,
+          "reviewed_count": 6121,
+          "low_score_m1_count": 592,
+          "low_rate_pct": 9.671622283940533
+        },
+        {
+          "order_year_month": "2018-08",
+          "order_count": 6351,
+          "reviewed_count": 6330,
+          "low_score_m1_count": 604,
+          "low_rate_pct": 9.541864139020538
+        }
+      ],
+      "parity": {
+        "job": "J4",
+        "engines": [
+          "MR-Py",
+          "MR-MP",
+          "MR-RDD",
+          "DF"
+        ],
+        "key_count": 1270,
+        "passed": true,
+        "float_tol": 1e-08,
+        "max_int_diff": 0,
+        "max_float_diff": 0.0,
+        "per_engine": {
+          "MR-Py": {
+            "key_count": 1270,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-MP": {
+            "key_count": 1270,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "MR-RDD": {
+            "key_count": 1270,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          },
+          "DF": {
+            "key_count": 1270,
+            "max_int_diff": 0,
+            "max_float_diff": 0.0
+          }
+        }
+      },
+      "source_lineage": {
+        "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+        "source_data_version": "1",
+        "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": "REPAIRED",
+        "source_approval_status": "APPROVED"
+      },
+      "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+      "repair_run_id": "08901c8f5be346f9825c966a4f36670d"
+    },
+    {
+      "_id": "parity_summary",
+      "job": "PARITY",
+      "generated_at": "2026-12-18T07:16:24.305438+00:00",
+      "all_passed": true,
+      "float_tol": 1e-08,
+      "max_int_diff": 0,
+      "max_float_diff": 1.3969838619232178e-09,
+      "jobs": {
+        "J1": {
+          "job": "J1",
+          "engines": [
+            "MR-Py",
+            "MR-MP",
+            "MR-RDD",
+            "DF"
+          ],
+          "key_count": 19011,
+          "passed": true,
+          "float_tol": 1e-08,
+          "max_int_diff": 0,
+          "max_float_diff": 5.820766091346741e-11,
+          "per_engine": {
+            "MR-Py": {
+              "key_count": 19011,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "MR-MP": {
+              "key_count": 19011,
+              "max_int_diff": 0,
+              "max_float_diff": 3.637978807091713e-12
+            },
+            "MR-RDD": {
+              "key_count": 19011,
+              "max_int_diff": 0,
+              "max_float_diff": 3.2741809263825417e-11
+            },
+            "DF": {
+              "key_count": 19011,
+              "max_int_diff": 0,
+              "max_float_diff": 5.820766091346741e-11
+            }
+          }
+        },
+        "J2": {
+          "job": "J2",
+          "engines": [
+            "MR-Py",
+            "MR-MP",
+            "MR-RDD",
+            "DF"
+          ],
+          "key_count": 410,
+          "passed": true,
+          "float_tol": 1e-08,
+          "max_int_diff": 0,
+          "max_float_diff": 1.3969838619232178e-09,
+          "per_engine": {
+            "MR-Py": {
+              "key_count": 410,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "MR-MP": {
+              "key_count": 410,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "MR-RDD": {
+              "key_count": 410,
+              "max_int_diff": 0,
+              "max_float_diff": 1.3969838619232178e-09
+            },
+            "DF": {
+              "key_count": 410,
+              "max_int_diff": 0,
+              "max_float_diff": 1.3969838619232178e-09
+            }
+          }
+        },
+        "J3": {
+          "job": "J3",
+          "engines": [
+            "MR-Py",
+            "MR-MP",
+            "MR-RDD",
+            "DF"
+          ],
+          "key_count": 21854,
+          "passed": true,
+          "float_tol": 1e-08,
+          "max_int_diff": 0,
+          "max_float_diff": 0.0,
+          "per_engine": {
+            "MR-Py": {
+              "key_count": 21854,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "MR-MP": {
+              "key_count": 21854,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "MR-RDD": {
+              "key_count": 21854,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "DF": {
+              "key_count": 21854,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            }
+          }
+        },
+        "J4": {
+          "job": "J4",
+          "engines": [
+            "MR-Py",
+            "MR-MP",
+            "MR-RDD",
+            "DF"
+          ],
+          "key_count": 1270,
+          "passed": true,
+          "float_tol": 1e-08,
+          "max_int_diff": 0,
+          "max_float_diff": 0.0,
+          "per_engine": {
+            "MR-Py": {
+              "key_count": 1270,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "MR-MP": {
+              "key_count": 1270,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "MR-RDD": {
+              "key_count": 1270,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            },
+            "DF": {
+              "key_count": 1270,
+              "max_int_diff": 0,
+              "max_float_diff": 0.0
+            }
+          }
+        }
+      },
+      "source_lineage": {
+        "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+        "source_data_version": "1",
+        "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": "REPAIRED",
+        "source_approval_status": "APPROVED"
+      },
+      "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+      "repair_run_id": "08901c8f5be346f9825c966a4f36670d"
+    }
+  ]
+}

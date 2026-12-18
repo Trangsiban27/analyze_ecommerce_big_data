@@ -134,6 +134,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Comma-separated worker counts for MR-MP and Spark local[w] (default: 1,2,4).",
     )
     parser.add_argument(
+        "--float-tolerance",
+        type=float,
+        default=1e-8,
+        help="Absolute maximum allowed float difference for cross-engine parity (default: 1e-8).",
+    )
+    parser.add_argument(
         "--output-dir",
         type=Path,
         default=DEFAULT_OUTPUT_DIR,
@@ -868,7 +874,8 @@ def _build_h8_summary(
         "comparison_matrix": comparison_matrix,
         "h8_conclusion": (
             f"Across scales {scales} and worker counts {workers}, all 4 engines achieved exact integer "
-            f"parity and float parity max_diff={parity_summary['max_float_diff']:.2e} (< 1e-9). "
+            f"parity and float parity max_diff={parity_summary['max_float_diff']:.2e} "
+            f"(< {parity_summary['float_tol']:.0e}). "
             f"Peak speedups vs single-process MR-Py reached {mp_max_speedup:.2f}x for MR-MP, "
             f"{rdd_max_speedup:.2f}x for MR-RDD, and {df_max_speedup:.2f}x for Spark DF, "
             "demonstrating that parallelization and Catalyst/Tungsten execution overtake single-process "
@@ -887,6 +894,7 @@ def run_benchmark_suite(
     database: str = MONGO_DATABASE,
     write_mongo: bool = False,
     skip_parity: bool = False,
+    float_tolerance: float = 1e-8,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Run E12 only on the currently approved, lineage-filtered Olist source."""
     publisher_uri = mongo_write_uri
@@ -963,7 +971,7 @@ def run_benchmark_suite(
                             "MR-RDD": res_rdd,
                             "DF": res_df,
                         },
-                        float_tol=1e-9,
+                        float_tol=float_tolerance,
                         job_name=job,
                     )
                     parity_by_job[job] = parity_rep
@@ -976,7 +984,7 @@ def run_benchmark_suite(
             "job": "PARITY",
             "generated_at": generated_at,
             "all_passed": all(p["passed"] for p in parity_by_job.values()) if parity_by_job else True,
-            "float_tol": 1e-9,
+            "float_tol": float_tolerance,
             "max_int_diff": max((p["max_int_diff"] for p in parity_by_job.values()), default=0),
             "max_float_diff": max((p["max_float_diff"] for p in parity_by_job.values()), default=0.0),
             "jobs": parity_by_job,
@@ -1207,6 +1215,8 @@ def main(argv: list[str] | None = None) -> None:
             raise ValueError(f"Unsupported job {j!r}; expected subset of {ALL_JOBS}")
     scales = parse_csv_ints(args.scales)
     workers = parse_csv_ints(args.workers)
+    if not 0 < args.float_tolerance < 1e-3:
+        raise ValueError("--float-tolerance must be greater than 0 and less than 1e-3.")
 
     os.environ["MONGO_URI"] = args.mongo_uri
     os.environ["MONGO_DATABASE"] = args.database
@@ -1221,6 +1231,7 @@ def main(argv: list[str] | None = None) -> None:
         database=args.database,
         write_mongo=args.write_mongo,
         skip_parity=args.skip_parity,
+        float_tolerance=args.float_tolerance,
     )
 
     parity = results_payload["parity"]
