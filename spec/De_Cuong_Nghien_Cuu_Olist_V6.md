@@ -1382,16 +1382,17 @@ Các bài báo P1–P5 làm cơ sở nghiên cứu **trên Olist**, còn website
 
 ## 6.6. Ma trận API/UI và hệ thống nguồn của V6
 
-| Mảng | Chức năng bắt buộc | Endpoint đề xuất/điều kiện | Bằng chứng |
+| Mảng | Chức năng bắt buộc | Route / permission contract | Bằng chứng |
 |---|---|---|---|
-| Customer | Auth, catalog, cart | `/auth/*`, `/products`, `/cart` | T29–T30 |
-| Commerce | Checkout, payments, order status, review | `/checkout`, `/orders/*`, webhook, `/reviews` | T31–T35, T42 |
-| AI | A_core inference từ snapshot sau order commit | `/internal/risk/score` hoặc worker; `model_id` bắt buộc | T36–T37 |
-| Admin | order queue, inventory, risk alerts | `/admin/orders`, `/admin/risk-assessments` | T38, T40 |
-| Staff/Fulfillment | đơn được gán, xem shipment và cập nhật ship/deliver theo policy | `/api/staff/orders`, `/api/staff/orders/{id}/ship|deliver` hoặc route tương đương; check active assignment tại server | T29, T38, T40, T42 |
-| Research | MongoDB/Spark/R, Q1–Q7, dashboard W1–W4 | mọi route nghiên cứu (`/orders`, `/stats`, `/experiments`, `/xai/*`, `/predict`, `/explain/*`, `/quality/*`, `/spark/*`, `/mapreduce/*` hoặc tương đương) yêu cầu `research.read`/`research.run`; `ADMIN` cần được gán thêm role `RESEARCHER`; read scope theo dataset/view và allowlist đã duyệt, không có quyền ghi Commerce | T01–T28, E1–E15, T40 |
+| Customer | Auth, catalog, cart | Các service route hiện hành: `/api/auth/*`, `/api/user/catalog/*`, `/api/user/cart` | T29–T30; [`customer`](../services/customer/main.py), [`catalog`](../services/catalog/main.py), [`order`](../services/order/main.py) |
+| Commerce | Checkout, payments, order status, review | `/api/user/checkout/quote`, `/api/user/orders*`, `/api/user/orders/{id}/reviews`, `/payments/webhooks/provider` | T31–T35, T42; [`order`](../services/order/main.py), [`payment`](../services/payment/main.py) |
+| AI | A_core inference từ snapshot sau order commit | Order worker gọi `/internal/commerce-risk/score` qua service token có scope; `/internal/commerce-risk/status` chỉ báo trạng thái bundle; response gắn `model_id`/lineage | T36–T37; [`risk API`](../api/app/routers/commerce_risk.py), [`order worker`](../services/order/risk.py) |
+| Admin | order queue/risk alerts, catalog và inventory | `/api/admin/orders*`, `/api/admin/risk-assessments`, `/api/admin/products*`, `/api/admin/inventory*`; server kiểm tra permission theo §5.9 | T38, T40; [`order`](../services/order/main.py), [`risk`](../services/order/risk.py), [`catalog`](../services/catalog/main.py) |
+| Admin / duyệt nguồn | Đọc candidate, approve/revoke và xem audit nguồn | `/admin/source-manifests/current`, `/admin/source-manifests/{run_id}/approve` và `/admin/source-manifests/{run_id}/revoke` yêu cầu `research.source.approve`; `/admin/source-manifests/audit` yêu cầu `audit.read` | T01–T02, T40; [`source-manifests`](../api/app/routers/source_manifests.py) |
+| Staff/Fulfillment | đơn được gán, xem shipment và cập nhật ship/deliver theo policy | `/api/staff/orders*`; backend kiểm tra active assignment trước khi đọc/cập nhật | T29, T38, T40, T42; [`order`](../services/order/main.py) |
+| Research | MongoDB/Spark/R, Q1–Q7, dashboard W1–W4 | FastAPI hiện có các nhóm route `/research/v6*`, `/orders*`, `/stats/*`, `/experiments*`, `/benchmarks/*`, `/xai/*`, `/explain/{order_id}`, `/predict`, `/quality/*`, `/spark/history*`, `/mapreduce/results`, `/geo/*`, `/sellers*`. Mặc định đọc cần `research.read`; `/predict` cần `research.run`; order detail và `/explain/{order_id}` cần thêm `research.order_detail`; `/orders/export` cần thêm `research.export` được cấp tường minh. Role `ADMIN` không tự có quyền Research; khi làm cả hai nhiệm vụ cần principal `ADMIN + RESEARCHER`. Researcher chỉ đọc scope Olist chung đã duyệt, không có quyền ghi Commerce. | T01–T28, E1–E15, T40; browser acceptance `ADMIN + RESEARCHER` |
 
-**Không nhất thiết dùng đúng tên URL** nếu repo hiện có cấu trúc khác; Phụ lục L là hợp đồng hành vi để hiện thực/adapt API mà không phá compatibility. Các endpoint trong bảng là thiết kế, **không xác nhận đã tồn tại**.
+Các route Commerce/identity ghi trong bảng là service paths; Research paths là FastAPI routes và web client/proxy thêm prefix `/api` ở biên trình duyệt. Permission của route Research được đối chiếu với [`authz.py`](../api/app/authz.py): `RESEARCHER` có `research.read`, `research.run`, `research.order_detail`; `research.export` cần grant tường minh. Route source-review được kiểm tra riêng bằng RBAC Admin. Bất kỳ tên route nào ghi “đề xuất” hoặc “tương đương” vẫn chỉ là hợp đồng hành vi. Phụ lục L mô tả compatibility khi adapt API.
 
 ---
 
