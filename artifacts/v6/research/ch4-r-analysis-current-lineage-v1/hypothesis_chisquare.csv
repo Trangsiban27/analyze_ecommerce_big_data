@@ -1,0 +1,9 @@
+"dataset_slice","group","n","effect","effect_name","p_value","method","p_adjusted_holm"
+"train","is_late",14096,0.260593283013148,"Cramers_V",3.5337800697891e-210,"pearson_chisq",7.0675601395782e-210
+"train","multi_seller",14096,0.0697563305409924,"Cramers_V",1.21194499892395e-16,"pearson_chisq",1.21194499892395e-16
+"validation_tune","is_late",8613,0.258759976122583,"Cramers_V",1.96009323096321e-127,"pearson_chisq",3.92018646192642e-127
+"validation_tune","multi_seller",8613,0.124505383367107,"Cramers_V",6.97466970293638e-31,"pearson_chisq",6.97466970293638e-31
+"validation_calibrate","is_late",13625,0.451727929773519,"Cramers_V",0,"pearson_chisq",0
+"validation_calibrate","multi_seller",13625,0.131860659236524,"Cramers_V",1.86393875358354e-53,"pearson_chisq",1.86393875358354e-53
+"test_retrospective","is_late",13246,0.014397452148564,"Cramers_V",0.0975152242854607,"pearson_chisq",0.0975152242854607
+"test_retrospective","multi_seller",13246,0.147305331771823,"Cramers_V",1.81153146984769e-64,"pearson_chisq",3.62306293969537e-64

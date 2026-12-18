@@ -740,6 +740,17 @@ Vì n lớn, p-value nhỏ không tự đồng nghĩa ảnh hưởng thực ti�
 
 [`03_r_analysis/`](../03_r_analysis) có `descriptive.R`, `hypothesis_tests.R`, `explanatory_models.R`, `model_comparison.R` và các đầu ra bảng/hình legacy. Bàn giao V6 gồm bảng/hình từ đúng cohort, kết quả DeLong khớp `run_id` và `sessionInfo.txt` lưu cùng lần chạy. Đầu vào cho E8 selection bias cần giữ toàn bộ trạng thái giao/nhãn trong H.
 
+### Trạng thái triển khai Chương 4 — 18/12/2026
+
+Bộ R tái lập hiện hành nằm trong [`ch4-r-analysis-current-lineage-v1`](../artifacts/v6/research/ch4-r-analysis-current-lineage-v1/report.md); chạy lại bằng `./.venv/bin/python 04_ml/run_v6_chapter4_r.py`. Runner kiểm tra hash và lineage rồi ghép G0 development, E8 cohort và E1 predictions theo cùng source run `f35607e5ab324790989cc982bf8697b0`, H=60, label policy `FIRST_VALID_REVIEW_ANSWER` và evaluation protocol SHA-256 `08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821`.
+
+- R sinh sample flow, phân phối review 1–5 theo train/validation/test retrospective; P5/P25/median/P75/P95, missing rate và SMD cho A_core; tỷ lệ low rating theo state, cohort month `America/Sao_Paulo`, seller-count và delay band. E8 giữ mọi nhóm maturity/delivery/review và cluster-bootstrap CI/SMD cho selection profile.
+- R kiểm định Spearman theo split, Mann–Whitney/rank-biserial, Kruskal–Wallis/ε², Dunn-Holm và chi-square/Fisher/Cramér’s V; R_A/R_B GLM có cluster-robust SE và ordinal `MASS::polr` phụ trợ.
+- Bốn model dùng cùng 13.558 test order IDs. AUC/DeLong ghép cặp, Holm correction và 1.000 paired cluster-bootstrap resamples cho AP, Recall@5%, Brier, F1 được tính lại trong R. ROC-AUC/AP/Brier/F1 của R khớp E1 đã đóng băng trong sai số số học dưới `1e-12`; không có so sánh DeLong nào đạt ý nghĩa sau hiệu chỉnh Holm. Kết quả chỉ là quan sát hồi cứu.
+- Artifact có report, CSV tables, figures, R `sessionInfo`, source lineage, code hash và hash từng output trong [manifest](../artifacts/v6/research/ch4-r-analysis-current-lineage-v1/manifest.json).
+
+Giới hạn chưa đóng: formal protocol `draft`, test `partially_exposed`; tháng cohort tuân quy tắc São Paulo đã chốt nhưng T41 chưa có xác nhận timezone nguồn độc lập; A_core không chứa distance/category nên các lát cắt đó không thể lập từ input lineage này; proportional-odds diagnostic `NOT_TESTED` do không có gói Brant/diagnostic tương đương; Commerce online-quality `NOT_EVALUABLE_YET` vì chưa có cohort H=60 trưởng thành. Các bảng legacy trong `03_r_analysis/tables` không được coi là kết quả current-lineage.
+
 ---
 
 ## 4.7. Báo cáo R trên dữ liệu Commerce sau triển khai

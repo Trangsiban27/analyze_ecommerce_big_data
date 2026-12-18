@@ -1,0 +1,13 @@
+"dataset_slice","feature","n","rho","p_value","ci_lower","ci_upper","ci_method","p_adjusted_holm"
+"train","total_price",14096,0.00302110397178788,0.719853688684735,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",0.719853688684735
+"train","total_freight",14096,-0.0340252478126111,5.33344558278166e-05,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",0.000106668911655633
+"train","delivery_days",14096,-0.176516979438031,5.05238865088907e-99,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",1.51571659526672e-98
+"validation_tune","total_price",8613,-0.0015141110852484,0.888266013281243,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",0.888266013281243
+"validation_tune","total_freight",8613,-0.0704600229289734,5.8972834049288e-11,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",1.17945668098576e-10
+"validation_tune","delivery_days",8613,-0.157481669423799,5.98674148899473e-49,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",1.79602244669842e-48
+"validation_calibrate","total_price",13625,-0.0565080776978774,4.09384363009398e-11,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",4.09384363009398e-11
+"validation_calibrate","total_freight",13625,-0.116972848483336,1.02097947020292e-42,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",2.04195894040584e-42
+"validation_calibrate","delivery_days",13625,-0.307394220253315,5.26297126516741e-296,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",1.57889137955022e-295
+"test_retrospective","total_price",13558,-0.0393328604762351,4.62265742320591e-06,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",4.62265742320591e-06
+"test_retrospective","total_freight",13558,-0.0833277630396771,2.51219076419113e-22,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",5.02438152838226e-22
+"test_retrospective","delivery_days",13246,-0.116009901002058,6.40553398526856e-41,,,"not computed for iid split; E8 provides cluster-bootstrap CIs for primary test",1.92166019558057e-40

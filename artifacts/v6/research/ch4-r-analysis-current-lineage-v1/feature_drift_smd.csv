@@ -1,0 +1,16 @@
+"reference","comparison","feature","n_reference","n_comparison","smd"
+"train","validation_tune","total_price",23005,21886,0.00710518086291216
+"train","validation_tune","total_freight",23005,21886,0.0220114181926698
+"train","validation_tune","item_count",23005,21886,0.0245361046060012
+"train","validation_tune","seller_count",23005,21886,0.0233195383918575
+"train","validation_tune","est_days",23297,22133,-0.241405497249799
+"train","validation_calibrate","total_price",23005,28036,-0.014123053252589
+"train","validation_calibrate","total_freight",23005,28036,0.0346986446820103
+"train","validation_calibrate","item_count",23005,28036,0.01688164759008
+"train","validation_calibrate","seller_count",23005,28036,0.0355902858067254
+"train","validation_calibrate","est_days",23297,28147,-0.20596439683082
+"train","test_retrospective","total_price",23005,25738,0.0129029139092728
+"train","test_retrospective","total_freight",23005,25738,0.100273482339012
+"train","test_retrospective","item_count",23005,25738,0.00994579785102008
+"train","test_retrospective","seller_count",23005,25738,0.0611050624547892
+"train","test_retrospective","est_days",23297,25844,-0.475816046126006
