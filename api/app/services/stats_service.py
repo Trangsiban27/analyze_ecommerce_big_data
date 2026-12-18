@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import csv
+import hashlib
+import json
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
@@ -45,6 +49,33 @@ SPARK_SQL_ROW_FIELDS: dict[str, tuple[str, ...]] = {
 SPARK_SQL_TIMING_FIELDS = (
     "query_name", "target_collection", "purpose", "source_collection", "source_rows",
     "source_read_ms", "result_rows", "execution_ms", "write_ms", "total_ms", "executed_at",
+)
+
+SPARK_SQL_ARTIFACTS: tuple[tuple[str, str], ...] = (
+    ("q1", "q1_agg_monthly_orders.csv"),
+    ("q2", "q2_agg_review_distribution.csv"),
+    ("q3", "q3_agg_state_risk.csv"),
+    ("q4", "q4_agg_delay_score.csv"),
+    ("q5", "q5_agg_distance_risk.csv"),
+    ("q6", "q6_agg_category_risk.csv"),
+    ("q7", "q7_agg_payment_mix.csv"),
+)
+SPARK_SQL_CELL_SUPPRESSION_FLOOR = 20
+SPARK_SQL_MIN_COUNT_FIELDS: dict[str, tuple[str, ...]] = {
+    "q1": ("order_count",),
+    "q2": ("review_count", "reviewed_order_count"),
+    "q3": ("order_count", "delivery_eligible_orders", "late_orders", "reviewed_orders", "low_review_orders"),
+    "q4": ("delivered_order_count", "reviewed_orders", "low_review_orders"),
+    "q5": ("order_count", "reviewed_orders", "low_review_orders"),
+    "q6": ("category_order_count", "reviewed_orders", "low_review_orders"),
+    "q7": ("payment_record_count", "order_count"),
+}
+SPARK_SQL_REQUIRED_CHECKS = (
+    "all_seven_spark_results_match_independent_pandas",
+    "approved_label_snapshot_matches_active_lineage",
+    "approved_registry_and_feature_pointer_current",
+    "registry_and_feature_pointer_stable_for_entire_run",
+    "q1_monthly_counts_conserve_all_orders",
 )
 
 
@@ -389,4 +420,163 @@ async def fetch_spark_sql_bundle(
         "available_sources": sources,
         "queries": queries_out,
         "timings": timings_list,
+    }
+
+
+def resolve_spark_sql_artifact(
+    research_dir: Path,
+    source_context: dict[str, Any],
+) -> dict[str, Any]:
+    """Find the newest hash-valid Spark Q1–Q7 artifact for the active clean lineage."""
+    expected_lineage = {
+        "source_run_id": source_context.get("run_id"),
+        "source_data_version": source_context.get("data_version"),
+        "source_manifest_sha256": source_context.get("source_manifest_sha256"),
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source_context.get("stage_status"),
+        "source_approval_status": "APPROVED",
+        "repair_run_id": source_context.get("repair_run_id"),
+        "feature_run_id": source_context.get("feature_run_id"),
+        "feature_code_sha256": source_context.get("feature_code_sha256"),
+    }
+    if source_context.get("variant") != "clean" or any(not value for value in expected_lineage.values()):
+        raise ValueError("Spark SQL artifact requires an approved repaired clean lineage.")
+
+    candidates: list[dict[str, Any]] = []
+    for manifest_path in research_dir.glob("ch3-spark-queries-*/manifest.json"):
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            acceptance_path = manifest_path.parent / "acceptance.json"
+            acceptance = json.loads(acceptance_path.read_text(encoding="utf-8"))
+            artifact_hashes = manifest.get("artifact_sha256")
+            acceptance_hash = hashlib.sha256(acceptance_path.read_bytes()).hexdigest()
+            artifact_id = manifest.get("artifact_id")
+            checks = acceptance.get("checks")
+            if (
+                manifest.get("status") != "PASS_QUERY_SCOPE"
+                or acceptance.get("status") != "PASS_QUERY_SCOPE"
+                or not isinstance(artifact_id, str)
+                or not artifact_id.startswith("v6-ch3-spark-queries-")
+                or acceptance.get("artifact_id") != artifact_id
+                or not isinstance(artifact_hashes, dict)
+                or artifact_hashes.get("acceptance.json") != acceptance_hash
+                or manifest.get("source_lineage") != acceptance.get("source_lineage")
+                or any(acceptance.get("source_lineage", {}).get(key) != value
+                       for key, value in expected_lineage.items())
+                or not isinstance(checks, dict)
+                or any(checks.get(name) is not True for name in SPARK_SQL_REQUIRED_CHECKS)
+            ):
+                continue
+            declared_outputs = acceptance.get("output_sha256")
+            if not isinstance(declared_outputs, dict) or any(
+                not isinstance(artifact_hashes.get(name), str)
+                or artifact_hashes.get(name) != declared_outputs.get(name)
+                for _, name in SPARK_SQL_ARTIFACTS
+            ):
+                continue
+            candidates.append({
+                "artifact_id": artifact_id,
+                "artifact_dir": manifest_path.parent,
+                "manifest": manifest,
+                "acceptance": acceptance,
+                "acceptance_sha256": acceptance_hash,
+            })
+        except (OSError, json.JSONDecodeError, AttributeError, TypeError):
+            continue
+
+    if not candidates:
+        raise ValueError("No hash-valid Spark SQL artifact matches the approved source lineage.")
+    candidates.sort(key=lambda item: str(item["acceptance"].get("generated_at_utc", "")))
+    return candidates[-1]
+
+
+def load_spark_sql_artifact_bundle(artifact: dict[str, Any], source_context: dict[str, Any]) -> dict[str, Any]:
+    """Load pinned Q1–Q7 CSV results and expose only Spark collect timing evidence."""
+    manifest = artifact["manifest"]
+    acceptance = artifact["acceptance"]
+    artifact_hashes = manifest["artifact_sha256"]
+    acceptance_hashes = acceptance["output_sha256"]
+
+    def parse_cell(value: str) -> Any:
+        if value == "":
+            return None
+        try:
+            number = float(value)
+        except ValueError:
+            return value
+        if number != number or number in (float("inf"), float("-inf")):
+            return None
+        return int(number) if number.is_integer() else number
+
+    query_results: list[dict[str, Any]] = []
+    timings: list[dict[str, Any]] = []
+    for query_id, filename in SPARK_SQL_ARTIFACTS:
+        path = artifact["artifact_dir"] / filename
+        file_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        if file_hash != artifact_hashes.get(filename) or file_hash != acceptance_hashes.get(filename):
+            raise ValueError("Spark SQL result hash does not match its accepted manifest.")
+        with path.open("r", encoding="utf-8-sig", newline="") as csv_file:
+            artifact_rows = [
+                {key: parse_cell(value) for key, value in row.items() if key is not None}
+                for row in csv.DictReader(csv_file)
+            ]
+
+        metric = acceptance.get("queries", {}).get(query_id)
+        purpose = acceptance.get("query_definitions", {}).get(query_id)
+        if (
+            not isinstance(metric, dict)
+            or not isinstance(purpose, str)
+            or len(artifact_rows) != metric.get("output_rows")
+        ):
+            raise ValueError("Spark SQL output row count does not match its accepted manifest.")
+
+        min_count_fields = SPARK_SQL_MIN_COUNT_FIELDS[query_id]
+        def passes_cell_floor(row: dict[str, Any]) -> bool:
+            return all(
+                isinstance(row.get(field), (int, float))
+                and not isinstance(row.get(field), bool)
+                and row[field] >= SPARK_SQL_CELL_SUPPRESSION_FLOOR
+                for field in min_count_fields
+            )
+
+        rows = [
+            row for row in artifact_rows
+            if passes_cell_floor(row)
+        ]
+        suppressed_rows = len(artifact_rows) - len(rows)
+
+        query_name = f"{query_id}_{Path(filename).stem.removeprefix(query_id + '_agg_')}"
+        timing = {
+            "query_name": query_name,
+            "target_collection": metric["output_collection"],
+            "purpose": purpose,
+            "source_collection": "clean_orders",
+            "source_rows": metric["source_rows_after_eligibility"],
+            "source_read_ms": None,
+            "result_rows": len(rows),
+            "execution_ms": metric["execution_ms_spark_collect"],
+            "write_ms": None,
+            "total_ms": None,
+            "executed_at": acceptance.get("generated_at_utc"),
+        }
+        query_results.append({
+            "name": query_name,
+            "collection": metric["output_collection"],
+            "purpose": purpose,
+            "rows": rows,
+            "timing": timing,
+            "suppressed_rows": suppressed_rows,
+            "cell_suppression_floor": SPARK_SQL_CELL_SUPPRESSION_FLOOR,
+        })
+        timings.append(timing)
+
+    return {
+        "source": "clean_orders",
+        "available_sources": ["clean_orders"],
+        "queries": query_results,
+        "timings": timings,
+        "artifact_id": artifact["artifact_id"],
+        "source_run_id": source_context["run_id"],
+        "data_version": source_context["data_version"],
+        "source_generation": source_context["cache_identity"],
     }

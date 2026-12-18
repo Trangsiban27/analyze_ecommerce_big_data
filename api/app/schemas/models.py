@@ -77,11 +77,11 @@ class SparkSQLTimingItem(BaseModel):
     purpose: str
     source_collection: str
     source_rows: int
-    source_read_ms: float
+    source_read_ms: float | None = None
     result_rows: int
     execution_ms: float
-    write_ms: float
-    total_ms: float
+    write_ms: float | None = None
+    total_ms: float | None = None
     executed_at: str | None = None
 
 
@@ -91,6 +91,8 @@ class SparkSQLQueryResult(BaseModel):
     purpose: str
     rows: list[dict[str, Any]]
     timing: SparkSQLTimingItem | None = None
+    suppressed_rows: int = 0
+    cell_suppression_floor: int | None = None
 
 
 class SparkSQLBundleResponse(BaseModel):
@@ -98,6 +100,10 @@ class SparkSQLBundleResponse(BaseModel):
     available_sources: list[str]
     queries: list[SparkSQLQueryResult]
     timings: list[SparkSQLTimingItem]
+    artifact_id: str | None = None
+    source_run_id: str | None = None
+    data_version: str | None = None
+    source_generation: str | None = None
     cached: bool = False
 
 

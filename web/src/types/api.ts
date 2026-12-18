@@ -114,11 +114,11 @@ export interface SparkSQLTimingItem {
   purpose: string;
   source_collection: string;
   source_rows: number;
-  source_read_ms: number;
+  source_read_ms: number | null;
   result_rows: number;
   execution_ms: number;
-  write_ms: number;
-  total_ms: number;
+  write_ms: number | null;
+  total_ms: number | null;
   executed_at: string | null;
 }
 
@@ -128,6 +128,8 @@ export interface SparkSQLQueryResult {
   purpose: string;
   rows: Array<Record<string, unknown>>;
   timing: SparkSQLTimingItem | null;
+  suppressed_rows?: number;
+  cell_suppression_floor?: number | null;
 }
 
 export interface SparkSQLBundleResponse {
@@ -135,6 +137,10 @@ export interface SparkSQLBundleResponse {
   available_sources: string[];
   queries: SparkSQLQueryResult[];
   timings: SparkSQLTimingItem[];
+  artifact_id?: string | null;
+  source_run_id?: string | null;
+  data_version?: string | null;
+  source_generation?: string | null;
   cached: boolean;
 }
 

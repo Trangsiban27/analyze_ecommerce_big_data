@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -20,6 +22,8 @@ from app.services.analytics_service import list_commerce_batch_report, list_r_ou
 from app.services.stats_service import (
     fetch_overview_kpis,
     fetch_timeseries,
+    load_spark_sql_artifact_bundle,
+    resolve_spark_sql_artifact,
 )
 
 router = APIRouter(prefix="/stats", tags=["stats"])
@@ -121,19 +125,63 @@ async def stats_timeseries(
             dependencies=[Depends(require_permission("research.read"))])
 async def stats_spark_sql(
     source: str | None = Query(default=None),
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
 ) -> dict:
     selected_source = (source or "auto").strip().lower() or "auto"
-    if selected_source not in {
-        "auto", "orders", "clean_orders", "repaired", "orders_view"
-    }:
+    allowed_sources = {"auto", "orders", "clean_orders", "repaired", "orders_view"}
+    if selected_source not in allowed_sources:
         raise HTTPException(
             status_code=400,
             detail="Nguồn dữ liệu không hợp lệ. Hãy chọn auto, orders, clean_orders, repaired hoặc orders_view.",
         )
-    raise HTTPException(
-        status_code=503,
-        detail="Các aggregate Spark SQL chưa có lineage khớp manifest nguồn; dữ liệu hiện được tạm khóa.",
+
+    source_context = await resolve_approved_source_context(
+        db,
+        selected_source,
+        require_repaired=True,
     )
+    if source_context.get("variant") != "clean":
+        raise HTTPException(
+            status_code=503,
+            detail="Aggregate Spark SQL hiện chỉ có cho lineage đã repair.",
+        )
+    try:
+        artifact = await asyncio.to_thread(
+            resolve_spark_sql_artifact,
+            settings.v6_research_dir,
+            source_context,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Chưa có artifact Spark SQL hash-pinned khớp lineage nguồn đang được duyệt.",
+        ) from exc
+
+    cache_params = {
+        "source": "clean_orders",
+        "source_generation": source_context["cache_identity"],
+        "artifact_id": artifact["artifact_id"],
+        "artifact_acceptance_sha256": artifact["acceptance_sha256"],
+    }
+
+    async def load_bundle() -> dict:
+        return await asyncio.to_thread(load_spark_sql_artifact_bundle, artifact, source_context)
+
+    try:
+        bundle, cache_hit = await cache.get_or_set(
+            "stats_spark_sql",
+            cache_params,
+            ttl_seconds=86_400,
+            loader=load_bundle,
+        )
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Artifact Spark SQL không hợp lệ hoặc không khớp manifest; dữ liệu được khóa.",
+        ) from exc
+    return {**bundle, "cached": cache_hit}
 
 
 @router.get("/r", response_model=ArtifactStatusResponse,
