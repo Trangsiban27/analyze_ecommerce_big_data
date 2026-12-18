@@ -16,7 +16,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from commerce import (
-    SESSION_COOKIE, ApiError, PageNumber, admin, application, customer, database, require_permission,
+    SESSION_COOKIE, ApiError, PageNumber, admin, application, customer, database, has_role, require_permission,
     apply_role_change, decode_cursor, encode_cursor, expected_origin, mongo, mutation_origin, normalize_account_roles,
     now, page_offset, principal, public,
     read_session_token, require_service_auth, require_service_auth_bound_to_path, require_service_auth_from_issuers,
@@ -361,6 +361,13 @@ def internal_staff(account_id: UUID):
 
 @app.get("/internal/auth/admin", dependencies=[Depends(admin)])
 def admin_session():
+    return {"authorized": True}
+
+
+@app.get("/internal/auth/admin-or-researcher")
+def admin_or_researcher_session(claims: dict = Depends(principal)):
+    if not (has_role(claims, "ADMIN") or has_role(claims, "RESEARCHER")):
+        raise ApiError(403, "FORBIDDEN", "Trang này dành cho quản trị viên hoặc nhà nghiên cứu.")
     return {"authorized": True}
 
 

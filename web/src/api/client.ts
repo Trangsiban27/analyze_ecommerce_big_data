@@ -31,6 +31,7 @@ import type {
 import { readStoredSession } from '../lib/auth'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
+const ADMIN_API_BASE = '/api'
 const COMMERCE = import.meta.env.VITE_COMMERCE === 'true'
 
 export class ApiRequestError extends Error {
@@ -67,14 +68,14 @@ export function buildQueryString(params: Record<string, unknown>): string {
   return qs ? `?${qs}` : ''
 }
 
-async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+async function fetchJsonFrom<T>(apiBase: string, path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   headers.set('Accept', 'application/json')
   if (!COMMERCE && !headers.has('Authorization')) {
     const session = readStoredSession()
     if (session?.accessToken) headers.set('Authorization', `Bearer ${session.accessToken}`)
   }
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${apiBase}${path}`, {
     ...init,
     headers,
   })
@@ -100,16 +101,25 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T
 }
 
+async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+  return fetchJsonFrom(API_BASE, path, init)
+}
+
+async function fetchAdminJson<T>(path: string, init?: RequestInit): Promise<T> {
+  return fetchJsonFrom(ADMIN_API_BASE, path, init)
+}
+
 export const apiClient = {
   health: () => fetchJson<HealthResponse>('/health'),
-  sourceManifestCurrent: () => fetchJson<SourceManifestCurrentResponse>('/admin/source-manifests/current'),
+  // Source review is an Admin API; keep it outside the Researcher-only analytics prefix.
+  sourceManifestCurrent: () => fetchAdminJson<SourceManifestCurrentResponse>('/admin/source-manifests/current'),
   sourceManifestAudit: (limit = 50) =>
-    fetchJson<SourceManifestAuditResponse>(`/admin/source-manifests/audit${buildQueryString({ limit })}`),
+    fetchAdminJson<SourceManifestAuditResponse>(`/admin/source-manifests/audit${buildQueryString({ limit })}`),
   reviewSourceManifest: (
     runId: string,
     action: 'approve' | 'revoke',
     payload: { expected_source_manifest_sha256: string; reason: string },
-  ) => fetchJson<Record<string, unknown>>(`/admin/source-manifests/${encodeURIComponent(runId)}/${action}`, {
+  ) => fetchAdminJson<Record<string, unknown>>(`/admin/source-manifests/${encodeURIComponent(runId)}/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
