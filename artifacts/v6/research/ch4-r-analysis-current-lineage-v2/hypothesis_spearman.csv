@@ -1,0 +1,17 @@
+"dataset_slice","feature","feature_scope","n","n_clusters","rho","p_value","ci_lower","ci_upper","ci_method","bootstrap_reps","p_adjusted_holm"
+"train","total_price","posthoc_or_A_core",14096,13754,0.00302110397178788,0.719853688684735,,,"development order-level; CI not computed",0,0.719853688684735
+"train","total_freight","posthoc_or_A_core",14096,13754,-0.0340252478126111,5.33344558278166e-05,,,"development order-level; CI not computed",0,0.00016000336748345
+"train","delivery_days","posthoc_or_A_core",14096,13754,-0.176516979438031,5.05238865088907e-99,,,"development order-level; CI not computed",0,2.02095546035563e-98
+"train","max_distance_km","A_extended_static_snapshot_assumption",14034,13695,-0.0208150676970268,0.0136666304147377,,,"development order-level; CI not computed",0,0.0273332608294754
+"validation_tune","total_price","posthoc_or_A_core",8613,8450,-0.0015141110852484,0.888266013281243,,,"development order-level; CI not computed",0,0.888266013281243
+"validation_tune","total_freight","posthoc_or_A_core",8613,8450,-0.0704600229289734,5.8972834049288e-11,,,"development order-level; CI not computed",0,1.76918502147864e-10
+"validation_tune","delivery_days","posthoc_or_A_core",8613,8450,-0.157481669423799,5.98674148899473e-49,,,"development order-level; CI not computed",0,2.39469659559789e-48
+"validation_tune","max_distance_km","A_extended_static_snapshot_assumption",8560,8398,-0.0417864831895146,0.000110082634549007,,,"development order-level; CI not computed",0,0.000220165269098014
+"validation_calibrate","total_price","posthoc_or_A_core",13625,13353,-0.0565080776978774,4.09384363009398e-11,,,"development order-level; CI not computed",0,4.09384363009398e-11
+"validation_calibrate","total_freight","posthoc_or_A_core",13625,13353,-0.116972848483336,1.02097947020292e-42,,,"development order-level; CI not computed",0,3.06293841060876e-42
+"validation_calibrate","delivery_days","posthoc_or_A_core",13625,13353,-0.307394220253315,5.26297126516741e-296,,,"development order-level; CI not computed",0,2.10518850606696e-295
+"validation_calibrate","max_distance_km","A_extended_static_snapshot_assumption",13554,13283,-0.0841131615203927,1.02906917660848e-22,,,"development order-level; CI not computed",0,2.05813835321695e-22
+"test_retrospective","total_price","posthoc_or_A_core",13558,13418,-0.0393328604762351,4.62265742320591e-06,-0.0549537368265217,-0.0224074075440094,"test-only percentile cluster bootstrap",499,4.62265742320591e-06
+"test_retrospective","total_freight","posthoc_or_A_core",13558,13418,-0.0833277630396771,2.51219076419113e-22,-0.100474881373023,-0.0660335627219255,"test-only percentile cluster bootstrap",499,7.53657229257338e-22
+"test_retrospective","delivery_days","posthoc_or_A_core",13246,13114,-0.116009901002058,6.40553398526856e-41,-0.131759335538159,-0.0995836308455911,"test-only percentile cluster bootstrap",499,2.56221359410743e-40
+"test_retrospective","max_distance_km","A_extended_static_snapshot_assumption",13497,13358,-0.0533565617326187,5.55281412214022e-10,-0.0693292836639594,-0.0365827589415153,"test-only percentile cluster bootstrap",499,1.11056282442804e-09

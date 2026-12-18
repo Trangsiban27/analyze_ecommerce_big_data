@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,7 +21,14 @@ E1 = RESEARCH / f"e1-retrospective-h60-approved-{SOURCE_RUN}-v5"
 E8 = RESEARCH / f"e8-retrospective-h60-approved-{SOURCE_RUN}-v6"
 R_SELECTION = ROOT / "03_r_analysis/v6_selection_audit.R"
 R_CHAPTER4 = ROOT / "03_r_analysis/v6_chapter4_analysis.R"
-DEFAULT_OUT = RESEARCH / "ch4-r-analysis-current-lineage-v1"
+DEFAULT_OUT = RESEARCH / "ch4-r-analysis-current-lineage-v2"
+
+for import_path in (ROOT, ROOT / "04_ml"):
+    if str(import_path) not in sys.path:
+        sys.path.insert(0, str(import_path))
+
+from run_v6_e14 import EXTENDED_FEATURES, build_extended_features
+from v6_retrospective_metrics import cluster_codes
 
 
 def sha256(path: Path) -> str:
@@ -100,7 +108,6 @@ def validate_and_materialize(out: Path) -> tuple[dict, dict[str, str]]:
     development["review_score"] = development["review_score"].where(development["label_main"].notna())
     development["dataset_slice"] = development["split"]
     development["is_test"] = False
-    development["cluster_id"] = pd.NA
     development["delivery_days"] = (
         (development["order_delivered_customer_date"] - development["order_purchase_timestamp"])
         .dt.total_seconds() / 86400
@@ -116,6 +123,38 @@ def validate_and_materialize(out: Path) -> tuple[dict, dict[str, str]]:
         frame["is_test"] = True
         frame["review_score"] = frame["review_score"].where(frame["selection_group"].eq("S_A"))
         frame["delay_days"] = frame["delivery_days"] - frame["est_days"]
+
+    core_columns = ["order_id", "purchase_month", "purchase_weekday", "customer_state",
+                    "customer_zip_prefix", "item_count", "seller_count", "total_price", "total_freight"]
+    core_for_extended = pd.concat([
+        development[core_columns], selection[core_columns]
+    ], ignore_index=True)
+    require(core_for_extended["order_id"].is_unique, "Duplicate order IDs in development/test core cohort.")
+    extended, extended_audit, geo_sensitivity = build_extended_features(
+        ROOT / "dataset", set(core_for_extended["order_id"]), core_for_extended,
+    )
+    require(extended["order_id"].is_unique and
+            set(extended["order_id"]) == set(core_for_extended["order_id"]),
+            "A_extended feature reconstruction changed cohort membership.")
+    extended_audit_record = {
+        **extended_audit,
+        "source_lineage": lineage,
+        "evaluation_protocol_sha256": protocol_sha,
+        "source_csv_sha256": e8_manifest["source_sha256"],
+        "feature_builder_sha256": sha256(ROOT / "04_ml/run_v6_e14.py"),
+        "feature_policy": "A_extended_static_snapshot_assumption",
+    }
+    extended_columns = ["order_id", *EXTENDED_FEATURES, "customer_unique_id"]
+    extended_core = extended[extended_columns]
+    development = development.merge(extended_core, on="order_id", validate="one_to_one")
+    selection = selection.merge(extended_core, on="order_id", validate="one_to_one")
+    development["cluster_id"] = cluster_codes(
+        development[["customer_unique_id", "review_id_selected"]].reset_index(drop=True)
+    ).astype(str)
+    # E8 cluster IDs are hash-pinned and shared by all test sensitivity scenarios.
+    require(selection["cluster_id"].notna().all(), "Missing approved E8 cluster IDs in primary test cohort.")
+    audit_path_name = "extended_feature_reconstruction.json"
+    geo_path_name = "geolocation_sensitivity.csv"
 
     predictions = pd.read_parquet(E1 / "results/test_predictions.parquet")
     predictions = predictions.loc[
@@ -158,6 +197,9 @@ def validate_and_materialize(out: Path) -> tuple[dict, dict[str, str]]:
     selection_all.to_csv(test_path, index=False, compression="gzip", na_rep="")
     selection.to_csv(test_primary_path, index=False, compression="gzip", na_rep="")
     predictions.to_csv(pred_path, index=False, compression="gzip", na_rep="")
+    (out / audit_path_name).write_text(json.dumps(extended_audit_record, indent=2, ensure_ascii=False) + "\n",
+                                       encoding="utf-8")
+    geo_sensitivity.to_csv(out / geo_path_name, index=False, na_rep="")
 
     inputs = {
         "G0_protocol_manifest_sha256": sha256(G0 / "protocol_manifest.json"),
@@ -170,6 +212,8 @@ def validate_and_materialize(out: Path) -> tuple[dict, dict[str, str]]:
         "E1_test_membership_sha256": sha256(E1 / "results/test_membership.parquet"),
         "E8_manifest_sha256": sha256(E8 / "e8_manifest.json"),
         "E8_selection_cohort_sha256": sha256(E8 / "selection_cohort.parquet"),
+        "E14_feature_builder_source_sha256": sha256(ROOT / "04_ml/run_v6_e14.py"),
+        "raw_source_sha256": e8_manifest["source_sha256"],
     }
     context = {
         "source_lineage": lineage,
@@ -183,6 +227,11 @@ def validate_and_materialize(out: Path) -> tuple[dict, dict[str, str]]:
         "g0_development_split_rows": {k: int(v) for k, v in development["split"].value_counts().to_dict().items()},
         "primary_test_orders": int(selection["order_id"].nunique()),
         "primary_test_labeled": int(eligible["order_id"].nunique()),
+        "extended_feature_audit": extended_audit_record,
+        "extended_feature_source_hashes": {
+            name: sha256(ROOT / "dataset" / name) for name in e8_manifest["source_sha256"]
+        },
+        "extended_feature_builder_sha256": sha256(ROOT / "04_ml/run_v6_e14.py"),
         "paired_models": sorted(predictions["model_name"].unique().tolist()),
         "input_hashes": inputs,
         "materialized_hashes": {p.name: sha256(p) for p in (dev_path, test_path, test_primary_path, pred_path)},
@@ -210,6 +259,11 @@ def write_report(out: Path, context: dict) -> None:
     metrics = read_table("model_metrics.csv")
     comparisons = read_table("delong_comparisons.csv")
     profile = read_table("e8_r/selection_profile.csv")
+    ordinal = read_table("ordinal_diagnostic.csv")
+    ordinal_p = float(ordinal.iloc[0]["p_value"])
+    ordinal_p_text = "< 2.2e-16 (machine precision)" if ordinal_p == 0 else f"{ordinal_p:.4g}"
+    ordinal_interpretation = ("proportional-odds bị bác bỏ trên development cohort" if ordinal_p < .05
+                              else "không bác bỏ proportional-odds; đây không phải chứng minh giả định đúng")
     primary = profile.loc[profile["scenario"].eq("primary")].iloc[0]
     metrics_view = metrics[["model_name", "n", "prevalence", "roc_auc", "average_precision",
                            "recall_at_5pct", "brier", "f1_at_locked_threshold"]].rename(columns={
@@ -245,17 +299,21 @@ def write_report(out: Path, context: dict) -> None:
 
 Số test selection theo E8 primary: `n_all={int(primary['n_all']):,}`, `n_matured={int(primary['n_matured']):,}`, `n_S_A={int(primary['n_S_A']):,}`, `n_S_B={int(primary['n_S_B']):,}`. Bảng E8 mô tả đầy đủ các trạng thái delivery/review, tỷ lệ theo state/tháng/seller-count và SMD/missingness giữa các nhóm: [selection profile](e8_r/selection_profile.csv), [prevalence + CI](e8_r/selection_prevalence.csv), [SMD](e8_r/selection_smd.csv), [features/missingness](e8_r/selection_features.csv).
 
-Các bảng mô tả đã xuất: [review distribution](review_distribution.csv), [numeric summary](numeric_summary.csv), [feature drift SMD](feature_drift_smd.csv), [low-rating rate by state](low_rate_by_state.csv), [cohort month](low_rate_by_month.csv), [seller count](low_rate_by_seller_count.csv), [delay bands](low_rate_by_delay_band.csv). Subgroup intervals ở đây là Wilson order-level; bảng E8 selection prevalence kèm cluster-based CI. Cohort month dùng timestamp nguồn naive theo tháng São Paulo đã chốt trong giao thức; T41 vẫn chưa xác minh timezone nguồn độc lập. Distance/category breakdown không được tạo cho bản A_core vì các biến này không có trong input current-lineage; không thay bằng bảng legacy. E8 SMD là mô tả selection, không chứng minh missing-at-random hay đã hiệu chỉnh selection bias.
+Các bảng mô tả đã xuất: [review distribution](review_distribution.csv), [numeric summary](numeric_summary.csv) cho A_core, A_extended và biến hậu nghiệm delivery/delay, [categorical feature distribution](categorical_feature_distribution.csv), [A_core feature drift SMD](feature_drift_smd.csv), [A_extended sensitivity drift](extended_feature_drift.csv), [low-rating rate by state](low_rate_by_state.csv), [cohort month](low_rate_by_month.csv), [seller count](low_rate_by_seller_count.csv), [delay bands](low_rate_by_delay_band.csv), [distance bands](low_rate_by_distance_band.csv), [category](low_rate_by_category.csv). Tỷ lệ nhóm có CI cluster-sandwich khi đủ cluster, nếu không đủ sẽ ghi rõ CI Wilson theo đơn. Cohort month dùng timestamp nguồn naive theo tháng São Paulo đã chốt trong giao thức; T41 vẫn chưa xác minh timezone nguồn độc lập. Khoảng cách và thuộc tính catalog được tái dựng từ CSV snapshot bằng builder đã hash-pin; đây là sensitivity `A_extended_static_snapshot_assumption`, không chứng minh các giá trị ấy có sẵn tại thời điểm checkout. Delivery/delay chỉ là biến hậu nghiệm, không thuộc predictor A. E8 SMD là mô tả selection, không chứng minh missing-at-random hay đã hiệu chỉnh selection bias.
+
+![Tỷ lệ low rating theo độ trễ và khoảng cách](low_rate_delay_distance.png)
+
+![Tỷ lệ low rating theo danh mục với CI và mẫu số](low_rate_by_category.png)
 
 ![Selection groups and frozen XGBoost score distributions](e8_r/selection_distributions.png)
 
 ## §4.3. Kiểm định và kích thước hiệu ứng
 
-R chạy Spearman theo từng split; riêng các liên hệ chính ở test có cluster-bootstrap CI trong [E8 Spearman](e8_r/spearman_associations.csv). Mann–Whitney báo rank-biserial effect, Kruskal–Wallis theo customer-state báo ε² và Dunn-Holm, cùng chi-square/Fisher cho low-rating với trễ/đa-seller trên các tập đủ biến. Xem [Spearman](hypothesis_spearman.csv), [Mann–Whitney](hypothesis_mann_whitney.csv), [Kruskal–Wallis](hypothesis_kruskal_wallis.csv), [Dunn-Holm](hypothesis_dunn_holm.csv), [chi-square/effect](hypothesis_chisquare.csv). Các kiểm định split development không có customer cluster key trong input nên p-value là iid exploratory; không diễn giải nhân quả.
+R chạy Spearman theo từng split; cluster-bootstrap CI cho Spearman và median-shift của Mann–Whitney được tính trên test retrospective chính. Các split phát triển giữ p-value/effect exploratory theo đơn và không dùng CI cluster. Kruskal–Wallis theo state/category báo ε² và Dunn-Holm; chi-square/Fisher/Cramér’s V theo delay, đa-seller, distance band và category. Với nhóm nhị phân, risk difference có hướng `late − on_time` hoặc `multi-seller − single-seller`, kèm cluster-bootstrap CI trên test. Các p-value kiểm định nhóm là order-level, không cluster-adjusted; CI bootstrap chỉ hiệu chỉnh uncertainty ở các đại lượng được ghi rõ. Xem [Spearman](hypothesis_spearman.csv), [Mann–Whitney](hypothesis_mann_whitney.csv), [Kruskal–Wallis](hypothesis_kruskal_wallis.csv), [Dunn-Holm](hypothesis_dunn_holm.csv), [chi-square/effect](hypothesis_chisquare.csv). Mọi liên hệ là mô tả, không diễn giải nhân quả.
 
 ## §4.4. Mô hình giải thích
 
-R_A/R_B logistic được chạy trên mẫu S_A/S_B đã đăng ký, trong đó so sánh R_A với R_B giữ cùng S_B. Hệ số, OR, CI và cluster-robust SE nằm trong [E8 GLM](e8_r/glm_associations.csv); các tương quan Spearman hậu nghiệm ở [E8 associations](e8_r/spearman_associations.csv). Không đưa `delivery_days`/`is_late` vào vector dự báo A. Mô hình ordinal `MASS::polr` là phân tích phụ: [hệ số](ordinal_polr.csv), [diagnostic proportional-odds](ordinal_diagnostic.csv). Nếu kiểm định proportional-odds không chạy được với gói hiện có, kết quả được ghi `NOT_TESTED` và không khẳng định giả định đã đạt.
+R_A/R_B logistic được chạy trên mẫu S_A/S_B đã đăng ký, trong đó so sánh R_A với R_B giữ cùng S_B. Hệ số, OR, CI và cluster-robust SE nằm trong [E8 GLM](e8_r/glm_associations.csv); các tương quan Spearman hậu nghiệm ở [E8 associations](e8_r/spearman_associations.csv). Không đưa `delivery_days`/`is_late` vào vector dự báo A. Mô hình ordinal `MASS::polr` là phân tích phụ: [hệ số](ordinal_polr.csv), [diagnostic proportional-odds](ordinal_diagnostic.csv). Diagnostic dùng Wald test kiểu Brant trên bốn cumulative logits, sandwich covariance theo customer/review cluster; trạng thái `{ordinal.iloc[0]['status']}`, p-value `{ordinal_p_text}` — {ordinal_interpretation}. Đây là mô hình phụ trợ, không dùng làm predictor hay tuyên bố nhân quả.
 
 ## §4.5. R đánh giá mô hình
 
@@ -277,11 +335,11 @@ Manifest chứa SHA-256 của input Parquet, nguồn materialized, R/Python code
 
 ## §4.7. Commerce sau triển khai
 
-Chưa có cohort Commerce đủ H=60 và review trưởng thành để ước lượng AP/ROC-AUC/Calibration đáng tin cậy. Vì vậy kết quả online được giữ `NOT_EVALUABLE_YET`; chỉ monitoring/coverage mô tả có thể được báo riêng. Chương R này không gắn nhãn online chất lượng dự báo từ Olist retrospective.
+Pipeline R Commerce đã chạy trên fixture mô phỏng 10 đơn và chỉ có đầu ra mô tả: [R report](../../commerce-batch/20261215T063021Z-dbf9cf5c/r_report_status.txt). Trạng thái là `DESCRIPTIVE_ONLY`, `inference=NOT_PERFORMED`, `model_metrics=NOT_COMPUTED`; đây không phải dữ liệu live từ Mongo. Đánh giá chất lượng online tiếp tục `NOT_EVALUABLE_YET` vì chưa có cohort H=60 và review trưởng thành; xem [maturity audit](../../commerce/g0-t41-monitoring-maturity-v1/report.md). Không gắn nhãn chất lượng dự báo online từ Olist retrospective hoặc fixture mô phỏng.
 
 ## Kết luận trạng thái Chương 4
 
-**Đã hoàn tất phần triển khai R và các bảng/hình Olist có thể tái lập trên current lineage.** Mục nghiên cứu chưa thể tuyên bố hoàn tất 100%: formal protocol vẫn `draft`, test `partially_exposed`, distance/category không thuộc A_core input hiện hành, proportional-odds assumption `NOT_TESTED`, và Commerce online-quality chưa đủ cohort trưởng thành. Các trạng thái này được giữ rõ thay vì điền bằng số liệu legacy.
+**Đã hoàn tất phạm vi triển khai kỹ thuật §4.1–4.7:** mô tả cohort, kiểm định, mô hình giải thích, đối soát model bằng R, provenance tái lập và báo cáo Commerce mô tả. Kết luận khoa học vẫn bị giới hạn bởi protocol `draft`, test `partially_exposed`, feature distance/category chỉ là giả định snapshot tĩnh, T41 `BLOCKED_REFERENCE`, và Commerce online-quality `NOT_EVALUABLE_YET`. Các trạng thái này được giữ rõ, không thay bằng kết quả legacy hoặc fixture mô phỏng.
 """
     (out / "report.md").write_text(report, encoding="utf-8")
 
@@ -300,6 +358,9 @@ def run(out: Path) -> None:
         "Rscript", "--vanilla", str(R_CHAPTER4), str(out / "development_cohort.csv.gz"),
         str(out / "test_selection_primary.csv.gz"), str(r), str(out),
     ], cwd=ROOT, check=True)
+    ordinal_status = pd.read_csv(out / "ordinal_diagnostic.csv")
+    require(len(ordinal_status) == 1 and ordinal_status.iloc[0]["status"] == "TESTED",
+            "Ordinal proportional-odds diagnostic did not produce a tested result.")
     (out / "sessionInfo.txt").write_text(subprocess.check_output(
         ["Rscript", "--vanilla", "-e", "cat(paste(capture.output(sessionInfo()), collapse='\\n'))"], cwd=ROOT, text=True
     ), encoding="utf-8")
@@ -323,12 +384,14 @@ def run(out: Path) -> None:
             "g0_development_split_rows", "primary_test_orders", "primary_test_labeled", "paired_models")},
         "input_sha256": inputs,
         "source_code_sha256": {str(p.relative_to(ROOT)): sha256(p)
-                               for p in (Path(__file__), R_SELECTION, R_CHAPTER4)},
+                               for p in (Path(__file__), R_SELECTION, R_CHAPTER4,
+                                         ROOT / "03_r_analysis/model_comparison.R",
+                                         ROOT / "04_ml/run_v6_e14.py", ROOT / "04_ml/v6_retrospective_metrics.py")},
         "artifact_sha256": {str(p.relative_to(out)): sha256(p)
                             for p in sorted(out.rglob("*")) if p.is_file() and p.name != "manifest.json"},
         "limitations": [
             "Historical test cohort is partially exposed and protocol lock remains draft.",
-            "Distance/category descriptive cells are omitted where current A_core inputs do not carry those fields.",
+            "Category and distance use A_extended static snapshot assumptions, not proven checkout-time availability.",
             "Commerce online-quality is NOT_EVALUABLE_YET until H=60 cohorts mature.",
         ],
     }

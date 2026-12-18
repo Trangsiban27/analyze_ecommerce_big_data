@@ -1,0 +1,17 @@
+"dataset_slice","group","n","n_clusters","effect","effect_name","risk_difference","risk_difference_ci95_lower","risk_difference_ci95_upper","risk_difference_reference","risk_difference_exposed","p_value","method","p_adjusted_holm"
+"train","is_late",14096,13754,0.260593283013148,"Cramers_V",0.414686245431587,,,"on_time","late",3.5337800697891e-210,"pearson_chisq",1.41351202791564e-209
+"train","multi_seller",14096,13754,0.0697563305409924,"Cramers_V",0.260968848242355,,,"single","multi",1.21194499892395e-16,"pearson_chisq",3.63583499677185e-16
+"train","distance_band",14034,13695,0.0202342793432187,"Cramers_V",,,,,,0.124649652539394,"pearson_chisq",0.124649652539394
+"train","category_group",14096,13754,0.0868007746070684,"Cramers_V",,,,,,1.89823217484358e-10,"pearson_chisq",3.79646434968717e-10
+"validation_tune","is_late",8613,8450,0.258759976122583,"Cramers_V",0.36509324009324,,,"on_time","late",1.96009323096321e-127,"pearson_chisq",7.84037292385283e-127
+"validation_tune","multi_seller",8613,8450,0.124505383367107,"Cramers_V",0.343445032333921,,,"single","multi",6.97466970293638e-31,"pearson_chisq",2.09240091088092e-30
+"validation_tune","distance_band",8560,8398,0.0360338394208993,"Cramers_V",,,,,,0.0111219267536683,"pearson_chisq",0.0111219267536683
+"validation_tune","category_group",8613,8450,0.0808489930212761,"Cramers_V",,,,,,0.0028997100289971,"chisq_monte_carlo",0.0057994200579942
+"validation_calibrate","is_late",13625,13353,0.451727929773519,"Cramers_V",0.537361909466499,,,"on_time","late",0,"pearson_chisq",0
+"validation_calibrate","multi_seller",13625,13353,0.131860659236524,"Cramers_V",0.467215392614461,,,"single","multi",1.86393875358354e-53,"pearson_chisq",5.59181626075063e-53
+"validation_calibrate","distance_band",13554,13283,0.0753356764221226,"Cramers_V",,,,,,1.40090971076055e-16,"pearson_chisq",2.8018194215211e-16
+"validation_calibrate","category_group",13625,13353,0.08481373600281,"Cramers_V",,,,,,9.99900009999e-05,"chisq_monte_carlo",9.99900009999e-05
+"test_retrospective","is_late",13246,13114,0.014397452148564,"Cramers_V",0.0266283241181576,-0.00607185676878944,0.0603690935279501,"on_time","late",0.0975152242854607,"pearson_chisq",0.195030448570921
+"test_retrospective","multi_seller",13246,13114,0.147305331771823,"Cramers_V",0.325090106912394,0.258846503951538,0.390905266729039,"single","multi",1.81153146984769e-64,"pearson_chisq",7.24612587939075e-64
+"test_retrospective","distance_band",13188,13057,0.0177034574368361,"Cramers_V",,,,,,0.247427006173397,"pearson_chisq",0.247427006173397
+"test_retrospective","category_group",13246,13114,0.0952341913241102,"Cramers_V",,,,,,9.99900009999e-05,"chisq_monte_carlo",0.0002999700029997
