@@ -2444,7 +2444,7 @@ Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-
 
 | Câu hỏi | Trạng thái V6 trong tài liệu này | Bằng chứng bắt buộc |
 |---|---|---|
-| H và cutoff đã chọn/đặt theo development chưa? | H=60; cutoff proxy `2018-09-02T23:59:59`; formal protocol chưa khóa | G1, E1, E15 artifacts; I1/I2 vẫn cần hoàn tất để đổi `draft` |
+| H và cutoff đã chọn/đặt theo development chưa? | H=60; cutoff proxy `2018-09-02T23:59:59`; formal protocol chưa khóa | G1, E1, E15 và I1/I2 hiện ghi nhận hồi cứu; bốn trường còn cần giải quyết/ủy quyền ở I6 nên không đổi `draft` |
 | Test đã được đánh giá đúng mức độc lập chưa? | `partially_exposed`; không phải hold-out độc lập | Audit F/G0 và E1/E15 manifest |
 | Có kết quả `MEASURED_V6` dưới protocol khóa chưa? | Chưa; có kết quả hồi cứu `MEASURED_RETROSPECTIVE` và E10-lite development | Metrics, scores, CI, run_id; formal lock còn `draft` |
 | T01 PASS? | PASS cho kiểm kê snapshot 9 CSV, số dòng và lineage full snapshot trong implementation scope; không xác nhận thời điểm hoàn tất nguồn. | [Crosswalk Chương 2 v10](../artifacts/v6/research/g0-chapter-2-crosswalk-20261218-v10/report.md) |
