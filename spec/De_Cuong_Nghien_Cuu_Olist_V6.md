@@ -2408,7 +2408,7 @@ def eligibility(order, h_days, observation_cutoff):
 
 Chỉ đặt `locked_for_test` khi đủ các trường khóa, kết quả **G0/G1/G2 PASS về kiểm toán** và `protocol_manifest_sha256` được lưu bất biến. Gate G2 **không** yêu cầu test untouched; yêu cầu công khai trạng thái và không bóp méo bằng chứng.
 
-## I4. Cấu trúc bàn giao V6 đề xuất (chưa xác minh có trên repository)
+## I4. Cấu trúc đề xuất cho release `EVALUATED_V6` (chưa có bundle hoàn chỉnh)
 
 ```text
 artifacts/v6/<run_id>/
@@ -2437,6 +2437,8 @@ artifacts/v6/<run_id>/
   test_report_v6.json
   release_decision.md
 ```
+
+Đây là layout logic cho một release nghiên cứu đã khóa, không phải inventory các file hiện có. Repo có artifact riêng theo run/phase, nhưng hiện chưa có một bundle hoàn chỉnh mang trạng thái `EVALUATED_V6`; G1 vẫn `DEVELOPMENT_ONLY` và protocol `draft`. Các file/metrics đã có không tự ghép thành release nếu thiếu gate/hash/approval tương ứng.
 
 Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-order prediction truy ra đúng model/hash/manifest. `LEGACY_RUN` phải được lưu namespace khác.
 
