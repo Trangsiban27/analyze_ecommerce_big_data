@@ -71,7 +71,7 @@ export interface IdentityRoleAuditEntry {
   actor_id: string
   actor_role: AuthRole
   subject_id: string
-  role: 'STAFF' | 'RESEARCHER'
+  role: 'STAFF' | 'RESEARCHER' | 'ADMIN'
   action: 'identity.role.grant' | 'identity.role.revoke'
   roles_before: AuthRole[]
   roles_after: AuthRole[]
