@@ -1,0 +1,157 @@
+{
+  "n_source_order_rows": 99441,
+  "n_source_unique_order_ids": 99441,
+  "n_orders_with_unparseable_purchase_timestamp": 0,
+  "n_review_rows": 99224,
+  "review_audit": {
+    "source_review_rows": 99224,
+    "review_rows_with_null_order_id": 0,
+    "review_rows_without_order_match": 0,
+    "review_rows_with_unparseable_answer": 0,
+    "review_rows_with_missing_invite": 0,
+    "review_rows_with_invalid_score": 0,
+    "review_rows_answer_not_after_purchase": 63,
+    "review_rows_answer_before_invite": 0,
+    "valid_review_rows": 99161,
+    "orders_with_multiple_raw_reviews": 547,
+    "orders_with_multiple_valid_reviews": 544,
+    "canonical_order_labels": 98613,
+    "orders_with_first_last_low_label_change": 93,
+    "review_ids_shared_by_multiple_orders": 758,
+    "orders_with_shared_review_ids": 1346,
+    "r1_latest_review_ids_shared_by_multiple_orders": 561,
+    "r1_latest_orders_with_shared_review_ids": 1139,
+    "source_orders_without_a_valid_review": 828
+  },
+  "label_parser_stats": {
+    "orders_in_source": 99441,
+    "orders_unparseable_purchase": 0,
+    "development_orders": 99441,
+    "development_invalid_delivery_order": 0,
+    "development_review_rows_without_parseable_answer": 0,
+    "observed_review_rows_without_parseable_invite": 0,
+    "observed_review_rows_with_invalid_sequence": 63,
+    "observed_review_rows_with_invalid_score": 0,
+    "development_observed_valid_reviews": 99161,
+    "development_order_multiple_observed_reviews": 544,
+    "observed_review_ids_shared_by_orders": 758,
+    "development_orders_with_valid_response": 98613,
+    "development_first_vs_last_label_changes": 93
+  },
+  "join_audit": {
+    "n_source_orders": 99441,
+    "n_item_source_rows": 112650,
+    "n_item_aggregated_order_rows": 98666,
+    "n_payment_source_rows": 103886,
+    "n_payment_aggregated_order_rows": 99440,
+    "item_order_composite_key_duplicate_rows": 0,
+    "payment_order_sequential_duplicate_rows": 0,
+    "order_item_seller_ids_without_source_match": 0,
+    "order_item_product_ids_without_source_match": 0,
+    "source_orders_without_items": 775,
+    "source_orders_without_payments": 1,
+    "customer_id_source_duplicate_rows": 0,
+    "source_join_money_totals_minor": {
+      "total_price_minor": 1359164370,
+      "total_freight_minor": 225190954,
+      "payment_total_minor": 1600887212
+    },
+    "order_join_money_totals_minor": {
+      "total_price_minor": 1359164370,
+      "total_freight_minor": 225190954,
+      "payment_total_minor": 1600887212
+    },
+    "order_join_preserves_total_orders": true,
+    "money_totals_exactly_conserved": true
+  },
+  "geography": {
+    "source_geolocation_rows": 1000163,
+    "exact_duplicate_rows_removed_by_r1_11": 261831,
+    "rows_without_parseable_coordinates": 0,
+    "out_of_brazil_bounds_after_exact_dedup_r1_12": 27,
+    "brazil_bounds": {
+      "latitude": [
+        -33.75,
+        5.27
+      ],
+      "longitude": [
+        -73.99,
+        -32.39
+      ]
+    },
+    "valid_in_bounds_coordinate_rows": 738305,
+    "rows_with_zip_changed_by_normalization": 0,
+    "clean_zip_centroid_count_r1_13": 19011,
+    "customer_rows": 99441,
+    "customer_rows_with_missing_zip": 0,
+    "customer_distinct_zip_count": 14994,
+    "customer_distinct_zips_without_clean_geolocation": 158,
+    "orders_with_customer_zip": 99441,
+    "orders_with_clean_coordinate_match": 99162,
+    "orders_with_clean_coordinate_match_rate": 0.9971943162277129,
+    "test_sa_orders_with_clean_coordinate_match": 13526,
+    "test_sa_n": 13558,
+    "test_sa_clean_coordinate_match_rate": 0.9976397698775631,
+    "customer_zip_distinct_n_unmatched": 158,
+    "geo_city_values_changed_by_r1_14": 73452
+  },
+  "payment_audit": {
+    "n_orders_with_items_and_payments": 98665,
+    "n_payment_mismatch_abs_over_1_brl_and_relative_over_1pct": 249,
+    "n_orders_with_payment_anomaly_not_defined_or_zero": 8,
+    "r1_payment_mismatch_counted_using_minor_units": true
+  },
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "H_primary_days": 60,
+  "t_observation_end": {
+    "primary": "2018-09-02T23:59:59",
+    "cutoff_minus_7_days": "2018-08-26T23:59:59"
+  },
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "data_version": "v6-e1-retrospective-h60-r1",
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "repair_execution_claim": "Source CSV rule-hit audit; MongoDB/Spark repair execution was not observed in this run.",
+  "policy_divergences": [
+    {
+      "implementation_rule": "R1.5",
+      "v6_spec_rule": "V6 R1.3",
+      "status": "METHOD_DIVERGENCE",
+      "finding": "repair.py keeps the latest review in the clean-order array; the V6 canonical label uses the first valid review.",
+      "impact": "Keep canonical labels sourced from the frozen label table for Raw/Repaired comparisons."
+    },
+    {
+      "implementation_rule": "R1.11",
+      "v6_spec_rule": "V6 R1.9",
+      "status": "POLICY_GAP",
+      "finding": "repair.py removes exact duplicate geolocation rows before estimating coordinates.",
+      "impact": "No with/without-dedup sensitivity is implemented in this repair path."
+    },
+    {
+      "implementation_rule": "R1.13",
+      "v6_spec_rule": "V6 R1.9",
+      "status": "POLICY_GAP",
+      "finding": "repair.py aggregates latitude and longitude with arithmetic mean after exact-row deduplication.",
+      "impact": "The V6 median/robust estimator and the required with/without-dedup sensitivity are not implemented in this repair path."
+    }
+  ]
+}

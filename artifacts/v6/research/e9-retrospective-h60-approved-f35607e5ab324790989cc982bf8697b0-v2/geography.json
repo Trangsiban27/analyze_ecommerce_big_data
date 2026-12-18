@@ -1,0 +1,31 @@
+{
+  "source_geolocation_rows": 1000163,
+  "exact_duplicate_rows_removed_by_r1_11": 261831,
+  "rows_without_parseable_coordinates": 0,
+  "out_of_brazil_bounds_after_exact_dedup_r1_12": 27,
+  "brazil_bounds": {
+    "latitude": [
+      -33.75,
+      5.27
+    ],
+    "longitude": [
+      -73.99,
+      -32.39
+    ]
+  },
+  "valid_in_bounds_coordinate_rows": 738305,
+  "rows_with_zip_changed_by_normalization": 0,
+  "clean_zip_centroid_count_r1_13": 19011,
+  "customer_rows": 99441,
+  "customer_rows_with_missing_zip": 0,
+  "customer_distinct_zip_count": 14994,
+  "customer_distinct_zips_without_clean_geolocation": 158,
+  "orders_with_customer_zip": 99441,
+  "orders_with_clean_coordinate_match": 99162,
+  "orders_with_clean_coordinate_match_rate": 0.9971943162277129,
+  "test_sa_orders_with_clean_coordinate_match": 13526,
+  "test_sa_n": 13558,
+  "test_sa_clean_coordinate_match_rate": 0.9976397698775631,
+  "customer_zip_distinct_n_unmatched": 158,
+  "geo_city_values_changed_by_r1_14": 73452
+}
