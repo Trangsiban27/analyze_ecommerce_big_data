@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 from pymongo.asynchronous.database import AsyncDatabase
 import anyio
@@ -13,7 +13,12 @@ from app.config import Settings
 from app.deps import get_cache_dep, get_db_dep, get_serving_bundle_dep, get_settings_dep
 from app.db import resolve_approved_source_context, source_lineage_filter
 from app.ml.predictor import ServingBundle, load_serving_bundle
-from app.pseudonym import pseudonym_key_id, validate_pseudonym_config
+from app.pseudonym import (
+    decode_order_detail_reference,
+    order_reference,
+    pseudonym_key_id,
+    validate_pseudonym_config,
+)
 from app.schemas.models import (
     OrderDetailResponse,
     OrdersFacetsResponse,
@@ -322,6 +327,7 @@ async def orders_list(
         "source_data_version": source_context["data_version"],
         "pseudonym_namespace": pseudonym_namespace,
         "pseudonym_key_id": pseudonym_key_id(settings.research_pseudonym_secret),
+        "order_detail_reference_version": 1,
         "cursor": cursor,
         "limit": limit,
         "page": page,
@@ -344,6 +350,7 @@ async def orders_list(
                 source_data_version=source_context["data_version"],
                 pseudonym_secret=settings.research_pseudonym_secret,
                 pseudonym_namespace=pseudonym_namespace,
+                detail_reference_key_namespace=settings.research_pseudonym_namespace,
                 max_time_ms=settings.mongo_max_time_ms,
                 q=q,
                 delivery_status=delivery_status,
@@ -397,5 +404,80 @@ async def order_detail(
         ),
     )
     if data is None:
-        raise HTTPException(status_code=404, detail=f"Order not found: {order_id}")
-    return {**data, "cached": hit}
+        raise HTTPException(status_code=404, detail="Order not found.")
+    pseudonym_namespace = _require_research_pseudonym_config(
+        settings, source_context["data_version"]
+    )
+    return {
+        **data,
+        "order_id": order_reference(
+            order_id,
+            source=source_context["source"],
+            namespace=pseudonym_namespace,
+            secret=settings.research_pseudonym_secret,
+        ),
+        "cached": hit,
+    }
+
+
+@router.get("/by-reference/{detail_ref}", response_model=OrderDetailResponse,
+            dependencies=[Depends(require_permission("research.order_detail"))])
+async def order_detail_by_reference(
+    request: Request,
+    detail_ref: str = Path(min_length=80, max_length=512),
+    db: AsyncDatabase = Depends(get_db_dep),
+    cache: CacheService = Depends(get_cache_dep),
+    settings: Settings = Depends(get_settings_dep),
+    bundle: ServingBundle | None = Depends(get_serving_bundle_dep),
+) -> dict:
+    try:
+        reference = decode_order_detail_reference(
+            detail_ref,
+            key_namespace=settings.research_pseudonym_namespace,
+            secret=settings.research_pseudonym_secret,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Order detail reference is invalid or expired.") from exc
+
+    expected_namespace = _require_research_pseudonym_config(settings, reference["data_version"])
+    if reference["namespace"] != expected_namespace:
+        raise HTTPException(status_code=404, detail="Order detail reference is invalid or expired.")
+
+    source_context = await resolve_approved_source_context(db, reference["source"])
+    if source_context["data_version"] != reference["data_version"]:
+        raise HTTPException(status_code=404, detail="Order detail reference is invalid or expired.")
+
+    active_bundle = bundle
+    if active_bundle is None:
+        active_bundle = await anyio.to_thread.run_sync(load_serving_bundle, settings.models_dir)
+        if active_bundle is not None:
+            request.app.state.serving_bundle = active_bundle
+
+    order_id = reference["order_id"]
+    data, hit = await cache.get_or_set(
+        "order_detail",
+        {
+            **_order_detail_cache_params(order_id, reference["source"], active_bundle),
+            "source_generation": source_context["cache_identity"],
+        },
+        ttl_seconds=3_600,
+        loader=lambda: get_order_detail(
+            db,
+            order_id=order_id,
+            source=reference["source"],
+            max_time_ms=settings.mongo_max_time_ms,
+            serving_bundle=active_bundle,
+        ),
+    )
+    if data is None:
+        raise HTTPException(status_code=404, detail="Order detail reference is invalid or expired.")
+    return {
+        **data,
+        "order_id": order_reference(
+            reference["order_id"],
+            source=reference["source"],
+            namespace=expected_namespace,
+            secret=settings.research_pseudonym_secret,
+        ),
+        "cached": hit,
+    }

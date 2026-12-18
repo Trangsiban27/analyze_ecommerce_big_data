@@ -61,6 +61,8 @@ function ResearchRoutes() {
         <Routes>
           <Route index element={<Navigate to="/research/analytics/ml-r" replace />} />
           <Route path="analytics" element={<Navigate to="/research/analytics/ml-r" replace />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="orders/:orderId" element={<OrderDetailPage detailReference />} />
           <Route path="analytics/:section" element={<AnalyticsRoadmapPage />} />
           <Route path="*" element={<Navigate to="/research/analytics/ml-r" replace />} />
         </Routes>

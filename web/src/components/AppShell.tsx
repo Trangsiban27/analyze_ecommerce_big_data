@@ -29,6 +29,7 @@ const NAV_ITEMS = [
 
 const RESEARCH_NAV_ITEMS = [
   { to: '/research/analytics/ml-r', label: 'Tổng quan nghiên cứu', icon: ChartNoAxesCombined },
+  { to: '/research/orders', label: 'Khám phá đơn Olist', icon: PackageSearch },
   { to: '/research/analytics/validation', label: 'Kiểm chứng & Hiệu chỉnh', icon: Activity },
   { to: '/research/analytics/xai', label: 'Giải thích SHAP', icon: Database },
   { to: '/research/analytics/mapreduce', label: 'Phân tích MapReduce', icon: PackageSearch },

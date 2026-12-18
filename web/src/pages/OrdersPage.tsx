@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { PageControls } from '../components/CommerceList'
 import {
@@ -26,10 +27,15 @@ const ORDERS_COLUMNS = columnHelper.columns([
     header: 'Mã tham chiếu nghiên cứu',
     cell: (info) => {
       const reference = info.getValue()
+      const detailRef = info.row.original.detail_ref
       return (
-        <span className="font-mono text-xs" title={reference}>
-          {reference.slice(0, 16)}…
-        </span>
+        detailRef ? (
+          <Link to={`/research/orders/${encodeURIComponent(detailRef)}`} className="font-mono text-xs text-[var(--accent)] hover:underline" title="Mở chi tiết đơn Olist">
+            {reference.slice(0, 16)}…
+          </Link>
+        ) : (
+          <span className="font-mono text-xs" title={reference}>{reference.slice(0, 16)}…</span>
+        )
       )
     },
   }),

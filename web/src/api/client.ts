@@ -153,6 +153,9 @@ export const apiClient = {
       `/orders/${encodeURIComponent(orderId)}${buildQueryString({ source })}`,
     ),
 
+  orderDetailByReference: (detailRef: string) =>
+    fetchJson<OrderDetailResponse>(`/orders/by-reference/${encodeURIComponent(detailRef)}`),
+
   sellers: (params: Record<string, unknown>) =>
     fetchJson<SellersListResponse>(`/sellers${buildQueryString(params)}`),
 

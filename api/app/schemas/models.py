@@ -101,6 +101,7 @@ class SparkSQLBundleResponse(BaseModel):
 
 class OrderListItem(BaseModel):
     order_ref: str
+    detail_ref: str | None = None
     source_collection: str | None = None
     order_status: str | None = None
     customer_state: str | None = None
