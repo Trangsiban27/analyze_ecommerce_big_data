@@ -1,0 +1,82 @@
+{
+  "run_id": "v6-g2-serving-parity-fixture-h60-r1",
+  "status": "MEASURED_TECHNICAL_FIXTURE",
+  "g5_release_gate": "PENDING_EVALUATED_BUNDLE_AND_OTHER_G5_CHECKS",
+  "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "v6_spec_sha256": "f662254971d32280302002a4696c2bf5df03238109b6bd3fc38c13c51f6a0bef",
+  "g1_development_only": true,
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "technical_fixture_bundle_sha256": "6cc48dcb68c87fae1a05e0fa08cc5b35c961d5574fda90f9b698d75d7974071b",
+  "input_sha256": {
+    "g1_development_run": "3a77755c87926854b6469ba2a5e468ed742189dc723731fac1105400e55b6a09",
+    "g1_protocol": "890ec436130517e0b77354633537949d542e5619440a7612f24fb11bcf3ed917",
+    "g1_bundle_metadata": "0366bc2167212c3f838404f1b08360a5c090efe816e5cc0c3e4bb266c9696f8a",
+    "e1_evaluation_protocol": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "e1_retrospective_run": "b74dcb79041196d48e81f1b7fff245c806cd92028dcb4cd891758a754a56325e",
+    "e1_test_predictions": "56066744b6a5b3aa9970d20faacb28c6e999393dccdada50bfe856f841ddafd8",
+    "e1_test_membership": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "source_csv_digest_map_sha256": "47beace15bcb8552b5a6e90ddac0e5d1a122a17eb4a29f95e7d224c1d0a6bb22"
+  },
+  "code_sha256": {
+    "04_ml/run_v6_g2_serving_parity.py": "194c785e5627c05b464e7dd975125a3de8a323c660cf9b1ea3ca189bc9bcc0e5",
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+    "04_ml/v6_exposure.py": "ef47a7890ae2fd172a2926797afd32091438532a83a86af8faa11cd813dee7de",
+    "04_ml/v6_development_protocol.py": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9",
+    "api/app/ml/commerce_risk.py": "04296eac4963aeebe73a04403ad27f457d8fd751d6b72b17fe29e20d0223d0fe",
+    "api/app/ml/explainers.py": "01bff1e64e14dc6ce5a31872263e5114226e63f981422c68916a98943739f898",
+    "api/app/ml/predictor.py": "0d99a35f5fa4b1d774cdfd8193abcf4c368446e96af66354351a117f03b9fd87",
+    "api/app/routers/commerce_risk.py": "4c493a5079458d28a52d2575d429490bf05345c7166741b45681c92e49e16f54",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+    "features/calibration.py": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+    "services/order/risk.py": "517e77cc20ce16f16e6c47b0516779e66149d4025d17f2750b3b74147cf76c7b"
+  },
+  "parity_summary_sha256": "478a347d35ca0d8ab42f4f53ce4ed0db1b6b62b63903fe660b01e63692fa526d",
+  "report_sha256": "c103a47c8f479e8ef56941761a02adfc6c46896f0a11cc6f76a17c6ffa24bc79",
+  "parity_scores_sha256": "eb7495a22d550d0b3b121fe4e13bd127ca79c605dbca0b5a3c59935e6d2bd1bd",
+  "exposure_status": "partially_exposed",
+  "core_source_audit": {
+    "development_orders": 13558,
+    "development_item_rows": 15605,
+    "development_payment_rows": 14076,
+    "distinct_development_orders_with_items": 13558,
+    "distinct_development_orders_with_payments": 13558,
+    "development_orders_without_items": 0,
+    "development_orders_without_payments": 0,
+    "development_orders_without_customer_match": 0,
+    "development_item_rows_without_product_match": 0,
+    "development_item_rows_without_seller_match": 0,
+    "source_item_rows_without_order": 0,
+    "source_payment_rows_without_order": 0,
+    "development_source_totals_minor": {
+      "total_price_minor": 192597383,
+      "total_freight_minor": 32593843,
+      "payment_total_minor": 225208682
+    },
+    "development_joined_totals_minor": {
+      "total_price_minor": 192597383,
+      "total_freight_minor": 32593843,
+      "payment_total_minor": 225208682
+    },
+    "feature_missing_counts": {
+      "purchase_month": 0,
+      "purchase_weekday": 0,
+      "customer_state": 0,
+      "customer_zip_prefix": 0,
+      "item_count": 0,
+      "seller_count": 0,
+      "total_price": 0,
+      "total_freight": 0,
+      "est_days": 0
+    },
+    "orders_with_complete_draft_core": 13558
+  },
+  "score_tolerance": 1e-09,
+  "research_only": true
+}
