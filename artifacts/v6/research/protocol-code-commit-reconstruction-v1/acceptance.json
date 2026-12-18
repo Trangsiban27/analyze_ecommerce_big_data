@@ -1,0 +1,133 @@
+{
+  "artifact_id": "v6-protocol-code-commit-reconstruction-v1",
+  "status": "CONTENT_HASH_MATCH_RECONSTRUCTED_NOT_CAPTURED",
+  "candidate_commit": "f3aef1d239cc66bfc525d0e3d4a56a79091aa762",
+  "candidate_commit_date": "2026-12-15T08:26:05+07:00",
+  "candidate_commit_subject": "feat: implement V6 research and commerce platform",
+  "audit_generated_at_utc": "2026-12-18T15:17:19.262676+00:00",
+  "audit_generated_at_ict": "2026-12-18T22:17:19.262676+07:00",
+  "evaluations": [
+    {
+      "label": "E1 retrospective evaluation",
+      "manifest": "artifacts/v6/research/e1-retrospective-h60-v1/evaluation_protocol.json",
+      "manifest_sha256": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+      "hash_field": "evaluation_code_sha256",
+      "files_checked": 12,
+      "files_matching": 12,
+      "files": [
+        {
+          "path": "04_ml/audit_v6.py",
+          "expected_sha256": "a7ae6a385b6488b55db9904d21767bb7f012abe59741c1e494f1123d5ba45a92",
+          "candidate_commit_sha256": "a7ae6a385b6488b55db9904d21767bb7f012abe59741c1e494f1123d5ba45a92",
+          "matches": true
+        },
+        {
+          "path": "04_ml/evaluate.py",
+          "expected_sha256": "c4f04ce62610825c4044f399ef2767c24d37cf374a94693b2cc8e4e561b1da44",
+          "candidate_commit_sha256": "c4f04ce62610825c4044f399ef2767c24d37cf374a94693b2cc8e4e561b1da44",
+          "matches": true
+        },
+        {
+          "path": "04_ml/preflight_v6.py",
+          "expected_sha256": "3f307edddd3027df4c04592ba7a28c2612e960eef8787c9beb3daec8742e1b8f",
+          "candidate_commit_sha256": "3f307edddd3027df4c04592ba7a28c2612e960eef8787c9beb3daec8742e1b8f",
+          "matches": true
+        },
+        {
+          "path": "04_ml/run_v6_development.py",
+          "expected_sha256": "a7f375d00346991b5dba5fc477353eb1def7b448b8099319c0bc4a6d8d32c4d0",
+          "candidate_commit_sha256": "a7f375d00346991b5dba5fc477353eb1def7b448b8099319c0bc4a6d8d32c4d0",
+          "matches": true
+        },
+        {
+          "path": "04_ml/run_v6_retrospective.py",
+          "expected_sha256": "5b9c5cc0fb3ef54922469a432eee3eee377121f878bebf291267490a87f42bc9",
+          "candidate_commit_sha256": "5b9c5cc0fb3ef54922469a432eee3eee377121f878bebf291267490a87f42bc9",
+          "matches": true
+        },
+        {
+          "path": "04_ml/v6_core_data.py",
+          "expected_sha256": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+          "candidate_commit_sha256": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+          "matches": true
+        },
+        {
+          "path": "04_ml/v6_development_protocol.py",
+          "expected_sha256": "6bce80f5b26e6fd6be602ee27abf498fd9cd32a04525d7c6091c9bc596b0cffb",
+          "candidate_commit_sha256": "6bce80f5b26e6fd6be602ee27abf498fd9cd32a04525d7c6091c9bc596b0cffb",
+          "matches": true
+        },
+        {
+          "path": "04_ml/v6_exposure.py",
+          "expected_sha256": "ef47a7890ae2fd172a2926797afd32091438532a83a86af8faa11cd813dee7de",
+          "candidate_commit_sha256": "ef47a7890ae2fd172a2926797afd32091438532a83a86af8faa11cd813dee7de",
+          "matches": true
+        },
+        {
+          "path": "04_ml/v6_retrospective_metrics.py",
+          "expected_sha256": "d6f642037e0d1a41cce869f441e0d80d858ce92da810497c52a2fc8acfb6972d",
+          "candidate_commit_sha256": "d6f642037e0d1a41cce869f441e0d80d858ce92da810497c52a2fc8acfb6972d",
+          "matches": true
+        },
+        {
+          "path": "04_ml/v6_retrospective_models.py",
+          "expected_sha256": "f4b8edad6c85a006a1de648d4aaae6c260aecf938a9d22c55f16d5a3e33f23b8",
+          "candidate_commit_sha256": "f4b8edad6c85a006a1de648d4aaae6c260aecf938a9d22c55f16d5a3e33f23b8",
+          "matches": true
+        },
+        {
+          "path": "features/calibration.py",
+          "expected_sha256": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+          "candidate_commit_sha256": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+          "matches": true
+        },
+        {
+          "path": "features/transform.py",
+          "expected_sha256": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+          "candidate_commit_sha256": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+          "matches": true
+        }
+      ]
+    },
+    {
+      "label": "G1 H=60 development",
+      "manifest": "artifacts/v6/research/g1-development-h60-v1/protocol_manifest.json",
+      "manifest_sha256": "4a498bda7d57ac5cde4fbae395c04ea2467c997cf2fd66d216c1b655e77adc4c",
+      "hash_field": "code_sha256",
+      "files_checked": 4,
+      "files_matching": 4,
+      "files": [
+        {
+          "path": "04_ml/run_v6_development.py",
+          "expected_sha256": "a7f375d00346991b5dba5fc477353eb1def7b448b8099319c0bc4a6d8d32c4d0",
+          "candidate_commit_sha256": "a7f375d00346991b5dba5fc477353eb1def7b448b8099319c0bc4a6d8d32c4d0",
+          "matches": true
+        },
+        {
+          "path": "04_ml/v6_development_protocol.py",
+          "expected_sha256": "6bce80f5b26e6fd6be602ee27abf498fd9cd32a04525d7c6091c9bc596b0cffb",
+          "candidate_commit_sha256": "6bce80f5b26e6fd6be602ee27abf498fd9cd32a04525d7c6091c9bc596b0cffb",
+          "matches": true
+        },
+        {
+          "path": "features/calibration.py",
+          "expected_sha256": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+          "candidate_commit_sha256": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+          "matches": true
+        },
+        {
+          "path": "features/transform.py",
+          "expected_sha256": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+          "candidate_commit_sha256": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+          "matches": true
+        }
+      ]
+    }
+  ],
+  "interpretation": "All named code files match the candidate commit by SHA-256. The historical G1/E1 manifests did not record a git commit ID, so this reconstructs a content-identical source commit; it does not prove the exact worktree commit or execution timestamp.",
+  "does_not_change": {
+    "protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "independent_validation_claim": false
+  }
+}
