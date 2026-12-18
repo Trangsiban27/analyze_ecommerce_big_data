@@ -1,0 +1,13 @@
+{
+  "threshold": 0.2998183149688145,
+  "calibration": {
+    "method": "platt",
+    "fitted_on": "val_calibrate",
+    "coef": 1.8454055716032887,
+    "intercept": -1.6290650255987602,
+    "eps": 1e-06,
+    "raw_threshold": 0.5,
+    "calibrated_threshold": 0.163958
+  },
+  "threshold_basis": "5% ranking boundary on val_calibrate, ties can exceed 5%"
+}

@@ -92,3 +92,33 @@ if (!analyticsDb.getUser("source_approval_service")) {
 } else {
   analyticsDb.updateUser("source_approval_service", {roles: [{role: sourceApprovalRole, db: databaseName}]});
 }
+
+const mapreducePublisherPassword = process.env.MAPREDUCE_PUBLISHER_DB_PASSWORD;
+if (!mapreducePublisherPassword) {
+  throw new Error("Missing MAPREDUCE_PUBLISHER_DB_PASSWORD for the Olist MapReduce publisher");
+}
+const mapreducePublisherRole = "olist_mapreduce_publisher";
+const mapreducePublisherPrivileges = [
+  "mapreduce_results",
+  "mapreduce_benchmarks"
+].map(collection => ({
+  resource: {db: databaseName, collection},
+  actions: ["find", "insert", "remove", "createCollection"]
+}));
+if (!analyticsDb.getRole(mapreducePublisherRole)) {
+  analyticsDb.createRole({role: mapreducePublisherRole, privileges: mapreducePublisherPrivileges, roles: []});
+} else {
+  analyticsDb.updateRole(mapreducePublisherRole, {privileges: mapreducePublisherPrivileges, roles: []});
+}
+if (!analyticsDb.getUser("mapreduce_publisher_service")) {
+  analyticsDb.createUser({
+    user: "mapreduce_publisher_service",
+    pwd: mapreducePublisherPassword,
+    roles: [{role: mapreducePublisherRole, db: databaseName}]
+  });
+} else {
+  analyticsDb.updateUser("mapreduce_publisher_service", {
+    pwd: mapreducePublisherPassword,
+    roles: [{role: mapreducePublisherRole, db: databaseName}]
+  });
+}

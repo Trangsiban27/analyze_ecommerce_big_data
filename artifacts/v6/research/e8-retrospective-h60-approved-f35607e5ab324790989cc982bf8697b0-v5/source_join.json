@@ -1,0 +1,36 @@
+{
+  "development_orders": 25844,
+  "development_item_rows": 29343,
+  "development_payment_rows": 26759,
+  "distinct_development_orders_with_items": 25738,
+  "distinct_development_orders_with_payments": 25844,
+  "development_orders_without_items": 106,
+  "development_orders_without_payments": 0,
+  "development_orders_without_customer_match": 0,
+  "development_item_rows_without_product_match": 0,
+  "development_item_rows_without_seller_match": 0,
+  "source_item_rows_without_order": 0,
+  "source_payment_rows_without_order": 0,
+  "development_source_totals_minor": {
+    "total_price_minor": 361183554,
+    "total_freight_minor": 62265989,
+    "payment_total_minor": 426682872
+  },
+  "development_joined_totals_minor": {
+    "total_price_minor": 361183554,
+    "total_freight_minor": 62265989,
+    "payment_total_minor": 426682872
+  },
+  "feature_missing_counts": {
+    "purchase_month": 0,
+    "purchase_weekday": 0,
+    "customer_state": 0,
+    "customer_zip_prefix": 0,
+    "item_count": 106,
+    "seller_count": 106,
+    "total_price": 106,
+    "total_freight": 106,
+    "est_days": 0
+  },
+  "orders_with_complete_draft_core": 25738
+}

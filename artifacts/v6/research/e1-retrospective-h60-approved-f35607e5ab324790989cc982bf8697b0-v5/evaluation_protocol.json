@@ -1,0 +1,117 @@
+{
+  "protocol_version": "V6.0",
+  "run_id": "v6-e1-retrospective-h60-r1",
+  "formal_protocol_lock_status": "draft",
+  "analysis_lock_status": "locked_for_retrospective",
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "test_independence_status": "partially_exposed",
+  "H_primary_days": 60,
+  "boundaries_b0_to_b4": [
+    "2016-09-01T00:00:00",
+    "2017-09-01T00:00:00",
+    "2018-01-01T00:00:00",
+    "2018-05-01T00:00:00",
+    "2018-09-01T00:00:00"
+  ],
+  "candidate_test_order_ids_sha256": "f1c8bd985f776a4121521265f368aab76cd5123ed85dd373a426830891272e67",
+  "expected_mature_candidate_count": 13868,
+  "timestamp_policy": "preserve_source_calendar_naive",
+  "source_references": {
+    "publisher_dataset": "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce",
+    "field_dictionary": "https://github.com/aduverger/olist/blob/master/data/README.md#olist_orders_dataset"
+  },
+  "observation_is_proxy": true,
+  "source_timezone_verified": false,
+  "source_snapshot_completion_verified": false,
+  "scenarios": {
+    "primary": "2018-09-02T23:59:59",
+    "cutoff_minus_7_days": "2018-08-26T23:59:59"
+  },
+  "label_policy": "FIRST_VALID_REVIEW_ANSWER",
+  "population": "S_A: mature and delivered and reviewed within H",
+  "model_families": [
+    "constant",
+    "logistic",
+    "random_forest",
+    "spark_gbt",
+    "xgboost"
+  ],
+  "feature_columns": [
+    "purchase_month",
+    "purchase_weekday",
+    "customer_state",
+    "customer_zip_prefix",
+    "item_count",
+    "seller_count",
+    "total_price",
+    "total_freight"
+  ],
+  "minimum_labeled_per_class_for_metrics": 200,
+  "top_k_fractions": [
+    0.01,
+    0.05,
+    0.1,
+    0.2
+  ],
+  "ranking_tie_breaker": "order_id ascending",
+  "threshold_policy": "Score of the order at the 5% boundary on val_calibrate",
+  "calibration_policy": "Platt on val_calibrate; identity on constant scores or degenerate fit",
+  "bootstrap": {
+    "models": [
+      "logistic",
+      "xgboost"
+    ],
+    "replicates": 1000,
+    "seed": 42,
+    "cluster_key": "connected components through shared customer_unique_id or canonical review_id"
+  },
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "g0_protocol_sha256": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+  "g1_run_sha256": "3a77755c87926854b6469ba2a5e468ed742189dc723731fac1105400e55b6a09",
+  "g1_artifacts_sha256": {
+    "development_metrics.csv": "2024ad0c145f5f63ba8379e5b921f2b96c00167fb1b236bd767aaee0ca0d4c3e",
+    "development_predictions.parquet": "57536a1320e01db7460c74c551462cdc7602819e6b62d3c1db50bb727ea63a57",
+    "development_trials.json": "3c1c7bc6dd4f35aa1310c047855e940bec015b79f02251a1473e08307b531c5b",
+    "protocol_manifest.json": "890ec436130517e0b77354633537949d542e5619440a7612f24fb11bcf3ed917",
+    "source_timestamp_coverage.csv": "55118749965cfdd08cd02c3e1366401e385dd6d73957a582724d2da2b368495c"
+  },
+  "xgb_bundle_files_sha256": {
+    "metadata.json": "0366bc2167212c3f838404f1b08360a5c090efe816e5cc0c3e4bb266c9696f8a",
+    "model.json": "f78a0da52db6b9c011a4586e3aabd5f6b81a2eb99c349bcf62faa97733d515e4",
+    "preprocess.json": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14",
+    "threshold.json": "68cb942c2be090b506bf438904120bacf576e495976d3116bac813b4a8b95061"
+  },
+  "xgb_bundle_sha256": "97a647297de5d8ce7962e2ad816df3054c180f57a849c25874d0a91b9cf8ff02",
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "evaluation_code_sha256": {
+    "04_ml/run_v6_retrospective.py": "d836f09aac7d1418a32ef2f5ea7657394d422ad92b61ad728b13d7511fa1d011",
+    "04_ml/v6_retrospective_metrics.py": "d6f642037e0d1a41cce869f441e0d80d858ce92da810497c52a2fc8acfb6972d",
+    "04_ml/v6_retrospective_models.py": "f4b8edad6c85a006a1de648d4aaae6c260aecf938a9d22c55f16d5a3e33f23b8",
+    "04_ml/preflight_v6.py": "7031a2d725c9fb44754a2b43da877e51a76e9cf592bccad0faf2835b7ae24db1",
+    "04_ml/audit_v6.py": "4003bbf2ccf7ee914cb85a9832b13609b1c3d96903fd31589ebc359ab4c0bd8a",
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+    "04_ml/v6_development_protocol.py": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9",
+    "04_ml/run_v6_development.py": "32f51601e8c23ade47413b618bf026fb0800db28d6ebf52cc319a37fc675512e",
+    "04_ml/v6_exposure.py": "ef47a7890ae2fd172a2926797afd32091438532a83a86af8faa11cd813dee7de",
+    "04_ml/evaluate.py": "c4f04ce62610825c4044f399ef2767c24d37cf374a94693b2cc8e4e561b1da44",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+    "features/calibration.py": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551"
+  }
+}

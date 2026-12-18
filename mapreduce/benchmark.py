@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from pymongo import MongoClient
+from pymongo.uri_parser import parse_uri
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql.types import (
     ArrayType,
@@ -111,6 +112,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description="Run Olist MapReduce parity checks (J1-J4) and E12 scaling benchmarks."
     )
     parser.add_argument("--mongo-uri", default=URI, help="MongoDB connection URI.")
+    parser.add_argument(
+        "--mongo-write-uri",
+        default=os.environ.get("MAPREDUCE_PUBLISHER_MONGO_URI"),
+        help="Dedicated MapReduce publisher URI; required with --write-mongo (or MAPREDUCE_PUBLISHER_MONGO_URI).",
+    )
     parser.add_argument("--database", default=MONGO_DATABASE, help="MongoDB database name.")
     parser.add_argument(
         "--jobs",
@@ -877,11 +883,22 @@ def run_benchmark_suite(
     workers: list[int] | None = None,
     output_dir: Path | None = DEFAULT_OUTPUT_DIR,
     mongo_uri: str = URI,
+    mongo_write_uri: str | None = None,
     database: str = MONGO_DATABASE,
     write_mongo: bool = False,
     skip_parity: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Run E12 only on the currently approved, lineage-filtered Olist source."""
+    publisher_uri = mongo_write_uri
+    if write_mongo:
+        if not publisher_uri:
+            raise ValueError("MongoDB publication requires the dedicated --mongo-write-uri.")
+        try:
+            publisher_username = parse_uri(publisher_uri).get("username")
+        except Exception:
+            raise ValueError("--mongo-write-uri must be a valid MongoDB URI.") from None
+        if publisher_username != "mapreduce_publisher_service":
+            raise ValueError("--mongo-write-uri must authenticate as mapreduce_publisher_service.")
     source_context = _resolve_approved_mapreduce_context(mongo_uri, database)
     base_datasets = _extract_mongo_base_datasets(mongo_uri, database, source_context)
     artifact_lineage = {
@@ -1161,15 +1178,16 @@ def run_benchmark_suite(
         confirmed_context = _resolve_approved_mapreduce_context(mongo_uri, database)
         if confirmed_context != source_context:
             raise RuntimeError("Approved MapReduce source changed before MongoDB publication.")
+        assert publisher_uri is not None
         client: MongoClient[dict[str, Any]] = MongoClient(
-            mongo_uri, serverSelectionTimeoutMS=5_000
+            publisher_uri, serverSelectionTimeoutMS=5_000
         )
         try:
             db = client[database]
-            db["mapreduce_results"].drop()
+            db["mapreduce_results"].delete_many({})
             if results_docs:
                 db["mapreduce_results"].insert_many(results_docs)
-            db["mapreduce_benchmarks"].drop()
+            db["mapreduce_benchmarks"].delete_many({})
             bench_docs = [h8_summary, *raw_runs]
             if bench_docs:
                 db["mapreduce_benchmarks"].insert_many(bench_docs)
@@ -1181,6 +1199,8 @@ def run_benchmark_suite(
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    if args.write_mongo and not args.mongo_write_uri:
+        raise SystemExit("--write-mongo requires --mongo-write-uri or MAPREDUCE_PUBLISHER_MONGO_URI.")
     jobs = tuple(tok.upper() for tok in parse_csv_tokens(args.jobs))
     for j in jobs:
         if j not in ALL_JOBS:
@@ -1197,6 +1217,7 @@ def main(argv: list[str] | None = None) -> None:
         workers=workers,
         output_dir=args.output_dir,
         mongo_uri=args.mongo_uri,
+        mongo_write_uri=args.mongo_write_uri,
         database=args.database,
         write_mongo=args.write_mongo,
         skip_parity=args.skip_parity,
