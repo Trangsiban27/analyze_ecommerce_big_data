@@ -21,7 +21,7 @@
 | Công nghệ bắt buộc | MongoDB, PySpark, R; xây dựng prototype và có source code + thực nghiệm |
 | Công nghệ hỗ trợ | Python, XGBoost, SHAP, FastAPI, React/TypeScript; Commerce backend theo repo hiện có; sandbox payment; Kafka/Redis/MapReduce theo mức ưu tiên |
 | Hạ tầng dự kiến | Một máy; PySpark `local[*]`; **không** tuyên bố đã kiểm chứng trên cụm phân tán thực |
-| Nguồn kế thừa | [Đề cương V5](De_Cuong_Nghien_Cuu_Olist_V5.md), [V4](De_Cuong_Nghien_Cuu_Olist_V4.md), [V3](De_Cuong_Nghien_Cuu_Olist_V3.md), [V2](De_Cuong_Nghien_Cuu_Olist_V2.md), [V1](De_Cuong_Nghien_Cuu_Olist_V1.md), [README](../README.md) và [báo cáo hệ thống](../docs/PROJECT_REPORT.md) |
+| Nguồn kế thừa | Nội dung V6 được xây dựng qua các bản V1–V5; các file bản cũ không có trong repository ở revision này. Nguồn dự án còn lưu: [README](../README.md) và [báo cáo hệ thống](../docs/PROJECT_REPORT.md). |
 | Tình trạng | **V6 vẫn là đặc tả nghiên cứu, chưa xác nhận hệ thống Commerce vận hành thật:** H=60, cutoff proxy, test exposure và các metric hồi cứu có artifact; formal protocol vẫn `draft`. Commerce end-to-end và trạng thái gateway/catalog/order/payment chưa được kiểm thử lại trong V6. |
 
 > **Trạng thái V6: `protocol_lock_status=draft`; `commerce_release_status=NOT_VERIFIED`; `online_model_validation_status=UNVALIDATED`.** §7.1 phân loại nguồn bằng chứng; §7.4 ghi kết quả hồi cứu và các hạng mục còn thiếu. Không nâng kết quả hồi cứu thành kiểm định độc lập, API PASS hay Commerce release. Phụ lục I giữ *freeze packet* cho lần protocol lock chính thức. Kết quả `LEGACY_RUN` chỉ được dùng làm kiểm toán/hồi cứu.
