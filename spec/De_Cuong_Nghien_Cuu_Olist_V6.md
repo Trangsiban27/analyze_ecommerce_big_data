@@ -1417,6 +1417,8 @@ Các route Commerce/identity ghi trong bảng là service paths; Research paths 
 
 Các hàng `SOURCE_AUDIT` ở §7.3 kế thừa phép đo V2. Đối chiếu artifact và API ở §0 dựa trên review V3/V4. Mỗi run `MEASURED_V6` cần ghi đồng thời trạng thái khóa giao thức và mức độc lập của test. Dùng `TBD` trong tài liệu và `null` trong artifact khi chưa đo.
 
+**Ranh giới lineage của kết quả hồi cứu:** E1 R1/E14/E15 và bản E1 được R tái lập có hai digest G0/G1 khác nhau nhưng cùng 9/9 SHA-256 CSV nguồn, cùng test membership, nhãn và threshold; 128.885 score theo `scenario/model/order_id` khớp với sai khác tối đa `2,22e−16` ở raw score và `5,00e−16` ở calibrated score. E14/E15 trỏ đúng hash prediction/membership/protocol của E1 R1. Active Chapter 2 hiện là repair `08901c8f…` / feature `d1e9ab9c…`; đây là generation riêng, không được diễn đạt thành generation đã dùng để fit lại E1. Chi tiết và hash nằm trong [lineage audit](../artifacts/v6/research/chapter-7-figures-20261218-v1/lineage_parity_report.md). Protocol vẫn `draft`, test `partially_exposed`.
+
 ## 7.2. Danh mục 19 thực nghiệm — E1–E19 (ưu tiên V6)
 
 | Mã | Thiết kế V6 | Đầu ra tối thiểu | Ưu tiên | Bằng chứng kế thừa V2/V4 / còn thiếu |
@@ -1709,18 +1711,18 @@ Bảng dưới đây phân biệt hình đã render với dữ liệu đã có n
 
 | Đầu ra | Artifact hiện có | Trạng thái |
 |---|---|---|
-| Kiến trúc, cardinality JOIN, S_A/S_B và cohort H | [T03 join invariants](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md), [E1 cohort coverage](../artifacts/v6/research/e1-retrospective-h60-v1/results/cohort_coverage.csv); sơ đồ thiết kế tại §K1/§K5 | Sơ đồ kiến trúc/sequence là thiết kế; measured lineage overlay và cohort-flow figure chưa render. |
-| Dòng dữ liệu, phân phối review và độ phủ H | E1 cohort CSV; [R sample flow](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/sample_flow.csv) | Dữ liệu có; hình tổng hợp theo split/tháng chưa hoàn chỉnh. |
+| Kiến trúc, cardinality JOIN, S_A/S_B và cohort H | [T03 join invariants](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md), [E1 cohort coverage](../artifacts/v6/research/e1-retrospective-h60-v1/results/cohort_coverage.csv), [Hình 7.11 cohort flow](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_11_e1_test_cohort_flow.png), [Hình 7.12 lineage](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_12_evaluation_and_active_data_lineage.png) | Cohort H=60 và hai nhánh lineage đã render từ manifest/hash. Hình phân biệt evaluation G0/G1 với active repair/feature; không gộp chúng thành một model-fit run. |
+| Dòng dữ liệu, phân phối review và độ phủ H | [Hình 7.11 E1 flow](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_11_e1_test_cohort_flow.png), [R sample flow](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/sample_flow.csv) | Cohort E1 test đã render; sample flow của R ghi riêng selection/maturity và phân phối review. Không xem đây là sơ đồ runtime cho từng service. |
 | Tỷ lệ review thấp theo độ trễ/khoảng cách | [R figure](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/low_rate_delay_distance.png) | Đã render. |
-| Effect size/OR/CI và kiểm định | [R GLM associations](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/e8_r/glm_associations.csv), [model cluster CI](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/model_metric_cluster_ci.csv) | Bảng số liệu có; cần chọn các hàng chính để đưa vào bản báo cáo cuối. |
+| Effect size/OR/CI và kiểm định | [Hình 7.15 R associations](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_15_r_associations_forest.png), [R GLM associations](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/e8_r/glm_associations.csv), [model cluster CI](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/model_metric_cluster_ci.csv) | Các OR/CI chính của `R_A`/`R_B` trên cùng `S_B` đã chọn và vẽ; CI cắt qua 1 được giữ nguyên. Chỉ diễn giải mô tả, không nhân quả. |
 | Precision–Recall curve, AP của các model | [Hình 7.1](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_1_precision_recall.png), [E1 report](../artifacts/v6/research/e1-retrospective-h60-v1/report.md) | Đã render từ 4 model A_core; AP khớp canonical E1 trong sai khác tuyệt đối tối đa 2,22e−16. Hồi cứu, partially exposed. |
 | Recall@K/Precision@K | [Hình 7.2](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_2_top_k.png), [E1 top-K](../artifacts/v6/research/e1-retrospective-h60-v1/results/top_k.csv) | Đã render; denominator là test đã gắn nhãn, không phải số đơn live. |
 | Reliability/calibration | [Hình 7.3](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_3_reliability.png), [E1 reliability data](../artifacts/v6/research/e1-retrospective-h60-v1/results/reliability.csv) | Đã render; bỏ các bin rỗng, chỉ là retrospective calibration. |
 | Confusion matrix low class | [Hình 7.4](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_4_confusion_matrices.png), [E1 test metrics](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv) | Đã render theo threshold đã ghi; hàng là actual, cột là predicted. |
-| SHAP toàn cục, một dự đoán và E3 ablation | [Hình 7.5 grouped SHAP](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_5_development_grouped_shap.png), [Hình 7.6 E3](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_6_e3_ablation.png), [E11 stability](../artifacts/v6/research/e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) | Hình SHAP là development-only theo nhóm và log-odds; E3 ablation đã render retrospective. SHAP cho một đơn cụ thể chưa được đóng gói. |
+| SHAP toàn cục, một dự đoán và E3 ablation | [Hình 7.5 grouped SHAP](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_5_development_grouped_shap.png), [Hình 7.6 E3](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_6_e3_ablation.png), [Hình 7.13 local SHAP](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_13_single_order_development_shap.png), [E11 stability](../artifacts/v6/research/e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) | Hình 7.13 dùng một `val_tune` H=60 được chọn tất định, không đọc test; 35 TreeSHAP được nhóm thành 8 nhóm A_core, additivity error `8,94e−8`, xác suất khớp log prediction. Đây là ví dụ minh họa development, không đại diện quần thể hoặc tác động nhân quả. |
 | Runtime/memory E10/E12 | [Hình 7.7 E10](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_7_e10_local_runtime.png), [Hình 7.8 E12](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_8_e12_mapreduce_runtime.png), [bundle/source](../artifacts/v6/research/chapter-7-figures-20261218-v1/report.md) | Đã render; E10 là median 3 lượt; E12 mean theo job, single host, parity chỉ ở ×1. |
-| Test exposure và overlap legacy | [E5 overlap](../artifacts/v6/research/e5-retrospective-h60-v2/temporal_random_split_overlap.csv), G0 audit | Bảng số liệu có; exposure matrix tổng hợp chưa render. |
-| A_core/A_extended và sensitivity H/first-last | [E14 report](../artifacts/v6/research/e14-retrospective-h60-v1/report.md), [E15 report](../artifacts/v6/research/e15-horizon-audit-h60-v1/report.md) | Bảng số liệu có; hình sensitivity chưa render. |
+| Test exposure và overlap legacy | [Hình 7.14 T18](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_14_test_membership_overlap.png), [T18 report](../artifacts/v6/research/g0-t18-test-exposure-v1/report.md), [E5 overlap](../artifacts/v6/research/e5-retrospective-h60-v2/temporal_random_split_overlap.csv) | Recorded membership overlap là 8.478/25.844; cộng membership tái dựng là 8.750/25.844. Hình ghi rõ lịch sử xem metric/tác động quyết định của con người chưa biết; số overlap không đo trực tiếp việc xem metric. |
+| A_core/A_extended và sensitivity H/first-last | [Hình 7.9 E14](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_9_e14_paired_sensitivity.png), [Hình 7.10 E15](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_10_e15_horizon_sensitivity.png), [E14 report](../artifacts/v6/research/e14-retrospective-h60-v1/report.md), [E15 report](../artifacts/v6/research/e15-horizon-audit-h60-v1/report.md) | Paired CI E14 và H/cohort/AP sensitivity E15 đã render; E15 được ghi rõ là cohort khác nhau. |
 
 ### Hình đã render
 
@@ -1756,7 +1758,35 @@ Bảng dưới đây phân biệt hình đã render với dữ liệu đã có n
 
 ![Hình 7.8 — E12 timing](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_8_e12_mapreduce_runtime.png)
 
-**Danh mục Commerce mở rộng:** sơ đồ offline/online, sequence checkout–payment–risk, vòng đời đơn, đối soát tồn kho/giao dịch và feature coverage Olist–Commerce chưa được gộp thành hình kết quả trong bundle này; sơ đồ thiết kế có tại §K1/§K5. Chỉ công bố đường cong AP/Brier online nếu E19 đạt đủ cohort mature và review hợp lệ; hiện E19 là `NOT_EVALUABLE_YET`. [Report và manifest figures](../artifacts/v6/research/chapter-7-figures-20261218-v1/report.md) ghi nguồn, phạm vi và hash artifact.
+**Hình 7.9.** Chênh AP và Recall@5% ghép cặp ở E14, kèm CI cụm 95%.
+
+![Hình 7.9 — E14 paired sensitivity](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_9_e14_paired_sensitivity.png)
+
+**Hình 7.10.** Coverage và AP sensitivity theo H; tất cả điểm dùng score H=60 trên quần thể khác nhau.
+
+![Hình 7.10 — E15 horizon sensitivity](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_10_e15_horizon_sensitivity.png)
+
+**Hình 7.11.** Mẫu số E1 test: candidate → matured/right-censored → labeled/ineligible → low/other rating.
+
+![Hình 7.11 — E1 cohort flow](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_11_e1_test_cohort_flow.png)
+
+**Hình 7.12.** Hai nhánh lineage đo được: evaluation G0/G1 và active Chapter 2 repair/feature; score parity không đồng nghĩa E1 được fit trên feature generation hiện hành.
+
+![Hình 7.12 — Evaluation and active data lineage](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_12_evaluation_and_active_data_lineage.png)
+
+**Hình 7.13.** TreeSHAP một đơn validation `val_tune` H=60; tám nhóm đóng góp trên raw margin, chỉ là ví dụ development.
+
+![Hình 7.13 — Single-order development SHAP](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_13_single_order_development_shap.png)
+
+**Hình 7.14.** Giao của candidate test với membership legacy ghi nhận/tái dựng; không suy ra người dùng đã xem metric.
+
+![Hình 7.14 — Test membership overlap](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_14_test_membership_overlap.png)
+
+**Hình 7.15.** Odds ratio và cluster-robust CI chọn từ `R_A`/`R_B` trên chung quần thể `S_B`; các khoảng cắt qua 1 được giữ nguyên.
+
+![Hình 7.15 — R associations forest plot](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_15_r_associations_forest.png)
+
+**Danh mục Commerce mở rộng:** sơ đồ offline/online, sequence checkout–payment–risk, vòng đời đơn, đối soát tồn kho/giao dịch và feature coverage Olist–Commerce chưa được gộp thành hình kết quả trong bundle này; sơ đồ thiết kế có tại §K1/§K5. Hình 7.12 thể hiện lineage evaluation và active generation thành hai nhánh, không che phần khác biệt generation. Chỉ công bố đường cong AP/Brier online nếu E19 đạt đủ cohort mature và review hợp lệ; hiện E19 là `NOT_EVALUABLE_YET`. [Report, lineage audit và manifest figures](../artifacts/v6/research/chapter-7-figures-20261218-v1/report.md) ghi nguồn, phạm vi và hash artifact.
 
 ## 7.6. Tiêu chí quyết định đề tài đạt nghiệm thu
 
