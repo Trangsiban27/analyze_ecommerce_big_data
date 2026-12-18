@@ -1,11 +1,11 @@
 {
   "run_id": "g2-w2-risk-sort-browser-acceptance-20261218-v1",
-  "generated_at_ict": "2026-12-18T18:51:00+07:00",
+  "generated_at_ict": "2026-12-18T18:56:00+07:00",
   "environment": "olist-commerce Compose, localhost:8088",
   "workspace_role": "RESEARCHER",
   "route": "/admin/research/orders",
   "evidence_type": "BROWSER_ACCEPTANCE",
-  "status": "PASS_BROWSER_RISK_SORT_TWO_PAGES",
+  "status": "PASS_BROWSER_RISK_SORT_FOUR_PAGES",
   "sort": "risk_score DESC",
   "model_id": "xgb_scenario_a_m0_clean",
   "bundle_sha256": "09c0eca23337585463c5e7ec62d97a44504e5eb3b13d305ff7f2840b2d9c10e6",
@@ -19,18 +19,22 @@
     "scored_matching": 87916
   },
   "page_size": 10,
-  "pages_observed": 2,
+  "pages_observed": 4,
   "scores_percent": {
     "page_1": [75.7, 75.7, 75.5, 74.9, 74.8, 74.7, 74.3, 73.8, 73.5, 73.5],
-    "page_2": [73.4, 73.4, 73.0, 73.0, 72.9, 72.9, 72.8, 72.6, 72.4, 72.2]
+    "page_2": [73.4, 73.4, 73.0, 73.0, 72.9, 72.9, 72.8, 72.6, 72.4, 72.2],
+    "page_3": [72.2, 72.1, 72.0, 72.0, 72.0, 72.0, 71.9, 71.9, 71.9, 71.8],
+    "page_4": [71.7, 71.5, 71.3, 71.3, 71.2, 71.2, 71.1, 71.0, 70.9, 70.9]
   },
   "page_1_descending": true,
   "page_2_descending": true,
+  "page_3_descending": true,
+  "page_4_descending": true,
   "boundary_order_valid": true,
   "lineage_and_denominator_stable_across_pages": true,
   "distinct_pseudonymous_references_observed": true,
   "limits": [
-    "Observed only the first two browser pages.",
+    "Observed only the first four browser pages.",
     "Displayed scores use LEGACY_RUN, not an EVALUATED_V6 or accepted release bundle.",
     "Does not validate model quality, calibration, protocol lock, or independent test status."
   ]
