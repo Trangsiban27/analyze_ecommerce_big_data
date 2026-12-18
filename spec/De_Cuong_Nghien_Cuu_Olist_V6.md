@@ -960,6 +960,8 @@ Bảng đóng lỗi cần có: `legacy_case`, nguyên nhân sau điều tra (`TB
 - Kiểm tra ổn định bằng ranking bootstrap/seed (nếu có), permutation importance và E3 feature ablation; **không** lấy mức khớp máy móc với odds ratio R làm tiêu chí đúng/sai.
 - SHAP không chứng minh khách sẽ thay đổi đánh giá nếu doanh nghiệp can thiệp biến đó.
 
+**Bằng chứng triển khai E3 hiện có:** [E3 development-only](../artifacts/v6/research/e3-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) fit các biến thể A_core/A_extended trên train, chọn theo `val_tune`, và tính SHAP theo raw margin/log-odds; feature generation và metric không dùng `val_calibrate` hay test. Trên `val_tune` (8.613 đơn, 907 nhãn low), A_extended đạt AP 0,1918; bỏ nhóm basket composition giảm AP 0,0330; bỏ geography giảm 0,0055; bỏ product/catalog giảm 0,0045. Bỏ calendar hoặc transaction value làm AP tăng khoảng 0,0034–0,0036. Sai số additivity SHAP lớn nhất là `3,58e-7`. Đây là so sánh development có selection trên cùng `val_tune`, không phải kết quả độc lập; test E3 và độ ổn định E11 còn mở. A_extended dùng snapshot catalog/địa lý, không chứng minh khả dụng tại thời điểm checkout.
+
 ## 5.7. Thiết kế prototype tối thiểu
 
 ### 5.7.1. Kiến trúc logic
@@ -1155,6 +1157,20 @@ Commerce events -> MongoDB analytics read -> PySpark(batch, P0)
 - Không lưu số thẻ/CVV; thanh toán thật nếu triển khai phải dùng PSP phù hợp, xác minh webhook signature và kiểm tra replay/idempotency. Sandbox là P0; live gateway là giai đoạn khác.
 - Audit login, thay đổi catalog/stock, chuyển trạng thái đơn và tác vụ xem/chuyển xử lý risk. Giới hạn tốc độ, validate input, CSRF/CORS khi phù hợp với cơ chế auth, che secrets và có backup/restore.
 - Nếu chưa có bằng chứng quy định pháp lý, security review, monitoring và provider approved thì **không** gọi MVP là sản phẩm production-ready dù có thể truy cập từ trình duyệt. Xem tiêu chí G-COMMERCE ở Phụ lục L.
+
+## 5.10. Trạng thái triển khai và nghiệm thu Chương 5
+
+**Tiến độ ước tính: 75–80% theo phạm vi kỹ thuật hiện có.** Phần triển khai mô hình, calibration, bundle kỹ thuật, SHAP và Commerce MVP có artifact; tiến độ này không đồng nghĩa nghiên cứu đã có kết luận cuối hoặc hệ thống đã production-ready.
+
+| Phạm vi | Bằng chứng hiện có | Trạng thái còn mở |
+|---|---|---|
+| §5.1–5.4 — estimand, cohort, mô hình và calibration | G0/G1 H=60 development; E1/E14/E15 retrospective; R bundle ở Chương 4 dùng cùng lineage đã đăng ký. | Giao thức `draft`, test `partially_exposed`; không gọi metric test là độc lập hoặc `MEASURED_V6`. |
+| §5.5 — model bundle và serving parity | G1 bundle có round-trip development; G2 technical fixture khớp feature, margin, score, threshold/decision và SHAP. | Bundle vẫn `DEVELOPMENT_ONLY`; release gate G5/T28 và parity trên bundle được đánh giá chưa PASS. |
+| §5.6 — SHAP và ablation | T12 đạt technical fixture; E3 grouped ablation, ETA sensitivity và grouped SHAP additivity đã tái lập trên train/`val_tune` development. | E3 retrospective test, E11 seed/bootstrap stability và nghiệm thu SHAP trên bundle release còn thiếu. |
+| §5.7–5.8 — Research/Admin prototype | API/fixture và lineage checks cho W1–W4 đã có artifact; W2 ranking và W3 prediction/SHAP có bằng chứng HTTP/fixture. | Nghiệm thu trình duyệt W1–W4 chưa có; chưa chứng minh đồng thời toàn luồng UI với bundle release. |
+| §5.9 — Commerce và tích hợp AI | Commerce MVP checklist ghi nhận 13/13 mục verified theo tiêu chí API/dashboard-data đã chốt; fail-open giữ checkout độc lập với score. | Không chứng minh chất lượng online; E19 `NOT_EVALUABLE_YET`, security/payment review production còn ngoài phạm vi. |
+
+**Kết luận trạng thái:** Chương 5 đã có triển khai kỹ thuật đáng kể và E3 development-only mới; chưa thể ghi `100%` hoặc đóng nghiệm thu nghiên cứu cho tới khi các acceptance nêu trên được thực hiện. Artifact E3 không đọc test labels hay tạo test metrics.
 
 ---
 
@@ -1375,7 +1391,7 @@ Các hàng `SOURCE_AUDIT` ở §7.3 kế thừa phép đo V2. Đối chiếu art
 |---|---|---|---|---|
 | **E1** | Constant/LR/RF/GBT/XGB trên **A_core**, `Y_main`, temporal cohorts đủ H. Cặp A_core/B_core trên `S_B` là mở rộng P1. | AP, top-K, ROC-AUC, Brier, CI, coverage, test-exposure | **P0** | Đã đo hồi cứu H60; test `partially_exposed`, giao thức chính thức `draft`. E1/E7 artifact `e1-retrospective-h60-v1`. |
 | **E2** | Raw/Repaired cùng tập, cùng nhãn canonical trong H; tách tác động R1/R2. | ΔAP/ΔF1, CI, n trước/sau, nhãn giữ nguyên | **P0** | Đã đo Raw/R1/R1+R2 hồi cứu H60 với 13.558 đơn ghép cặp; test `partially_exposed`, giao thức chính thức `draft`. Artifact `e2-retrospective-h60-v1`. |
-| **E3** | Ablation các nhóm biến trong **A_extended**; A_core thử biến giao dự kiến; payment chỉ trong A1 nếu có chứng cứ. | ΔAP theo nhóm và đối chiếu SHAP | P1 | Artifact legacy có nhóm payment từ mô hình M0; T06 bỏ payment khỏi feature groups mới của A/B. Chỉ nghiên cứu payment trong A1 nếu đạt điều kiện khả dụng tại `t_A1`. |
+| **E3** | Ablation các nhóm biến trong **A_extended**; A_core thử biến giao dự kiến; payment chỉ trong A1 nếu có chứng cứ. | ΔAP theo nhóm và đối chiếu SHAP | P1 | [E3 development-only](../artifacts/v6/research/e3-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) chạy trên train/`val_tune`, không dùng test; A_extended AP 0,1918, bỏ basket composition ΔAP −0,0330; SHAP additivity max `3,58e-7`. Kết quả có selection optimism trên `val_tune`; E3 retrospective/test và kết luận độc lập còn mở. Payment vẫn bị loại khỏi A/B; chỉ xem xét trong A1 nếu chứng minh khả dụng tại `t_A1`. |
 | **E4** | Minh họa leakage bằng biến hậu nghiệm **chỉ trong thí nghiệm kiểm soát trên development**, không dùng để quyết định mô hình test. | Chênh metric và kiểm thử hợp đồng feature | P1 | Có đối chứng leakage. Cần thêm ca availability của payment và timestamp trong A. |
 | **E5** | Temporal vs random M1 với H, maturity guard, test exposure và nhãn trễ. | Metric theo tháng/cohort, n mature/censored, exposure status | **P0** | Đã đo hồi cứu H60 cho cả 5 model; Spark GBT random split được bổ sung trong artifact v2. Chênh AP chỉ mô tả vì cohort và giai đoạn train khác nhau; random train chứa 70,39% nhãn temporal test. Test `partially_exposed`, protocol `draft`; không kết luận temporal decay hay độc lập. [Artifact E5 v2](../artifacts/v6/research/e5-retrospective-h60-v2/report.md). |
 | **E6** | Đối chiếu P1–P5 theo C1/C2/C3 và phạm vi kết luận. | Bảng DOI, nhãn, bộ biến, split, metric | **P0** | Đã cập nhật crosswalk từ nguồn bài báo và ghép E1: V6 RF AP 0,1826; XGB AP 0,1804. P1 cùng ngưỡng nhãn 1–2 và holdout theo thời gian; số liệu chỉ mô tả vì cohort/giao thức khác và V6 test `partially_exposed`, protocol `draft`. P2 cùng nhãn nhưng split/feature khác; P3 ngưỡng ≥4 và hậu nghiệm; P4/P5 khác target. [Báo cáo E6](../artifacts/v6/research/e6-literature-crosswalk-v1/report.md). |
@@ -1630,7 +1646,7 @@ E19 v3 chốt tháng cohort Commerce theo `America/Sao_Paulo`; R/API cũng chặ
 
 | Gate | Phạm vi PASS | Điều kiện không được bỏ qua |
 |---|---|---|
-| **G-RESEARCH** | MongoDB, PySpark, R, nhãn canonical, H, split/test audit, E1/E2/E5/E7/E8/E9/E10-lite/E10-full/E14/E15, Q1–Q7, W1–W4 cùng model | H/cutoff, Q1–Q7, E10 và E12 current-lineage timing 9/9 cell có artifact; parity E12 chỉ xác nhận tại ×1. Protocol `draft`, test `partially_exposed`; còn acceptance serving/release, E3/E4/E11/E15 và prototype cần log riêng |
+| **G-RESEARCH** | MongoDB, PySpark, R, nhãn canonical, H, split/test audit, E1/E2/E5/E7/E8/E9/E10-lite/E10-full/E14/E15, Q1–Q7, W1–W4 cùng model | H/cutoff, Q1–Q7, E10 và E12 current-lineage timing 9/9 cell có artifact; parity E12 chỉ xác nhận tại ×1. Protocol `draft`, test `partially_exposed`; E3 mới có nhánh development-only; E3 retrospective, E4/E11/E15, serving/release và nghiệm thu trình duyệt vẫn cần log riêng |
 | **G-COMMERCE** | Customer UI C1–C7, backend, payment sandbox, đơn & stock, review, Admin, T29–T35/T40/T42 | payment/idempotency, rollback/release stock, ownership, audit, dữ liệu thật trong sandbox |
 | **G-AI-INTEGRATION** | model bundle online parity, fail-open, feature mapping/OOD, risk queue | T11/T12/T21/T22 + T36–T39, không có mismatch |
 | **G-ONLINE-QUALITY** | đánh giá mô hình trên đơn Commerce mới khi đủ H và review | E19 với quần thể/CI/selection bias; gate có thể **NOT_EVALUABLE_YET** ở MVP |
