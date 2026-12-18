@@ -1,0 +1,6 @@
+group,logical_features,encoded_columns,mean_abs_group_shap,shap_space,delta_ap_vs_reference
+calendar,"[""purchase_month"", ""purchase_weekday""]",2,0.13285481929779053,raw_margin_log_odds,0.0033941618443835975
+basket_composition,"[""item_count"", ""seller_count""]",2,0.09646529704332352,raw_margin_log_odds,-0.03295745334516187
+geography,"[""customer_state"", ""customer_zip_prefix"", ""seller_state"", ""seller_zip_prefix"", ""max_distance_km"", ""same_state_flag""]",193,0.06601604074239731,raw_margin_log_odds,-0.005454504432422375
+transaction_value,"[""total_price"", ""total_freight""]",2,0.036789633333683014,raw_margin_log_odds,0.0035584722523550882
+product_catalog,"[""most_expensive_item_category"", ""product_weight_g"", ""product_volume_cm3"", ""product_photos_qty""]",44,0.02739182859659195,raw_margin_log_odds,-0.004503426187558474
