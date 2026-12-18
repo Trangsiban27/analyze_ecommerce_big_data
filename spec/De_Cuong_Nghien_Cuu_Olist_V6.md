@@ -22,9 +22,9 @@
 | Công nghệ hỗ trợ | Python, XGBoost, SHAP, FastAPI, React/TypeScript; Commerce backend theo repo hiện có; sandbox payment; Kafka/Redis/MapReduce theo mức ưu tiên |
 | Hạ tầng dự kiến | Một máy; PySpark `local[*]`; **không** tuyên bố đã kiểm chứng trên cụm phân tán thực |
 | Nguồn kế thừa | Nội dung V6 được xây dựng qua các bản V1–V5; các file bản cũ không có trong repository ở revision này. Nguồn dự án còn lưu: [README](../README.md) và [báo cáo hệ thống](../docs/PROJECT_REPORT.md). |
-| Tình trạng | **V6 vẫn là đặc tả nghiên cứu, chưa xác nhận hệ thống Commerce vận hành thật:** H=60, cutoff proxy, test exposure và các metric hồi cứu có artifact; formal protocol vẫn `draft`. Commerce end-to-end và trạng thái gateway/catalog/order/payment chưa được kiểm thử lại trong V6. |
+| Tình trạng | **MVP Commerce sandbox đã có nghiệm thu, nhưng chưa xác nhận trạng thái production:** checklist kỹ thuật 13/13 và một isolated E2E có artifact; không đồng nghĩa gateway thanh toán thật, production release hay chất lượng model online. H=60/cutoff và metric nghiên cứu là retrospective; formal protocol vẫn `draft`, test `partially_exposed`. |
 
-> **Trạng thái V6: `protocol_lock_status=draft`; `commerce_release_status=NOT_VERIFIED`; `online_model_validation_status=UNVALIDATED`.** §7.1 phân loại nguồn bằng chứng; §7.4 ghi kết quả hồi cứu và các hạng mục còn thiếu. Không nâng kết quả hồi cứu thành kiểm định độc lập, API PASS hay Commerce release. Phụ lục I giữ *freeze packet* cho lần protocol lock chính thức. Kết quả `LEGACY_RUN` chỉ được dùng làm kiểm toán/hồi cứu.
+> **Trạng thái V6: `protocol_lock_status=draft`; `commerce_release_status=NOT_VERIFIED`; `online_model_validation_status=UNVALIDATED`.** §7.1 phân loại nguồn bằng chứng; §7.4 ghi kết quả hồi cứu và các hạng mục còn thiếu. Commerce MVP sandbox 13/13 và isolated E2E được báo cáo trong phạm vi acceptance đã chạy; chưa có production release hoặc online model validation. Không nâng kết quả nghiên cứu hồi cứu thành kiểm định độc lập. Phụ lục I giữ *freeze packet*; trạng thái `LEGACY_RUN` tiếp tục được gắn rõ.
 
 ---
 
