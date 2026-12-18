@@ -1,0 +1,25 @@
+{
+  "checks": {
+    "approved_source_lineage": true,
+    "cluster_bootstrap_uses_development_only_rows": true,
+    "cluster_ids_cover_exact_matched_val_tune_s_b": true,
+    "cluster_metadata_hash_matches_current_g0_lineage": true,
+    "g0_artifact_hashes_match": true,
+    "g1_lineage_matches_g0": true,
+    "h2_adjudicated": false,
+    "matched_s_b_order_ids_for_a_and_b": true,
+    "only_development_splits_used": true,
+    "strict_h60_delivery_before_first_review": true,
+    "test_metrics_computed": false,
+    "unverified_eta_excluded": true
+  },
+  "evidence_scope": "DEVELOPMENT_ONLY_DESCRIPTIVE",
+  "limitations": [
+    "val_tune rows overlap prior G1 development selection and are not independent",
+    "the historical test was not read and remains partially exposed",
+    "val_tune overlap with G1 selection remains even with cluster resampling",
+    "this run does not adjudicate H2 or establish independent validation"
+  ],
+  "manifest": "manifest.json",
+  "status": "PASS_DEVELOPMENT_ONLY_FEASIBILITY"
+}

@@ -1,0 +1,27 @@
+{
+  "cluster_definition": "transitive connected component over customer_unique_id and review_id_selected, pinned by Chapter 4 current-lineage development artifact",
+  "customer_review_cluster_bootstrap": {
+    "ci_95_percentile": [
+      0.003857916239038278,
+      0.029540771346753935
+    ],
+    "delta_ap_b_minus_a": 0.01675188045894857,
+    "max_orders_per_cluster": 4,
+    "n_clusters": 8225,
+    "replicates_requested": 2000,
+    "replicates_used": 2000,
+    "seed": 20261219,
+    "unit": "paired transitive customer/review cluster resampling; development-only"
+  },
+  "order_bootstrap": {
+    "ci_95_percentile": [
+      0.004076404437517509,
+      0.029681108774809492
+    ],
+    "delta_ap_b_minus_a": 0.01675188045894857,
+    "replicates_requested": 2000,
+    "replicates_used": 2000,
+    "seed": 20261218,
+    "unit": "paired order resampling; development-only; not cluster-adjusted"
+  }
+}

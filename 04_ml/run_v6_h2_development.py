@@ -24,11 +24,13 @@ from run_v6_development import fit_preprocess
 
 G0 = ROOT / "artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3"
 G1 = ROOT / "artifacts/v6/research/g1-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v4"
-DEFAULT_OUT = ROOT / "artifacts/v6/research/h2-development-sb-approved-f35607e5ab324790989cc982bf8697b0-v2"
+DEFAULT_OUT = ROOT / "artifacts/v6/research/h2-development-sb-approved-f35607e5ab324790989cc982bf8697b0-v3"
+CH4 = ROOT / "artifacts/v6/research/ch4-r-analysis-current-lineage-v2"
 DEV_SPLITS = ("train", "val_tune", "val_calibrate")
 METRIC_SPLIT = "val_tune"
 BOOTSTRAP_REPLICATES = 2000
 BOOTSTRAP_SEED = 20261218
+CLUSTER_BOOTSTRAP_SEED = 20261219
 CORE_WITHOUT_ESTIMATE = (
     "purchase_month", "purchase_weekday", "customer_state", "customer_zip_prefix",
     "item_count", "seller_count", "total_price", "total_freight",
@@ -93,6 +95,40 @@ def paired_bootstrap_delta(y: np.ndarray, score_a: np.ndarray, score_b: np.ndarr
         "replicates_used": len(deltas),
         "unit": "paired order resampling; development-only; not cluster-adjusted",
         "seed": BOOTSTRAP_SEED,
+    }
+
+
+def paired_cluster_bootstrap_delta(y: np.ndarray, score_a: np.ndarray, score_b: np.ndarray,
+                                   cluster_ids: np.ndarray) -> dict:
+    codes, uniques = pd.factorize(cluster_ids, sort=True)
+    n_clusters = len(uniques)
+    if n_clusters == 0 or (codes < 0).any():
+        raise ValueError("S_B validation rows need complete cluster IDs.")
+    rng = np.random.default_rng(CLUSTER_BOOTSTRAP_SEED)
+    deltas = []
+    for _ in range(BOOTSTRAP_REPLICATES):
+        sampled = rng.integers(0, n_clusters, size=n_clusters)
+        cluster_weights = np.bincount(sampled, minlength=n_clusters)
+        weights = cluster_weights[codes]
+        weighted_positive = int(weights @ y)
+        weighted_n = int(weights.sum())
+        if weighted_positive == 0 or weighted_positive == weighted_n:
+            continue
+        ap_a = average_precision_score(y, score_a, sample_weight=weights)
+        ap_b = average_precision_score(y, score_b, sample_weight=weights)
+        deltas.append(float(ap_b - ap_a))
+    if len(deltas) < BOOTSTRAP_REPLICATES * 0.99:
+        raise ValueError("Too many cluster-bootstrap replicates lacked both outcome classes.")
+    low, high = np.quantile(deltas, [0.025, 0.975])
+    return {
+        "delta_ap_b_minus_a": float(average_precision_score(y, score_b) - average_precision_score(y, score_a)),
+        "ci_95_percentile": [float(low), float(high)],
+        "replicates_requested": BOOTSTRAP_REPLICATES,
+        "replicates_used": len(deltas),
+        "n_clusters": n_clusters,
+        "max_orders_per_cluster": int(pd.Series(codes).value_counts().max()),
+        "unit": "paired transitive customer/review cluster resampling; development-only",
+        "seed": CLUSTER_BOOTSTRAP_SEED,
     }
 
 
@@ -202,7 +238,53 @@ def run(output: Path = DEFAULT_OUT) -> Path:
     ap_b = float(average_precision_score(y_val, score_b))
     p_a, r_a = top_k_metrics(y_val, score_a, id_val)
     p_b, r_b = top_k_metrics(y_val, score_b, id_val)
-    delta = paired_bootstrap_delta(y_val, score_a, score_b)
+    delta_order = paired_bootstrap_delta(y_val, score_a, score_b)
+
+    ch4_manifest_path = CH4 / "manifest.json"
+    ch4_manifest = json.loads(ch4_manifest_path.read_text(encoding="utf-8"))
+    if ch4_manifest.get("source_lineage") != source_lineage:
+        raise ValueError("Chapter 4 cluster metadata has a different approved source lineage.")
+    expected_g0_hashes = {
+        "G0_protocol_manifest_sha256": file_sha(g0_manifest_path),
+        "G0_development_labels_sha256": file_sha(g0_files["development_labels.parquet"]),
+        "G0_development_membership_sha256": file_sha(g0_files["development_membership.parquet"]),
+        "G0_development_a_core_sha256": file_sha(g0_files["development_a_core.parquet"]),
+    }
+    for key, expected in expected_g0_hashes.items():
+        if ch4_manifest.get("input_sha256", {}).get(key) != expected:
+            raise ValueError(f"Chapter 4 development cohort does not bind current G0 input: {key}.")
+    dev_cohort_path = CH4 / "development_cohort.csv.gz"
+    expected_cohort_hash = ch4_manifest.get("artifact_sha256", {}).get(dev_cohort_path.name)
+    if not expected_cohort_hash or expected_cohort_hash != file_sha(dev_cohort_path):
+        raise ValueError("Chapter 4 development cohort artifact hash mismatch.")
+    dev_cohort = pd.read_csv(dev_cohort_path)
+    if dev_cohort["is_test"].fillna(True).astype(bool).any():
+        raise ValueError("Test rows are forbidden in customer/review cluster metadata.")
+    if set(dev_cohort["split"].dropna().unique()) - set(DEV_SPLITS):
+        raise ValueError("Customer/review cluster metadata contains a non-development split.")
+    clusters = dev_cohort.loc[
+        dev_cohort["horizon_days"].eq(60)
+        & dev_cohort["split"].eq(METRIC_SPLIT)
+        & dev_cohort["eligible_b"].fillna(False).astype(bool)
+        & dev_cohort["label_main"].notna(),
+        ["order_id", "cluster_id"],
+    ].copy()
+    if clusters["order_id"].duplicated().any() or clusters["cluster_id"].isna().any():
+        raise ValueError("Chapter 4 cluster IDs must be complete and unique by order.")
+    if set(clusters["order_id"].astype(str)) != set(id_val):
+        raise ValueError("Chapter 4 matched S_B cluster rows differ from H2 val_tune IDs.")
+    cluster_by_order = clusters.set_index("order_id")["cluster_id"]
+    aligned_clusters = validation["order_id"].map(cluster_by_order)
+    if aligned_clusters.isna().any():
+        raise ValueError("Some H2 validation orders do not have a customer/review cluster.")
+    delta_cluster = paired_cluster_bootstrap_delta(
+        y_val, score_a, score_b, aligned_clusters.astype(str).to_numpy(),
+    )
+    delta = {
+        "order_bootstrap": delta_order,
+        "customer_review_cluster_bootstrap": delta_cluster,
+        "cluster_definition": "transitive connected component over customer_unique_id and review_id_selected, pinned by Chapter 4 current-lineage development artifact",
+    }
 
     output.mkdir(parents=True, exist_ok=False)
     metrics = pd.DataFrame([
@@ -223,7 +305,8 @@ def run(output: Path = DEFAULT_OUT) -> Path:
         f"{row.precision_at_5pct:.4f} | {row.recall_at_5pct:.4f} |"
         for row in metrics.itertuples(index=False)
     )
-    low, high = delta["ci_95_percentile"]
+    order_low, order_high = delta_order["ci_95_percentile"]
+    cluster_low, cluster_high = delta_cluster["ci_95_percentile"]
     report = f"""# H2 matched S_B development-only feasibility run
 
 **Result:** `DEVELOPMENT_ONLY_DESCRIPTIVE`; H2 remains `NOT_ADJUDICATED`.
@@ -247,13 +330,13 @@ Only the G0 H=60 `train`, `val_tune`, and `val_calibrate` rows were read. The ru
 |---|---:|---:|---:|---:|---:|
 {metric_text}
 
-Paired order bootstrap `ΔAP (B − A)` = **{delta['delta_ap_b_minus_a']:+.4f}**, percentile 95% CI **[{low:+.4f}, {high:+.4f}]** ({delta['replicates_used']:,} replicates). This is a development-only interval, not a test-set confidence interval.
+Paired order bootstrap `ΔAP (B − A)` = **{delta_order['delta_ap_b_minus_a']:+.4f}**, percentile 95% CI **[{order_low:+.4f}, {order_high:+.4f}]** ({delta_order['replicates_used']:,} replicates). Paired customer/review cluster bootstrap gives CI **[{cluster_low:+.4f}, {cluster_high:+.4f}]** over {delta_cluster['n_clusters']:,} clusters ({delta_cluster['replicates_used']:,} replicates; largest cluster {delta_cluster['max_orders_per_cluster']} orders). Both intervals are development-only, not test-set confidence intervals.
 
 ## Interpretation limits
 
-The frozen XGBoost depth/round count came from G1 development selection, whose `val_tune` includes these same orders. This run is therefore feasibility/descriptive and not an independent evaluation; it does not adjudicate H2. The existing test is `partially_exposed` and was never read by this runner. A future fresh independent cohort or an explicitly approved protocol is required for confirmatory inference.
+The frozen XGBoost depth/round count came from G1 development selection, whose `val_tune` includes these same orders. This run is therefore feasibility/descriptive and not an independent evaluation; it does not adjudicate H2. The cluster bootstrap groups orders through shared customer or canonical review, using only hash-pinned development metadata from Chapter 4. The existing test is `partially_exposed` and was never read by this runner. A future fresh independent cohort or an explicitly approved protocol is required for confirmatory inference.
 
-Inputs and outputs are hash-pinned in [manifest](manifest.json); aggregate metrics are in [CSV](development_metrics.csv) and the paired delta in [JSON](paired_delta.json).
+Inputs and outputs are hash-pinned in [manifest](manifest.json); aggregate metrics are in [CSV](development_metrics.csv) and the order- and cluster-paired deltas are in [JSON](paired_delta.json).
 """
     report_path = output / "report.md"
     report_path.write_text(report, encoding="utf-8")
@@ -285,12 +368,14 @@ Inputs and outputs are hash-pinned in [manifest](manifest.json); aggregate metri
             "g0/protocol_manifest.json": file_sha(g0_manifest_path),
             "g1/development_run.json": file_sha(g1_run_path),
             "g1/development_trials.json": file_sha(trials_path),
+            "ch4/manifest.json": file_sha(ch4_manifest_path),
+            "ch4/development_cohort.csv.gz": file_sha(dev_cohort_path),
         },
         "code_sha256": file_sha(Path(__file__).resolve()),
         "limitations": [
             "val_tune rows overlap prior G1 development selection and are not independent",
             "the historical test was not read and remains partially exposed",
-            "paired bootstrap resamples orders, not customer clusters",
+            "val_tune overlap with G1 selection remains even with cluster resampling",
             "this run does not adjudicate H2 or establish independent validation",
         ],
     }
@@ -308,6 +393,9 @@ Inputs and outputs are hash-pinned in [manifest](manifest.json); aggregate metri
             "strict_h60_delivery_before_first_review": True,
             "matched_s_b_order_ids_for_a_and_b": True,
             "unverified_eta_excluded": True,
+            "cluster_metadata_hash_matches_current_g0_lineage": True,
+            "cluster_ids_cover_exact_matched_val_tune_s_b": True,
+            "cluster_bootstrap_uses_development_only_rows": True,
             "test_metrics_computed": False,
             "h2_adjudicated": False,
         },
