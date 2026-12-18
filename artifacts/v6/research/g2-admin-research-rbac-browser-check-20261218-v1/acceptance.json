@@ -1,0 +1,28 @@
+{
+  "run_id": "g2-admin-research-rbac-browser-check-20261218-v1",
+  "generated_at_ict": "2026-12-18T20:45:00+07:00",
+  "environment": "olist-commerce, localhost:8088, isolated in-app browser",
+  "session": "admin-demo-quick-login",
+  "admin_source_review": {
+    "status": "PASS_ACCESS",
+    "mongodb_ready": true,
+    "source_stage": "REPAIRED",
+    "source_approval": "APPROVED"
+  },
+  "research_workspace": {
+    "path": "/admin/research/orders",
+    "status": "BLOCKED_MISSING_ROLE",
+    "required_role": "RESEARCHER",
+    "support_code": "req-researcher-403"
+  },
+  "roles_changed": false,
+  "source_or_data_changed": false,
+  "identity_store_audit": {
+    "method": "read-only query of accounts collection in each running local Commerce identity store",
+    "account_counts": [3, 6, 6],
+    "dual_role_account_count": 0,
+    "admin_account_roles": ["ADMIN"]
+  },
+  "rbac_policy": "ADMIN and RESEARCHER stay separate; use an existing principal with both roles",
+  "overall_result": "BLOCKED_NO_DUAL_ROLE_ACCOUNT_IN_LOCAL_STACKS"
+}
