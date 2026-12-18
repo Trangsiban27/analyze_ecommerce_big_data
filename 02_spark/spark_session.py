@@ -16,6 +16,8 @@ URI = os.getenv("MONGO_URI", f"mongodb://127.0.0.1:27017/{MONGO_DATABASE}")
 MONGO_CONNECTOR = "org.mongodb.spark:mongo-spark-connector_2.12:10.4.0"
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SPARK_EVENTS_DIR = PROJECT_ROOT / "spark-events"
+SPARK_MASTER = os.getenv("SPARK_MASTER", "local[*]")
+SPARK_DRIVER_MEMORY = os.getenv("SPARK_DRIVER_MEMORY", "4g")
 
 
 def resolve_spark_event_log_dir(create: bool = True) -> Path:
@@ -106,14 +108,14 @@ def create_spark_session(
     configure_java_runtime()
     connection_uri = mongo_uri or URI
     builder = (
-        SparkSession.builder.master("local[*]")
+        SparkSession.builder.master(SPARK_MASTER)
         .appName(app_name)
         .config("spark.jars.packages", MONGO_CONNECTOR)
         .config("spark.mongodb.read.connection.uri", connection_uri)
         .config("spark.mongodb.write.connection.uri", connection_uri)
         .config("spark.sql.session.timeZone", SPARK_SQL_TIMEZONE)
         .config("spark.sql.shuffle.partitions", SPARK_SQL_SHUFFLE_PARTITIONS)
-        .config("spark.driver.memory", "4g")
+        .config("spark.driver.memory", SPARK_DRIVER_MEMORY)
     )
     builder = apply_event_log_config(builder, app_name=app_name)
     spark = builder.getOrCreate()

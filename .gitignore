@@ -28,6 +28,9 @@ mongo_data/
 !artifacts/v6/research/e1-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v5/results/test_predictions.parquet
 !artifacts/v6/research/e2-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v2/paired_test_predictions.parquet
 !artifacts/v6/research/e8-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v6/selection_cohort.parquet
+!artifacts/v6/research/ch2-order-features-clean-08901c8f5be346f9825c966a4f36670d-v3/
+!artifacts/v6/research/ch2-order-features-clean-08901c8f5be346f9825c966a4f36670d-v3/order_features_clean_orders.parquet/
+!artifacts/v6/research/ch2-order-features-clean-08901c8f5be346f9825c966a4f36670d-v3/order_features_clean_orders.parquet/**
 web/node_modules/
 web/dist/
 spark-events/*

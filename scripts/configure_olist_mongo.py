@@ -43,6 +43,19 @@ REPAIR_WRITE_COLLECTIONS = (
     "archive_clean_orders", "archive_clean_products", "archive_clean_sellers",
     "archive_clean_geo_zip", "archive_clean_geo_city", "archive_repair_log",
 )
+FEATURE_PUBLISHER_USER = "olist_feature_publisher_service"
+FEATURE_PUBLISHER_ROLE = "olist_feature_publisher"
+FEATURE_READ_COLLECTIONS = (
+    "clean_orders", "clean_products", "clean_sellers", "clean_geo_zip", "clean_geo_city",
+)
+FEATURE_WRITE_COLLECTIONS = ("order_features_clean_orders",)
+PRECOMPUTE_PUBLISHER_USER = "olist_precompute_publisher_service"
+PRECOMPUTE_PUBLISHER_ROLE = "olist_precompute_publisher"
+PRECOMPUTE_READ_COLLECTIONS = (
+    "clean_orders", "clean_sellers", "clean_geo_zip", "clean_geo_city",
+    "order_features_clean_orders",
+)
+PRECOMPUTE_WRITE_COLLECTIONS = ("orders_view", "route_matrix", "agg_sellers", "geo_grid")
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -195,6 +208,51 @@ def ensure_repair_writer_role(database) -> None:
         database.command("createRole", REPAIR_WRITER_ROLE, privileges=privileges, roles=[])
 
 
+def _ensure_scoped_pipeline_publisher_role(database, role_name, read_collections, write_collections) -> None:
+    privileges = [
+        {"resource": {"db": DATABASE, "collection": ""}, "actions": ["listCollections"]},
+        *[
+            {
+                "resource": {"db": DATABASE, "collection": collection},
+                "actions": ["find", "listIndexes", "collStats"],
+            }
+            for collection in read_collections
+        ],
+        {"resource": {"db": DATABASE, "collection": "source_manifest_registry"}, "actions": ["find", "update"]},
+        {"resource": {"db": DATABASE, "collection": "source_manifests"}, "actions": ["find"]},
+        *[
+            {
+                "resource": {"db": DATABASE, "collection": collection},
+                "actions": [
+                    "find", "insert", "update", "remove", "createCollection", "createIndex",
+                    "listIndexes", "dropCollection",
+                ],
+            }
+            for collection in write_collections
+        ],
+    ]
+    existing = database.command("rolesInfo", {"role": role_name, "db": DATABASE})
+    if existing.get("roles"):
+        database.command("updateRole", role_name, privileges=privileges, roles=[])
+    else:
+        database.command("createRole", role_name, privileges=privileges, roles=[])
+
+
+def ensure_feature_publisher_role(database) -> None:
+    """Allow clean feature publication and registry lineage updates only."""
+    _ensure_scoped_pipeline_publisher_role(
+        database, FEATURE_PUBLISHER_ROLE, FEATURE_READ_COLLECTIONS, FEATURE_WRITE_COLLECTIONS
+    )
+
+
+def ensure_precompute_publisher_role(database) -> None:
+    """Allow the four shared read-model collections to be rebuilt only."""
+    _ensure_scoped_pipeline_publisher_role(
+        database, PRECOMPUTE_PUBLISHER_ROLE,
+        PRECOMPUTE_READ_COLLECTIONS, PRECOMPUTE_WRITE_COLLECTIONS,
+    )
+
+
 def provision_existing_mongo(
     root_uri: str,
     analytics_password: str,
@@ -202,6 +260,8 @@ def provision_existing_mongo(
     mapreduce_publisher_password: str,
     v6_snapshot_publisher_password: str,
     repair_writer_password: str,
+    feature_publisher_password: str,
+    precompute_publisher_password: str,
 ) -> str:
     root_client = MongoClient(root_uri, serverSelectionTimeoutMS=2500)
     try:
@@ -269,6 +329,16 @@ def provision_existing_mongo(
             repair_writer_password,
             [{"role": REPAIR_WRITER_ROLE, "db": DATABASE}],
         )
+        ensure_feature_publisher_role(client[DATABASE])
+        ensure_user(
+            client[DATABASE], FEATURE_PUBLISHER_USER, feature_publisher_password,
+            [{"role": FEATURE_PUBLISHER_ROLE, "db": DATABASE}],
+        )
+        ensure_precompute_publisher_role(client[DATABASE])
+        ensure_user(
+            client[DATABASE], PRECOMPUTE_PUBLISHER_USER, precompute_publisher_password,
+            [{"role": PRECOMPUTE_PUBLISHER_ROLE, "db": DATABASE}],
+        )
         return mode
     finally:
         client.close()
@@ -322,6 +392,8 @@ def main() -> None:
     mapreduce_publisher_password = current.get("MAPREDUCE_PUBLISHER_DB_PASSWORD") or secrets.token_urlsafe(32)
     v6_snapshot_publisher_password = current.get("V6_SNAPSHOT_PUBLISHER_DB_PASSWORD") or secrets.token_urlsafe(32)
     repair_writer_password = current.get("REPAIR_DB_PASSWORD") or secrets.token_urlsafe(32)
+    feature_publisher_password = current.get("FEATURE_PUBLISHER_DB_PASSWORD") or secrets.token_urlsafe(32)
+    precompute_publisher_password = current.get("PRECOMPUTE_PUBLISHER_DB_PASSWORD") or secrets.token_urlsafe(32)
     research_pseudonym_secret = current.get("RESEARCH_PSEUDONYM_SECRET") or secrets.token_hex(32)
     research_pseudonym_namespace = current.get("RESEARCH_PSEUDONYM_NAMESPACE") or "olist-v6"
     data_version = current.get("DATA_VERSION") or "1"
@@ -331,6 +403,8 @@ def main() -> None:
     encoded_mapreduce_publisher = quote_plus(mapreduce_publisher_password)
     encoded_v6_snapshot_publisher = quote_plus(v6_snapshot_publisher_password)
     encoded_repair_writer = quote_plus(repair_writer_password)
+    encoded_feature_publisher = quote_plus(feature_publisher_password)
+    encoded_precompute_publisher = quote_plus(precompute_publisher_password)
     root_uri = (
         f"mongodb://{ROOT_USER}:{encoded_root}@127.0.0.1:27017/admin?authSource=admin"
     )
@@ -367,6 +441,8 @@ def main() -> None:
             "MAPREDUCE_PUBLISHER_DB_PASSWORD": mapreduce_publisher_password,
             "V6_SNAPSHOT_PUBLISHER_DB_PASSWORD": v6_snapshot_publisher_password,
             "REPAIR_DB_PASSWORD": repair_writer_password,
+            "FEATURE_PUBLISHER_DB_PASSWORD": feature_publisher_password,
+            "PRECOMPUTE_PUBLISHER_DB_PASSWORD": precompute_publisher_password,
             "MONGO_DATABASE": DATABASE,
             "MONGO_URI": host_uri,
             "MONGO_ADMIN_URI": root_uri,
@@ -377,6 +453,14 @@ def main() -> None:
             "V6_SNAPSHOT_PUBLISHER_MONGO_URI": v6_snapshot_publisher_uri,
             "REPAIR_MONGO_URI": (
                 f"mongodb://{REPAIR_WRITER_USER}:{encoded_repair_writer}"
+                f"@127.0.0.1:27017/{DATABASE}?authSource={DATABASE}"
+            ),
+            "FEATURE_PUBLISHER_MONGO_URI": (
+                f"mongodb://{FEATURE_PUBLISHER_USER}:{encoded_feature_publisher}"
+                f"@127.0.0.1:27017/{DATABASE}?authSource={DATABASE}"
+            ),
+            "PRECOMPUTE_PUBLISHER_MONGO_URI": (
+                f"mongodb://{PRECOMPUTE_PUBLISHER_USER}:{encoded_precompute_publisher}"
                 f"@127.0.0.1:27017/{DATABASE}?authSource={DATABASE}"
             ),
             "RESEARCH_PSEUDONYM_SECRET": research_pseudonym_secret,
@@ -392,6 +476,8 @@ def main() -> None:
         mapreduce_publisher_password,
         v6_snapshot_publisher_password,
         repair_writer_password,
+        feature_publisher_password,
+        precompute_publisher_password,
     )
     if COMMERCE_ENV_PATH.exists():
         commerce_values = read_env(COMMERCE_ENV_PATH)

@@ -121,7 +121,10 @@ def main() -> int:
             "repair_run_id": registry.get("repair_run_id"),
         }
         expected_feature = {
-            **current_lineage,
+            "run_id": current_lineage["source_run_id"],
+            "data_version": current_lineage["data_version"],
+            "source_manifest_sha256": current_lineage["source_manifest_sha256"],
+            "repair_run_id": current_lineage["repair_run_id"],
             "output_collection": FEATURE_COLLECTION,
             "source_collection": "clean_orders",
         }
@@ -212,7 +215,10 @@ def main() -> int:
         "runner": str(Path(__file__).relative_to(ROOT)),
         "runner_sha256": sha256(Path(__file__)),
     }
-    (output_dir / "audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output_dir / "audit.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2, default=str) + "\n",
+        encoding="utf-8",
+    )
     rows = "\n".join(f"| `{name}` | {'PASS' if passed else 'FAIL'} |" for name, passed in checks.items())
     (output_dir / "report.md").write_text(
         f"# Chapter 2 · downstream generation audit\n\n**Status:** `{status}`\n\n"
@@ -223,7 +229,11 @@ def main() -> int:
         "This audit uses the read-only analytics principal. It verifies pointer lineage, physical row counts and required indexes; it writes no MongoDB data.\n",
         encoding="utf-8",
     )
-    print(json.dumps({"status": status, "checks": checks, "counts": counts, "output": str(output_dir.relative_to(ROOT))}, ensure_ascii=False))
+    print(json.dumps(
+        {"status": status, "checks": checks, "counts": counts, "output": str(output_dir.relative_to(ROOT))},
+        ensure_ascii=False,
+        default=str,
+    ))
     return 0 if status == "PASS" else 2
 
 

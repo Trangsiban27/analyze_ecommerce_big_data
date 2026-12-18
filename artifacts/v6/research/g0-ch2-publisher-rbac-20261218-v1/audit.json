@@ -1,0 +1,539 @@
+{
+  "artifact_id": "v6-ch2-publisher-rbac-audit-v1",
+  "generated_at_utc": "2026-12-18T06:28:34.574354+00:00",
+  "status": "PASS",
+  "read_only": true,
+  "mongo_write_attempted": false,
+  "checks": {
+    "olist_feature_publisher_exact_collection_scope": true,
+    "olist_feature_publisher_service_has_only_its_scoped_role": true,
+    "olist_feature_publisher_service_cannot_write_raw_or_clean_sources": true,
+    "olist_precompute_publisher_exact_collection_scope": true,
+    "olist_precompute_publisher_service_has_only_its_scoped_role": true,
+    "olist_precompute_publisher_service_cannot_write_raw_or_clean_sources": true
+  },
+  "principals": {
+    "olist_feature_publisher_service": {
+      "role": "olist_feature_publisher",
+      "assigned_roles": [
+        {
+          "role": "olist_feature_publisher",
+          "db": "olist"
+        }
+      ],
+      "actual_privileges": [
+        {
+          "resource": {
+            "db": "olist",
+            "collection": ""
+          },
+          "actions": [
+            "listCollections"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_geo_city"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_geo_zip"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_orders"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_products"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_sellers"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "order_features_clean_orders"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "source_manifest_registry"
+          },
+          "actions": [
+            "find",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "source_manifests"
+          },
+          "actions": [
+            "find"
+          ]
+        }
+      ],
+      "expected_privileges": [
+        {
+          "resource": {
+            "db": "olist",
+            "collection": ""
+          },
+          "actions": [
+            "listCollections"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_geo_city"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_geo_zip"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_orders"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_products"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_sellers"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "order_features_clean_orders"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "source_manifest_registry"
+          },
+          "actions": [
+            "find",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "source_manifests"
+          },
+          "actions": [
+            "find"
+          ]
+        }
+      ],
+      "raw_or_clean_source_write_grants": []
+    },
+    "olist_precompute_publisher_service": {
+      "role": "olist_precompute_publisher",
+      "assigned_roles": [
+        {
+          "role": "olist_precompute_publisher",
+          "db": "olist"
+        }
+      ],
+      "actual_privileges": [
+        {
+          "resource": {
+            "db": "olist",
+            "collection": ""
+          },
+          "actions": [
+            "listCollections"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "agg_sellers"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_geo_city"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_geo_zip"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_orders"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_sellers"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "geo_grid"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "order_features_clean_orders"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "orders_view"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "route_matrix"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "source_manifest_registry"
+          },
+          "actions": [
+            "find",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "source_manifests"
+          },
+          "actions": [
+            "find"
+          ]
+        }
+      ],
+      "expected_privileges": [
+        {
+          "resource": {
+            "db": "olist",
+            "collection": ""
+          },
+          "actions": [
+            "listCollections"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "agg_sellers"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_geo_city"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_geo_zip"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_orders"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "clean_sellers"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "geo_grid"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "order_features_clean_orders"
+          },
+          "actions": [
+            "collStats",
+            "find",
+            "listIndexes"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "orders_view"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "route_matrix"
+          },
+          "actions": [
+            "createCollection",
+            "createIndex",
+            "dropCollection",
+            "find",
+            "insert",
+            "listIndexes",
+            "remove",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "source_manifest_registry"
+          },
+          "actions": [
+            "find",
+            "update"
+          ]
+        },
+        {
+          "resource": {
+            "db": "olist",
+            "collection": "source_manifests"
+          },
+          "actions": [
+            "find"
+          ]
+        }
+      ],
+      "raw_or_clean_source_write_grants": []
+    }
+  },
+  "runner": "scripts/audit_olist_pipeline_publishers.py",
+  "runner_sha256": "79ef8137cad854c76675eefd7cdc20aa4cfa3fe26d37077cd73defbb0f8910db"
+}

@@ -9,6 +9,8 @@ services:
       MAPREDUCE_PUBLISHER_DB_PASSWORD: ${MAPREDUCE_PUBLISHER_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}
       V6_SNAPSHOT_PUBLISHER_DB_PASSWORD: ${V6_SNAPSHOT_PUBLISHER_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}
       REPAIR_DB_PASSWORD: ${REPAIR_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}
+      FEATURE_PUBLISHER_DB_PASSWORD: ${FEATURE_PUBLISHER_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}
+      PRECOMPUTE_PUBLISHER_DB_PASSWORD: ${PRECOMPUTE_PUBLISHER_DB_PASSWORD:?Run scripts/configure_olist_mongo.py}
       MONGO_INITDB_DATABASE: olist
     ports:
       - "127.0.0.1:27017:27017"
