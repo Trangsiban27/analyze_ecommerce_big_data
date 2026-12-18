@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "experiment": "E13",
+  "hypothesis": "H9",
+  "artifact_id": "e13-api-cache-bench-20261218-v4",
+  "generated_at_utc": "2026-12-18T13:13:22.224596+00:00",
+  "source_lineage": {
+    "run_id": "f35607e5ab324790989cc982bf8697b0",
+    "data_version": "1",
+    "stage_status": "REPAIRED",
+    "registry_status": "READY",
+    "approval_status": "APPROVED",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "clean_feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "clean_feature_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "precompute_run_id": "7ec220ef88404e18a40fcee582a8fc8e",
+    "precompute_code_sha256": "3935d3b46662039260a252c3c19b432c54511d92d06d741124f27b0ed15258b3",
+    "precompute_variant": "clean",
+    "cache_generation_identity": "olist-approved:f35607e5ab324790989cc982bf8697b0:1:c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110:d1e9ab9c4d4d463ab810c05988f0f04f:7ec220ef88404e18a40fcee582a8fc8e"
+  },
+  "coverage": {
+    "status": "COMPLETE",
+    "included_routes": [
+      "/stats/overview",
+      "/stats/timeseries?granularity=month",
+      "/geo/overview",
+      "/geo/grid?limit=200",
+      "/orders?limit=25",
+      "/sellers?min_orders=20&limit=25",
+      "/stats/spark-sql"
+    ],
+    "excluded_routes": []
+  },
+  "measurement": {
+    "repetitions": 2,
+    "requests_per_repetition": [
+      2040,
+      2040
+    ],
+    "total_measured_requests": 4080,
+    "http_errors": 0,
+    "host_scope": "same local host; sequential temporary API processes; approved Olist stack",
+    "mongo_write_enabled": false,
+    "statistical_independence_claimed": false
+  },
+  "repeatability": {
+    "h9_passed_each_run": true,
+    "same_h9_thresholds": {
+      "warm_rps_speedup_gt": 1.5,
+      "p95_reduction_pct_gt": 25.0
+    }
+  },
+  "inputs_sha256": {
+    "benchmark_runner": "712985b72d320f11a0b2aece471b459b40fa91e118ae5970f0bf7ada5c4de356",
+    "repetition_1_json": "4599a7a1e6a49629ed2dc0387bd212f3982f2ea12528f04a5cd66f6f4a37b4b2",
+    "repetition_1_acceptance": "6294acfbe4c61ca334144aa129e71cb9856c28fe982d3b91ec8759b9320eec7b",
+    "repetition_1_manifest": "83e3da2aa3aa5a2149d087c2d6834b5dcd2a70da21ae991b87a276c4a2c4af45",
+    "repetition_2_json": "b5a5bf7d5824544241845aa12c6e130ad9c5c68fa1d3507a53018c304658c350"
+  },
+  "outputs_sha256": {
+    "report.md": "131be9d4e4c6816583bd171d74a4f8b71eec245278d08f79bdabed4eef73bdd5",
+    "acceptance.json": "b1a7b28a6ad44cd0460d106d1cdf95cee271caa4d6c003001b5f806571e8736a"
+  }
+}
