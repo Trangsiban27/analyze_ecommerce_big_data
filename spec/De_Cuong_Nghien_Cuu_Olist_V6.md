@@ -2382,7 +2382,7 @@ def eligibility(order, h_days, observation_cutoff):
 {
   "protocol_version": "V6.0",
   "protocol_lock_status": "draft",
-  "test_independence_status": "unknown",
+  "test_independence_status": "partially_exposed",
   "data_sha256": null,
   "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
   "label_definition": "1=first valid review 1-2; 0=3-5; null if no eligible review in H",
@@ -2409,6 +2409,8 @@ def eligibility(order, h_days, observation_cutoff):
 ```
 
 Chỉ đặt `locked_for_test` khi đủ các trường khóa, kết quả **G0/G1/G2 PASS về kiểm toán** và `protocol_manifest_sha256` được lưu bất biến. Gate G2 **không** yêu cầu test untouched; yêu cầu công khai trạng thái và không bóp méo bằng chứng.
+
+Trong mẫu I3, `null` chỉ là chỗ trống của packet chưa khóa, không phải giá trị của run lịch sử. Trạng thái exposure hiện biết là `partially_exposed`; G1/E1 manifests giữ nguyên hash/run record của chính chúng và formal protocol vẫn `draft`.
 
 ## I4. Cấu trúc đề xuất cho release `EVALUATED_V6` (chưa có bundle hoàn chỉnh)
 
