@@ -1,7 +1,7 @@
 # Clean feature generation for repaired Olist candidate
 
-**Date:** 2026-12-17 22:46 ICT  
-**Result:** PASS — clean order features were built and registered against the repaired Olist source. The source remains `PENDING_REVIEW`; this run does not approve it or enable Research reads.
+**Updated:** 2026-12-18 08:12 ICT
+**Result:** PASS — clean order features were rebuilt and registered against the repaired Olist source, including the repair run ID required by MapReduce. The source remains `PENDING_REVIEW`; this run does not approve it or enable Research reads.
 
 ## Source and lineage
 
@@ -16,11 +16,14 @@
 
 - Collection: `olist.order_features_clean_orders`
 - Verified Mongo row count: 96,470
-- Feature run: `60c3cb8729264fa09ae36bdefc23e932`
-- Feature pipeline SHA-256: `5486bd7741fbecb698f1f7a89087f473278b5edf38a00d9a6fceddbb050b43a9`
+- Feature run: `c004184c89e1455bb2b2148967a26b80`
+- Feature pipeline SHA-256: `9a5d161f2b79976ad79b07e75832350dbc01d5af5fe3662e6927cc795f16493f`
+- Registered `repair_run_id`: `e7fb235783874f9baaf44c5084c18d6e` (matches active repair run)
 - Parquet: `02_spark/output/order_features_clean_orders.parquet`
-- Parquet artifact SHA-256: `2646f91e67db40277375aafef4545e1e03e936d31edc55371c82537341fc354a`
+- Parquet artifact SHA-256: `db080e82cb1f217594d7af8f5e9c8694f37eb8af24c1521b682f501ce2c126f7`
 - Spark command completed successfully and the pipeline published a matching feature pointer in `source_manifest_registry`.
+
+The previous run `60c3cb8729264fa09ae36bdefc23e932` was replaced because its feature pointer omitted `repair_run_id`; it is superseded for E12 lineage.
 
 ## Writer scope
 
