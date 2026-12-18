@@ -1411,6 +1411,7 @@ Các route Commerce/identity ghi trong bảng là service paths; Research paths 
 | `PRELIMINARY_FROM_ORIGINAL` | Số liệu kế thừa từ đề cương trước và chưa đối soát lại. |
 | `SOURCE_AUDIT` | Số liệu kiểm tra trực tiếp CSV/Parquet, kèm mẫu số và quy tắc kiểm tra. |
 | `LEGACY_RUN` | Run hoặc benchmark đã có theo pipeline hiện tại, kèm nhãn, thời điểm, tập chia và nguồn artifact. |
+| `MEASURED_RETROSPECTIVE` | Run hồi cứu có artifact, cohort/mẫu số và giới hạn exposure/protocol ghi rõ; không khẳng định độc lập hoặc preregistration. |
 | `MEASURED_V6` | Chỉ dùng cho run thực sự theo protocol manifest V6 đã khóa, có cohort H, cutoff, test exposure, log, phiên bản dữ liệu/mô hình và bằng chứng tái lập. |
 | `EXTERNAL_PUBLISHED` | Kết quả từ công bố bên ngoài, có nguồn và mô tả giao thức. |
 
@@ -1561,23 +1562,81 @@ Cách đối soát CSV trong bảng dùng orders ghép reviews theo `order_id`, 
 - 1.359 đơn có carrier timestamp trước approval; 610 sản phẩm thiếu category; 249 đơn lệch payment theo tiêu chí gốc.
 - Khi tái chạy V6, ghi quy tắc, mẫu số và mã đơn mẫu dùng đối soát để giải thích chênh lệch với số liệu cũ.
 
-## 7.4. Bảng kết quả theo giao thức V6 — chưa đo
+## 7.4. Kết quả hồi cứu đã đo và điều kiện để nghiệm thu V6
 
-Nhãn toàn bảng là `Y_main (M1)` và quần thể `delivered + reviewed within H`. Bảng **chờ kết quả `MEASURED_V6`**, chưa có số liệu này. Mỗi hàng cuối phải kèm `H`, `n_all`, `n_labeled`, prevalence, ngày cắt và exposure status. Ví dụ, run được lưu `xgb_clean_m0_scena_temporal_s42` có AP 0,203948 trên 5.889 đơn test và thuộc `LEGACY_RUN`. Bằng chứng của run nằm trong `04_ml/output/experiment_results.json` tại workspace và [báo cáo thực nghiệm hiện tại](../docs/PROJECT_REPORT.md#41-so-sánh-mô-hình-e1-e2-e5-04_mloutputexperiment_resultsjson--32-runs).
+Các artifact E1–E15 hiện có chứa kết quả **hồi cứu**; chúng không phải kết quả `MEASURED_V6`. Owner review đã chốt một số giả định để ghi nhận phân tích hồi cứu, nhưng protocol chính thức vẫn `draft` và test vẫn `partially_exposed`. Vì vậy mọi metric dưới đây mang nhãn `MEASURED_RETROSPECTIVE`, không được dùng để tuyên bố preregistration, kiểm định độc lập hay hiệu quả dự báo trên đơn Commerce mới.
 
-| Model | Scenario | Split | n_test_labeled | %low | AP_low | ROC-AUC | Recall@5% | Precision@5% | Brier |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Constant | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| Logistic Regression | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| Random Forest | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| GBT | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| XGBoost | A_core | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| XGBoost | B_core, matched S_B | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| XGBoost A_core trên S_B | A_core, matched S_B | Temporal-H | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+### 7.4.1. E1 — A_core, H=60, temporal test hồi cứu
 
-Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ dương, AP, Recall@5% và CI. Hai hàng trên `S_B` thuộc P1. E15 đã audit quy tắc chọn H trên development ở P0; các kết quả đổi H và first-vs-last được ghi riêng là sensitivity, không dùng để đổi H hoặc chọn mô hình. Đi kèm bảng chính có CI cho AP và chênh lệch theo giả thuyết, cùng `n` và tỷ lệ dương theo split, `test_independence_status`. Các điểm công bố P1 được trích theo `EXTERNAL_PUBLISHED` ở phần đối chiếu §6.4.
+Trong 25.844 candidate, 13.868 đơn matured tại H=60 và 13.558 đơn có nhãn trong `S_A`; có 1.377 positive (`Y_main`, 1–2 sao), prevalence 10,16%. Top 5% tương ứng 678 vị trí. Brier trong bảng là sau calibration Platt; Recall/Precision@5% lấy từ ranking trên đúng cohort có nhãn.
 
-### 7.4.1. Cách điền kết quả và điều kiện chấp nhận hàng metric
+| Mô hình | AP | ROC-AUC | Recall@5% | Precision@5% | Brier calibrated |
+|---|---:|---:|---:|---:|---:|
+| Constant prevalence | 0,1016 | 0,5000 | 0,0530 | 0,1077 | 0,0913 |
+| Logistic Regression | 0,1725 | 0,5851 | 0,1307 | 0,2655 | 0,0953 |
+| Random Forest | **0,1826** | **0,5939** | **0,1409** | **0,2861** | 0,0945 |
+| Spark GBT | 0,1715 | 0,5867 | 0,1409 | 0,2861 | 0,0935 |
+| XGBoost | 0,1804 | 0,5878 | 0,1358 | 0,2758 | 0,0934 |
+
+Random Forest có AP lớn nhất trong lần chạy này. Paired customer/review-cluster bootstrap 1.000 lượt cho XGBoost trừ Logistic: ΔAP = +0,0079, CI 95% [−0,0029; +0,0183]; ΔRecall@5% = +0,0051, CI 95% [−0,0073; +0,0206]. Cả hai khoảng đều chứa 0. Đây là bất định lấy mẫu có điều kiện trên các model đã fit; không khắc phục việc test đã partially exposed. Baseline hằng có Brier thấp nhất, nên AP và calibration phải được đọc cùng nhau.
+
+Nguồn: [E1/E7 report](../artifacts/v6/research/e1-retrospective-h60-v1/report.md), [metrics](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv), [top-K](../artifacts/v6/research/e1-retrospective-h60-v1/results/top_k.csv), [paired bootstrap](../artifacts/v6/research/e1-retrospective-h60-v1/results/paired_cluster_bootstrap.csv).
+
+### 7.4.2. E2 — độ nhạy Raw/R1/R1+R2 trên cùng test
+
+Cả ba nhánh có cùng 13.558 đơn và 1.377 positive. Raw và R1 cho cùng điểm số; R1 tác động 0 giá trị test trong cohort này. So với R1, nhánh R1+R2 thay đổi AP không phân biệt được với 0 theo CI; F1 thấp giảm nhẹ còn Brier giảm (thấp hơn là tốt hơn).
+
+| Nhánh | AP low | F1 low | Brier |
+|---|---:|---:|---:|
+| Raw | 0,1817 | 0,2307 | 0,0946 |
+| R1 | 0,1817 | 0,2307 | 0,0946 |
+| R1+R2 | 0,1804 | 0,2196 | 0,0934 |
+
+Δ(R1+R2 − R1): AP −0,00135 (CI 95% [−0,00476; +0,00213]); F1 −0,01118 (CI [−0,02347; −0,00020]); Brier −0,00125 (CI [−0,00149; −0,00101]). Bootstrap dùng 13.418 cụm khách hàng/review, 1.000 lượt. CI không bao gồm biến thiên do fit lại model và chưa điều chỉnh nhiều so sánh. Xem [E2 report](../artifacts/v6/research/e2-retrospective-h60-v1/report.md) và [paired deltas](../artifacts/v6/research/e2-retrospective-h60-v1/paired_deltas_cluster_bootstrap.csv).
+
+### 7.4.3. E5 — temporal và random split là hai mô tả khác quần thể
+
+| Model | n temporal / AP temporal | n random / AP random |
+|---|---:|---:|
+| Constant prevalence | 13.558 / 0,1016 | 16.754 / 0,1335 |
+| Logistic Regression | 13.558 / 0,1725 | 16.754 / 0,2236 |
+| Random Forest | 13.558 / 0,1826 | 16.754 / 0,2429 |
+| Spark GBT | 13.558 / 0,1715 | 16.754 / 0,2555 |
+| XGBoost | 13.558 / 0,1804 | 16.754 / 0,2517 |
+
+Tỷ lệ positive là 10,16% temporal và 13,35% random. Có 70,39% đơn `S_A` temporal test nằm trong random train; do cohort, prevalence, giai đoạn train và membership khác nhau, chênh AP chỉ có tính mô tả, không kết luận temporal decay hay khả năng tổng quát hóa. Báo cáo và [biểu đồ theo tháng](../artifacts/v6/research/e5-retrospective-h60-v2/monthly_temporal_metrics.svg) ghi rõ giới hạn này; xem thêm [overlap](../artifacts/v6/research/e5-retrospective-h60-v2/temporal_random_split_overlap.csv).
+
+### 7.4.4. E14 — A_core và A_extended
+
+Trên cùng 13.558 đơn (1.377 positive), A_extended có AP 0,1864 so với 0,1804 của A_core; ΔAP = +0,00605, CI cụm 95% [−0,00216; +0,01520]. Recall@5% lần lượt 0,1496 và 0,1358. Vì CI của ΔAP chứa 0 và A_extended dựa trên snapshot chứ không chứng minh được khả dụng tại thời điểm checkout, không kết luận đây là cải thiện đã xác nhận cho production.
+
+| Variant | AP | Recall@5% | Brier calibrated |
+|---|---:|---:|---:|
+| A_core | 0,1804 | 0,1358 | 0,0934 |
+| A_extended | 0,1864 | 0,1496 | 0,0926 |
+
+ETA sensitivity: A_core+ETA AP 0,1812; A_extended+ETA AP 0,1765. ΔAP A_extended−A_core có CI trên; xem [E14 report](../artifacts/v6/research/e14-retrospective-h60-v1/report.md) và [paired bootstrap](../artifacts/v6/research/e14-retrospective-h60-v1/paired_cluster_bootstrap.csv).
+
+### 7.4.5. E15 — H và quy tắc nhãn
+
+| H | Matured từ 25.844 candidate | Có nhãn | Positive | AP XGBoost dùng score H60 |
+|---:|---:|---:|---:|---:|
+| 30 ngày | 20.259 | 19.139 | 1.831 | 0,1643 |
+| 60 ngày | 13.868 | 13.558 | 1.377 | 0,1804 |
+| 90 ngày | 7.616 | 7.448 | 803 | 0,1877 |
+
+Metric theo H là sensitivity trên cohort thay đổi, dùng cùng score model H60; không so như các lần fit/kiểm định riêng. Trong cohort test H60 cố định, 2/13.558 nhãn đổi giữa review đầu và cuối; ΔAP cuối−đầu = −0,0008 (CI ghép cụm 95% [−0,0026; 0,0000]). Xem [E15 report](../artifacts/v6/research/e15-horizon-audit-h60-v1/report.md), [horizon metrics](../artifacts/v6/research/e15-horizon-audit-h60-v1/test_horizons.csv) và [label policy comparison](../artifacts/v6/research/e15-horizon-audit-h60-v1/label_policy_comparison.csv).
+
+### 7.4.6. Trạng thái metric và blocker cho kết luận cuối
+
+- E1/E2/E5/E7/E8/E9/E14/E15 có số liệu hoặc audit hồi cứu; E3/E4/E11 có kết quả retrospective/development-only như đã ghi tại §7.2. Chúng không được đổi nhãn thành `MEASURED_V6`.
+- Chưa có protocol lock trước khi xem test; test history `partially_exposed`. Các phê duyệt owner về cutoff proxy và cách giữ calendar timestamp naive chỉ cho phép ghi báo cáo hồi cứu, không làm dữ liệu trở thành độc lập.
+- E1 P1 ghép cặp A_core/B_core trên `S_B` chưa có kết quả; không điền giả bằng `TBD` như thể đã chạy. Ghi `NOT_RUN` đến khi có artifact.
+- E19 online `NOT_EVALUABLE_YET` vì Olist là snapshot cố định và đơn Commerce hiện chưa đủ H=60 cùng review hợp lệ. T41 vẫn `BLOCKED_REFERENCE`; không suy ra AP/Brier online từ fixture.
+- Tiêu chí trong §7.6 là checklist nghiệm thu mục tiêu; việc ghi ra tiêu chí không có nghĩa các gate research độc lập hoặc production đã PASS.
+
+### 7.4.7. Cách điền kết quả và điều kiện chấp nhận hàng metric
+
 
 - Mỗi hàng chứa `run_id`, `model_id`, `protocol_manifest_sha256`, `scenario`, `data_version`, `H_primary`, `split_version`, `t_observation_end`, `test_independence_status`, `n_test_all`, `n_test_matured`, `n_test_labeled`, `n_test_positive`, `AP_low`, CI, `Recall@5%`, `Precision@5%`, ROC-AUC, Brier và đường dẫn per-order prediction.
 - Không chép AP 0,203948 của run `xgb_clean_m0_scena_temporal_s42` sang cột V6; đó là **LEGACY_RUN** với nhãn M0, không đúng estimand mới.
@@ -1585,7 +1644,7 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 - Khi test `exposed/unknown`, ghi nhãn **retrospective** ngay cạnh headline AP/CI. Không dùng p-value/CI để tuyên bố XGBoost xác nhận vượt baseline độc lập.
 - Để đánh giá bài toán low rating thay vì chỉ Accuracy: báo `AP/prevalence` theo nghĩa **tỷ số mô tả so với prevalence baseline**, nhưng không coi đây là hiệu quả can thiệp; đưa cả `n_labeled/n_all` vào bảng.
 
-### 7.4.2. Bảng nghiệm thu hệ thống (tách khỏi kết quả học máy)
+### 7.4.8. Bảng nghiệm thu hệ thống (tách khỏi kết quả học máy)
 
 | Nhóm nghiệm thu | Điều kiện PASS | Trạng thái hiện tại |
 |---|---|---|
@@ -1603,18 +1662,18 @@ Bảng phụ P0 cho E14 gồm A_core vs A_extended cùng test, báo n, tỷ lệ
 
 **Không suy ra trạng thái PASS từ việc code hoặc tài liệu có đề cập chức năng.**
 
-## 7.4.3. Bảng chờ nghiệm thu Commerce V6 — không phải metric ML
+### 7.4.9. Bằng chứng Commerce — tách khỏi metric ML
 
 Phạm vi từng chức năng cho mục tiêu Commerce MVP kỹ thuật ngày 17/12/2026, gồm đối chiếu source và điều kiện nghiệm thu còn mở, được chốt riêng tại [đặc tả Commerce MVP](Commerce_MVP_V6_Chot_2026-12-17.md).
 
 | Hạng mục | Đơn vị đo/điều kiện nghiệm thu | Trạng thái hiện tại |
 |---|---|---|
-| Customer→checkout→order | T29–T32 + Order persisted | `PARTIAL_V6`; 10 simulated checkouts confirmed. T29–T32 source guards and smoke scenarios are present, but runtime acceptance was not verified in the latest audits because the local Commerce gateway was unavailable; concurrency/idempotency acceptance remains unverified ([T29 audit](../artifacts/v6/commerce/g0-t29-auth-rbac-v1/report.md), [T30 audit](../artifacts/v6/commerce/g0-t30-catalog-cart-v1/report.md), [T31 audit](../artifacts/v6/commerce/g0-t31-checkout-integrity-v1/report.md), [T32 audit](../artifacts/v6/commerce/g0-t32-concurrency-idempotency-v1/report.md)). |
-| Sandbox payment & webhook | T33 + duplicate/replay/failure | `PARTIAL_V6`; synthetic webhook regression 7/7 passes for signature, expiry, duplicate, event-ID conflict and amount/provider mismatch. Signed HMAC callback, five-minute timestamp window, amount/transaction matching, provider event deduplication, pending-intent callback retry and bounded gateway rate are implemented; gateway replay/failure runtime acceptance remains unverified ([T33 audit](../artifacts/v6/commerce/g0-t33-payment-webhook-v1/report.md)). |
-| Fulfillment→review | T34–T35, đúng timestamp và ownership | `PARTIAL_V6`; T34 synthetic transition regression 3/3 and T35 review eligibility/idempotency regression 11/11 pass. Admin ship/deliver and owner review flows are implemented; storefront now shows receipt/history and a delivered-only review form; fulfillment/review HTTP and T42 runtime acceptance remain unverified ([T34 audit](../artifacts/v6/commerce/g0-t34-order-state-v1/report.md), [T35 audit](../artifacts/v6/commerce/g0-t35-review-eligibility-v1/report.md)). |
-| Website full E2E | T42 + event/DB reconciliation | `PARTIAL_V6`; Admin order detail merges metadata-only order/payment outbox events in time order, localizes event types, exposes each event correlation ID, and retains admin action correlation through async cancellation. The T42 harness source now records fixture size, top-level error count, expected evidence sources, expected/actual values and the final order/receipt/payment IDs; the customer→payment→fulfillment→review runtime reconciliation remains unverified ([T42 evidence follow-up](../artifacts/v6/commerce/g0-t42-smoke-evidence-v2/report.md), [current harness contract audit](../artifacts/v6/commerce/g0-t42-smoke-evidence-v5/report.md)). |
-| AI integration | T36–T37; fail-open, correct bundle and feature vector | `PARTIAL_V6`; T36 synthetic fail-open regression 8/8 passes: checkout persists with scorer down, timeout/crash become `UNAVAILABLE`, recovery and 3-attempt exhaustion work, duplicate event does not replace assessment. T37 now has a producer→snapshot→A_core transform→booster synthetic parity regression (2-line/2-seller order, Sao Paulo time, BRL minor units, line-count semantics, exact model feature order, score/calibration/SHAP additivity); OOD range/currency/geography and `other` fallback are covered. Scorer and bundle status expose `feature_version`; Order rejects model/snapshot version mismatch and Admin shows bundle/assessment version. T37 regression 11/11 and Order risk-worker regression 9/9 pass. Runtime Commerce reconciliation and an `EVALUATED_V6` bundle remain unverified; active evidence is `TECHNICAL_FIXTURE` only ([T36 audit](../artifacts/v6/commerce/g0-t36-fail-open-v1/report.md), [T37 audit](../artifacts/v6/commerce/g0-t37-feature-parity-v1/report.md), [E17 success-path report](../artifacts/v6/research/e17-commerce-risk-fixture-v1/report.md)). |
-| Admin risk view | T38; Commerce-only queue, safe ranking and role checks | `PARTIAL_V6`; focused synthetic Admin API regressions verify Commerce-only source and denominator, status filter, score-descending with order-ID tie-break, null-score-last over four pages, detail hiding foreign-source assessment, and anonymous/USER denial with ADMIN access (4/4 pass). Separate `risk_assessments` collection and Commerce query guards are covered. Staff active-assignment list/detail/ship/deliver and reason-only risk summary use a narrow projection; `/shop/staff` now provides a role-gated assigned-order workspace with detail, risk summary and ship/deliver controls. Staff authorization regressions, browser/full Compose runtime acceptance and customer ownership smoke remain unverified ([T38 audit](../artifacts/v6/commerce/g0-t38-risk-isolation-v1/report.md), [Staff workspace](../artifacts/v6/commerce/g0-t29-staff-workspace-v1/report.md), [Staff assignment follow-up](../artifacts/v6/commerce/g0-t29-staff-assignment-rbac-v1/report.md), [T29 audit](../artifacts/v6/commerce/g0-t29-auth-rbac-v1/report.md)). |
+| Customer→checkout→order | T29–T32 + Order persisted | `VERIFIED trong phạm vi Commerce MVP` theo checklist 13/13 và browser acceptance; T42 isolated sandbox E2E đối soát quote/order/payment/inventory. Không mở rộng thành test tải hay bảo đảm production. Xem [Commerce MVP acceptance](Commerce_MVP_V6_Chot_2026-12-17.md) và [T42 report](../artifacts/v6/commerce/t42-smoke-runs/ecd771ac-7cb7-4bd5-82fa-546659b0f8df/test_report_v6.json). |
+| Sandbox payment & webhook | T33 + duplicate/replay/failure | `VERIFIED trong phạm vi sandbox MVP`; T33 isolated replay acceptance 10/10 xác nhận HMAC, amount, callback thành công, idempotent replay và payload conflict. Không dùng PSP live; xem [T33 report](../artifacts/v6/commerce/t33-webhook-replay-runs/d2fa483d-d625-4a40-953d-8977dead1045/test_report_v1.json). |
+| Fulfillment→review | T34–T35, đúng timestamp và ownership | `VERIFIED trong luồng MVP đã nghiệm thu`; browser và T42 xác nhận Staff ship/deliver, owner review sau giao và event/audit reconciliation. Các nhánh lifecycle rộng như cancel/refund/retry vẫn `PARTIAL_V6`, không được gộp vào PASS này. Xem [T34](../artifacts/v6/commerce/g0-t34-order-state-v1/report.md), [T35](../artifacts/v6/commerce/g0-t35-review-eligibility-v1/report.md) và [T42](../artifacts/v6/commerce/t42-smoke-runs/ecd771ac-7cb7-4bd5-82fa-546659b0f8df/test_report_v6.json). |
+| Website full E2E | T42 + event/DB reconciliation | `PASS cho isolated sandbox E2E`; run T42 hiện hành có `error_count=0` và đối soát checkout→payment→assignment→ship→deliver→review, inventory, audit/event/correlation. Run dùng fixture 1 SKU/1 unit trên một stack cô lập; không phải load, production hoặc live-payment acceptance. [T42 report](../artifacts/v6/commerce/t42-smoke-runs/ecd771ac-7cb7-4bd5-82fa-546659b0f8df/test_report_v6.json). |
+| AI integration | T36–T37; fail-open, correct bundle and feature vector | `ONLINE_INFERENCE_TECHNICAL_PASS` trên fixture/fail-open scope đã chốt; T36 fail-open và T37 feature/model parity có runtime synthetic evidence. Chưa có bundle `EVALUATED_V6`, và kết quả này không chứng minh model quality trên đơn Commerce thật. [T36](../artifacts/v6/commerce/g0-t36-fail-open-v1/report.md), [T37](../artifacts/v6/commerce/g0-t37-feature-parity-v1/report.md), [E17 fixture](../artifacts/v6/research/e17-commerce-risk-fixture-v1/report.md). |
+| Admin risk view | T38; Commerce-only queue, safe ranking and role checks | `VERIFIED trong phạm vi chức năng 10 của Commerce MVP`; browser/T38/T43 xác nhận queue/filter/detail/ranking, role denial và Staff summary trên fixture. Đây không phải đánh giá chất lượng dự báo. Các kiểm thử/rủi ro ngoài checklist vẫn được giữ riêng tại [Commerce MVP](Commerce_MVP_V6_Chot_2026-12-17.md) và [T38 audit](../artifacts/v6/commerce/g0-t38-risk-isolation-v1/report.md). |
 | Research–Commerce data isolation | T39; no live Commerce orders in Olist cohorts/tests and no post-purchase outcomes at checkout | `PARTIAL_V6`; Spark research extraction allowlists Olist `orders`/`clean_orders`; split building rejects Commerce source labels and explicit non-Olist provenance, including companion data; G0 source-hash tampering is rejected. E18 and checkout API regressions reject post-purchase/payment/delivery outcomes, and a bundle containing `review_score` is unavailable. Compose/user-role source checks and focused synthetic tests pass; runtime DB/cohort reconciliation remains `NOT_VERIFIED` ([T39 audit](../artifacts/v6/commerce/g0-t39-research-commerce-isolation-v1/report.md)). |
 | PII/security and audit | T40; no card/CVV, RBAC and tenant/customer isolation | `PARTIAL_V6`; sandbox/payment schemas reject card/CVV, webhook HMAC/replay and minimal rejection audit are covered by focused regressions, request-log canaries show no PII/token/body/query leakage, and admin transition audit is transactional. Mongo bootstrap assigns collection-scoped service roles that omit update/delete on order/payment audit and webhook event collections; Customer identity-role audit is readable through `audit.read` with only `find`/`insert` collection actions (no update/remove). Commerce Mongo bootstrap now replaces existing service-user role assignments on each `mongo-init`, including the analytics outbox reader; the Olist configurator resets existing analytics/source-review users to their declared roles. This is source-only evidence; effective grants remain unverified. Legacy seeded API auth is limited to development/test and requires explicit opt-in plus configured secrets. Live Mongo authorization, Compose auth/session and customer ownership smoke remain `NOT_VERIFIED` ([T40 audit](../artifacts/v6/commerce/g0-t40-security-audit-v1/report.md), [T29 RBAC follow-up](../artifacts/v6/commerce/g0-t29-rbac-role-lifecycle-v1/report.md), [Role audit read follow-up](../artifacts/v6/commerce/g0-role-audit-read-v1/report.md), [Mongo principal role reconciliation](../artifacts/v6/commerce/g0-t40-mongo-principal-rbac-v1/report.md)). |
 | RBAC matrix completeness | §5.9.1.1–5.9.1.2, T29/T38/T40 | `PARTIAL_V6` after identity-role lifecycle, Research API guards, Staff assignment, and Admin catalog/inventory source changes: Commerce identity normalizes multi-role accounts, grants/revokes `STAFF`/`RESEARCHER` only with `identity.roles.manage`, rejects self-change, audits changes transactionally and revokes the subject's sessions; Admin does not receive research permissions unless assigned `RESEARCHER`. The Admin customer list displays current roles before grant/revoke and disables role changes when the identity account is missing ([role visibility follow-up](../artifacts/v6/commerce/g0-t29-admin-role-visibility-v1/report.md)). Analytics API resolves Commerce sessions through the internal identity endpoint and fails closed on identity errors; research reads require `research.read`, `/predict` requires `research.run`, and Commerce batch/system diagnostics use Admin permissions. Order Service supports one active Staff assignment per order, Admin assign/revoke with active-role validation and append-only audit, server-filtered Staff list/detail/risk summary, and atomic assignment checks on ship/deliver; Staff responses omit customer ID, prices, payment, history, risk score and SHAP. Staff address snapshots now support recipient name/phone/instructions; older orders may have those fields absent. Catalog Admin list requires `catalog.manage` and `inventory.manage`; product create/rename and seller-offer price/visibility changes use `catalog.manage`, with `inventory.manage` also required to create initial stock. Offer edits check and bump `price_version`. Inventory adjustments require expected stock and a reason, reject reduction below reserved units, and append audit records readable with `audit.read`. Catalog Mongo privileges are collection-scoped in source; audit records allow find/insert and deny update/remove. Product/inventory runtime and Mongo grant verification remain outstanding. The raw Olist loader now records a run-scoped manifest candidate after CSV snapshot/hash and output-count checks; the registry remains `BUILDING`/`RAW_READY` with approval `PENDING_REVIEW`. The repair implementation claims the same writer lock, validates raw run/version membership, stamps clean outputs and repair log, and can advance the registry to `BUILDING`/`REPAIRED`; source execution remains unverified; the API now gates Olist source reads on an approved, unlocked registry and filters current lineage. Olist orders, KPI/time-series, geo, sellers, repair-log, and explain reads now require an approved manifest/feature lineage before cache access; Spark SQL aggregates without lineage fail closed. Source-manifest review API/UI and a scoped Mongo principal are now present in source; runtime Mongo privilege verification remains open. One shared Olist research namespace is now enforced for `RESEARCHER`; per-account/protocol grants are out of scope for the MVP. Field allowlists and browser/runtime acceptance remain tracked separately. Order→Payment/Catalog, Order→Analytics risk, and Order/Catalog/Analytics→Customer session now use short-lived issuer/audience/scope tokens; checkout-address claims bind both customer and address IDs, staff eligibility claims bind account_id to path, customer.session.resolve tokens bind the forwarded session credential hash, Payment claims bind order_id to path and payment.intent.write binds the body digest; reservation claims bind order_id to path/body and reservation-create also binds the canonical item digest, catalog offer reads bind the sorted SKU-list digest, risk.score.run binds the exact request-body digest, and unregistered service calls fail closed. Pair-secret rotation revokes outstanding tokens, but individual jti denylisting and service-token runtime acceptance remain unverified; Mongo privilege runtime checks for Order/Payment also remain outstanding. Customer retains a collection-scoped role with append-only identity-role audit policy, not yet runtime-verified. Full T29/T40 acceptance remains `NOT_VERIFIED`; see [Staff assignment follow-up](../artifacts/v6/commerce/g0-t29-staff-assignment-rbac-v1/report.md), [Staff workspace](../artifacts/v6/commerce/g0-t29-staff-workspace-v1/report.md), [Research API guard follow-up](../artifacts/v6/commerce/g0-t29-research-api-rbac-v1/report.md), [RBAC role lifecycle follow-up](../artifacts/v6/commerce/g0-t29-rbac-role-lifecycle-v1/report.md), [Admin inventory follow-up](../artifacts/v6/commerce/g0-t30-admin-inventory-rbac-v1/report.md), [T29](../artifacts/v6/commerce/g0-t29-auth-rbac-v1/report.md), [T38](../artifacts/v6/commerce/g0-t38-risk-isolation-v1/report.md), and [T40](../artifacts/v6/commerce/g0-t40-security-audit-v1/report.md). |
@@ -1644,22 +1703,26 @@ Follow-up provenance sau audit: Commerce batch hiện từ chối event identity
 
 E19 v3 chốt tháng cohort Commerce theo `America/Sao_Paulo`; R/API cũng chặn PSI/SMD cùng số ngoài phạm vi tham chiếu khi `input_kind` không thuộc approval `COMMERCE_DEMO`. G0/G1 Olist vẫn giữ lịch timestamp nguồn naïve và chưa xác minh timezone, nên hiện chưa có căn cứ để phê duyệt hoặc diễn giải so sánh `purchase_month` với baseline Olist như cùng semantics lịch. Source-calendar compatibility gate hiện chặn reference builder, Spark loader và API khi thiếu/mismatch chứng cứ; các artifact cũ chưa có attestation nên vẫn không đủ điều kiện. E19 giữ `NOT_EVALUABLE_YET` ([timezone protocol](../artifacts/v6/commerce/g0-e19-cohort-month-timezone-v3/report.md), [source-calendar compatibility audit](../artifacts/v6/commerce/g0-e19-source-calendar-compatibility-v1/report.md), [gate follow-up](../artifacts/v6/commerce/g0-e19-calendar-compatibility-gate-v1/report.md), [unknown-provenance output guard](../artifacts/v6/commerce/g0-e19-unknown-provenance-output-guard-v1/report.md)).
 
-## 7.5. Danh mục hình/bảng bắt buộc cho báo cáo
+## 7.5. Danh mục hình/bảng cho báo cáo và tình trạng artifact
 
-1. Sơ đồ kiến trúc và dữ liệu, cardinality từng JOIN; `S_A/S_B`, eligible/matured/censored theo H.
-2. Data flow trước/sau cleaning và phân phối review theo split; số đơn không review trong H và phủ nhãn theo tháng.
-3. Biểu đồ đánh giá thấp theo nhóm trễ và khoảng cách (thống kê R).
-4. Bảng effect size, OR và CI của các biến chính.
-5. Precision–Recall curves / AP cho mô hình A_core.
-6. Recall@K và Precision@K theo ngân sách cảnh báo.
-7. Calibration/reliability curve nếu ứng dụng gọi score là xác suất.
-8. Confusion matrix lớp low và bảng lỗi TP/FP/FN/TN.
-9. SHAP toàn cục, SHAP cho một dự đoán và E3 ablation (kèm chú thích raw/log-odds).
-10. Biểu đồ runtime/memory E10/E12, nếu đã chạy; ghi rõ `local[*]`.
-11. Ma trận test-exposure và overlap run cũ với test chính, cùng mã bằng chứng.
-12. Bảng đối chiếu A_core/A_extended, ablation estimate; bảng sensitivity H/first–last review.
+Bảng dưới đây phân biệt hình đã render với dữ liệu đã có nhưng chưa render thành hình. Không ghi “đã có hình” chỉ vì bảng số liệu hoặc giao diện dashboard tồn tại.
 
-**Danh mục hình mở rộng V6:** sơ đồ hệ thống offline/online, sequence diagram checkout–payment–risk, trạng thái đơn, biểu đồ đối soát tồn kho/giao dịch và bảng feature coverage Olist–Commerce. Chỉ hiển thị đường cong AP/Brier online khi có nhãn đã đủ H.
+| Đầu ra | Artifact hiện có | Trạng thái |
+|---|---|---|
+| Kiến trúc, cardinality JOIN, S_A/S_B và cohort H | [T03 join invariants](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md), [E1 cohort coverage](../artifacts/v6/research/e1-retrospective-h60-v1/results/cohort_coverage.csv) | Bảng/evidence có; sơ đồ tổng hợp chưa render trong bundle Chương 7. |
+| Dòng dữ liệu, phân phối review và độ phủ H | E1 cohort CSV; [R sample flow](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/sample_flow.csv) | Dữ liệu có; hình tổng hợp theo split/tháng chưa hoàn chỉnh. |
+| Tỷ lệ review thấp theo độ trễ/khoảng cách | [R figure](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/low_rate_delay_distance.png) | Đã render. |
+| Effect size/OR/CI và kiểm định | [R GLM associations](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/e8_r/glm_associations.csv), [model cluster CI](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/model_metric_cluster_ci.csv) | Bảng số liệu có; cần chọn các hàng chính để đưa vào bản báo cáo cuối. |
+| Precision–Recall curve, AP của các model | [E1 per-order predictions](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_predictions.parquet), [E1 metrics](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv) | Dữ liệu có; đường PR chưa render thành artifact. |
+| Recall@K/Precision@K | [E1 top-K](../artifacts/v6/research/e1-retrospective-h60-v1/results/top_k.csv) và bảng §7.4 | Đã có số liệu; biểu đồ chưa render. |
+| Reliability/calibration | [E1 reliability data](../artifacts/v6/research/e1-retrospective-h60-v1/results/reliability.csv) | Dữ liệu có; reliability curve chưa render. |
+| Confusion matrix low class | [E1 test metrics](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv) có TP/FP/FN/TN | Số đếm có; heatmap/bảng lỗi chưa dựng thành hình. |
+| SHAP toàn cục, một dự đoán và E3 ablation | [E3 grouped metrics](../artifacts/v6/research/e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/e3_retrospective_group_metrics.csv), [E11 stability](../artifacts/v6/research/e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) | Phân tích và số liệu có; hình SHAP dùng cho báo cáo chưa được đóng gói tại đây. |
+| Runtime/memory E10/E12 | [E10 summary](../artifacts/v6/research/e10-scale-20261218-v1/scale_summary.csv), [E12 summary](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/scale_summary.csv) | Số liệu benchmark có; biểu đồ chưa render. Local single-host phải ghi trên hình/bảng. |
+| Test exposure và overlap legacy | [E5 overlap](../artifacts/v6/research/e5-retrospective-h60-v2/temporal_random_split_overlap.csv), G0 audit | Bảng số liệu có; exposure matrix tổng hợp chưa render. |
+| A_core/A_extended và sensitivity H/first-last | [E14 report](../artifacts/v6/research/e14-retrospective-h60-v1/report.md), [E15 report](../artifacts/v6/research/e15-horizon-audit-h60-v1/report.md) | Bảng số liệu có; hình sensitivity chưa render. |
+
+**Danh mục Commerce mở rộng:** sơ đồ offline/online, sequence checkout–payment–risk, vòng đời đơn, đối soát tồn kho/giao dịch và feature coverage Olist–Commerce chưa được gộp thành hình trong bundle này. Chỉ công bố đường cong AP/Brier online nếu E19 đạt đủ cohort mature và review hợp lệ; hiện E19 là `NOT_EVALUABLE_YET`.
 
 ## 7.6. Tiêu chí quyết định đề tài đạt nghiệm thu
 
@@ -2556,7 +2619,7 @@ Bằng chứng máy đọc được: [report](../artifacts/v6/research/protocol-
 | W2/W3 và SHAP lệch version | Regression test parity và phát hành fail-closed | §5.5.4, T21/T22/T28 |
 | Rủi ro đếm item rỗng | Không dùng `count(*)` sau `explode_outer` để đếm item | §2.5, §3.3.1, T25 |
 | P0 quá dàn trải | Phân lớp P0-GATE, P0-ML, P0-STAT/SYSTEM; RQ2/H2 chỉ kết luận nếu P1 chạy | §1.8, §7.2, §7.6 |
-| Thiếu benchmark tối thiểu Big Data | Thêm E10-lite cùng tác vụ, parity, đo I/O/memory | §6.3.4, §7.4.2 |
+| Thiếu benchmark tối thiểu Big Data | Thêm E10-lite cùng tác vụ, parity, đo I/O/memory | §6.3.4, §7.4.8 |
 | Chưa có kết quả mô hình V5 | Giữ `TBD` và `MEASURED_V5` chờ thực nghiệm thật; bổ sung mẫu release | §7.4, Phụ lục I |
 | Quartile chưa khóa | Bảo lưu cảnh báo SJR/JCR theo năm/nhóm ngành | §1.3, §6.4 và tài liệu tham khảo |
 
