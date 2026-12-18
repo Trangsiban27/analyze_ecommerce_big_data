@@ -1,0 +1,117 @@
+{
+  "artifact_id": "chapter-7-figures-20261218-v1",
+  "generated_at": "2026-12-18T22:59:25+07:00",
+  "status": "FIGURES_GENERATED_WITH_SOURCE_PARITY",
+  "generation_command": "Rscript artifacts/v6/research/chapter-7-figures-20261218-v1/generate_figures.R",
+  "runtime": {
+    "R": "4.6.2",
+    "packages": "base R only",
+    "graphics_device": "Quartz PNG"
+  },
+  "scope": {
+    "model_retrained": false,
+    "test_suite_run": false,
+    "test_independence_status": "partially_exposed",
+    "protocol_lock_status": "draft",
+    "e19": "NOT_EVALUABLE_YET"
+  },
+  "e1_pr_curve_check": {
+    "n_labeled": 13558,
+    "n_positive": 1377,
+    "models": [
+      "logistic",
+      "random_forest",
+      "spark_gbt",
+      "xgboost"
+    ],
+    "max_abs_ap_difference_vs_canonical": 2.22e-16
+  },
+  "script": {
+    "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/generate_figures.R",
+    "sha256": "9a6f0bbf7647cceefe30d98f8831c3f17da4558ce12ddd63e847fb382a4ccac3"
+  },
+  "inputs": [
+    {
+      "path": "artifacts/v6/research/ch4-r-analysis-current-lineage-v2/test_predictions.csv.gz",
+      "sha256": "3885d4da6025f845cf8b7cf4abe3116698d881d17e7c4f28c9c43693aa77aeb2",
+      "size_bytes": 2164657
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv",
+      "sha256": "1a1eb47494fceaa9cd6d8de8404347f0a29c0824cf4a41ad7674c4979ae43ad2",
+      "size_bytes": 3414
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-v1/results/top_k.csv",
+      "sha256": "794a6e337f2002126c985c0ee263b8611d38257ec2d426a80aae0379fadf6fd1",
+      "size_bytes": 3373
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-v1/results/reliability.csv",
+      "sha256": "6bafd3053d102aa7759c139316baad00097413b10354f93642136af6a423983c",
+      "size_bytes": 13601
+    },
+    {
+      "path": "artifacts/v6/research/e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/e3_development_grouped_shap_reference.csv",
+      "sha256": "e1389f7a4b70da61bdbfd38cf883342a878d2236222f43be0ca544a528ef7e55",
+      "size_bytes": 846
+    },
+    {
+      "path": "artifacts/v6/research/e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/e3_retrospective_group_metrics.csv",
+      "sha256": "512bdd3bcb9eef73902305d946277fab52086be85568ac207b8d3aaa5517fcc1",
+      "size_bytes": 4799
+    },
+    {
+      "path": "artifacts/v6/research/e10-scale-20261218-v1/runs.csv",
+      "sha256": "8d86f224c2f630f219a77df5f4ce1a4bedc4cf80d6098c9e126621a16a9b0182",
+      "size_bytes": 1793
+    },
+    {
+      "path": "artifacts/v6/research/e12-j1-j4-current-20261218-v3/scale_summary.csv",
+      "sha256": "e6753ce4f1183b5f6cace903a8d53d6cbbefc9181ea542b41ee8fc4a8c97a02b",
+      "size_bytes": 1120
+    }
+  ],
+  "outputs": [
+    {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_1_precision_recall.png",
+      "sha256": "8de70cce5160eb5491ba348fb09f811fc8bfcd5add49eb2e457135dec3fea1b4",
+      "size_bytes": 112348
+    },
+    {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_2_top_k.png",
+      "sha256": "00f70b3af9e923b16a190491345dbcb5b91859e2326701f041c691df48c40958",
+      "size_bytes": 145064
+    },
+    {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_3_reliability.png",
+      "sha256": "46465a9fda0fd030fd61922bd6b9c9be429669339e2d56253df310edc459d1be",
+      "size_bytes": 124578
+    },
+    {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_4_confusion_matrices.png",
+      "sha256": "83230018d88700e25a809396b7f971a5bea6b4f8fd9e312c8c7a00db32f41ecb",
+      "size_bytes": 76729
+    },
+    {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_5_development_grouped_shap.png",
+      "sha256": "1eae86009614cbcc5953921595d048bac9d61bf433a9cc86238b3b855d7e01af",
+      "size_bytes": 67429
+    },
+    {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_6_e3_ablation.png",
+      "sha256": "d99518a1ec8ac7825192978aabb60b1fa01e197235919b5b99f87e5f4e7f713d",
+      "size_bytes": 68415
+    },
+    {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_7_e10_local_runtime.png",
+      "sha256": "577d799abcf1f7c8586e9479d92b84b585139456e335a92c5b36b9244c76bd5a",
+      "size_bytes": 95613
+    },
+    {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_8_e12_mapreduce_runtime.png",
+      "sha256": "0a8d8e36c90eddee1a07af72236c3e6424766e2baea806d0c8bc2ff75c756ede",
+      "size_bytes": 119680
+    }
+  ]
+}

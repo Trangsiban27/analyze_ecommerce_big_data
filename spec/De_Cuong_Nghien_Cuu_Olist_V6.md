@@ -1709,20 +1709,54 @@ Bảng dưới đây phân biệt hình đã render với dữ liệu đã có n
 
 | Đầu ra | Artifact hiện có | Trạng thái |
 |---|---|---|
-| Kiến trúc, cardinality JOIN, S_A/S_B và cohort H | [T03 join invariants](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md), [E1 cohort coverage](../artifacts/v6/research/e1-retrospective-h60-v1/results/cohort_coverage.csv) | Bảng/evidence có; sơ đồ tổng hợp chưa render trong bundle Chương 7. |
+| Kiến trúc, cardinality JOIN, S_A/S_B và cohort H | [T03 join invariants](../artifacts/v6/research/g0-t03-join-invariants-v1/report.md), [E1 cohort coverage](../artifacts/v6/research/e1-retrospective-h60-v1/results/cohort_coverage.csv); sơ đồ thiết kế tại §K1/§K5 | Sơ đồ kiến trúc/sequence là thiết kế; measured lineage overlay và cohort-flow figure chưa render. |
 | Dòng dữ liệu, phân phối review và độ phủ H | E1 cohort CSV; [R sample flow](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/sample_flow.csv) | Dữ liệu có; hình tổng hợp theo split/tháng chưa hoàn chỉnh. |
 | Tỷ lệ review thấp theo độ trễ/khoảng cách | [R figure](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/low_rate_delay_distance.png) | Đã render. |
 | Effect size/OR/CI và kiểm định | [R GLM associations](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/e8_r/glm_associations.csv), [model cluster CI](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/model_metric_cluster_ci.csv) | Bảng số liệu có; cần chọn các hàng chính để đưa vào bản báo cáo cuối. |
-| Precision–Recall curve, AP của các model | [E1 per-order predictions](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_predictions.parquet), [E1 metrics](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv) | Dữ liệu có; đường PR chưa render thành artifact. |
-| Recall@K/Precision@K | [E1 top-K](../artifacts/v6/research/e1-retrospective-h60-v1/results/top_k.csv) và bảng §7.4 | Đã có số liệu; biểu đồ chưa render. |
-| Reliability/calibration | [E1 reliability data](../artifacts/v6/research/e1-retrospective-h60-v1/results/reliability.csv) | Dữ liệu có; reliability curve chưa render. |
-| Confusion matrix low class | [E1 test metrics](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv) có TP/FP/FN/TN | Số đếm có; heatmap/bảng lỗi chưa dựng thành hình. |
-| SHAP toàn cục, một dự đoán và E3 ablation | [E3 grouped metrics](../artifacts/v6/research/e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/e3_retrospective_group_metrics.csv), [E11 stability](../artifacts/v6/research/e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) | Phân tích và số liệu có; hình SHAP dùng cho báo cáo chưa được đóng gói tại đây. |
-| Runtime/memory E10/E12 | [E10 summary](../artifacts/v6/research/e10-scale-20261218-v1/scale_summary.csv), [E12 summary](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/scale_summary.csv) | Số liệu benchmark có; biểu đồ chưa render. Local single-host phải ghi trên hình/bảng. |
+| Precision–Recall curve, AP của các model | [Hình 7.1](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_1_precision_recall.png), [E1 report](../artifacts/v6/research/e1-retrospective-h60-v1/report.md) | Đã render từ 4 model A_core; AP khớp canonical E1 trong sai khác tuyệt đối tối đa 2,22e−16. Hồi cứu, partially exposed. |
+| Recall@K/Precision@K | [Hình 7.2](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_2_top_k.png), [E1 top-K](../artifacts/v6/research/e1-retrospective-h60-v1/results/top_k.csv) | Đã render; denominator là test đã gắn nhãn, không phải số đơn live. |
+| Reliability/calibration | [Hình 7.3](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_3_reliability.png), [E1 reliability data](../artifacts/v6/research/e1-retrospective-h60-v1/results/reliability.csv) | Đã render; bỏ các bin rỗng, chỉ là retrospective calibration. |
+| Confusion matrix low class | [Hình 7.4](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_4_confusion_matrices.png), [E1 test metrics](../artifacts/v6/research/e1-retrospective-h60-v1/results/test_metrics.csv) | Đã render theo threshold đã ghi; hàng là actual, cột là predicted. |
+| SHAP toàn cục, một dự đoán và E3 ablation | [Hình 7.5 grouped SHAP](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_5_development_grouped_shap.png), [Hình 7.6 E3](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_6_e3_ablation.png), [E11 stability](../artifacts/v6/research/e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) | Hình SHAP là development-only theo nhóm và log-odds; E3 ablation đã render retrospective. SHAP cho một đơn cụ thể chưa được đóng gói. |
+| Runtime/memory E10/E12 | [Hình 7.7 E10](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_7_e10_local_runtime.png), [Hình 7.8 E12](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_8_e12_mapreduce_runtime.png), [bundle/source](../artifacts/v6/research/chapter-7-figures-20261218-v1/report.md) | Đã render; E10 là median 3 lượt; E12 mean theo job, single host, parity chỉ ở ×1. |
 | Test exposure và overlap legacy | [E5 overlap](../artifacts/v6/research/e5-retrospective-h60-v2/temporal_random_split_overlap.csv), G0 audit | Bảng số liệu có; exposure matrix tổng hợp chưa render. |
 | A_core/A_extended và sensitivity H/first-last | [E14 report](../artifacts/v6/research/e14-retrospective-h60-v1/report.md), [E15 report](../artifacts/v6/research/e15-horizon-audit-h60-v1/report.md) | Bảng số liệu có; hình sensitivity chưa render. |
 
-**Danh mục Commerce mở rộng:** sơ đồ offline/online, sequence checkout–payment–risk, vòng đời đơn, đối soát tồn kho/giao dịch và feature coverage Olist–Commerce chưa được gộp thành hình trong bundle này. Chỉ công bố đường cong AP/Brier online nếu E19 đạt đủ cohort mature và review hợp lệ; hiện E19 là `NOT_EVALUABLE_YET`.
+### Hình đã render
+
+**Hình 7.1.** Đường Precision–Recall cho A_core, H=60. Mọi số liệu là hồi cứu; test `partially_exposed`.
+
+![Hình 7.1 — Precision–Recall](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_1_precision_recall.png)
+
+**Hình 7.2.** Precision và Recall theo ngân sách top-K trên cohort có nhãn.
+
+![Hình 7.2 — Top-K](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_2_top_k.png)
+
+**Hình 7.3.** Calibration reliability theo bin; bin rỗng bị bỏ.
+
+![Hình 7.3 — Reliability](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_3_reliability.png)
+
+**Hình 7.4.** Confusion matrices tại các threshold đã ghi cho test.
+
+![Hình 7.4 — Confusion matrices](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_4_confusion_matrices.png)
+
+**Hình 7.5.** Grouped SHAP reference trên development, raw-margin log-odds; không phải giải thích một đơn test.
+
+![Hình 7.5 — Development grouped SHAP](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_5_development_grouped_shap.png)
+
+**Hình 7.6.** E3 grouped ablation trên retrospective test `partially_exposed`.
+
+![Hình 7.6 — E3 ablation](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_6_e3_ablation.png)
+
+**Hình 7.7.** E10 runtime theo scale trên một host; median của ba lượt.
+
+![Hình 7.7 — E10 runtime](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_7_e10_local_runtime.png)
+
+**Hình 7.8.** E12 MapReduce timing theo scale và worker count; parity chỉ được xác nhận ở ×1.
+
+![Hình 7.8 — E12 timing](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_8_e12_mapreduce_runtime.png)
+
+**Danh mục Commerce mở rộng:** sơ đồ offline/online, sequence checkout–payment–risk, vòng đời đơn, đối soát tồn kho/giao dịch và feature coverage Olist–Commerce chưa được gộp thành hình kết quả trong bundle này; sơ đồ thiết kế có tại §K1/§K5. Chỉ công bố đường cong AP/Brier online nếu E19 đạt đủ cohort mature và review hợp lệ; hiện E19 là `NOT_EVALUABLE_YET`. [Report và manifest figures](../artifacts/v6/research/chapter-7-figures-20261218-v1/report.md) ghi nguồn, phạm vi và hash artifact.
 
 ## 7.6. Tiêu chí quyết định đề tài đạt nghiệm thu
 
