@@ -1,6 +1,6 @@
 # Phạm vi và tiến độ Commerce MVP V6
 
-**Cập nhật:** 17/12/2026
+**Cập nhật:** 18/12/2026
 **Trạng thái:** 12/13 chức năng VERIFIED (92,3%); 1 chức năng PARTIAL.
 **Mục đích:** Theo dõi tiêu chí MVP kỹ thuật và bằng chứng nghiệm thu. VERIFIED không đồng nghĩa production-ready hay mô hình đã chứng minh hiệu quả dự đoán.
 
@@ -35,7 +35,7 @@
 | 10 | Admin risk workspace | VERIFIED | Risk queue/filter/detail, ranking, Admin-only score, Staff assignment-scoped summary và denial đã được xác nhận bằng browser/T38/T43 trên fixture có nhãn. Không chứng minh chất lượng dự đoán. |
 | 11 | RBAC, audit và cô lập dữ liệu | VERIFIED | T29/T39/T40/T42 runtime/source coverage; role grant/revoke audit và session invalidation; Staff/customer ownership scope; customer truy cập /admin/catalog bị 403; Olist reader chỉ đọc đúng allowlist 36 collection và view orders, truy vấn ngoài scope bị từ chối. |
 | 12 | Giám sát vận hành Commerce | VERIFIED | Monitoring hiển thị queue/retry, webhook rejection safe fields, risk provenance/input kind và H=60 maturity; fixture không được tính là eligible label. T33/T43 runtime reports. |
-| 13 | Research workspace trên Olist đã duyệt | PARTIAL | Repair, clean feature và bốn clean read model đã publish/đối chiếu đúng lineage; candidate vẫn `REPAIRED / PENDING_REVIEW`, nên Research fail-closed. Còn chờ Admin review candidate repaired, J1–J4/E12, tái sinh artifacts theo repaired lineage và live Research acceptance. |
+| 13 | Research workspace trên Olist đã duyệt | PARTIAL | Repair, clean feature và bốn clean read model đã publish/đối chiếu đúng source lineage; candidate vẫn `REPAIRED / PENDING_REVIEW`. E12 còn cần bổ sung `repair_run_id` vào clean feature pointer rồi rebuild; sau đó chờ Admin review, benchmark J1–J4, tái sinh artifacts theo repaired lineage và live Research acceptance. |
 
 ### Các report nghiệm thu trọng yếu
 
@@ -53,7 +53,8 @@
 
 1. **Hoàn tất:** G0 → G1 → E1 → E8 đã tái sinh theo đúng digest/lineage của snapshot Olist đã duyệt. Research dashboard đọc cặp E1/E8, xác nhận input hashes; protocol vẫn draft, test independence vẫn partially exposed. Timestamp timezone nguồn chưa được xác minh; kết quả retrospective không phải đánh giá online hay bằng chứng chất lượng.
 2. **Hoàn tất repair, clean-feature và precompute:** Candidate ở `REPAIRED / PENDING_REVIEW`; `source_manifest_contract` hợp lệ, raw counts khớp đủ 5 collection, clean counts: 99.433 orders, 32.951 products, 3.095 sellers, 19.011 ZIP, 6.343 city, 14 repair log. Clean order-feature có 96.470 dòng; bốn read model có 96.470 orders, 410 route pairs, 2.970 seller aggregates, 1.272 geo cells. Chi tiết/hash tại [clean feature](../artifacts/v6/commerce/g0-clean-feature-generation-20261217/report.md) và [precompute](../artifacts/v6/commerce/g0-clean-precompute-20261217/report.md).
-3. **Còn lại:** Admin review candidate repaired; sau khi được duyệt, chạy J1–J4/E12, tái sinh G0→G1→E1→E8 với lineage stage `REPAIRED`, xác nhận API/UI Researcher rồi mới nâng chức năng 13 lên VERIFIED.
+3. **Đang xử lý:** feature registry clean cần bổ sung `repair_run_id` để thỏa MapReduce lineage contract; source fix nằm ở `02_spark/features.py` và guard precompute, runtime rebuild chưa chạy.
+4. **Còn lại:** Admin review candidate repaired; sau khi được duyệt và rebuild feature/precompute, chạy J1–J4/E12, tái sinh G0→G1→E1→E8 với lineage stage `REPAIRED`, xác nhận API/UI Researcher rồi mới nâng chức năng 13 lên VERIFIED.
 
 Không nâng Research lên VERIFIED bằng cách gắn lineage giả cho artifacts cũ hoặc hiển thị output không khớp registry. Candidate/source details và các ranh giới bất biến nằm trong các report dẫn trên.
 
@@ -61,5 +62,6 @@ Không nâng Research lên VERIFIED bằng cách gắn lineage giả cho artifac
 
 - Commerce customer/Admin workflows: đã nghiệm thu trên project Docker riêng olist-v6-demo ở cổng 8090; project network và Mongo volumes riêng đã dọn. Gateway dùng chung trên cổng 8088 trả /health status=ok sau cleanup.
 - 12/13 mục VERIFIED = 92,3%; mục Research #13 còn chờ Admin review, E12/J1–J4 và live acceptance.
+- Ước tính toàn đề cương nghiên cứu V6 riêng: khoảng 63% (khoảng 55–68%; không có trọng số chính thức), theo [bảng tiến độ toàn đề cương](V6_Tien_Do_2026-12-18.md).
 - Header Analytics API trên stack acceptance báo “Không kiểm tra được MongoDB”; tooltip xác nhận đây chỉ là probe Mongo của Analytics API. Các flow Commerce nêu trong browser report hoàn tất; riêng probe này không được tính là PASS.
 - Hoàn tất MVP kỹ thuật chưa phải kết luận dự báo online đã đạt chất lượng. E19 vẫn NOT_EVALUABLE_YET, T41 vẫn BLOCKED_REFERENCE ngoài phạm vi.

@@ -763,6 +763,10 @@ def _claim_precompute_source(
         or not isinstance(feature_record.get("feature_run_id"), str)
         or type(feature_record.get("row_count")) is not int
         or not isinstance(feature_record.get("feature_code_sha256"), str)
+        or (
+            variant == "clean"
+            and feature_record.get("repair_run_id") != pointer.get("repair_run_id")
+        )
     ):
         raise RuntimeError("A current, lineage-matched feature output is required for precompute.")
 

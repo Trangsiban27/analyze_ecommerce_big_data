@@ -261,6 +261,8 @@ def _publish_feature_ready(
         "parquet_artifact_sha256": parquet_artifact_sha256,
         "ready_at": datetime.now(timezone.utc),
     }
+    if isinstance(context.get("repair_run_id"), str):
+        output_record["repair_run_id"] = context["repair_run_id"]
     result = database[SOURCE_MANIFEST_REGISTRY].update_one(
         {
             "_id": "olist",
