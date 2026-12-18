@@ -1345,7 +1345,7 @@ E10 full trên active approved Olist chạy cùng tác vụ Spark/pandas tại �
 | **C2 — cùng Olist nhưng khác giao thức** | Chung data gốc, khác split/nhãn/mốc feature/tiền xử lý | Đặt bảng tham khảo; **không** suy ra mô hình hơn/kém bằng chênh số |
 | **C3 — khác nhiệm vụ** | Churn hoặc late delivery, khác target | Chỉ rút phương pháp/hệ thống |
 
-**Phân loại dự kiến:** P1 C2 (chỉ C1 nếu tái lập protocol), P2 C2, P3 C2, P4 C3, P5 C3. Thêm Zaghloul, Barakat & Rezk (2024) vào tài liệu tham khảo phương pháp **chỉ sau khi kiểm chứng toàn văn dùng chính Olist** (abstract công khai chưa đủ chứng cứ khẳng định dữ liệu).
+**Phân loại bằng chứng hiện tại:** P1 C2 (chỉ có thể nâng lên C1 nếu tái lập protocol tương thích), P2 C2, P3 C2, P4 C3, P5 C3. Chưa thêm Zaghloul, Barakat & Rezk (2024) vì abstract công khai chưa đủ chứng cứ xác nhận toàn văn dùng chính Olist; chỉ bổ sung sau khi kiểm chứng toàn văn.
 
 ### 6.4.1. Ma trận quy chiếu bắt buộc khi viết tổng quan tài liệu
 
@@ -1353,7 +1353,7 @@ E10 full trên active approved Olist chạy cùng tác vụ Spark/pandas tại �
 |---|---|---|---|---|---|
 | [P1 — Madane & Azeroual](https://www.mdpi.com/2673-6470/6/3/57) | Điểm 1–2 trên Olist; 93.663 đơn đã giao/review | At-order và in-fulfillment | At-order dùng thông tin sẵn có khi đặt; mô hình thứ hai thêm thời gian giao/thực giao/trễ | Train trước 01/05/2018, test sau mốc đó (68.892/24.771); at-order RF AUC 0,611, PR-AUC 0,181, Brier 0,087; calibrated GB 0,609/0,178/0,084 | C2; chung nhãn và dữ liệu nhưng khác cohort, feature/split và mức độc lập |
 | [P2 — Orman](https://www.sciencedirect.com/science/article/pii/S2590005626004765) | 1–2 vs 3–5; 108.449 đơn | Hồi cứu transaction-stage; có `order_status` | Có fulfillment, payment, seller/location và trạng thái đơn; bỏ review text | Phân tầng ngẫu nhiên 80:20, SMOTE chỉ trên train; GRU-LSTM ở lớp không hài lòng: Recall 0,1435, F1 0,2414 | C2; chung Olist và định nghĩa lớp low-rating nhưng khác thời điểm, đặc trưng và giao thức |
-| [P3 — Xu](https://link.springer.com/article/10.1007/s44163-026-02317-6) | Hài lòng nếu điểm ≥4; 96.358 đơn | Hồi cứu sau giao | 23 đặc trưng; có review và 7 tín hiệu hậu sự kiện | Phân tầng ngẫu nhiên 80:20 (77.086/19.272); MM-CrossNet Accuracy 0,8425, F1 0,9059; GBDT có AUC 0,7857 | C2 cho cùng Olist nhưng nhãn 1–3 vs 4–5 và feature post-event; chỉ tham khảo phương pháp, không so trực tiếp metric |
+| [P3 — Xu](https://link.springer.com/article/10.1007/s44163-026-02317-6) | Hài lòng nếu điểm ≥4; 96.358 đơn | Hồi cứu sau giao | 23 đặc trưng; có review và 7 tín hiệu hậu sự kiện | Phân tầng ngẫu nhiên 80:20 (77.086/19.272); MM-CrossNet Accuracy 0,8425, F1 0,9059; GBDT có AUC 0,7857 | C2 cho cùng Olist nhưng dùng ngưỡng hài lòng ≥4 (đối lập 1–3) thay vì nhãn low-rating 1–2 của V6 và có feature hậu sự kiện; chỉ tham khảo phương pháp, không so trực tiếp metric |
 | [P4 — Lan & Wang](https://www.nature.com/articles/s41598-026-80365-9) | Giao trễ trong số đơn Olist đã giao thành công | Dự báo theo thời gian | Đặc trưng quan sát trước khi hoàn tất outcome; bài tập trung reliability/maintenance | Nghiên cứu bốn dataset–task với đánh giá temporal; không phải low-rating | C3 — khác target |
 | [P5 — Zeinali et al.](https://onlinelibrary.wiley.com/doi/10.1155/tswj/1946904) | Churn khách hàng, không có hoạt động mua trong 180 ngày | As-of theo customer | RFM, review/satisfaction và service features trước mốc dự báo | Chia customer-level stratified 80:20; XGBoost AUC 0,85, F1 0,81 | C3 — khác target và đơn vị quan sát |
 
