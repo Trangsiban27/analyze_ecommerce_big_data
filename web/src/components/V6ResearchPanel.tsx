@@ -18,6 +18,17 @@ function formatPct(value: unknown): string {
     : '—'
 }
 
+function formatPrevalence(value: unknown, positive: unknown, total: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value)) return formatPct(value)
+  if (
+    typeof positive === 'number' && Number.isFinite(positive) && positive >= 0 &&
+    typeof total === 'number' && Number.isFinite(total) && total > 0 && positive <= total
+  ) {
+    return `${formatPct(positive / total)}†`
+  }
+  return '—'
+}
+
 function formatCi(row: Record<string, unknown>): string {
   if (typeof row.ci95_lower !== 'number' || typeof row.ci95_upper !== 'number') return '—'
   return `[${formatNumber(row.ci95_lower, 4)}, ${formatNumber(row.ci95_upper, 4)}]`
@@ -64,7 +75,7 @@ function ResearchArtifact({ item }: { item: V6ResearchDashboardItem }) {
         <article className="surface-card p-3 space-y-1">
           <div className="text-xs text-[var(--text-muted)]">Tập đánh giá chính</div>
           <div className="font-semibold tabular-nums">{formatNumber(sample.n_labeled)} có nhãn</div>
-          <div className="text-xs">{formatNumber(sample.n_positive)} nhãn dương · prevalence {formatPct(sample.prevalence)}</div>
+          <div className="text-xs">{formatNumber(sample.n_positive)} nhãn dương · prevalence {formatPrevalence(sample.prevalence, sample.n_positive, sample.n_labeled)}</div>
           <div className="text-xs">Split: {item.split} · cohort: {item.dataset_slice}</div>
         </article>
         <article className="surface-card p-3 space-y-1">
@@ -111,7 +122,7 @@ function ResearchArtifact({ item }: { item: V6ResearchDashboardItem }) {
                   </th>
                   <td className="tabular-nums col-num">{formatNumber(row.n_test)}</td>
                   <td className="tabular-nums col-num">{formatNumber(row.n_positive)}</td>
-                  <td className="tabular-nums col-num">{formatPct(row.prevalence)}</td>
+                  <td className="tabular-nums col-num">{formatPrevalence(row.prevalence, row.n_positive, row.n_test)}</td>
                   <td className="tabular-nums font-semibold col-num">{formatNumber(row.ap_calibrated, 4)}</td>
                   <td className="tabular-nums col-num">{formatNumber(row.roc_auc, 4)}</td>
                   <td className="tabular-nums col-num">{formatPct(row.precision_at_5pct)}</td>
@@ -126,7 +137,7 @@ function ResearchArtifact({ item }: { item: V6ResearchDashboardItem }) {
           </table>
         </div>
         <p className="m-0 text-xs text-[var(--text-muted)]">
-          Top‑K dùng {formatNumber(metrics[0]?.top_k_count)} vị trí đầu (5%); confusion matrix dùng threshold ghi trong artifact. Giá trị không có trong artifact được để “—”.
+          Top‑K dùng {formatNumber(metrics[0]?.top_k_count)} vị trí đầu (5%); confusion matrix dùng threshold ghi trong artifact. Prevalence có dấu † được tính từ số nhãn dương / số mẫu có nhãn khi artifact không ghi trường này; giá trị khác không có trong artifact được để “—”.
         </p>
       </div>
 

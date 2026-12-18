@@ -28,7 +28,8 @@ const NAV_ITEMS = [
 ] as const
 
 const RESEARCH_NAV_ITEMS = [
-  { to: '/research/analytics/ml-r', label: 'Tổng quan nghiên cứu', icon: ChartNoAxesCombined },
+  { to: '/research/dashboard', label: 'Tổng quan Olist', icon: ChartNoAxesCombined },
+  { to: '/research/analytics/ml-r', label: 'So sánh ML & R', icon: Activity },
   { to: '/research/orders', label: 'Khám phá đơn Olist', icon: PackageSearch },
   { to: '/research/analytics/validation', label: 'Kiểm chứng & Hiệu chỉnh', icon: Activity },
   { to: '/research/analytics/xai', label: 'Giải thích SHAP', icon: Database },
@@ -85,7 +86,7 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
               </button>
             )}
 
-            <NavLink to={isResearchWorkspace ? '/research/analytics/ml-r' : '/'} className="flex items-center gap-2.5 no-underline text-inherit">
+            <NavLink to={isResearchWorkspace ? '/research/dashboard' : '/'} className="flex items-center gap-2.5 text-inherit no-underline">
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold">
                 OL
               </span>
