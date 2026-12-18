@@ -2302,11 +2302,13 @@ Việc chênh AP dưới 0,01 **không chứng minh** cùng mô hình hoặc l�
 
 Kết quả chính V6 chờ manifest đã khóa, artifact thí nghiệm và kiểm thử cùng bundle. Kết quả hồi cứu được báo theo đúng trạng thái độc lập của test.
 
-# PHỤ LỤC I. V6 PROTOCOL FREEZE PACKET — BIỂU MẪU ĐIỀN BẰNG CHỨNG, CHƯA PHẢI KẾT QUẢ
+# PHỤ LỤC I. TRẠNG THÁI PROTOCOL, BẰNG CHỨNG VÀ ĐIỀU KIỆN KHÓA V6
 
-> Phụ lục này là "điểm chốt quyết định" của V6. H, cutoff và số liệu đã đo bên dưới được chuyển từ artifact có hash; protocol vẫn `draft` do timezone/source snapshot và phê duyệt chưa xác minh. Các trường còn `TBD` chưa có bằng chứng đủ để khóa.
+> Phụ lục tổng hợp bằng chứng hồi cứu, cấu hình hiện hành và điều kiện khóa; đây không phải preregistration hay kết quả đánh giá độc lập. H, cutoff và số liệu đã đo được dẫn từ artifact có hash. Protocol vẫn `draft` do timezone/source snapshot và phê duyệt chưa xác minh. Các trường còn `TBD` chưa có bằng chứng đủ để khóa.
 
-## I1. Phiếu chốt quyết định trước khi đọc metric test
+## I1. Trạng thái cấu hình hiện hành (ghi nhận hồi cứu, chưa khóa)
+
+Đây không còn là phiếu tiền đăng ký: test metrics đã tồn tại và exposure là `partially_exposed`. Bảng dưới chép lại cấu hình được dùng/ghi nhận trong artifact; các giá trị này không chứng minh đã được khóa trước khi test bị xem.
 
 | Trường cần điền | Trạng thái hiện tại | Quy tắc xác nhận |
 |---|---|---|
@@ -2322,24 +2324,24 @@ Kết quả chính V6 chờ manifest đã khóa, artifact thí nghiệm và ki�
 | `min_train/tune/cal_pos` | `500` positive mỗi split; coverage ≥90% matured | Khóa ngưỡng theo khả năng ước lượng trước test |
 | `feature_tier` | `A_core` | Allowlist và `A_extended` chỉ sensitivity |
 | `test_independence_status` | `partially_exposed` | Cập nhật theo audit F; không auto-untouched |
-| `tuning_budget` | `TBD` | Ràng buộc số trials/time trước tìm kiếm |
+| `tuning_budget` | Candidate grid trong G1 manifest | Bằng chứng cấu hình đã chạy; ghi nhận hồi cứu, không phải preregistration |
 | `selection_metric` | `AP_low` | Chọn trên val_tune; baseline cùng cohort |
 | `topK_primary` | `5%` | Tỷ lệ giả định trên tập có nhãn; ghi phủ nhãn |
 | `calibration` | Platt trên val_calibrate | Phương án fallback nếu mẫu nhỏ ghi trước |
-| `decision_threshold_rule` | `TBD` | Chỉ chọn trên calibration validation, không lấy test |
+| `decision_threshold_rule` | Score tại ranh giới top 5% trên `val_calibrate` | E1 ghi nhận hồi cứu; không suy ra đã khóa trước khi xem test |
 | `git_commit`, `owner`, `approved_at` | `TBD` | Điền sau khi kiểm tra và phê duyệt |
 
 **Quy tắc:** Những trường khóa còn `TBD` → `protocol_lock_status=draft`. Không thay thế `TBD` bằng một ngày ngẫu nhiên để đủ điều kiện khóa. Ngưỡng tối thiểu cho nhóm positive ở test dùng để quyết định cách **báo cáo** sau khóa, không dùng tìm test đẹp hơn.
 
-## I2. Bảng quyết định H và độ trưởng thành (mẫu chưa chạy)
+## I2. Kết quả preflight H và độ trưởng thành (hồi cứu)
 
-| Ứng viên H | n_train_matured | train low | n_tune_matured | tune low | n_cal_matured | cal low | n_test_time_eligible | Kết luận |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| 30 ngày (ứng viên) | TBD | TBD | TBD | TBD | TBD | TBD | TBD | Chưa đánh giá |
-| 60 ngày (ứng viên) | TBD | TBD | TBD | TBD | TBD | TBD | TBD | Chưa đánh giá |
-| 90 ngày (ứng viên) | TBD | TBD | TBD | TBD | TBD | TBD | TBD | Chưa đánh giá |
+| H | Train: matured / labeled / low | Val tune: matured / labeled / low | Val calibrate: matured / labeled / low | Test đủ thời gian theo timestamp | Kết luận theo rule development |
+|---:|---:|---:|---:|---:|---|
+| 30 ngày | 19.131 / 16.961 / 1.617 (88,66%) | 16.735 / 14.812 / 1.552 (88,51%) | 21.208 / 17.868 / 2.226 (84,25%) | 25.844 | Trượt coverage ≥90% ở cả ba split development |
+| 60 ngày | 15.128 / 14.096 / 1.563 (93,18%) | 9.027 / 8.613 / 907 (95,41%) | 14.274 / 13.625 / 2.208 (95,45%) | 19.643 | Chọn là H ngắn nhất đạt coverage ≥90% và ≥500 positive mỗi split development |
+| 90 ngày | 11.946 / 11.122 / 1.261 (93,10%) | 4.556 / 4.369 / 448 (95,90%) | 7.013 / 6.734 / 924 (96,02%) | 13.396 | Trượt ngưỡng ≥500 positive tại `val_tune` |
 
-Đây là ứng viên minh họa, không phải ba H buộc phải dùng. `n_test_time_eligible` chỉ từ ngày mua/độ bao phủ nguồn, **không dùng AP của test**. Nếu H khác làm thay population, báo riêng `n_labeled`, prevalence, missing-review và đơn giao sau H; không diễn giải chênh AP như tác động thuần của thuật toán.
+Số liệu lấy từ [bảng H G0](../artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3/horizon_selection_report.md) và [T26 preflight](../artifacts/v6/research/g0-t26-horizon-gate-v1/report.md). `n_test_time_eligible` chỉ tính maturity theo ngày mua/cutoff; T26 không tính test labels/metrics và selector không dùng AP test để chọn H. Các retrospective test outputs từ run khác vẫn tồn tại, vì vậy exposure toàn bộ vẫn `partially_exposed` ([T18 audit](../artifacts/v6/research/g0-t18-test-exposure-v1/report.md)). H=60 là lựa chọn development hồi cứu, không phải preregistration độc lập; cutoff `2018-09-02T23:59:59` vẫn là proxy.
 
 Lần chạy khảo sát đầu tiên được lưu trong [G0 development probe](../artifacts/v6/research/g0-development-probe/horizon_selection_report.md), kèm số liệu Python/R, hash nguồn và audit mã đơn. Cửa sổ test đề xuất được gắn `partially_exposed` theo artifact legacy. Mốc quan sát dùng trong khảo sát là giả định. Cột nhãn test để trống và manifest ở trạng thái `draft`.
 
@@ -2438,7 +2440,7 @@ artifacts/v6/<run_id>/
 
 Chỉ số `MEASURED_V6` được điền vào §7.4 khi `metrics.json` và per-order prediction truy ra đúng model/hash/manifest. `LEGACY_RUN` phải được lưu namespace khác.
 
-## I5. Mẫu biên bản nghiệm thu / release decision
+## I5. Trạng thái nghiệm thu và release decision
 
 | Câu hỏi | Trạng thái V6 trong tài liệu này | Bằng chứng bắt buộc |
 |---|---|---|
