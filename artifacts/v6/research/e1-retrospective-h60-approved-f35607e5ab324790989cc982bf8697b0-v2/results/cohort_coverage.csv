@@ -1,0 +1,3 @@
+scenario,observation_end,n_candidate,n_purchase_after_observation,n_matured,n_labeled,n_positive,n_negative,n_eligible_b,n_late_review_observed,RIGHT_CENSORED,DELIVERY_UNOBSERVED_AT_EVAL,DELIVERED_AFTER_H,MISSING_REVIEW_IN_H,S_A,metrics_reportable
+primary,2018-09-02T23:59:59,25844,0,13868,13558,1377,12181,13246,18,11976,214,11,85,13558,True
+cutoff_minus_7_days,2018-08-26T23:59:59,25844,130,12499,12219,1267,10952,11918,15,13345,193,9,78,12219,True

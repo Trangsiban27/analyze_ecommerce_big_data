@@ -1,0 +1,55 @@
+{
+  "run_id": "ea5a3acb-6094-4ebf-8f50-b2c16cec31be",
+  "started_at": "2026-12-17T08:31:38.122258+00:00",
+  "source_commit": "72f6edf48da1cfca33bf32d8d47189f624b44403",
+  "origin": "http://127.0.0.1:8099",
+  "result": "PASS",
+  "checks": [
+    {
+      "name": "admin_login",
+      "result": "PASS"
+    },
+    {
+      "name": "catalog_options",
+      "result": "PASS",
+      "categories": 74,
+      "sellers": 3095
+    },
+    {
+      "name": "product_create",
+      "result": "PASS",
+      "product_id": "6e7d58ee513e4014be51c5d880937f6a",
+      "sku": "6e7d58ee513e4014be51c5d880937f6a-0015a82c2db000af6aaaf3ae2ecb0532"
+    },
+    {
+      "name": "product_rename_and_stale_write",
+      "result": "PASS",
+      "stale_code": "PRODUCT_CHANGED"
+    },
+    {
+      "name": "offer_update_and_stale_version",
+      "result": "PASS",
+      "stale_code": "OFFER_CHANGED"
+    },
+    {
+      "name": "inventory_adjustment_and_stale_write",
+      "result": "PASS",
+      "stale_code": "INVENTORY_CHANGED"
+    },
+    {
+      "name": "catalog_and_inventory_audit",
+      "result": "PASS",
+      "catalog_events": 3,
+      "inventory_events": 1
+    }
+  ],
+  "fixture": {
+    "product_id": "6e7d58ee513e4014be51c5d880937f6a",
+    "sku": "6e7d58ee513e4014be51c5d880937f6a-0015a82c2db000af6aaaf3ae2ecb0532",
+    "final_name": "MVP acceptance edaf2b5e2a74 updated",
+    "price_minor": 1599,
+    "price_version": 2,
+    "on_hand": 7
+  },
+  "completed_at": "2026-12-17T08:31:38.345734+00:00"
+}

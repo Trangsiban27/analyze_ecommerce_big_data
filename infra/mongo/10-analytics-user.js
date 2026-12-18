@@ -7,14 +7,65 @@ if (!password) {
 }
 
 const analyticsDb = db.getSiblingDB(databaseName);
+const analyticsReaderRole = "olist_analytics_reader";
+const analyticsCollections = [
+  "orders",
+  "products",
+  "sellers",
+  "geo_zip",
+  "geolocation_raw",
+  "clean_orders",
+  "clean_products",
+  "clean_sellers",
+  "clean_geo_zip",
+  "clean_geo_city",
+  "order_features_orders",
+  "order_features_clean_orders",
+  "orders_view",
+  "route_matrix",
+  "agg_sellers",
+  "geo_grid",
+  "source_manifest_registry",
+  "source_manifests",
+  "repair_log",
+  "experiment_results",
+  "shap_summary",
+  "mapreduce_benchmarks",
+  "mapreduce_results",
+  "week7_experiments",
+  "pipeline_benchmarks",
+  "api_benchmarks",
+  "shap_values",
+  "predictions",
+  "agg_monthly_revenue",
+  "agg_late_by_state",
+  "agg_review_by_delivery",
+  "agg_low_rating_by_category",
+  "agg_distance_delivery_review",
+  "agg_payment_mix",
+  "agg_state_comparison",
+  "query_timings"
+];
+const analyticsReaderPrivileges = [
+  {resource: {db: databaseName, collection: ""}, actions: ["listCollections"]},
+  ...analyticsCollections.map(collection => ({
+    resource: {db: databaseName, collection},
+    actions: ["find", "listIndexes"]
+  }))
+];
+if (!analyticsDb.getRole(analyticsReaderRole)) {
+  analyticsDb.createRole({role: analyticsReaderRole, privileges: analyticsReaderPrivileges, roles: []});
+} else {
+  analyticsDb.updateRole(analyticsReaderRole, {privileges: analyticsReaderPrivileges, roles: []});
+}
 if (!analyticsDb.getUser(username)) {
   analyticsDb.createUser({
     user: username,
     pwd: password,
-    roles: [{ role: "read", db: databaseName }]
+    roles: [{ role: analyticsReaderRole, db: databaseName }]
   });
 } else {
-  analyticsDb.updateUser(username, {roles: [{role: "read", db: databaseName}]});
+  analyticsDb.updateUser(username, {roles: [{role: analyticsReaderRole, db: databaseName}]});
 }
 
 const sourceApprovalPassword = process.env.SOURCE_APPROVAL_DB_PASSWORD;

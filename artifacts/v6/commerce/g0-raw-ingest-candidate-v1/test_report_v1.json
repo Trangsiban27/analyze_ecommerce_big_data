@@ -1,0 +1,187 @@
+{
+  "audit_id": "v6-olist-raw-ingest-candidate-v1",
+  "result": "PASS_CANDIDATE_CREATED",
+  "created_at_utc": "2026-12-17T08:45:05.978334+00:00",
+  "source_commit": "3d270d601fc20ab5957b2e0cb1301425a293abe3",
+  "authorized_scope": "Ingest current local dataset/ snapshot into Olist Mongo to create a pending candidate only; do not approve.",
+  "input_status": "GIT_IGNORED_LOCAL_SNAPSHOT",
+  "data_version": "1",
+  "target": {
+    "compose_project": "project",
+    "compose_service": "mongodb",
+    "host": "127.0.0.1",
+    "port": 27017,
+    "database": "olist"
+  },
+  "loader": {
+    "command": "01_ingest/load_to_mongo.py --data-dir dataset --database olist --replace",
+    "replace": true,
+    "collections_replaced": [
+      "orders",
+      "products",
+      "sellers",
+      "geo_zip",
+      "geolocation_raw"
+    ]
+  },
+  "source_manifest": {
+    "manifest_version": "olist-raw-ingest-v1",
+    "dataset": "olist",
+    "run_id": "f35607e5ab324790989cc982bf8697b0",
+    "scope": "RAW_DATASET",
+    "data_version": "1",
+    "source_files": {
+      "olist_customers_dataset.csv": {
+        "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+        "records": 99441
+      },
+      "olist_geolocation_dataset.csv": {
+        "sha256": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+        "records": 1000163
+      },
+      "olist_order_items_dataset.csv": {
+        "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+        "records": 112650
+      },
+      "olist_order_payments_dataset.csv": {
+        "sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+        "records": 103886
+      },
+      "olist_order_reviews_dataset.csv": {
+        "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+        "records": 99224
+      },
+      "olist_orders_dataset.csv": {
+        "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+        "records": 99441
+      },
+      "olist_products_dataset.csv": {
+        "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+        "records": 32951
+      },
+      "olist_sellers_dataset.csv": {
+        "sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+        "records": 3095
+      },
+      "product_category_name_translation.csv": {
+        "sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278",
+        "records": 71
+      }
+    },
+    "source_to_collection": {
+      "olist_orders_dataset.csv": [
+        "orders"
+      ],
+      "olist_order_reviews_dataset.csv": [
+        "orders"
+      ],
+      "olist_customers_dataset.csv": [
+        "orders"
+      ],
+      "olist_order_items_dataset.csv": [
+        "orders"
+      ],
+      "olist_order_payments_dataset.csv": [
+        "orders"
+      ],
+      "olist_products_dataset.csv": [
+        "products"
+      ],
+      "product_category_name_translation.csv": [
+        "products"
+      ],
+      "olist_sellers_dataset.csv": [
+        "sellers"
+      ],
+      "olist_geolocation_dataset.csv": [
+        "geo_zip",
+        "geolocation_raw"
+      ]
+    },
+    "output_collections": [
+      "orders",
+      "products",
+      "sellers",
+      "geo_zip",
+      "geolocation_raw"
+    ],
+    "implementation_sha256": {
+      "01_ingest/load_to_mongo.py": "f990db78972b1fa752bc2a35a167cf57526abd530985826d9ce1598b33c02e6f",
+      "01_ingest/mongo_schema.py": "ccaf567d508f0733c051e2169d692d1387e009445ecbb1e0626ba8c4c16d60c5"
+    },
+    "build_status": "READY",
+    "approval_status": "PENDING_REVIEW",
+    "created_at": "2026-12-17T08:42:11.651000",
+    "output_collection_counts": {
+      "orders": 99441,
+      "products": 32951,
+      "sellers": 3095,
+      "geo_zip": 19015,
+      "geolocation_raw": 1000163
+    },
+    "ready_at": "2026-12-17T08:42:31.047000",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110"
+  },
+  "registry_pointer": {
+    "approval_status": "PENDING_REVIEW",
+    "data_version": "1",
+    "run_id": "f35607e5ab324790989cc982bf8697b0",
+    "scope": "RAW_DATASET",
+    "stage_status": "RAW_READY",
+    "status": "BUILDING",
+    "updated_at": "2026-12-17T08:42:31.049000",
+    "output_collection_counts": {
+      "orders": 99441,
+      "products": 32951,
+      "sellers": 3095,
+      "geo_zip": 19015,
+      "geolocation_raw": 1000163
+    },
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110"
+  },
+  "admin_status_api": {
+    "http_status": 200,
+    "available": true,
+    "candidate_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "status": "BUILDING",
+    "stage_status": "RAW_READY",
+    "approval_status": "PENDING_REVIEW",
+    "reviewable": true,
+    "integrity_error": null
+  },
+  "collection_lineage_checks": {
+    "orders": {
+      "total": 99441,
+      "source_run_matches": 99441,
+      "pass": true
+    },
+    "products": {
+      "total": 32951,
+      "source_run_matches": 32951,
+      "pass": true
+    },
+    "sellers": {
+      "total": 3095,
+      "source_run_matches": 3095,
+      "pass": true
+    },
+    "geo_zip": {
+      "total": 19015,
+      "source_run_matches": 19015,
+      "pass": true
+    },
+    "geolocation_raw": {
+      "total": 1000163,
+      "source_run_matches": 1000163,
+      "pass": true
+    }
+  },
+  "approval_performed": false,
+  "commerce_database_modified": false,
+  "errors": [],
+  "limitations": [
+    "The nine source CSV files are Git-ignored local files, not committed repository data; their exact hashes and row counts are bound in this manifest.",
+    "Candidate is pending Admin review and is not served as an approved Research source.",
+    "Source-calendar timezone evidence remains unverified; T41/E19 are not closed."
+  ]
+}

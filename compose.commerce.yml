@@ -37,7 +37,6 @@ services:
       CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?}
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
-      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?}
       COMMERCE_ANALYTICS_DB_PASSWORD: ${COMMERCE_ANALYTICS_DB_PASSWORD:?Run scripts/configure_commerce.py}
     volumes:
       - ./infra/commerce:/bootstrap:ro
@@ -112,6 +111,7 @@ services:
       MONGO_URI: mongodb://catalog_service:${CATALOG_DB_PASSWORD:?}@mongo:27017/commerce_catalog?replicaSet=commerce
       REDIS_URL: redis://redis-catalog:6379/0
       CURSOR_SECRET: ${CURSOR_SECRET:?}
+      COMMERCE_ORIGIN: ${COMMERCE_ORIGIN:-http://127.0.0.1:8088}
 
   customer:
     <<: *service
@@ -167,6 +167,7 @@ services:
       COMMERCE_ORDER_PAYMENT_TOKEN_SECRET: ${COMMERCE_ORDER_PAYMENT_TOKEN_SECRET:?Run scripts/configure_commerce.py}
       MONGO_URI: mongodb://payment_service:${PAYMENT_DB_PASSWORD:?}@mongo:27017/commerce_payments?replicaSet=commerce
       COMMERCE_PAYMENT_WEBHOOK_SECRET: ${COMMERCE_PAYMENT_WEBHOOK_SECRET:?Run scripts/configure_commerce.py}
+      COMMERCE_PAYMENT_SANDBOX_AUTO_CALLBACK: "${COMMERCE_PAYMENT_SANDBOX_AUTO_CALLBACK:-true}"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
 
   seed:
@@ -215,7 +216,7 @@ services:
         condition: service_completed_successfully
 
   analytics-api:
-    image: olist-commerce-analytics-api:${APP_VERSION:-week1}
+    image: olist-commerce-analytics-api:${COMMERCE_ANALYTICS_API_VERSION:-${APP_VERSION:-week1}}
     build: ./api
     environment:
       MONGO_URI: ${ANALYTICS_MONGO_URI:?Run scripts/configure_olist_mongo.py}

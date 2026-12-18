@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "artifacts/v6/commerce/g0-t39-research-commerce-isolation-v1"
+OUTPUT = ROOT / "artifacts/v6/commerce/g0-t39-research-commerce-isolation-v2"
 SPEC = ROOT / "spec/De_Cuong_Nghien_Cuu_Olist_V6.md"
 
 
@@ -26,15 +26,22 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def source_check(name: str, path: Path, fragments: tuple[str, ...]) -> dict:
+def source_check(
+    name: str,
+    path: Path,
+    fragments: tuple[str, ...],
+    forbidden_fragments: tuple[str, ...] = (),
+) -> dict:
     source = path.read_text(encoding="utf-8")
     missing = [fragment for fragment in fragments if fragment not in source]
+    present_forbidden = [fragment for fragment in forbidden_fragments if fragment in source]
     return {
         "check": name,
-        "status": "PASS" if not missing else "FAIL",
+        "status": "PASS" if not missing and not present_forbidden else "FAIL",
         "file": path.relative_to(ROOT).as_posix(),
         "required_fragments": len(fragments),
         "missing_fragments": missing,
+        "forbidden_fragments_present": present_forbidden,
     }
 
 
@@ -127,17 +134,24 @@ def main() -> None:
             "commerce_payments?replicaSet=commerce",
             "commerce_catalog?replicaSet=commerce",
         )),
-        source_check("commerce_analytics_api_uses_olist_namespace", ROOT / "compose.commerce.yml", (
-            "MONGO_DATABASE: olist",
+        source_check("commerce_analytics_api_uses_external_olist_mongo", ROOT / "compose.commerce.yml", (
+            "MONGO_URI: ${ANALYTICS_MONGO_URI:?Run scripts/configure_olist_mongo.py}",
             "ANALYTICS_MONGO_URI",
         )),
-        source_check("mongo_principals_scope_research_and_commerce_roles", ROOT / "infra/commerce/users.js", (
-            '"order_service", "commerce_orders"',
+        source_check("commerce_bootstrap_removes_legacy_olist_reader", ROOT / "infra/commerce/users.js", (
+            'legacyOlistDb.dropUser("analytics_service");',
+        ), (
             '"analytics_service", "olist", process.env.ANALYTICS_DB_PASSWORD, "read"',
+        )),
+        source_check("commerce_principals_are_scoped_to_commerce_roles", ROOT / "infra/commerce/users.js", (
+            '"order_service", "commerce_orders"',
             'resource: {db: "commerce_orders", collection: "risk_assessments"}',
         )),
-        source_check("research_analytics_user_is_read_only", ROOT / "infra/mongo/10-analytics-user.js", (
-            'roles: [{ role: "read", db: databaseName }]',
+        source_check("research_analytics_user_uses_custom_allowlist_role", ROOT / "infra/mongo/10-analytics-user.js", (
+            'const analyticsReaderRole = "olist_analytics_reader";',
+            '{resource: {db: databaseName, collection: ""}, actions: ["listCollections"]}',
+            'actions: ["find", "listIndexes"]',
+            'analyticsDb.updateUser(username, {roles: [{role: analyticsReaderRole, db: databaseName}]});',
         )),
         source_check("checkout_schema_and_feature_contract_reject_post_purchase_inputs", ROOT / "api/app/ml/commerce_risk.py", (
             'model_config = ConfigDict(extra="forbid")',
@@ -203,10 +217,10 @@ def main() -> None:
     (OUTPUT / "audit_output.txt").write_text("\n".join(audit_lines) + "\n", encoding="utf-8")
 
     audit = {
-        "audit_id": "v6-t39-research-commerce-isolation-audit-v1",
+        "audit_id": "v6-t39-research-commerce-isolation-audit-v2",
         "spec_test_id": "T39",
         "priority": "P0-C",
-        "run_id": "v6-t39-synthetic-isolation-r1",
+        "run_id": "v6-t39-synthetic-isolation-r2",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "environment": {"interpreter": interpreter.removeprefix(str(ROOT) + "/"), "persistence": "temporary/in-memory only"},
         "fixture": {"mixed_source_rows": 2, "commerce_companion_rows": 1, "post_purchase_fields_parameterized": 18,
@@ -249,7 +263,7 @@ def main() -> None:
 
 Regression groups passed: {summaries}. The split CLI now reads `source_collection` from both primary and companion Parquets and checks each against its expected raw/clean collection; a synthetic Commerce Parquet, a mismatched collection, or a mixed raw/clean file is rejected before split membership is assigned. Direct split-builder tests also reject missing, mixed, or Commerce provenance. Spark research feature extraction accepts only the Olist database and `orders`/`clean_orders` collections. G0 development preflight rejects a source CSV whose bytes differ from the pinned manifest hash.
 
-Checkout API tests reject review labels, payment outcomes and actual delivery/status fields with HTTP 422 and no score/SHAP response. A model bundle that introduces `review_score` is unavailable. The E18 compatibility reader rejects post-purchase keys, prefix-matched label/review/payment aliases, and every payload key outside the allowed `OrderPlaced` v1 snapshot schema. Compose and Mongo principal source checks pass for the separate `olist` and `commerce_orders` namespaces.
+Checkout API tests reject review labels, payment outcomes and actual delivery/status fields with HTTP 422 and no score/SHAP response. A model bundle that introduces `review_score` is unavailable. The E18 compatibility reader rejects post-purchase keys, prefix-matched label/review/payment aliases, and every payload key outside the allowed `OrderPlaced` v1 snapshot schema. Compose and Mongo principal source checks confirm that Commerce Analytics uses the external `ANALYTICS_MONGO_URI`, the Commerce bootstrap removes the unused legacy `analytics_service@olist` account, and the standalone Olist user uses its custom allowlist-only role.
 
 The local Commerce gateway health probe returned `{probe['status']}`. No live MongoDB cohort/source reconciliation was run; no persistent rows were modified. T39 remains `PARTIAL_V6` with runtime `NOT_VERIFIED`.
 

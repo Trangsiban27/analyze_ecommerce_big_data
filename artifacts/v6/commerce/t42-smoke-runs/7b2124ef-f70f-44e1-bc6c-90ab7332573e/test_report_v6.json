@@ -1,0 +1,332 @@
+{
+  "test_id": "T42",
+  "run_id": "7b2124ef-f70f-44e1-bc6c-90ab7332573e",
+  "commit": "50c1ab7a22f08ca25b91fdf0adf279ef6951cdd0",
+  "source_tree_clean_at_start": true,
+  "environment": {
+    "gateway_origin": "http://127.0.0.1:8099",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.5"
+  },
+  "started_at": "2026-12-17T07:38:13.062240+00:00",
+  "finished_at": "2026-12-17T07:38:17.101407+00:00",
+  "duration_seconds": 4.063,
+  "fixture_sha256": "1bd5b542680c2bf8ad69dd96268302b2b6c59317c5d3867ba7083af30b8859a0",
+  "fixture_metadata": {
+    "product_id": "b98992ea80b467987a7fbb88e7f2076a",
+    "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90",
+    "currency": "BRL",
+    "price_minor": 14500,
+    "initial_available": 1
+  },
+  "fixture_size": {
+    "selected_product_count": 1,
+    "selected_sku_count": 1,
+    "initial_available_units": 1,
+    "basis": "dedicated product/SKU supplied to this smoke run"
+  },
+  "result": "PASS",
+  "status": "PASS",
+  "error_count": 0,
+  "error_count_semantics": "one count per top-level scenario failure; expected denial/conflict checks are not errors",
+  "evidence_sources_expected": [
+    "storefront quote and order detail",
+    "catalog offer availability",
+    "Admin order event timeline",
+    "Admin order audit timeline",
+    "Staff assignment-scoped list/detail endpoints",
+    "Staff role lifecycle audit and session revocation"
+  ],
+  "expected": {
+    "required_event_types": [
+      "OrderCreated",
+      "OrderPlaced",
+      "OrderConfirmed",
+      "OrderShipped",
+      "OrderFulfillmentAssigned",
+      "OrderDelivered",
+      "ReviewSubmitted"
+    ],
+    "audit_transitions": [
+      [
+        "CONFIRMED",
+        "SHIPPED"
+      ],
+      [
+        "SHIPPED",
+        "DELIVERED"
+      ]
+    ],
+    "fulfillment_transition_actor_roles": {
+      "SHIPPED": "STAFF",
+      "DELIVERED": "STAFF"
+    },
+    "staff_order_scope": "only the actively assigned order is visible",
+    "staff_response_excludes": [
+      "customer_id",
+      "customer_name",
+      "customer_email",
+      "price_minor",
+      "total_minor",
+      "payment_id",
+      "history",
+      "risk_score",
+      "explanation"
+    ],
+    "staff_role_grant_and_revoke_audited": true,
+    "all_event_and_audit_correlations_match_traced_requests": true,
+    "final_order_status": "DELIVERED",
+    "currency": "BRL",
+    "order_amount_matches_server_quote": true,
+    "payment_status": "SUCCEEDED",
+    "review_present": true,
+    "inventory_available_after_flow": 0
+  },
+  "actual": {
+    "order_id": "a4afeb4a-d3b0-480e-8272-5056b848c9ad",
+    "receipt_id": "a4afeb4a-d3b0-480e-8272-5056b848c9ad",
+    "payment_id": "2c05d8f6-4bd3-4e40-8e37-3b0c54d97ce2",
+    "final_order_status": "DELIVERED",
+    "payment_status": "SUCCEEDED",
+    "currency": "BRL",
+    "total_minor": 15700,
+    "quote_total_minor": 15700,
+    "order_amount_matches_server_quote": true,
+    "inventory_available_after_flow": 0,
+    "review_id": "9c85528f-f7ad-4d5e-8c77-939a619bca07",
+    "event_types": [
+      "OrderConfirmed",
+      "OrderCreated",
+      "OrderDelivered",
+      "OrderFulfillmentAssigned",
+      "OrderPlaced",
+      "OrderShipped",
+      "PaymentSucceeded",
+      "ReviewSubmitted"
+    ],
+    "audit_transitions": [
+      [
+        "CONFIRMED",
+        "SHIPPED"
+      ],
+      [
+        "SHIPPED",
+        "DELIVERED"
+      ]
+    ],
+    "fulfillment_transition_actor_roles": {
+      "SHIPPED": "STAFF",
+      "DELIVERED": "STAFF"
+    },
+    "staff_role_lifecycle": {
+      "role": "STAFF",
+      "grant_audit_present": true,
+      "grant_audit_correlation_matches": true,
+      "grant_correlation_id": "48647e25-e25f-4852-8830-454824378acb",
+      "admin_routes_denied": true,
+      "initial_assignment_count": 0,
+      "revoke_request_correlation_id": "06907545-0cef-4f52-849c-84bf11c1d5d5",
+      "revoke_action_changed_role": true,
+      "revoke_audit_present": true,
+      "revoke_audit_correlation_matches": true,
+      "session_revoked": true,
+      "cleanup_left_no_staff_role": true
+    },
+    "staff_assignment_verified": true,
+    "staff_scope_verified": true,
+    "staff_projection_verified": true,
+    "staff_risk_summary_redacted": true,
+    "admin_delivered_queue_contains_order": true,
+    "non_owner_review_denied": true,
+    "correlation_ids": {
+      "shipment_order_create": "c8d0d282-6868-4911-8926-ddeaf489262d",
+      "shipment_assign_staff": "ba918ee3-6b3b-4bea-88f5-0428b520f4f3",
+      "shipment_ship": "9af85204-b9fd-4c91-89fd-a2064b478b5e",
+      "shipment_deliver": "0045ac71-caec-470f-9ee4-85341467cc93",
+      "shipment_review": "28b7ffe9-cfb2-4d66-bb28-0463f47e690e"
+    },
+    "reconciliation": {
+      "order_id_matches_receipt_id": true,
+      "order_amount_matches_server_quote": true,
+      "payment_id_present": true,
+      "payment_succeeded": true,
+      "review_id_present": true,
+      "initial_inventory_one_and_final_inventory_zero": true,
+      "required_events_present": [
+        "OrderConfirmed",
+        "OrderCreated",
+        "OrderDelivered",
+        "OrderFulfillmentAssigned",
+        "OrderPlaced",
+        "OrderShipped",
+        "ReviewSubmitted"
+      ],
+      "audit_transitions_present": [
+        [
+          "CONFIRMED",
+          "SHIPPED"
+        ],
+        [
+          "SHIPPED",
+          "DELIVERED"
+        ]
+      ],
+      "fulfillment_transition_actor_roles": {
+        "SHIPPED": "STAFF",
+        "DELIVERED": "STAFF"
+      },
+      "staff_role_lifecycle_audited": true,
+      "staff_assignment_verified": true,
+      "staff_scope_verified": true,
+      "staff_projection_verified": true,
+      "event_correlations_match_traced_requests": true,
+      "audit_correlations_match_traced_requests": true,
+      "staff_role_audit_correlations_match": true
+    }
+  },
+  "order_id": "a4afeb4a-d3b0-480e-8272-5056b848c9ad",
+  "receipt_id": "a4afeb4a-d3b0-480e-8272-5056b848c9ad",
+  "payment_id": "2c05d8f6-4bd3-4e40-8e37-3b0c54d97ce2",
+  "correlation_ids": {
+    "shipment_order_create": "c8d0d282-6868-4911-8926-ddeaf489262d",
+    "shipment_assign_staff": "ba918ee3-6b3b-4bea-88f5-0428b520f4f3",
+    "shipment_ship": "9af85204-b9fd-4c91-89fd-a2064b478b5e",
+    "shipment_deliver": "0045ac71-caec-470f-9ee4-85341467cc93",
+    "shipment_review": "28b7ffe9-cfb2-4d66-bb28-0463f47e690e"
+  },
+  "events": [
+    {
+      "event_id": "65bba3e8-1048-41e2-97a6-4866fdd60567",
+      "event_type": "OrderCreated",
+      "aggregate_version": 1,
+      "occurred_at": "2026-12-17T07:38:16.143436Z",
+      "correlation_id": "c8d0d282-6868-4911-8926-ddeaf489262d"
+    },
+    {
+      "event_id": "4b2d9f63-99a3-4558-a017-8f048ac3a830",
+      "event_type": "OrderPlaced",
+      "aggregate_version": 2,
+      "occurred_at": "2026-12-17T07:38:16.569675Z",
+      "correlation_id": "c8d0d282-6868-4911-8926-ddeaf489262d"
+    },
+    {
+      "event_id": "e6f0786e-97ed-4443-b10d-6e82b015b2b5",
+      "event_type": "PaymentSucceeded",
+      "aggregate_version": 1,
+      "occurred_at": "2026-12-17T07:38:16.588524Z",
+      "correlation_id": "c8d0d282-6868-4911-8926-ddeaf489262d"
+    },
+    {
+      "event_id": "30f28a0b-0644-4697-870e-bdcece2909d1",
+      "event_type": "OrderConfirmed",
+      "aggregate_version": 3,
+      "occurred_at": "2026-12-17T07:38:16.604042Z",
+      "correlation_id": "c8d0d282-6868-4911-8926-ddeaf489262d"
+    },
+    {
+      "event_id": "d505c534-0397-42c6-92c6-2b68530c0583",
+      "event_type": "OrderFulfillmentAssigned",
+      "aggregate_version": 4,
+      "occurred_at": "2026-12-17T07:38:16.770199Z",
+      "correlation_id": "ba918ee3-6b3b-4bea-88f5-0428b520f4f3"
+    },
+    {
+      "event_id": "a9af7b59-8cd1-4cc4-a38b-46aecdd401df",
+      "event_type": "OrderShipped",
+      "aggregate_version": 5,
+      "occurred_at": "2026-12-17T07:38:16.844969Z",
+      "correlation_id": "9af85204-b9fd-4c91-89fd-a2064b478b5e"
+    },
+    {
+      "event_id": "80e5e79f-fb74-43d9-8a6c-492c189be81d",
+      "event_type": "OrderDelivered",
+      "aggregate_version": 6,
+      "occurred_at": "2026-12-17T07:38:16.873918Z",
+      "correlation_id": "0045ac71-caec-470f-9ee4-85341467cc93"
+    },
+    {
+      "event_id": "412e40f9-890a-489c-9578-cbde14e11d5f",
+      "event_type": "ReviewSubmitted",
+      "aggregate_version": 7,
+      "occurred_at": "2026-12-17T07:38:16.969958Z",
+      "correlation_id": "28b7ffe9-cfb2-4d66-bb28-0463f47e690e"
+    }
+  ],
+  "audit": [
+    {
+      "audit_id": "9064f6e0-8a10-4fc5-b24b-91016147d467",
+      "occurred_at": "2026-12-17T07:38:16.768000Z",
+      "correlation_id": "ba918ee3-6b3b-4bea-88f5-0428b520f4f3",
+      "actor_role": "ADMIN",
+      "action": "order.fulfillment_assignment",
+      "from_status": null,
+      "to_status": null
+    },
+    {
+      "audit_id": "5528c237-4c5a-4861-a9f8-c44f5e9950c3",
+      "occurred_at": "2026-12-17T07:38:16.843000Z",
+      "correlation_id": "9af85204-b9fd-4c91-89fd-a2064b478b5e",
+      "actor_role": "STAFF",
+      "action": "order.status_transition",
+      "from_status": "CONFIRMED",
+      "to_status": "SHIPPED"
+    },
+    {
+      "audit_id": "816e5035-7996-40be-bb27-04a8ae8aa2f7",
+      "occurred_at": "2026-12-17T07:38:16.871000Z",
+      "correlation_id": "0045ac71-caec-470f-9ee4-85341467cc93",
+      "actor_role": "STAFF",
+      "action": "order.fulfillment_assignment",
+      "from_status": null,
+      "to_status": null
+    },
+    {
+      "audit_id": "f47e4629-3353-4c90-baae-c5ad4a20aeb4",
+      "occurred_at": "2026-12-17T07:38:16.871000Z",
+      "correlation_id": "0045ac71-caec-470f-9ee4-85341467cc93",
+      "actor_role": "STAFF",
+      "action": "order.status_transition",
+      "from_status": "SHIPPED",
+      "to_status": "DELIVERED"
+    }
+  ],
+  "reconciliation": {
+    "order_id_matches_receipt_id": true,
+    "order_amount_matches_server_quote": true,
+    "payment_id_present": true,
+    "payment_succeeded": true,
+    "review_id_present": true,
+    "initial_inventory_one_and_final_inventory_zero": true,
+    "required_events_present": [
+      "OrderConfirmed",
+      "OrderCreated",
+      "OrderDelivered",
+      "OrderFulfillmentAssigned",
+      "OrderPlaced",
+      "OrderShipped",
+      "ReviewSubmitted"
+    ],
+    "audit_transitions_present": [
+      [
+        "CONFIRMED",
+        "SHIPPED"
+      ],
+      [
+        "SHIPPED",
+        "DELIVERED"
+      ]
+    ],
+    "fulfillment_transition_actor_roles": {
+      "SHIPPED": "STAFF",
+      "DELIVERED": "STAFF"
+    },
+    "staff_role_lifecycle_audited": true,
+    "staff_assignment_verified": true,
+    "staff_scope_verified": true,
+    "staff_projection_verified": true,
+    "event_correlations_match_traced_requests": true,
+    "audit_correlations_match_traced_requests": true,
+    "staff_role_audit_correlations_match": true
+  },
+  "error": null
+}

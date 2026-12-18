@@ -1,0 +1,10 @@
+{
+  "run_id": "7f341a24-96b4-467d-893a-6e58b4a050e8",
+  "started_at": "2026-12-17T08:31:27.152574+00:00",
+  "source_commit": "72f6edf48da1cfca33bf32d8d47189f624b44403",
+  "origin": "http://127.0.0.1:8099",
+  "result": "FAIL",
+  "checks": [],
+  "error": "URLError: <urlopen error [Errno 1] Operation not permitted>",
+  "completed_at": "2026-12-17T08:31:27.161121+00:00"
+}

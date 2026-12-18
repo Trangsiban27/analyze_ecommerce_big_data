@@ -340,10 +340,16 @@ function OfferEditForm({ item, onSuccess }: { item: AdminListing; onSuccess: () 
 }
 
 function InventoryAdjustmentForm({ item, onSuccess }: { item: AdminListing; onSuccess: () => void }) {
+  const client = useQueryClient()
   const adjustment = useMutation({
     mutationFn: (payload: { expected_on_hand: number; delta: number; reason: string }) =>
       commerceApi.adjustInventory(item.sku, payload),
     onSuccess,
+    onError: (error) => {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        void client.invalidateQueries({ queryKey: ['commerce-products'] })
+      }
+    },
   })
   const minDelta = item.reserved - item.on_hand
   const maxDelta = 1_000_000 - item.on_hand

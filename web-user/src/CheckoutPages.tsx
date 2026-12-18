@@ -119,6 +119,7 @@ export function CartPage() {
   const snapshot = quote.data
   const empty = cart.data?.items.length === 0
   const subtotal = cart.data?.items.reduce((total, item) => total + (item.price_minor ?? 0) * item.qty, 0)
+  const subtotalComplete = cart.data?.items.every((item) => item.price_minor !== null) ?? false
   const addressList = addresses.data ?? []
   const selectedAddress = addressList.find((item) => item.address_id === address)?.address_id ?? addressList[0]?.address_id ?? ''
   const checkoutBusy = quote.isPending || place.isPending
@@ -148,7 +149,9 @@ export function CartPage() {
                 </div>
               </form>
             ))}
-            <p className="m-0 font-semibold">Tạm tính: {formatBRLMinor(subtotal ?? 0)}</p>
+            <p className="m-0 font-semibold">
+              Tạm tính: {subtotalComplete ? formatBRLMinor(subtotal ?? 0) : 'Chưa thể tính'}
+            </p>
           </Card>
           <Card className="space-y-4 p-5">
             <h2 className="m-0 text-lg font-bold">Báo giá và giao hàng</h2>

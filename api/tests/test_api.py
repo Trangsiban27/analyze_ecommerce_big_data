@@ -152,8 +152,10 @@ class FakeDB:
     def __getitem__(self, name: str) -> FakeCollection:
         return self._colls[name]
 
-    async def list_collection_names(self) -> list[str]:
-        return list(self._colls.keys())
+    async def list_collection_names(self, filter: dict[str, Any] | None = None) -> list[str]:
+        names = list(self._colls.keys())
+        allowed = (filter or {}).get("name", {}).get("$in")
+        return [name for name in names if allowed is None or name in allowed]
 
 
 class FakeDBManager:

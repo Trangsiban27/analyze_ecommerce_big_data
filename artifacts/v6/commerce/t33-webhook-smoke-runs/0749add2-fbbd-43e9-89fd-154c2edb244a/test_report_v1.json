@@ -1,0 +1,52 @@
+{
+  "test_id": "T33-public-webhook-route",
+  "run_id": "0749add2-fbbd-43e9-89fd-154c2edb244a",
+  "source_commit": "d55466c34c653ab2ca6736bc46b73f5b01b87f98",
+  "project": "olist-mvp-acceptance-webhook-20261217",
+  "gateway_origin": "http://127.0.0.1:8092",
+  "started_at": "2026-12-17T06:25:00.197328+00:00",
+  "result": "FAIL",
+  "checks": [
+    {
+      "name": "isolated_pending_fixtures",
+      "result": "PASS",
+      "count": 4
+    },
+    {
+      "name": "signed_success_via_gateway",
+      "result": "PASS",
+      "http_status": 200
+    },
+    {
+      "name": "exact_replay_idempotency",
+      "result": "PASS",
+      "http_status": 200
+    },
+    {
+      "name": "changed_event_payload_conflict",
+      "result": "PASS",
+      "http_status": 409,
+      "error_code": "WEBHOOK_EVENT_CONFLICT"
+    },
+    {
+      "name": "amount_conflict",
+      "result": "PASS",
+      "http_status": 409,
+      "error_code": "PAYMENT_AMOUNT_CONFLICT"
+    },
+    {
+      "name": "provider_transaction_conflict",
+      "result": "PASS",
+      "http_status": 409,
+      "error_code": "PAYMENT_PROVIDER_CONFLICT"
+    },
+    {
+      "name": "invalid_signature_rejected",
+      "result": "PASS",
+      "http_status": 401,
+      "error_code": "INVALID_WEBHOOK_SIGNATURE"
+    }
+  ],
+  "error": "RuntimeError: acceptance assertion failed",
+  "completed_at": "2026-12-17T06:25:01.932261+00:00"
+}

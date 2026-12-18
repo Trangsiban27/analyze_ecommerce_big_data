@@ -37,6 +37,14 @@ CLEAN_FEATURE_INPUTS = (
 )
 
 
+def _source_approval_state(pointer: dict[str, Any]) -> tuple[str, str]:
+    """Accept only the paired pre-review or approved registry states."""
+    state = (pointer.get("status"), pointer.get("approval_status"))
+    if state not in {("BUILDING", "PENDING_REVIEW"), ("READY", "APPROVED")}:
+        raise RuntimeError("Olist source is not in a recognized review state.")
+    return state
+
+
 def _parquet_artifact_sha256(path: Path) -> str:
     """Hash a Parquet file or Spark output directory through a canonical file manifest."""
     files = [path] if path.is_file() else sorted(item for item in path.rglob("*") if item.is_file())
@@ -69,11 +77,10 @@ def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
     data_version = pointer.get("data_version")
     manifest_sha256 = pointer.get("source_manifest_sha256")
     base_stage = pointer.get("stage_status")
+    source_status, approval_status = _source_approval_state(pointer)
     allowed_stages = {"RAW_READY", "REPAIRED"} if variant == "raw" else {"REPAIRED"}
     if (
-        pointer.get("status") != "BUILDING"
-        or pointer.get("scope") != "RAW_DATASET"
-        or pointer.get("approval_status") != "PENDING_REVIEW"
+        pointer.get("scope") != "RAW_DATASET"
         or base_stage not in allowed_stages
         or not isinstance(source_run_id, str)
         or not isinstance(data_version, str)
@@ -89,7 +96,7 @@ def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
             "build_status": "READY",
             "scope": "RAW_DATASET",
             "data_version": data_version,
-            "approval_status": "PENDING_REVIEW",
+            "approval_status": approval_status,
             "source_manifest_sha256": manifest_sha256,
         }
     )
@@ -124,9 +131,9 @@ def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
     claimed = registry.update_one(
         {
             "_id": "olist",
-            "status": "BUILDING",
+            "status": source_status,
             "scope": "RAW_DATASET",
-            "approval_status": "PENDING_REVIEW",
+            "approval_status": approval_status,
             "stage_status": base_stage,
             "run_id": source_run_id,
             "data_version": data_version,
@@ -165,6 +172,8 @@ def _claim_feature_source(database: Any, variant: str) -> dict[str, Any]:
         "feature_run_id": feature_run_id,
         "data_version": data_version,
         "source_manifest_sha256": manifest_sha256,
+        "source_status": source_status,
+        "approval_status": approval_status,
         "source_collection": "orders" if variant == "raw" else "clean_orders",
         "variant": variant,
         "base_stage": base_stage,
@@ -252,12 +261,14 @@ def _publish_feature_ready(
         "parquet_artifact_sha256": parquet_artifact_sha256,
         "ready_at": datetime.now(timezone.utc),
     }
+    if isinstance(context.get("repair_run_id"), str):
+        output_record["repair_run_id"] = context["repair_run_id"]
     result = database[SOURCE_MANIFEST_REGISTRY].update_one(
         {
             "_id": "olist",
-            "status": "BUILDING",
+            "status": context["source_status"],
             "scope": "RAW_DATASET",
-            "approval_status": "PENDING_REVIEW",
+            "approval_status": context["approval_status"],
             "stage_status": "FEATURE_BUILDING",
             "run_id": context["source_run_id"],
             "data_version": context["data_version"],

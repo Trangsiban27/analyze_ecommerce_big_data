@@ -1,0 +1,73 @@
+{
+  "test_id": "T36-commerce-risk-scorer-outage-fail-open",
+  "run_id": "e868213a-673c-4824-925e-c0d35abad1ad",
+  "source_commit": "6448c546247e22edf259fa07fd818078e2867add",
+  "project": "olist-mvp-acceptance-risk-unconfigured-20261218",
+  "gateway_origin": "http://127.0.0.1:8098",
+  "scenario": "scorer-outage",
+  "started_at": "2026-12-17T07:24:18.379130+00:00",
+  "result": "PASS",
+  "evidence_status": "NO_RELEASE_EVIDENCE",
+  "harness_direct_database_writes": 0,
+  "checkout_and_order_records_created_via_customer_apis": true,
+  "checks": [
+    {
+      "name": "dedicated_loopback_gateway_binding",
+      "result": "PASS"
+    },
+    {
+      "name": "scorer_not_configured_and_checkout_callback_enabled",
+      "result": "PASS",
+      "risk_input_kind": "COMMERCE_DEMO"
+    },
+    {
+      "name": "analytics_api_stopped_in_dedicated_project",
+      "result": "PASS",
+      "isolated_services_stopped": [
+        "analytics-api"
+      ]
+    },
+    {
+      "name": "normal_customer_checkout_accepted",
+      "result": "PASS"
+    },
+    {
+      "name": "unavailable_assessment_has_no_score_and_no_retry",
+      "result": "PASS",
+      "status": "UNAVAILABLE",
+      "reason_code": "SCORER_UNAVAILABLE",
+      "input_kind": "COMMERCE_DEMO",
+      "attempt_count": 3,
+      "next_retry_at": null,
+      "score_and_shap_fields_empty": true
+    },
+    {
+      "name": "admin_monitoring_reports_no_configured_bundle",
+      "result": "PASS",
+      "scoring_bundle_status": "UNAVAILABLE"
+    },
+    {
+      "name": "fail_open_order_and_payment_lifecycle",
+      "result": "PASS",
+      "final_order_status": "CONFIRMED",
+      "payment_status": "SUCCEEDED",
+      "event_types": [
+        "OrderConfirmed",
+        "OrderPlaced",
+        "PaymentSucceeded"
+      ]
+    }
+  ],
+  "isolated_services_stopped": [
+    "analytics-api"
+  ],
+  "fixture": {
+    "customer_id": "a28828a1-4970-4d24-8fce-3e11256047b4",
+    "order_id": "b007caa6-e43d-4f89-96f3-2b39b4485dae",
+    "product_id": "b98992ea80b467987a7fbb88e7f2076a",
+    "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90",
+    "quote_total_minor": 15700,
+    "place_correlation_id": "1dca7052-0ce7-4242-aad5-52c8d52f0369"
+  },
+  "completed_at": "2026-12-17T07:24:27.080706+00:00"
+}
