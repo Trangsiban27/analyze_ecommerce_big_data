@@ -132,7 +132,7 @@ Nguồn: [Crosswalk v10](../artifacts/v6/research/g0-chapter-2-crosswalk-2026121
 - MapReduce có bốn engine: Python tuần tự, multiprocessing, Spark RDD và Spark DataFrame/SQL; bốn job J1–J4.
 - E12 hoàn thành 9/9 scale-worker cells/120 measurement rows trong current lineage; parity chỉ được xác nhận ở ×1. ×2/×5 chỉ là timing. Một cell chỉ có một timing sample; một host, không phải cluster benchmark.
 
-Nguồn: [Q1–Q7 report](../artifacts/v6/research/ch3-spark-queries-20261218-v1/report.md), [E12](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/report.md).
+Nguồn: [Q1–Q7 report](../artifacts/v6/research/ch3-spark-queries-20261218-v1/report.md), [E12 repeated benchmark](../artifacts/v6/research/e12-repeated-20261219-v1/report.md).
 
 ### 4.4. Chương 4 — R và thống kê
 
@@ -233,13 +233,13 @@ Nguồn: [E5 report](../artifacts/v6/research/e5-retrospective-h60-v2/report.md)
 
 ### 5.6. E10/E12/E13 — hiệu năng dữ liệu và API
 
-- **E10:** Spark median `0,1650s` so pandas `0,0737s` tại ×1; ở ×10 là `0,1889s` so `0,1549s`. Bốn scale ×1/×2/×5/×10 có ba lượt/engine và parity; ×2/×5/×10 là tải sao chép tổng hợp. Chạy `local[2]` trên một host. Không có kết luận Spark nhanh hơn pandas hoặc scale-out.
-- **E12:** bốn engine parity J1–J4 được xác nhận tại ×1 với sai số float tối đa `2,07e-9` dưới tolerance `1e-8`; ×2/×5 là timing-only. Mỗi cell một mẫu timing; không tính ý nghĩa thống kê.
+- **E10:** Spark median `0,1808s` so pandas `0,0328s` tại ×1; ở ×10 là `0,1886s` so `0,0922s`. Bốn scale ×1/×2/×5/×10 có ba lượt/engine và parity; ×2/×5/×10 là tải sao chép tổng hợp. Runtime ghi `local[*]` trên một host Darwin arm64. Không có kết luận Spark nhanh hơn pandas hoặc scale-out.
+- **E12:** bốn engine parity J1–J4 được xác nhận tại ×1 trong cả ba lượt với sai số float tối đa `2,15e-9` dưới tolerance `1e-8`; ×2/×5 là timing-only. Có 120 median cells, ba lượt/cell; không có kết luận scale-out.
 - **E13:** H9 qua ngưỡng đã đặt trong hai lượt benchmark trên cùng host. Tại concurrency 100, Redis warm đạt 319,26 RPS/p95 412,57 ms ở lượt 1 và 182,94 RPS/p95 1.153,7 ms ở lượt 2. Độ biến động lớn nên không gọi là SLO.
 
-Để phản biện có thể chạy/đối chiếu trực tiếp, đã bổ sung bảng E10/E12 chuẩn hóa gồm workload, scale, thời gian, sample count, parity, partition và giới hạn CPU/RAM ghi nhận; xem [bảng tổng hợp](../artifacts/v6/research/bigdata-benchmark-summary-20261219-v1/report.md). E10 ghi 8 CPU host nhưng không ghi physical RAM; E12 không ghi CPU count/RAM và mỗi timing cell có một mẫu. Do đó các giới hạn này vẫn được công khai thay vì ước đoán. Truy vấn MongoDB M1–M3 và `explain` nằm trong [hướng dẫn demo](../docs/mongodb_demo.md); ba ca repair có số lượng đối soát và đã ẩn ID tại [repair examples](../artifacts/v6/research/repair-examples-20261219-v5/report.md). Q1–Q7 được chạy lại trực tiếp, khớp pandas 7/7, kèm lệnh demo [Q1/Q4/Q7](../docs/spark_demo_commands.md).
+Để phản biện có thể chạy/đối chiếu trực tiếp, đã bổ sung [bảng E10/E12 chuẩn hóa](../artifacts/v6/research/bigdata-benchmark-summary-20261219-v2/report.md) với 128 hàng: E10 có ba lượt đo/engine/scale, parity ở cả bốn scale; E12 có ba lượt/cell, 360 timing rows và 120 median cells, parity tại ×1 cho mỗi lượt. Artifact ghi host Darwin arm64, 12 CPU logic và 24 GiB RAM vật lý. E10 Spark master là `local[*]`; cả hai benchmark chạy trên một host và không chứng minh scale-out. ×2 trở lên là bản sao tải tổng hợp, không phải đơn hàng độc lập. E10/E12 có workload khác nhau nên chỉ so engine trong cùng workload/cell. Truy vấn MongoDB M1–M3 và `explain` nằm trong [hướng dẫn demo](../docs/mongodb_demo.md); ba ca repair có số lượng đối soát và đã ẩn ID tại [repair examples](../artifacts/v6/research/repair-examples-20261219-v5/report.md). Q1–Q7 được chạy lại trực tiếp, khớp pandas 7/7, kèm lệnh demo [Q1/Q4/Q7](../docs/spark_demo_commands.md).
 
-Nguồn: [E10](../artifacts/v6/research/e10-scale-20261218-v1/report.md), [E12](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/report.md), [E13](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md).
+Nguồn: [E10 lặp](../artifacts/v6/research/e10-repeated-current-20261219-v2/report.md), [E12 lặp](../artifacts/v6/research/e12-repeated-20261219-v1/report.md), [E13](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md).
 
 ## 6. Những gì đã làm ở Commerce MVP
 
@@ -384,7 +384,7 @@ Vì vậy, trả lời chính xác là: chúng tôi chưa chứng minh XGBoost t
 - [E3 ablation](../artifacts/v6/research/e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md)
 - [E5 split comparison](../artifacts/v6/research/e5-retrospective-h60-v2/report.md)
 - [H2 development-only](../artifacts/v6/research/h2-development-sb-approved-f35607e5ab324790989cc982bf8697b0-v3/report.md)
-- [E10 Spark/pandas](../artifacts/v6/research/e10-scale-20261218-v1/report.md) · [E12 MapReduce](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/report.md) · [E13 cache](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md)
+- [E10 Spark/pandas](../artifacts/v6/research/e10-repeated-current-20261219-v2/report.md) · [E12 MapReduce](../artifacts/v6/research/e12-repeated-20261219-v1/report.md) · [E13 cache](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md)
 - [Commerce MVP checklist](../spec/Commerce_MVP_V6_Chot_2026-12-17.md) · [T42](../artifacts/v6/commerce/t42-smoke-runs/ecd771ac-7cb7-4bd5-82fa-546659b0f8df/test_report_v6.json) · [T43](../artifacts/v6/commerce/t43-risk-fixture-runs/24835c29-50c4-42f8-9dcc-cbb6beba45f8/test_report_v1.json)
 - [README: khởi động và demo Commerce](../README.md)
 

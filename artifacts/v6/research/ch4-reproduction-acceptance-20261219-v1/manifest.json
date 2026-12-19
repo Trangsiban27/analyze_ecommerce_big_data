@@ -1,0 +1,9 @@
+{
+  "acceptance_sha256": "50379da65718a90ee038fbaa36455221484ba16b5d07bb7124d00ad711e37641",
+  "artifact_id": "v6-ch4-r-reproduction-acceptance-v1",
+  "generated_at_utc": "2026-12-19T07:36:16+00:00",
+  "metric_comparison_sha256": "2ba7d7fa78a57daa1e053d13de8088271d595dc00104fa20c3daa02f8b0f4200",
+  "report_sha256": "ad4bf1b2c178193ab7c7ad2ff7d1ee008d81004bae30fe8f59bf8b82b0c4e8da",
+  "status": "PASS_REPRODUCIBILITY_CHECKS",
+  "verifier_sha256": "b8471b33bf321cdc1e7a29be16b259a528d1fd70403d33e42c25b4dc5afa7235"
+}

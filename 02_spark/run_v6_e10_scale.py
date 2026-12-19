@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import platform
 import resource
+import subprocess
 import threading
 import time
 import tracemalloc
@@ -85,7 +86,29 @@ def file_bytes(path: Path) -> int:
 
 def process_peak_rss_mb() -> float:
     raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return float(raw / 1024.0)  # Linux container reports KiB.
+    # macOS reports bytes; Linux containers report KiB.
+    return float(raw / (1024.0 * 1024.0) if platform.system() == "Darwin" else raw / 1024.0)
+
+
+def physical_memory_record() -> dict[str, Any]:
+    system = platform.system()
+    if system == "Darwin":
+        total = int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True).strip())
+        source = "sysctl hw.memsize (host physical memory)"
+    elif system == "Linux":
+        with Path("/proc/meminfo").open(encoding="utf-8") as stream:
+            line = next((line for line in stream if line.startswith("MemTotal:")), None)
+        if line is None:
+            raise RuntimeError("Could not read MemTotal from /proc/meminfo")
+        total = int(line.split()[1]) * 1024
+        source = "/proc/meminfo MemTotal (runtime-visible memory)"
+    else:
+        raise RuntimeError(f"Physical RAM capture is unsupported on {system}.")
+    return {
+        "physical_memory_bytes": total,
+        "physical_memory_gib": round(total / (1024 ** 3), 3),
+        "physical_memory_source": source,
+    }
 
 
 class HeapSampler:
@@ -569,7 +592,7 @@ def run(output: Path) -> dict[str, Any]:
             if not all(checks.values()):
                 raise RuntimeError(f"E10 acceptance checks failed: {[key for key, value in checks.items() if not value]}")
             acceptance = {
-                "artifact_id": "v6-e10-scale-20261218-v1",
+                "artifact_id": "v6-e10-current-lineage-repeated-20261219-v2",
                 "status": "PASS_FULL_SNAPSHOT_LOCAL_SCALE_BENCHMARK",
                 "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "read_only": True,
@@ -584,11 +607,14 @@ def run(output: Path) -> dict[str, Any]:
                     "spark_version": spark.version,
                     "python_version": platform.python_version(),
                     "pandas_version": pd.__version__,
+                    "host_system": platform.system(),
+                    "host_machine": platform.machine(),
                     "spark_master": spark.sparkContext.master,
                     "spark_shuffle_partitions": spark.conf.get("spark.sql.shuffle.partitions"),
                     "mongo_read_partitioner": SINGLE_PARTITIONER,
                     "host_cpu_count": os.cpu_count(),
-                    "hardware_scope": "one local Docker host; no multi-node cluster",
+                    **physical_memory_record(),
+                    "hardware_scope": f"one local {platform.system()} host ({platform.machine()}); no multi-node cluster",
                 },
                 "timing_scope": "Read the already-generated identical Parquet input, aggregate, write Parquet output; excludes Spark startup, Mongo extraction, and synthetic scale generation.",
                 "memory_scope": "Pandas Python tracemalloc excludes native allocations; Spark JVM heap excludes off-heap/direct buffers; process RSS is cumulative high-water.",
@@ -598,7 +624,7 @@ def run(output: Path) -> dict[str, Any]:
                 "checks": checks,
                 "study_limits": [
                     "x2/x5/x10 inputs duplicate each approved source row with a unique synthetic key; they are load replicas, not independent customers/orders or additional research observations.",
-                    "All execution is local[2] on a single Docker host; this does not establish cluster scale-out, fault tolerance, or production performance.",
+                    f"Spark ran with master {spark.sparkContext.master} on one local {platform.system()} host; this does not establish cluster scale-out, fault tolerance, or production performance.",
                     "This retrospective grouped task includes outcome fields for benchmark parity only; they must not be used as A_core prediction features.",
                     "Review-derived metrics apply only to the approved canonical H=60 label snapshot; online E19 remains NOT_EVALUABLE_YET.",
                 ],
@@ -632,9 +658,9 @@ Input gốc có {base_audit['benchmark_eligible_orders']:,} đơn đủ tháng v
 ## Phương pháp và giới hạn
 
 - Cùng input Parquet, cùng phép group theo tháng đặt hàng và bang khách hàng, cùng bảy chỉ số. Đo thời gian bao gồm đọc Parquet, tổng hợp và ghi Parquet; loại Spark startup, trích xuất Mongo và bước nhân bản tải khỏi thời gian.
-- Mỗi engine chạy một warm-up và ba lần đo xen kẽ. Bằng chứng RAM tách Python traced memory, JVM heap và process RSS, kèm giới hạn của từng bộ đo trong `acceptance.json`.
+- Mỗi engine chạy một warm-up và ba lần đo xen kẽ. Acceptance ghi số CPU/RAM vật lý host; memory của tác vụ vẫn tách Python traced memory, JVM heap và process RSS, kèm giới hạn của từng bộ đo.
 - ×2/×5/×10 là bản sao tải có khóa số tổng hợp duy nhất, không phải đơn hay khách hàng độc lập; tuyệt đối không dùng bản sao làm tăng cỡ mẫu nghiên cứu.
-- Chạy `local[2]` trên một Docker host. Đây không phải bằng chứng scale-out cụm, fault tolerance hoặc SLA production. Các trường review/giao hàng chỉ phục vụ tác vụ benchmark hồi cứu, không phải feature A_core.
+- Spark master `{spark.sparkContext.master}` chạy trên một máy `{platform.system()} {platform.machine()}` cục bộ. Đây không phải bằng chứng scale-out cụm, fault tolerance hoặc SLA production. Các trường review/giao hàng chỉ phục vụ tác vụ benchmark hồi cứu, không phải feature A_core.
 
 ## Nguồn và lineage
 

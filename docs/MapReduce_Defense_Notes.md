@@ -51,5 +51,5 @@ Trong E12, ×2/×5 là bản nhân synthetic rows để tạo tải, không ph�
 
 - Logic MR-Py/MR-MP: [`mapreduce/python_mr.py`](../mapreduce/python_mr.py)
 - RDD/DataFrame: [`02_spark/mapreduce_rdd.py`](../02_spark/mapreduce_rdd.py)
-- Kết quả E12 hiện hành: [E12 report](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/report.md)
+- Kết quả E12 hiện hành, gồm ba lần đo mỗi cell: [E12 repeated report](../artifacts/v6/research/e12-repeated-20261219-v1/report.md)
 - Lệnh demo Spark: [`spark_demo_commands.md`](spark_demo_commands.md)
