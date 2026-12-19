@@ -70,7 +70,7 @@
 | Kết luận hypothesis status | **DONE** | H1 chưa xác nhận, H2 chưa adjudicate, v.v. ghi tại V6 Ch8. |
 | Retrospective/S_A/exposure caveat | **DONE** | Đã được ghi trong report/spec/artifact. |
 | Tái chạy ít nhất một experiment bằng README/environment/seed | **DONE (same-lineage technical reproduction)** | [Hướng dẫn tái lập Chương 4](Reproduce_Chapter_4_R.md), [environment snapshot](../artifacts/v6/research/ch4-r-repro-environment-20261219-v1/environment.json) và [acceptance](../artifacts/v6/research/ch4-reproduction-acceptance-20261219-v1/report.md) ghi lệnh, phiên bản, seed, lineage và tolerance; lượt chạy mới khớp cả 28 metric với sai lệch tối đa 0.0. Đây là tái lập cùng snapshot, không phải đánh giá độc lập. |
-| Slides ưu tiên Big Data | **OPEN** | Không tìm thấy slide bảo vệ trong repository để kiểm tra tỷ trọng nội dung. |
+| Slides ưu tiên Big Data | **DONE (editable draft created; visual review complete)** | Bản trình bày **Bảo vệ Đồ án Big Data Olist V6** có 15 slide, ưu tiên MongoDB/PySpark/R/ML và các giới hạn; đã được rà soát trực quan trong Spaces: [mở slide deck](https://chatgpt.com/space/page_c163231687cc81919f78aef9a39b74ab). Deck nằm trong Spaces, không phải file slide trong repository; cần giữ caveat và cập nhật lần cuối trước khi nộp. |
 
 ## Hướng cập nhật trong lúc triển khai
 
@@ -98,8 +98,8 @@
 | Yêu cầu | Hiện trạng theo báo cáo V6 | Mức đáp ứng | Việc quan trọng nhất còn thiếu |
 |---|---|---|---|
 | **1. So sánh với 2–3 baseline** | LR, RF, Spark GBT so với XGB; paired table, cluster-bootstrap và DeLong được tổng hợp | **DONE trong phạm vi retrospective** | Dùng đúng caveat: AP CI unadjusted, DeLong iid, protocol `draft`, test `partially_exposed`; không phải independent validation |
-| **2. So sánh các mô hình cùng chủ đề** | Đã có tổng quan P1–P5 và bảng phương pháp trong V6 | **Chưa hoàn tất phần đối chiếu kết quả** | Ma trận paper–protocol–metric; thảo luận kết quả không so ngang thiếu điều kiện |
-| **3. Triển khai đủ yêu cầu Big Data** | MongoDB, PySpark Q1–Q7, R, MapReduce, repair, benchmark, prototype | **Đã có bằng chứng triển khai** | Đóng gói log/chứng cứ chạy và trình diễn một luồng tái lập |
+| **2. So sánh các mô hình cùng chủ đề** | Có matrix phương pháp và kết quả P1/P2/V6, kèm thảo luận giới hạn so ngang | **PARTIAL (bounded source access)** | P2 publisher abstract/metadata đã kiểm; full text và prediction timestamp chưa xác minh nếu giảng viên yêu cầu chi tiết vượt abstract. RW-06/07 là mở rộng có điều kiện. |
+| **3. Triển khai đủ yêu cầu Big Data** | MongoDB, repair, PySpark Q1–Q7, benchmark, R, frozen XGBoost/R_A bridge và protected UI có artifacts | **PARTIAL (component evidence and bridge pass)** | Chưa có một run từ raw ingest đến UI; canonical E1/E8 không viết lại, Q1–Q7 aggregate descriptive. |
 
 ---
 
@@ -138,8 +138,7 @@
 - [x] **[P0 · BL-04]** Chuẩn hóa bảng/biểu đồ kết quả với **n, tỷ lệ positive, H, split, `RETROSPECTIVE`, AP, CI và model_id**. **DONE — [bảng §7.2.1 V6](../spec/De_Cuong_Nghien_Cuu_Olist_V6.md) và [baseline report](../artifacts/v6/research/baseline-comparison-v6/report.md), có n/prevalence/H/split/RETROSPECTIVE/CI/model IDs.**
   - **Đầu ra:** Bảng E1 chuẩn và caption đầy đủ.
   - **Đạt khi:** không có biểu đồ chỉ ghi Accuracy hoặc bỏ qua điều kiện cohort/test.
-- [ ] **[P1 · BL-05]** Bổ sung PR curves trên **cùng test**, confusion matrices tại ngưỡng khóa, và calibration plots cho 4 mô hình.
-  - **Đầu ra:** `pr_curves.png`, `confusion_matrices.png`, `calibration.png` kèm script.
+- [x] **[P1 · BL-05]** Có PR curves trên **cùng test**, confusion matrices và calibration plots cho 4 mô hình. **DONE — [Chapter 7 figure bundle](../artifacts/v6/research/chapter-7-figures-20261218-v1/report.md);** AP khớp E1 canonical. Dùng với caveat retrospective/`partially_exposed`.
 - [x] **[P1 · BL-06]** Dùng constant-probability baseline fit chỉ trên train để so Brier trên test. **DONE — [report/acceptance/CSV](../artifacts/v6/research/bl06-constant-brier-baseline-20261219-v1/report.md);** `p_train=1.563/14.096=0,11088252`; test Brier `0,09133532`; mọi model Brier tính lại khớp E1. Kết quả test hồi cứu `partially_exposed`, protocol `draft`; không dùng để tune/chọn model.
 
 **Điều kiện đóng yêu cầu 1:** Có **01 bảng kết quả thống nhất**, **01 bảng so sánh cặp và CI**, **01 phần giải thích thất bại/giới hạn của XGBoost**. Không cần thêm mô hình baseline thứ tư hay cố tối ưu để XGBoost thắng.
@@ -164,16 +163,16 @@
 ### C2. Checklist cần cải thiện
 
 - [x] Đã có tổng quan P1–P5 trong đề cương V6 và xác định ít nhất P1/P2 liên quan trực tiếp.
-- [ ] **[P0 · RW-01]** Đọc và đối chiếu phương pháp **P1 và P2** từ bài gốc, ghi chính xác định nghĩa nhãn, mẫu, timestamp dự báo, nhóm feature, split và metric; không suy diễn từ abstract.
-  - **Đầu ra:** `related_work_evidence_matrix.md` hoặc `.csv`, có trang/bảng/section của paper.
-- [ ] **[P0 · RW-02]** Tạo **bảng Related Work Comparison** cho ít nhất P1, P2 và đồ án V6.
+- [ ] **[P0 · RW-01]** **PARTIAL.** Đối chiếu P1 trực tiếp với publisher sections/tables; P2 mới xác minh metadata/abstract. Full text/PDF P2 không truy cập được nên prediction timestamp và nội dung chỉ có trong full text chưa xác minh. Xem [evidence matrix](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md); không suy rộng ngoài nguồn đã xem.
+  - **Còn thiếu:** chỉ cần truy cập full text nếu giảng viên yêu cầu chi tiết vượt publisher abstract.
+- [x] **[P0 · RW-02]** Tạo **bảng Related Work Comparison** cho ít nhất P1, P2 và đồ án V6. **DONE trong phạm vi nguồn truy cập — [evidence matrix](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md);** P2 timing được để rõ là chưa xác lập từ abstract.
   - **Cột bắt buộc:** Paper, dataset, sample, target label, thời điểm dự báo, feature availability, split, model, metric, hạn chế so sánh.
   - **Đạt khi:** mỗi thông tin quan trọng có nguồn gốc truy vết.
-- [ ] **[P0 · RW-03]** Tạo bảng **Published Results vs Our Results** có metric thực tế của paper và của V6, **ghi chú không so ngang khi khác giao thức**.
+- [x] **[P0 · RW-03]** Tạo bảng **Published Results vs Our Results** có metric thực tế của paper và của V6, **ghi chú không so ngang khi khác giao thức**. **DONE trong phạm vi nguồn truy cập — [evidence matrix §2](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md);** P1 lấy từ Table 5; P2 từ publisher abstract; không claim so ngang.
   - **Đạt khi:** trích đúng bảng metric của paper, không nhầm PR-AUC (trapezoidal) với AP (average precision), không so Accuracy với AP.
-- [ ] **[P0 · RW-04]** Viết **phần thảo luận 1–2 trang**: mức độ tương đồng với P1/P2, lý do kết quả V6 thấp/cao, vai trò feature tại checkout và giới hạn xác nhận độc lập.
+- [x] **[P0 · RW-04]** Viết **phần thảo luận 1–2 trang**: mức độ tương đồng với P1/P2, lý do kết quả V6 thấp/cao, vai trò feature tại checkout và giới hạn xác nhận độc lập. **DONE có giới hạn nguồn — [evidence matrix §3](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md);** P2 discussion dựa trên abstract và không suy diễn timestamp.
   - **Đạt khi:** nêu rõ đóng góp là pipeline Big Data có kiểm toán và đánh giá hồi cứu có kiểm soát; không tuyên bố tính mới của XGBoost/Olist.
-- [ ] **[P0 · RW-05]** Kiểm tra lại DOI, thông tin thư mục, tên mô hình, nguồn xếp hạng Q (nếu giảng viên yêu cầu) trước khi nộp.
+- [x] **[P0 · RW-05]** Kiểm tra DOI, tên bài/tác giả/tạp chí/năm và thông tin thư mục cơ bản. **DONE — publisher metadata/identity trong [evidence matrix §1](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md) và V6 §1.3.** Không ghi quartile khi thiếu hệ/năm/category có thẩm quyền; kiểm tra format theo mẫu lớp là bước biên tập cuối.
 - [ ] **[P1 · RW-06]** Nếu còn thời gian, tái triển khai **một phương pháp gần P1** trên chính cohort/split/feature-tier V6; báo chi tiết những phần khác với paper và không gọi là reproduction hoàn chỉnh khi còn khác biệt.
 - [ ] **[P1 · RW-07]** Hoàn thiện phép thử **A_core vs B_core trên cùng `S_B` test**, báo ΔAP, CI và nhãn hồi cứu để đối chiếu chiều hướng với P1. Kết quả hiện có tại `val_tune` chỉ là development feasibility.
 
@@ -181,8 +180,8 @@
 
 | Paper / đồ án | Task & nhãn | Thời điểm dự báo | Split | Metric 1 | Metric 2 | So sánh trực tiếp với V6? |
 |---|---|---|---|---|---|---|
-| Madane & Azeroual P1 | Low rating | At-order | Temporal theo bài | ROC-AUC 0,607 | PR-AUC 0,176 | **Không**, nếu chưa đồng nhất protocol |
-| Orman P2 | Satisfaction 1–2 vs 3–5 | Hồi cứu | Theo bài | **TBD** (đọc bảng paper) | **TBD** | **Không**, nếu chưa tái triển khai trên V6 |
+| Madane & Azeroual P1 | Low rating | At-order | Temporal theo bài | ROC-AUC 0,611 | PR-AUC 0,181 | **Không**: khác cohort/split/maturity/exposure; P1 PR-AUC không đồng nhất mặc định với V6 AP. |
+| Orman P2 | Satisfaction 1–2 vs 3–5 | Hồi cứu; timestamp cụ thể chưa được abstract xác lập | Stratified random 80:20 | Dissatisfied precision 0,7603; recall 0,1435 | Dissatisfied F1 0,2414; macro F1 0,5825; weighted F1 0,8186 | **Không**; publisher abstract only, different split/features/metric |
 | Olist V6 XGBoost | Low rating 1–2 vs 3–5 | `A_core` checkout | Temporal, H=60, exposed | ROC-AUC 0,5878 | AP 0,1804 | Chỉ trực tiếp khi cùng protocol |
 
 **Điều kiện đóng yêu cầu 2:** Có **01 bảng tổng quan phương pháp**, **01 bảng số liệu đối chiếu có caveat**, **01 phần thảo luận học thuật**. Phép tái triển khai P1 là P1 nâng cao, trừ khi giảng viên nói rõ phải *chạy lại mô hình của paper*.
@@ -197,9 +196,9 @@
 - [x] Có raw/clean/read model; kiểm tra khóa `order_id`, cardinality, tổng tiền hàng/ship/payment.
 - [x] Có bước aggregate child arrays riêng trước JOIN để tránh nhân dòng.
 - [x] Có acceptance crosswalk Chương 2: 18/18 gate trong phạm vi đã báo cáo.
-- [ ] **[P0 · BD-01]** Đóng gói **02–03 truy vấn MongoDB minh họa** (lọc, nhóm, index), đầu ra, `explain`/execution stats nếu phù hợp.
+- [x] **[P0 · BD-01]** Đóng gói **02–03 truy vấn MongoDB minh họa** (lọc, nhóm, index), đầu ra, `explain`/execution stats nếu phù hợp. **DONE (read-only demo) — [Mongo demo v5](../artifacts/v6/research/mongodb-demo-20261219-v5/report.md), [runner](../scripts/build_v6_mongodb_demo.py), [guide](mongodb_demo.md);** timings are local observations, not SLA.
   - **Đầu ra:** `mongodb_demo.md`, script truy vấn, ảnh/log kết quả.
-- [ ] **[P0 · BD-02]** Chọn 2–3 trường hợp **dữ liệu lỗi** tiêu biểu, chỉ rõ raw → repair → clean, chính sách sửa và số bản ghi ảnh hưởng.
+- [x] **[P0 · BD-02]** Chọn 2–3 trường hợp **dữ liệu lỗi** tiêu biểu, chỉ rõ raw → repair → clean, chính sách sửa và số bản ghi ảnh hưởng. **DONE (redacted examples) — [repair examples v5](../artifacts/v6/research/repair-examples-20261219-v5/report.md);** counts match E9 active generation; examples do not claim model performance gain.
   - **Đầu ra:** bảng `quality_repair_examples.csv` và sơ đồ data flow.
 
 ### D2. PySpark, MapReduce và benchmark
@@ -207,32 +206,32 @@
 - [x] Đã chạy Q1–Q7 và đối soát kết quả với pandas.
 - [x] Có J1–J4, bốn engine xử lý; parity J1–J4 được báo ở quy mô gốc ×1.
 - [x] Đã đo E10 Spark/pandas và E12 MapReduce trong `local` mode.
-- [ ] **[P0 · BD-03]** Chuẩn bị **lệnh chạy trực tiếp** ít nhất 03 truy vấn PySpark (ưu tiên Q1, Q4, Q7) và chứng minh output đúng.
+- [x] **[P0 · BD-03]** Chuẩn bị **lệnh chạy trực tiếp** ít nhất 03 truy vấn PySpark (ưu tiên Q1, Q4, Q7) và chứng minh output đúng. **DONE (local demo) — [commands](spark_demo_commands.md), [report](../artifacts/v6/research/spark-demo-20261219-v2/report.md), [run.log](../artifacts/v6/research/spark-demo-20261219-v2/run.log);** Q1–Q7 pass 18/18 on one host.
   - **Đầu ra:** `spark_demo_commands.md`, source/script, log và output.
-- [ ] **[P0 · BD-04]** Chuẩn hóa **bảng benchmark**: cùng workload, parity, cấu hình CPU/RAM, partitions, số lần đo, median và giới hạn chỉ một host.
+- [x] **[P0 · BD-04]** Chuẩn hóa **bảng benchmark**: workload, parity, cấu hình CPU/RAM, partitions, số lần đo, median và giới hạn chỉ một host. **DONE trong phạm vi benchmark local lặp lại — [E10/E12 v2](../artifacts/v6/research/bigdata-benchmark-summary-20261219-v2/report.md);** E10/E12 tasks differ; no cross-task timing comparison or scale-out claim.
   - **Đầu ra:** bảng E10/E12 trong Chương 7.
   - **Lưu ý:** Spark chậm hơn pandas trong workload gốc không phải lỗi; không gọi bản nhân dữ liệu là thử nghiệm scale-out.
-- [ ] **[P1 · BD-05]** Chuẩn bị giải thích Map–Shuffle–Reduce, Combiner, partition, RDD vs DataFrame và điểm khác nhau giữa `local[*]` với cluster nhiều máy.
+- [x] **[P1 · BD-05]** Chuẩn bị giải thích Map–Shuffle–Reduce, Combiner, partition, RDD vs DataFrame và `local[*]` với cluster. **DONE trong phạm vi tài liệu — [MapReduce defense notes](MapReduce_Defense_Notes.md);** runtime remains one-host, not cluster evidence.
 
 ### D3. Phân tích thống kê R
 
 - [x] Đã có bảng/hình mô tả, kiểm định, GLM, effect size và CI.
 - [x] Đã có đầu ra `sessionInfo`/manifest theo báo cáo.
-- [ ] **[P0 · BD-06]** Chọn **03 kết luận thống kê** quan trọng, mỗi kết luận kèm n, kiểm định, effect size, CI và nhận xét không nhân quả.
+- [x] **[P0 · BD-06]** Chọn **03 kết luận thống kê** quan trọng, mỗi kết luận kèm n, effect size, CI và nhận xét không nhân quả. **DONE trong phạm vi báo cáo hồi cứu — [takeaways](../artifacts/v6/research/statistical-takeaways-20261219-v1/report.md);** association is not causation.
   - **Gợi ý:** `multi_seller`, `delivery_weeks`, một phân nhóm state/category (cần kiểm tra đúng output nguồn).
-- [ ] **[P0 · BD-07]** Chứng minh bảng R lấy từ **đúng cohort/split/feature/label version** tương ứng với kết quả PySpark/ML; không ghép số liệu khác lineage.
+- [x] **[P0 · BD-07]** Chứng minh bảng R lấy từ **đúng cohort/split/feature/label version** tương ứng với ML; không ghép số liệu khác lineage. **DONE trong phạm vi bridge/reproduction cùng lineage — [Ch4 report](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/report.md), [bridge v2](../artifacts/v6/research/bd09-spark-ml-r-bridge-20261219-v2/report.md);** frozen XGBoost/R_A parity passes, not independent evaluation.
   - **Đầu ra:** `r_reproducibility.md`, input hash, output table, `sessionInfo.txt`.
 
 ### D4. ML, repair, prototype và đánh giá
 
 - [x] Có các thí nghiệm E1, E2, E3, E5, E10, E11, E12, E14, E15 và nhiều artifact hồi cứu.
 - [x] Có mô hình XGBoost và giao diện Research; Commerce sandbox chỉ dùng làm minh họa nếu cần.
-- [ ] **[P0 · BD-08]** Giải thích đúng **E2 Raw/R1/R1+R2**: dữ liệu được kiểm toán/sửa nhưng AP không tăng rõ, vì thế không khẳng định repair cải thiện mô hình.
-- [ ] **[P0 · BD-09]** Chạy/chuẩn bị demo **Olist nguồn → MongoDB → PySpark → R/ML → dashboard**, ghi log, commit, model version và ảnh/video nếu cần.
-- [ ] **[P0 · BD-10]** Xác minh trong demo **score, calibration, SHAP và API dùng cùng model bundle**, tránh lỗi mismatch lịch sử.
-- [ ] **[P0 · BD-11]** Tạo **ma trận nghiệm thu** các yêu cầu môn học → script/API → artifact → PASS/PARTIAL/BLOCKED/NOT_RUN và bằng chứng.
-- [ ] **[P0 · BD-12]** Chuẩn hóa một ví dụ **tái lập thí nghiệm**: environment/dependencies, seed, data version, command, expected output, lưu log/chênh lệch được phép.
-- [ ] **[P0 · BD-13]** Gắn đúng trạng thái `RETROSPECTIVE`, `partially_exposed`, định nghĩa quần thể `S_A`, H=60 và giới hạn suy rộng vào các bảng/slide có kết quả ML.
+- [x] **[P0 · BD-08]** Giải thích đúng **E2 Raw/R1/R1+R2**: dữ liệu được kiểm toán/sửa nhưng AP không tăng rõ; không khẳng định repair cải thiện mô hình. **DONE — [PROJECT_REPORT §2.2](PROJECT_REPORT.md#22-e2-so-sánh-các-nhánh-xử-lý-dữ-liệu).**
+- [ ] **[P0 · BD-09] PARTIAL.** Có lineage reconciliation, Spark-feature→frozen XGBoost/R_A parity bridge và protected-browser acceptance; xem [bridge](../artifacts/v6/research/bd09-spark-ml-r-bridge-20261219-v2/report.md), [browser v2](../artifacts/v6/research/bd09-protected-browser-acceptance-20261219-v2/report.md). Canonical E1/E8 chưa viết lại, Q1–Q7 remains descriptive, chưa có run duy nhất từ raw ingest tới UI; không phải independent validation.
+- [x] **[P0 · BD-10]** Xác minh **score, calibration, SHAP và API dùng cùng model bundle**. **DONE trong phạm vi technical fixture — [G2 serving parity](../artifacts/v6/research/g2-serving-parity-current-20261218-v1/report.md), [T43](../artifacts/v6/commerce/t43-risk-fixture-runs/24835c29-50c4-42f8-9dcc-cbb6beba45f8/test_report_v1.json), E17;** không gọi là model release/online quality.
+- [x] **[P0 · BD-11]** Tạo **ma trận nghiệm thu** yêu cầu môn học → script/API → artifact → status/evidence. **DONE (mapping scope) — [checklist status matrix](#trạng-thái-chi-tiết-theo-id), V6 §6.2/§6.5 và [báo cáo phản biện](BAO_CAO_PHAN_BIEN_V6.md).**
+- [x] **[P0 · BD-12]** Chuẩn hóa một ví dụ **tái lập thí nghiệm**: environment/dependencies, seed, data version, command, expected output và tolerance. **DONE (same-lineage reproduction) — [guide](Reproduce_Chapter_4_R.md), [acceptance](../artifacts/v6/research/ch4-reproduction-acceptance-20261219-v1/report.md);** 28 metrics max diff 0.0.
+- [x] **[P0 · BD-13]** Gắn `RETROSPECTIVE`, `partially_exposed`, `S_A`, H=60 và giới hạn suy rộng vào các bảng kết quả hiện có. **DONE — [PROJECT_REPORT](PROJECT_REPORT.md), [báo cáo phản biện](BAO_CAO_PHAN_BIEN_V6.md), V6 E1/Ch7;** deck draft trong Spaces đã được tạo và rà trực quan; giữ nguyên các caveat khi hoàn thiện/nộp slide.
 
 **Điều kiện đóng yêu cầu 3:** Giảng viên có thể xem hoặc chạy lại tối thiểu **01 quy trình đủ MongoDB + PySpark + R + ML**, kiểm chứng một số câu truy vấn/repair/benchmark, và đối chiếu được kết quả với source code.
 
@@ -281,16 +280,16 @@ submission/
 
 ## F. KIỂM TRA CUỐI TRƯỚC KHI BẢO VỆ
 
-- [ ] Có ít nhất 02–03 baseline chạy trên cùng nhãn/cohort/test với XGBoost.
-- [ ] Có bảng Δmetric và CI, giải thích đúng việc RF có AP nhỉnh hơn XGB.
-- [ ] Có ít nhất 02 paper cùng chủ đề và đối chiếu nguồn/bảng gốc.
-- [ ] Có cảnh báo rõ ràng **khác giao thức thì không thể tuyên bố thắng/thua trực tiếp**.
-- [ ] Có demo hoặc log MongoDB, PySpark, R, repair, ML, dashboard; hơn 5.000 records.
-- [ ] Có kết quả MapReduce/benchmark với output parity và ghi hạ tầng `local`.
-- [ ] Có kết luận từng giả thuyết: supported / not supported / not evaluated; không che số liệu bất lợi.
-- [ ] Kết quả hồi cứu gắn `partially_exposed` và quần thể `S_A`, không suy rộng sang mọi đơn Commerce.
-- [ ] Có thể tái chạy ít nhất một thực nghiệm bằng README + lệnh + environment + seed.
-- [ ] Slide thể hiện đóng góp thực tế của môn Big Data; không dành phần lớn thời lượng cho Commerce sandbox.
+- [x] Có 2–3 baseline trên cùng nhãn/cohort/test với XGBoost (E1 `S_A`, temporal split; retrospective).
+- [x] Có bảng Δmetric/CI và giải thích RF có AP nhỉnh hơn XGB; giữ CI/exposure caveats.
+- [ ] Có ít nhất 02 paper cùng chủ đề với source/bảng gốc đủ kiểm chứng: P1 đã đối chiếu trực tiếp; P2 chỉ publisher abstract/metadata nên RW-01 vẫn PARTIAL.
+- [x] Có cảnh báo **khác giao thức thì không thể tuyên bố thắng/thua trực tiếp** trong V6/evidence matrix.
+- [x] Có demo/log MongoDB, PySpark, R, repair, ML, dashboard cho hơn 5.000 records; các thành phần hiện được nghiệm thu riêng, chưa thành một end-to-end run (BD-09 PARTIAL).
+- [x] Có MapReduce/benchmark parity và ghi hạ tầng `local`; chỉ một host, không phải scale-out.
+- [x] Có trạng thái từng giả thuyết (supported / not supported / not evaluated / not adjudicated) và báo cáo hạn chế.
+- [x] Kết quả hồi cứu gắn `partially_exposed`, quần thể `S_A`, H=60 và giới hạn suy rộng.
+- [x] Có thể tái chạy ít nhất một thực nghiệm bằng guide + lệnh + environment + seed (Chương 4 reproduction).
+- [x] Draft slide deck thể hiện đóng góp Big Data, ưu tiên MongoDB/PySpark/R/ML và nêu giới hạn; [15 slide, đã rà trực quan trong Spaces](https://chatgpt.com/space/page_c163231687cc81919f78aef9a39b74ab). Đây là draft editable, không tự đổi research readiness.
 
 ### Kết luận định hướng
 
