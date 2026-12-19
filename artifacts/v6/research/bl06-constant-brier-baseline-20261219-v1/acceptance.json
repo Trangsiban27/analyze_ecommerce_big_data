@@ -1,0 +1,111 @@
+{
+  "all_checks_passed": true,
+  "artifact_id": "v6-bl06-constant-brier-baseline-20261219-v1",
+  "baseline": {
+    "fit_horizon_days": 60,
+    "fit_population": "S_A labeled orders",
+    "fit_split": "train",
+    "n_positive_train": 1563,
+    "n_train": 14096,
+    "stored_g1_train_prior": 0.11088251986379115,
+    "train_prevalence": 0.11088251986379115
+  },
+  "checks": {
+    "all_model_brier_values_recomputed_and_match_e1": true,
+    "baseline_probability_equals_h60_train_prevalence": true,
+    "constant_brier_recomputed_from_per_order_test_predictions": true,
+    "e1_constant_test_score_equals_frozen_train_prior": true,
+    "g1_is_development_only_and_did_not_compute_test_metrics": true,
+    "source_lineage_matches_g0_g1_e1": true,
+    "test_labels_used_only_for_retrospective_scoring_not_baseline_fit": true
+  },
+  "comparison_rows": [
+    {
+      "brier_calibrated": 0.09133531824564992,
+      "brier_raw": 0.09133531824564992,
+      "delta_calibrated_brier_vs_constant": 0.0,
+      "model": "constant",
+      "n_positive": 1377,
+      "n_test": 13558,
+      "source_scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+      "train_prior": 0.11088251986379115
+    },
+    {
+      "brier_calibrated": 0.0953052697850239,
+      "brier_raw": 0.24837618264087286,
+      "delta_calibrated_brier_vs_constant": 0.003969951539373989,
+      "model": "logistic",
+      "n_positive": 1377,
+      "n_test": 13558,
+      "source_scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+      "train_prior": 0.11088251986379115
+    },
+    {
+      "brier_calibrated": 0.09454167972373013,
+      "brier_raw": 0.23398726332235734,
+      "delta_calibrated_brier_vs_constant": 0.003206361478080219,
+      "model": "random_forest",
+      "n_positive": 1377,
+      "n_test": 13558,
+      "source_scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+      "train_prior": 0.11088251986379115
+    },
+    {
+      "brier_calibrated": 0.09348252198341021,
+      "brier_raw": 0.08931203791003803,
+      "delta_calibrated_brier_vs_constant": 0.0021472037377602976,
+      "model": "spark_gbt",
+      "n_positive": 1377,
+      "n_test": 13558,
+      "source_scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+      "train_prior": 0.11088251986379115
+    },
+    {
+      "brier_calibrated": 0.09335220557492577,
+      "brier_raw": 0.2407085712736021,
+      "delta_calibrated_brier_vs_constant": 0.0020168873292758516,
+      "model": "xgboost",
+      "n_positive": 1377,
+      "n_test": 13558,
+      "source_scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+      "train_prior": 0.11088251986379115
+    }
+  ],
+  "generated_at_utc": "2026-12-19T08:13:07+00:00",
+  "inputs_sha256": {
+    "e1/evaluation_protocol.json": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "e1/results/retrospective_run.json": "b74dcb79041196d48e81f1b7fff245c806cd92028dcb4cd891758a754a56325e",
+    "e1/results/test_metrics.csv": "f612b56f8e064406c3a6d6ee6794e9c79ef39df207902b03e8f9d4b57338adc8",
+    "e1/results/test_predictions.parquet": "56066744b6a5b3aa9970d20faacb28c6e999393dccdada50bfe856f841ddafd8",
+    "g0/development_membership.parquet": "3f87e8c1c7711e1bd58f53fd987bc5685a2c4d570aec2135bbaaf839faaeaa57",
+    "g0/protocol_manifest.json": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+    "g1/development_predictions.parquet": "57536a1320e01db7460c74c551462cdc7602819e6b62d3c1db50bb727ea63a57",
+    "g1/development_run.json": "3a77755c87926854b6469ba2a5e468ed742189dc723731fac1105400e55b6a09",
+    "g1/development_trials.json": "3c1c7bc6dd4f35aa1310c047855e940bec015b79f02251a1473e08307b531c5b",
+    "g1/protocol_manifest.json": "890ec436130517e0b77354633537949d542e5619440a7612f24fb11bcf3ed917"
+  },
+  "limitations": [
+    "Test labels are used only to calculate retrospective Brier scores, not to fit the constant probability.",
+    "E1 test status is partially_exposed and its formal protocol remains draft; these are not independent validation results.",
+    "The comparison is descriptive and must not be used to retune or select a model on the exposed test cohort."
+  ],
+  "protocol_status": "draft",
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "source_lineage": {
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS_TRAIN_FIT_CONSTANT_BRIER_BASELINE_RETROSPECTIVE",
+  "test_independence_status": "partially_exposed",
+  "test_scoring": {
+    "constant_brier": 0.09133531824564992,
+    "n_test_labeled": 13558,
+    "n_test_positive": 1377,
+    "reported_e1_constant_brier": 0.09133531824564992,
+    "test_prevalence_for_description_only": 0.10156365245611447
+  }
+}

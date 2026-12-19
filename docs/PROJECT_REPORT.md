@@ -11,6 +11,8 @@
 
 Trong phép đo E1 H=60 hiện hành, 13.558 đơn `S_A` có nhãn, tỷ lệ lớp dương là 10,16%. Average Precision (AP) của prevalence baseline là 0,1016; Logistic Regression 0,1725; Random Forest 0,1826; Spark GBT 0,1715; XGBoost 0,1804. Chênh lệch AP XGBoost–Logistic là +0,0079 với cluster-bootstrap 95% CI [-0,0029; +0,0183], chứa 0. Vì vậy kết quả này chưa xác nhận XGBoost vượt Logistic; Random Forest có AP cao nhất trong lần chạy được ghi nhận. Test đã `partially_exposed`, nên mọi metric trên đây là hồi cứu.
 
+Baseline calibration BL-06 dùng xác suất hằng `p_train=0,110883`, fit từ 1.563/14.096 nhãn train H=60 và không dùng prevalence test. Trên cùng test, Brier baseline là 0,091335; Brier sau calibration của Logistic/RF/Spark GBT/XGBoost lần lượt là 0,095305/0,094542/0,093483/0,093352. Spark GBT raw có Brier 0,089312, vì vậy raw và calibrated scores được phân biệt. Đây là phép so sánh descriptive retrospective trên test `partially_exposed`, không dùng để chọn lại model. [BL-06 report](../artifacts/v6/research/bl06-constant-brier-baseline-20261219-v1/report.md)
+
 Quy ước: H=60 là cửa sổ 60 ngày từ lúc đặt đơn. `S_A` gồm đơn đủ thời gian theo dõi, có bằng chứng giao trong H và review hợp lệ trong H. Nhãn chính là 1 nếu review 1–2 sao, 0 nếu 3–5 sao. Vì chỉ đánh giá trên `S_A`, các metric không đại diện cho toàn bộ đơn hàng. AP là diện tích dưới đường precision–recall.
 
 Commerce MVP đã qua checklist 13/13 trong phạm vi chốt; T42 là một isolated sandbox E2E PASS và T43 là 8/8 kiểm tra trên fixture kỹ thuật. Các kết quả này chứng minh luồng/kịch bản đã kiểm chạy được, không chứng minh thanh toán live, production readiness hoặc chất lượng mô hình trên traffic mới.
