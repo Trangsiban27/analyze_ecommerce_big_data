@@ -11,6 +11,8 @@
 
 Trong phép đo E1 H=60 hiện hành, 13.558 đơn `S_A` có nhãn, tỷ lệ lớp dương là 10,16%. Average Precision (AP) của prevalence baseline là 0,1016; Logistic Regression 0,1725; Random Forest 0,1826; Spark GBT 0,1715; XGBoost 0,1804. Chênh lệch AP XGBoost–Logistic là +0,0079 với cluster-bootstrap 95% CI [-0,0029; +0,0183], chứa 0. Vì vậy kết quả này chưa xác nhận XGBoost vượt Logistic; Random Forest có AP cao nhất trong lần chạy được ghi nhận. Test đã `partially_exposed`, nên mọi metric trên đây là hồi cứu.
 
+Quy ước: H=60 là cửa sổ 60 ngày từ lúc đặt đơn. `S_A` gồm đơn đủ thời gian theo dõi, có bằng chứng giao trong H và review hợp lệ trong H. Nhãn chính là 1 nếu review 1–2 sao, 0 nếu 3–5 sao. Vì chỉ đánh giá trên `S_A`, các metric không đại diện cho toàn bộ đơn hàng. AP là diện tích dưới đường precision–recall.
+
 Commerce MVP đã qua checklist 13/13 trong phạm vi chốt; T42 là một isolated sandbox E2E PASS và T43 là 8/8 kiểm tra trên fixture kỹ thuật. Các kết quả này chứng minh luồng/kịch bản đã kiểm chạy được, không chứng minh thanh toán live, production readiness hoặc chất lượng mô hình trên traffic mới.
 
 ## 1. Mức đáp ứng yêu cầu đồ án
@@ -25,7 +27,7 @@ Commerce MVP đã qua checklist 13/13 trong phạm vi chốt; T42 là một isol
 | Mô hình và thực nghiệm | E1/E2/E5/E14/E15 cùng các báo cáo H2, E3/E11; kết quả chính được tóm tắt tại §2 | Có số đo và khoảng tin cậy hiện hành; protocol chưa khóa và test đã lộ một phần. H2 chưa adjudicate. |
 | MapReduce / hiệu năng dữ liệu | [E10](../artifacts/v6/research/e10-scale-20261218-v1/report.md), [E12](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/report.md), [E13](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md) | Có benchmark local. E10 không cho thấy Spark nhanh hơn pandas ở các scale đo; E12 parity được xác nhận tại ×1, scale lớn hơn chỉ đo thời gian. Không có scale-out claim. |
 | Prototype ứng dụng | Commerce checklist 13/13; [T42 E2E](../artifacts/v6/commerce/t42-smoke-runs/ecd771ac-7cb7-4bd5-82fa-546659b0f8df/test_report_v6.json), [T43 risk fixture](../artifacts/v6/commerce/t43-risk-fixture-runs/24835c29-50c4-42f8-9dcc-cbb6beba45f8/test_report_v1.json) | Luồng sandbox/fixture trong phạm vi đã chạy đạt; không tương đương production hoặc model validation online. |
-| Nguồn và khả năng chạy lại | Source code, manifests, report, CSV/JSON, hash và lệnh chạy được liên kết trong từng artifact; hướng dẫn môi trường ở [README](../README.md) | Có thể lần theo nguồn của kết quả được báo cáo; cần dùng đúng môi trường và snapshot ghi trong manifest. |
+| Nguồn và khả năng chạy lại | Các kết quả chính có report và liên kết tới manifest/output/hash tương ứng; hướng dẫn khởi động demo ở [README](../README.md) | Có thể lần theo evidence đã báo cáo. Tái chạy từng nghiên cứu cần theo script/môi trường của artifact đó; README không phải một lệnh tái lập tất cả thực nghiệm. |
 
 ## 2. Kết quả nghiên cứu hiện hành
 
@@ -43,9 +45,9 @@ Các metric trong mục này được ghi là **retrospective** theo phân loạ
 
 Mẫu có 13.558 đơn `S_A` đủ nhãn, trong đó 1.377 positive. XGBoost–Logistic có ΔAP `+0,0079`, cluster-bootstrap 95% CI `[-0,0029; +0,0183]`; khoảng tin cậy chứa 0. Kết luận phù hợp là các mô hình xếp hạng tốt hơn baseline trong cohort này, nhưng chưa có bằng chứng xác nhận XGBoost tốt hơn Logistic. [E1 report](../artifacts/v6/research/e1-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v5/report.md) · [R paired analysis](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/report.md)
 
-### 2.2. E2 — ảnh hưởng của repair lên kết quả
+### 2.2. E2 — so sánh các nhánh xử lý dữ liệu
 
-Raw và R1 có cùng AP `0,1817`. R1+R2 đạt AP `0,1804`, chênh `-0,0013` so với R1 (95% CI `[-0,0048; +0,0021]`). Trong phép đo đó, Brier giảm `0,0012`, còn F1 giảm `0,0112` (95% CI `[-0,0235; -0,0002]`). Kết quả cho thấy trade-off cụ thể của pipeline này; không chứng minh repair luôn cải thiện mô hình. [E2 report](../artifacts/v6/research/e2-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v2/report.md)
+Raw và R1 có cùng AP `0,1817`. R1+R2 đạt AP `0,1804`, chênh `-0,0013` so với R1 (95% CI `[-0,0048; +0,0021]`). Trong phép đo đó, Brier giảm `0,0012`, còn F1 giảm `0,0112` (95% CI `[-0,0235; -0,0002]`). Đây là so sánh các nhánh pipeline, không cô lập tác động nhân quả của riêng từng luật repair: Raw/R1 được fit và hiệu chỉnh lại, còn R1+R2 dùng dự đoán E1 đã lưu. Kết quả không chứng minh repair luôn cải thiện mô hình. [E2 report](../artifacts/v6/research/e2-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v2/report.md)
 
 ### 2.3. H2 — thông tin sau giao hàng
 
@@ -56,8 +58,10 @@ Trên `val_tune` của `S_B`, A_core AP là `0,1663`; thêm `delivery_days` AP l
 - **E5:** XGBoost AP random `0,2517`, temporal `0,1804`. Random train chứa 70,39% nhãn của temporal test; cohort, maturity và cỡ train khác nhau. Đây là chênh lệch mô tả, không thể quy riêng cho temporal decay. [E5](../artifacts/v6/research/e5-retrospective-h60-v2/report.md)
 - **E10:** trên các scale local được đo, Spark chậm hơn pandas ở ×1 (median `0,1650s` so với `0,0737s`) và ×10 (`0,1889s` so với `0,1549s`). Không tuyên bố Spark nhanh hơn trên cấu hình này. [E10](../artifacts/v6/research/e10-scale-20261218-v1/report.md)
 - **E12:** bốn engine MapReduce parity tại ×1; ×2/×5 là timing-only. Thử nghiệm trên một host và một lượt, không chứng minh scale-out. [E12](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/report.md)
-- **E13:** có benchmark cache API qua hai lượt trên cùng môi trường local; không xem là SLO hay bảo đảm tải production. [E13](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md)
-- **R/SHAP:** các bảng phân tích và hình Chương 7 có lineage riêng. SHAP mô tả đóng góp của mô hình; không phải quan hệ nhân quả. Các kết luận RQ/H được tổng hợp trong §8 của [đề cương V6](../spec/De_Cuong_Nghien_Cuu_Olist_V6.md#chương-8-kết-luận-giới-hạn-và-hướng-phát-triển).
+- **E13:** H9 đạt ngưỡng benchmark ở cả hai lượt local. Tại 100 concurrent, Redis warm đạt 319 RPS và p95 413 ms ở lượt 1; lượt 2 đạt 183 RPS và p95 1.154 ms. Độ dao động này không đủ để gọi là SLO hay bảo đảm tải production. [E13](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md)
+- **R:** mô hình R_A ghi nhận `multi_seller` OR 3,59 (95% CI [2,65; 4,87]); trong R_B, `delivery_weeks` OR 1,38 mỗi tuần (95% CI [1,28; 1,49]). Đây là liên hệ hồi cứu trong cohort có nhãn, không phải nguyên nhân. [Bundle Chương 4](../artifacts/v6/research/ch4-r-analysis-current-lineage-v2/report.md)
+- **Ablation/SHAP:** E3 retrospective ghi nhận bỏ nhóm thành phần giỏ hàng làm ΔAP `-0,0506` (95% cluster CI `[-0,0650; -0,0393]`). SHAP và ablation đo các đại lượng khác nhau; E11 độ ổn định SHAP chỉ là development-only. [E3](../artifacts/v6/research/e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) · [E11](../artifacts/v6/research/e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md)
+- Các kết luận RQ/H được tổng hợp trong §8 của [đề cương V6](../spec/De_Cuong_Nghien_Cuu_Olist_V6.md#chương-8-kết-luận-giới-hạn-và-hướng-phát-triển).
 
 ## 3. Hệ thống đã xây dựng
 
@@ -102,12 +106,12 @@ Olist là snapshot cố định; không thể tạo dữ liệu đơn mới bằ
 
 ## 6. Kết luận và việc cần cải thiện
 
-Đồ án có bằng chứng về các thành phần chính mà đề cương môn học yêu cầu: MongoDB, PySpark, R, mã nguồn, thực nghiệm và prototype. Chất lượng bàn giao tăng đáng kể khi các kết quả được gắn với artifact và caveat chính xác. Kết luận khoa học hiện phù hợp nhất là: các mô hình cho AP cao hơn baseline trong cohort hồi cứu được đo; chưa xác nhận XGBoost vượt Logistic; `delivery_days` có tín hiệu trên development nhưng H2 chưa adjudicate; benchmark hiện không chứng minh lợi thế Spark về tốc độ; Commerce MVP chạy trong các luồng sandbox/fixture đã kiểm.
+Đồ án có bằng chứng về các thành phần chính mà đề cương môn học yêu cầu: MongoDB, PySpark, R, mã nguồn, thực nghiệm và prototype. Kết luận phù hợp với bằng chứng hiện tại là: các mô hình cho AP cao hơn baseline trong cohort hồi cứu được đo; chưa xác nhận XGBoost vượt Logistic; `delivery_days` có tín hiệu trên development nhưng H2 chưa adjudicate; benchmark hiện không chứng minh lợi thế Spark về tốc độ; Commerce MVP chạy trong các luồng sandbox/fixture đã kiểm.
 
 Các việc cải thiện có giá trị cao nhất trước khi nộp:
 
-1. Hoàn thiện phần tổng quan/tài liệu tham khảo của Chương 1 và rà trích dẫn theo đúng chuẩn cô yêu cầu; không có rubric chi tiết trong repository để quy đổi thành điểm chính thức.
-2. Dùng kết quả và caveat của báo cáo này thay cho các bảng M0 cũ nếu đưa số liệu vào slide/bản báo cáo nộp; không trộn hai protocol.
+1. Trước khi nộp, đối chiếu báo cáo/slide với mẫu trích dẫn và rubric chính thức của lớp; repository có crosswalk nghiên cứu Chương 1 nhưng không có file rubric/slide chấm điểm để xác nhận định dạng và trọng số.
+2. Dùng metric V6 và caveat của báo cáo này thay cho các bảng kết quả legacy trong slide/bản nộp; không trộn hai bộ đánh giá.
 3. Chuẩn bị demo từ [README](../README.md), lưu ảnh/video hoặc checklist buổi chạy thực tế, ghi phiên bản commit và môi trường.
 4. Giữ nguyên nhãn retrospective/draft/partially exposed. Không đổi thành “độc lập”, “đã xác nhận” hoặc “production-ready” nếu chưa có gate mới.
 5. Nếu muốn kết luận H1/H2 hoặc chất lượng online, cần protocol mới được khóa trước khi mở test và dữ liệu độc lập/Commerce đủ H=60; dữ liệu Olist snapshot hiện tại không đáp ứng điều kiện đó.
