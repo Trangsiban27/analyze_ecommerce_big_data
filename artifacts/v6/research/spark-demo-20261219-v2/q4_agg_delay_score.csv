@@ -1,0 +1,7 @@
+delay_bucket,delivered_order_count,reviewed_orders,low_review_orders,low_review_rate_pct,average_delay_days
+1-7_days_late,3672,3588,1772,49.386845,3.637527
+15+_days_late,1384,1331,1041,78.211871,29.177023
+8-14_days_late,1478,1443,1159,80.31878,10.59134
+early,88644,87844,8099,9.219753,-13.707177
+not_delivered_or_missing_delay,8,8,1,12.5,
+on_time,1292,1260,158,12.539683,0.0

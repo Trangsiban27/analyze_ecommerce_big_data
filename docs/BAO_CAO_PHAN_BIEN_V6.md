@@ -237,6 +237,8 @@ Nguồn: [E5 report](../artifacts/v6/research/e5-retrospective-h60-v2/report.md)
 - **E12:** bốn engine parity J1–J4 được xác nhận tại ×1 với sai số float tối đa `2,07e-9` dưới tolerance `1e-8`; ×2/×5 là timing-only. Mỗi cell một mẫu timing; không tính ý nghĩa thống kê.
 - **E13:** H9 qua ngưỡng đã đặt trong hai lượt benchmark trên cùng host. Tại concurrency 100, Redis warm đạt 319,26 RPS/p95 412,57 ms ở lượt 1 và 182,94 RPS/p95 1.153,7 ms ở lượt 2. Độ biến động lớn nên không gọi là SLO.
 
+Để phản biện có thể chạy/đối chiếu trực tiếp, đã bổ sung bảng E10/E12 chuẩn hóa gồm workload, scale, thời gian, sample count, parity, partition và giới hạn CPU/RAM ghi nhận; xem [bảng tổng hợp](../artifacts/v6/research/bigdata-benchmark-summary-20261219-v1/report.md). E10 ghi 8 CPU host nhưng không ghi physical RAM; E12 không ghi CPU count/RAM và mỗi timing cell có một mẫu. Do đó các giới hạn này vẫn được công khai thay vì ước đoán. Truy vấn MongoDB M1–M3 và `explain` nằm trong [hướng dẫn demo](../docs/mongodb_demo.md); ba ca repair có số lượng đối soát và đã ẩn ID tại [repair examples](../artifacts/v6/research/repair-examples-20261219-v5/report.md). Q1–Q7 được chạy lại trực tiếp, khớp pandas 7/7, kèm lệnh demo [Q1/Q4/Q7](../docs/spark_demo_commands.md).
+
 Nguồn: [E10](../artifacts/v6/research/e10-scale-20261218-v1/report.md), [E12](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/report.md), [E13](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md).
 
 ## 6. Những gì đã làm ở Commerce MVP
