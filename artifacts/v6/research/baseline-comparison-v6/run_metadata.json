@@ -1,0 +1,32 @@
+{
+  "generated_at_utc": "2026-12-19T06:27:16.977853+00:00",
+  "status": "MEASURED_RETROSPECTIVE_REPORTING",
+  "method": "recompute point metrics from per-order E1 predictions; import hash-pinned paired CI outputs from Chapter 4 R analysis",
+  "source_evaluation_run_id": "v6-e1-retrospective-h60-r1",
+  "source_data_run_id": "f35607e5ab324790989cc982bf8697b0",
+  "source_data_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+  "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "H_days": 60,
+  "observation_end_proxy": "2018-09-02T23:59:59",
+  "population": "S_A: mature, delivered within H, and reviewed within H",
+  "test_independence_status": "partially_exposed",
+  "formal_protocol_lock_status": "draft",
+  "n_orders": 13558,
+  "n_positive": 1377,
+  "prevalence": 0.10156365245611447,
+  "cluster_definition": "connected customer/review component cluster_id from approved E8 selection output",
+  "bootstrap_reps": 1000,
+  "bootstrap_seed": 42,
+  "bootstrap_source": "03_r_analysis/v6_chapter4_analysis.R; set.seed(42), 1000 paired cluster resamples",
+  "bootstrap_source_sha256": "22cb19eda4723b9d5f6ae81bccc224560ef5b712ed46f8b460946a784632ac42",
+  "input_predictions_sha256": "3885d4da6025f845cf8b7cf4abe3116698d881d17e7c4f28c9c43693aa77aeb2",
+  "input_manifest_sha256": "830a13207f1bc5c050d409de57ebb66dba48e02f0265cee523cf8bca060ba143",
+  "point_metrics_recomputed_and_checked_against_R": true,
+  "git_commit": "098d9d6a40fe23ab3bc3230e4e1210c6de791996",
+  "python": "3.14.5",
+  "outputs": {
+    "baseline_comparison_v6.csv": "0aa60e2ff5a94655a6e893b2bd8cab134a59debd845a63f7324f025554c5b62c",
+    "xgb_vs_rf_paired_ci.csv": "d12e3c72fa80dc3b95eae6f52a4107c3cc27132603c350e623585d4ac0abe7fb",
+    "report.md": "d76ce3aaa47e9e6807f77863a4bc65cbe3aa4e2c6233239560e13cebe956d251"
+  }
+}

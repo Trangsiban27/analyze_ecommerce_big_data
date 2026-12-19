@@ -1455,6 +1455,26 @@ Các hàng `SOURCE_AUDIT` ở §7.3 kế thừa phép đo V2. Đối chiếu art
 
 Run hồi cứu `v6-e1-retrospective-h60-r1` đã chấm năm mô hình trên 13.558 đơn `S_A` ở mốc chính, gồm 1.377 đơn 1–2 sao. [Báo cáo hồi cứu E1/E7](../artifacts/v6/research/e1-retrospective-h60-v1/report.md) ghi mốc proxy, độ phủ nhãn, AP, top-K, calibration, CI và đối chiếu khi lùi mốc bảy ngày. Bundle nghiên cứu vẫn giữ phạm vi development trong cấu hình phục vụ Commerce.
 
+#### Bảng so sánh cặp XGBoost với ba baseline — kết quả hồi cứu
+
+| Baseline | ΔAP (XGB−base), CI 95% | ΔROC-AUC (XGB−base), CI 95% | ΔRecall@5% (XGB−base), CI 95% | ΔBrier (XGB−base), CI 95% |
+|---|---:|---:|---:|---:|
+| Logistic Regression | +0,0079 `[-0,0029; +0,0184]` | +0,0027 `[-0,0108; +0,0161]` | +0,0051 `[-0,0072; +0,0206]` | -0,0020 `[-0,0026; -0,0013]` |
+| Random Forest | -0,0023 `[-0,0084; +0,0043]` | -0,0061 `[-0,0134; +0,0013]` | -0,0051 `[-0,0137; +0,0051]` | -0,0012 `[-0,0015; -0,0008]` |
+| Spark GBT | +0,0089 `[+0,0005; +0,0176]` | +0,0011 `[-0,0084; +0,0105]` | -0,0051 `[-0,0136; +0,0077]` | -0,0001 `[-0,0007; +0,0004]` |
+
+Mọi cặp dùng cùng `evaluation_run_id=v6-e1-retrospective-h60-r1`, `A_core`, `Y_main`, `H=60`, test temporal `S_A`, `n=13.558`, 1.377 positive (prevalence 0,1016), và các model IDs `v6_a_core_dev_890ec4361305` (XGBoost), `v6-e1-retrospective-h60-r1_logistic_08c62034c406`, `v6-e1-retrospective-h60-r1_random_forest_08c62034c406`, `v6-e1-retrospective-h60-r1_spark_gbt_08c62034c406`. File [bảng cặp CSV](../artifacts/v6/research/baseline-comparison-v6/baseline_comparison_v6.csv) lưu đầy đủ split, metric từng model, delta, CI và ID; [bảng chi tiết XGB–RF](../artifacts/v6/research/baseline-comparison-v6/xgb_vs_rf_paired_ci.csv) cùng [script tái tạo phần tổng hợp](../scripts/build_v6_baseline_comparison.py), [report và metadata](../artifacts/v6/research/baseline-comparison-v6/report.md) ghi nguồn, hash, seed và phương pháp. Point metrics được tái tính từ prediction theo từng order rồi đối chiếu bảng R; không fit hay tune lại mô hình.
+
+CI của AP, Recall@5% và Brier dùng paired bootstrap theo connected customer/review components, 1.000 lần, seed 42, 13.418 clusters; ROC-AUC dùng paired DeLong với giả định iid, không điều chỉnh cluster. CI AP cho ba so sánh không hiệu chỉnh multiple comparisons; kết quả Spark GBT là nominal và cần thận trọng. CI XGB−RF bao gồm 0 (`[-0,0084; +0,0043]`), nên dữ liệu này không xác nhận chênh lệch AP giữa hai mô hình. Test vẫn `partially_exposed`, protocol `draft`; bảng là báo cáo retrospective, không phải validation độc lập hay cơ sở để chọn lại mô hình theo test.
+
+#### Vì sao XGBoost không có AP cao nhất?
+
+Trong lần đánh giá này, Random Forest có AP cao nhất (`0,1826`), còn XGBoost đạt `0,1804`; XGB−RF là `-0,0023`, CI paired cluster bootstrap 95% `[-0,0084; +0,0043]`. Logistic Regression đạt AP `0,1725` và Spark GBT `0,1715`. Vì CI XGB−RF chứa 0, kết quả không cho thấy một chênh lệch AP có thể phân biệt rõ trong cohort/run này; cũng không đủ cơ sở để tuyên bố XGBoost thắng hai baseline còn lại một cách tổng quát. Brier của XGBoost thấp hơn RF `0,0012` trong lần đo, nhưng đây là chỉ số khác và không thay đổi kết luận về AP; hơn nữa XGBoost Brier `0,0934` cao hơn Brier của constant dự báo prevalence quan sát trên cohort test này (xấp xỉ `0,0913`). Đây chỉ là tham chiếu retrospective, không phải baseline calibration công bằng được fit trên development, nên chưa thể diễn giải là so sánh hiệu chỉnh xác suất hoàn chỉnh.
+
+Các giới hạn giải thích kết quả đến từ thiết kế và bằng chứng có sẵn. A_core chỉ cho phép dùng thông tin có sẵn ở thời điểm đặt đơn; nó không chứa review hoặc kết quả giao thực tế để tạo tín hiệu dễ phân biệt hơn. Positive chiếm 10,16% trong `S_A`, còn metric chỉ áp dụng cho 13.558 đơn đã trưởng thành, giao trong H và có review hợp lệ. Do vậy, mức AP vừa phải có thể phản ánh bài toán tín hiệu hạn chế và quần thể có nhãn được chọn lọc; các số hiện tại không phân rã được đóng góp riêng của từng yếu tố. Không có phân tích error slice/feature ablation trực tiếp chứng minh một nguyên nhân cụ thể làm RF đứng trên XGBoost, nên không quy kết khác biệt cho thiếu feature, mất cân bằng lớp, overfitting hay cấu hình hyperparameter.
+
+Việc giữ XGBoost làm mô hình chính trong đề cương là quyết định thiết kế ban đầu và nhất quán với pipeline/giải thích đã triển khai, không phải khẳng định nó là mô hình tốt nhất. Với tiêu chí AP trên run hiện tại, RF là mô hình có điểm cao hơn; với Brier, XGBoost thấp hơn RF một lượng nhỏ nhưng vẫn chưa vượt constant benchmark. Nếu mục tiêu chuyển thành chọn mô hình vận hành, cần protocol mới được khóa trước, validation độc lập đại diện đơn hàng mục tiêu, tiêu chí lựa chọn gắn với chi phí/ràng buộc can thiệp, calibration và kiểm tra theo thời gian. Không được dùng test đã xem để tinh chỉnh rồi báo lại như holdout độc lập. Toàn bộ kết quả hiện tại chỉ là hồi cứu (`test_independence_status=partially_exposed`).
+
 ### 7.2.2. E2 — bảo toàn ground truth
 
 - Tạo `Y_main` một lần theo policy canonical, đóng băng nhãn và split trước khi chạy Raw/Repaired.

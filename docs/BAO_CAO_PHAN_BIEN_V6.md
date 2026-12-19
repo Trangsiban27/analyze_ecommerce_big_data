@@ -290,7 +290,11 @@ Tổng thể V6 ước tính **94% (khoảng 92–96%)** theo mức độ hoàn 
 
 ### 8.4. “Vì sao chọn XGBoost nếu Random Forest AP cao hơn?”
 
-**Trả lời gợi ý:** Không nên nói XGBoost thắng. Trong lần đo hiện có Random Forest AP 0,1826 cao hơn XGBoost 0,1804; CI ΔAP XGBoost−Logistic chứa 0. XGBoost là model được nghiên cứu/tích hợp theo thiết kế V6, nhưng evidence hiện chưa xác nhận nó tối ưu hơn RF/Logistic. Nếu chọn model cho triển khai thật, cần protocol mới và validation độc lập.
+**Trả lời gợi ý:** Không nên nói XGBoost thắng. Cả bốn mô hình chạy trên cùng 13.558 đơn `S_A`, gồm 1.377 positive, với `A_core`, `Y_main`, H=60. Random Forest có AP 0,1826 và XGBoost 0,1804; chênh XGB−RF `-0,0023`, paired cluster-bootstrap 95% CI `[-0,0084; +0,0043]`, chứa 0. LR AP 0,1725 và Spark GBT 0,1715. Bảng cặp và ID nằm trong [artifact baseline comparison](../artifacts/v6/research/baseline-comparison-v6/report.md) và [§7.2.1 đề cương](../spec/De_Cuong_Nghien_Cuu_Olist_V6.md#721-e1-giao-thức-chi-tiết).
+
+XGBoost vẫn là mô hình chính vì đó là lựa chọn thiết kế ban đầu, được đưa vào pipeline V6 và có giải thích/serving path tương ứng; đây không phải kết luận nó tối ưu. Trong run đã lưu, RF có AP cao hơn; XGBoost Brier thấp hơn RF 0,0012 nhưng vẫn cao hơn Brier của constant dự báo prevalence quan sát trên cohort test này, khoảng 0,0913. Giá trị đó chỉ là tham chiếu retrospective, không phải baseline calibration công bằng được fit trên development. Các chỉ số khác nhau trả lời câu hỏi khác nhau, không thể dùng ưu thế nhỏ ở Brier để phủ nhận AP của RF. A_core giới hạn ở feature có sẵn lúc đặt đơn; prevalence positive 10,16%; mẫu số chỉ gồm đơn giao và có review hợp lệ trong H. Những yếu tố này có thể làm bài toán khó hoặc tạo selection, nhưng hiện không có thí nghiệm tách riêng để chứng minh chúng gây ra thứ hạng mô hình.
+
+Vì vậy, trả lời chính xác là: chúng tôi chưa chứng minh XGBoost tốt hơn RF; CI chênh lệch AP chứa 0 và test đã `partially_exposed`. Không nên quy kết kết quả do mất cân bằng lớp, thiếu feature, overfit hoặc tuning nếu chưa có phân tích xác nhận. Nếu phải chọn mô hình vận hành, cần protocol mới, validation độc lập, tiêu chí dựa trên chi phí/capacity, calibration và giám sát drift; không chọn lại bằng test retrospective đã xem.
 
 ### 8.5. “S_A là gì? Kết quả có áp dụng cho toàn bộ đơn hàng không?”
 
