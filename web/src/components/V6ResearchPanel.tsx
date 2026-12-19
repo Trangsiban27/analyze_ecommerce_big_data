@@ -91,6 +91,34 @@ function ResearchArtifact({ item }: { item: V6ResearchDashboardItem }) {
         </article>
       </div>
 
+      {item.spark_feature_bridge && (
+        <section className="surface-card p-4 space-y-2" aria-label="Lineage feature Spark tới R">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="m-0 text-base font-semibold">Liên kết feature Spark → R</h3>
+            <StatusChip>XGBoost + R replay PASS</StatusChip>
+          </div>
+          <p className="m-0 text-sm text-[var(--text-muted)]">
+            Feature Spark được đưa trực tiếp qua bundle XGBoost đã khóa và R_A; raw/calibrated scores khớp E1 trên {formatNumber(item.spark_feature_bridge.xgboost_rows_compared)} đơn, hệ số và CI R khớp E8. Đây là replay hồi cứu, không phải đánh giá dự báo độc lập.
+          </p>
+          <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+            <div>Source run: <code className="font-mono">{item.spark_feature_bridge.source_run_id}</code> · version {item.spark_feature_bridge.source_data_version}</div>
+            <div>Repair run: <code className="font-mono">{item.spark_feature_bridge.repair_run_id}</code></div>
+            <div>Feature run: <code className="font-mono">{item.spark_feature_bridge.feature_run_id}</code></div>
+            <div>Số cụm R: {formatNumber(item.spark_feature_bridge.n_clusters)} · parity E1/E8: {item.spark_feature_bridge.r_output_matches_e8_reference && item.spark_feature_bridge.frozen_xgboost_replay_passed ? 'đạt' : 'không đạt'}</div>
+          </div>
+          <details className="text-xs text-[var(--text-muted)]">
+            <summary className="cursor-pointer">Artifact bridge và hash</summary>
+            <div className="mt-2 space-y-1">
+              <div>SHA-256 source: <code className="font-mono break-all">{item.spark_feature_bridge.source_manifest_sha256}</code></div>
+              <div>SHA-256 Spark feature export: <code className="font-mono break-all">{item.spark_feature_bridge.feature_artifact_sha256}</code></div>
+              <div>SHA-256 bundle XGBoost: <code className="font-mono break-all">{item.spark_feature_bridge.xgb_bundle_sha256}</code></div>
+              <div>Score parity: raw max Δ {item.spark_feature_bridge.xgboost_raw_score_max_abs_difference.toExponential(2)} · calibrated max Δ {item.spark_feature_bridge.xgboost_calibrated_score_max_abs_difference.toExponential(2)}</div>
+              {item.spark_feature_bridge.artifact_paths.map((path) => <div key={path}><code className="font-mono">{path}</code></div>)}
+            </div>
+          </details>
+        </section>
+      )}
+
       <div className="surface-card p-4 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="m-0 text-base font-semibold">E1 · So sánh mô hình trên cùng tập test</h3>

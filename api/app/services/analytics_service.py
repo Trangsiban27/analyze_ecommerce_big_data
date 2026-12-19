@@ -388,6 +388,103 @@ def _latest_complete_e1_e8_pair(
     return None
 
 
+def _matching_spark_r_bridge(
+    research_dir: Path,
+    source_lineage: dict[str, str],
+    evaluation_run_id: Any,
+    evaluation_protocol_sha256: Any,
+) -> dict[str, Any] | None:
+    """Expose a Spark-to-R reproduction only when its source, E8 run, and files match."""
+    candidates = sorted(
+        (path for path in research_dir.glob("bd09-spark-ml-r-bridge-*") if path.is_dir()),
+        key=lambda path: path.name,
+        reverse=True,
+    )
+    for bridge_dir in candidates:
+        acceptance_path = bridge_dir / "acceptance.json"
+        manifest = _safe_load_json(bridge_dir / "manifest.json")
+        acceptance = _safe_load_json(acceptance_path)
+        if not isinstance(manifest, dict) or not isinstance(acceptance, dict):
+            continue
+        files = manifest.get("files_sha256")
+        if not isinstance(files, dict):
+            continue
+        if (
+            acceptance.get("status") != "PASS_SPARK_FEATURES_REPLAYED_THROUGH_XGBOOST_AND_R"
+            or acceptance.get("source_lineage") != source_lineage
+            or manifest.get("source_lineage", {}).get("source_run_id") != source_lineage.get("source_run_id")
+            or manifest.get("source_lineage", {}).get("source_data_version") != source_lineage.get("source_data_version")
+            or manifest.get("source_lineage", {}).get("source_manifest_sha256") != source_lineage.get("source_manifest_sha256")
+        ):
+            continue
+        evaluation = acceptance.get("evaluation_lineage")
+        spark = acceptance.get("spark_lineage")
+        checks = acceptance.get("checks")
+        if (
+            not isinstance(evaluation, dict)
+            or not isinstance(spark, dict)
+            or not isinstance(checks, dict)
+            or evaluation.get("evaluation_run_id") != evaluation_run_id
+            or evaluation.get("evaluation_protocol_sha256") != evaluation_protocol_sha256
+            or evaluation.get("formal_protocol_lock_status") != "draft"
+            or evaluation.get("test_independence_status") != "partially_exposed"
+            or not all(checks.get(name) is True for name in (
+                "spark_feature_rows_have_single_approved_lineage",
+                "spark_features_joined_one_to_one_to_e8_membership",
+                "spark_features_cover_all_labeled_e8_primary_sa_rows",
+                "feature_values_match_e8_reference_within_1e-8",
+                "r_uses_spark_feature_export_as_predictor_source",
+                "r_a_coefficients_and_cluster_ci_match_pinned_e8",
+                "frozen_xgboost_bundle_hash_matches_e1",
+                "spark_features_directly_scored_by_frozen_xgboost",
+                "xgboost_raw_and_calibrated_scores_match_e1",
+            ))
+        ):
+            continue
+        if checks.get("order_ids_written_to_r_input_or_outputs") is not False:
+            continue
+        if not all(
+            _sha256_matches(bridge_dir / name, files.get(name))
+            for name in ("acceptance.json", "spark_features_to_r_input.csv", "glm_associations.csv", "ml_score_parity.csv", "report.md", "sessionInfo.txt")
+        ):
+            continue
+        repair_run_id = spark.get("repair_run_id")
+        feature_run_id = spark.get("feature_run_id")
+        feature_hash = spark.get("feature_artifact_sha256")
+        xgb_bundle_hash = manifest.get("source_lineage", {}).get("xgb_bundle_sha256")
+        xgb_parity = acceptance.get("parity", {}).get("xgboost_scores_vs_e1")
+        if (
+            not all(isinstance(value, str) and value for value in (repair_run_id, feature_run_id, feature_hash, xgb_bundle_hash))
+            or not isinstance(xgb_parity, dict)
+            or xgb_parity.get("passed") is not True
+        ):
+            continue
+        return {
+            "status": acceptance["status"],
+            "source_run_id": source_lineage["source_run_id"],
+            "source_data_version": source_lineage["source_data_version"],
+            "source_manifest_sha256": source_lineage["source_manifest_sha256"],
+            "repair_run_id": repair_run_id,
+            "feature_run_id": feature_run_id,
+            "feature_artifact_sha256": feature_hash,
+            "xgb_bundle_sha256": xgb_bundle_hash,
+            "xgboost_raw_score_max_abs_difference": xgb_parity.get("raw_score_max_absolute_difference"),
+            "xgboost_calibrated_score_max_abs_difference": xgb_parity.get("calibrated_score_max_absolute_difference"),
+            "xgboost_rows_compared": xgb_parity.get("rows_compared"),
+            "frozen_xgboost_replay_passed": True,
+            "evaluation_run_id": evaluation_run_id,
+            "n_labeled": evaluation.get("n_labeled"),
+            "n_clusters": evaluation.get("n_clusters"),
+            "r_output_matches_e8_reference": True,
+            "artifact_paths": [
+                f"artifacts/v6/research/{bridge_dir.name}/report.md",
+                f"artifacts/v6/research/{bridge_dir.name}/glm_associations.csv",
+                f"artifacts/v6/research/{bridge_dir.name}/ml_score_parity.csv",
+            ],
+        }
+    return None
+
+
 def fetch_v6_research_dashboard(
     research_dir: Path,
     source_lineage: dict[str, str],
@@ -601,6 +698,14 @@ def fetch_v6_research_dashboard(
             f"{e8_artifact_prefix}/report.md",
         ],
     }
+    spark_feature_bridge = _matching_spark_r_bridge(
+        research_dir,
+        source_lineage,
+        protocol.get("run_id"),
+        protocol_sha,
+    )
+    if spark_feature_bridge is not None:
+        item["spark_feature_bridge"] = spark_feature_bridge
     return {
         "module": "v6_research",
         "available": True,

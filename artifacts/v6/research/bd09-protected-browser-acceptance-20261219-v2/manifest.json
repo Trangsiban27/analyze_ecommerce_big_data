@@ -1,0 +1,11 @@
+{
+  "artifact_id": "v6-bd09-protected-browser-acceptance-20261219-v2",
+  "created_on": "2026-12-19",
+  "status": "PASS_AUTHENTICATED_BRIDGE_VISIBLE",
+  "bd09_status": "PARTIAL",
+  "files_sha256": {
+    "report.md": "d3861477e5ad6e49b4219dd49ec620d55c7d6d5364e95540f092371545e5cbbc",
+    "acceptance.json": "eeec3ed11add11856af35716dd8347b0505b7701cf49db5c052d4a954b0f0e00"
+  },
+  "scope": "authenticated isolated-browser UI acceptance; no raw HTTP status or screenshot captured"
+}

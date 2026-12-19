@@ -1,0 +1,43 @@
+{
+  "artifact_id": "v6-bd09-protected-browser-acceptance-20261219-v1",
+  "status": "PASS_AUTHENTICATED_RESEARCH_ROUTE_RENDERED",
+  "bd09_status": "PARTIAL",
+  "environment": "local deployed app via isolated in-app browser",
+  "route": "/admin/research/analytics/ml-r",
+  "checks": {
+    "unauthenticated_route_redirected_to_login": true,
+    "authenticated_research_route_rendered": true,
+    "e1_model_comparison_rendered": true,
+    "e1_paired_confidence_intervals_rendered": true,
+    "e8_logistic_odds_ratios_rendered": true,
+    "e8_spearman_results_rendered": true,
+    "retrospective_protocol_and_exposure_labels_visible": true,
+    "logout_returned_to_login": true,
+    "raw_http_status_captured": false
+  },
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110"
+  },
+  "research_context": {
+    "evaluation_run_id": "v6-e1-retrospective-h60-r1",
+    "horizon_days": 60,
+    "label_rule": "FIRST_VALID_REVIEW_ANSWER",
+    "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+    "evaluation_status": "MEASURED_RETROSPECTIVE",
+    "test_independence_status": "partially_exposed",
+    "formal_protocol_lock_status": "draft"
+  },
+  "remaining_bd09_gaps": [
+    "Spark Q1-Q7 aggregate outputs are not consumed by ML/R.",
+    "E1/R do not carry the Spark repair and feature run IDs.",
+    "The dashboard does not expose the repair and feature run IDs."
+  ],
+  "privacy": {
+    "credentials_recorded": false,
+    "account_email_recorded": false,
+    "order_level_identifiers_recorded": false,
+    "screenshot_stored": false
+  }
+}

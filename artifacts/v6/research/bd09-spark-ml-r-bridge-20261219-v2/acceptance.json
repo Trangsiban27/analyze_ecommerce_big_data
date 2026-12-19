@@ -1,0 +1,141 @@
+{
+  "artifact_id": "v6-bd09-spark-ml-r-bridge-20261219-v2",
+  "status": "PASS_SPARK_FEATURES_REPLAYED_THROUGH_XGBOOST_AND_R",
+  "scope": "frozen XGBoost prediction replay plus descriptive R_A reproduction; no model fitting, model selection, or independent validation",
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "spark_lineage": {
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "feature_artifact_sha256": "50d6052cb6823547e12316d4a43d13048616489b32ea192ad5f27b4b2fba04e3",
+    "feature_rows": 96478
+  },
+  "evaluation_lineage": {
+    "evaluation_run_id": "v6-e1-retrospective-h60-r1",
+    "evaluation_protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "cohort": "primary/test_S_A",
+    "horizon_days": 60,
+    "n_labeled": 13558,
+    "n_positive": 1377,
+    "n_clusters": 13418,
+    "formal_protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed"
+  },
+  "checks": {
+    "spark_acceptance_confirms_active_feature_pointer": true,
+    "spark_feature_rows_have_single_approved_lineage": true,
+    "spark_features_joined_one_to_one_to_e8_membership": true,
+    "spark_features_cover_all_labeled_e8_primary_sa_rows": true,
+    "feature_values_match_e8_reference_within_1e-8": true,
+    "r_uses_spark_feature_export_as_predictor_source": true,
+    "r_a_coefficients_and_cluster_ci_match_pinned_e8": true,
+    "frozen_xgboost_bundle_hash_matches_e1": true,
+    "spark_features_directly_scored_by_frozen_xgboost": true,
+    "xgboost_raw_and_calibrated_scores_match_e1": true,
+    "order_ids_written_to_r_input_or_outputs": false,
+    "canonical_e1_e8_artifacts_modified": false,
+    "mongo_write_attempted": false
+  },
+  "parity": {
+    "feature_values": {
+      "total_price_e8": {
+        "max_absolute_difference": 2.2737367544323206e-13,
+        "mismatches_over_tolerance": 0,
+        "passed": true
+      },
+      "total_freight_e8": {
+        "max_absolute_difference": 2.2737367544323206e-13,
+        "mismatches_over_tolerance": 0,
+        "passed": true
+      },
+      "item_count_e8": {
+        "max_absolute_difference": 0.0,
+        "mismatches_over_tolerance": 0,
+        "passed": true
+      },
+      "seller_count_e8": {
+        "max_absolute_difference": 0.0,
+        "mismatches_over_tolerance": 0,
+        "passed": true
+      },
+      "purchase_month": {
+        "max_absolute_difference": 0.0,
+        "mismatches_over_tolerance": 0,
+        "passed": true
+      },
+      "customer_state": {
+        "max_absolute_difference": 0.0,
+        "mismatches_over_tolerance": 0,
+        "passed": true
+      },
+      "customer_zip_prefix": {
+        "max_absolute_difference": 0.0,
+        "mismatches_over_tolerance": 0,
+        "passed": true
+      },
+      "purchase_weekday_after_calendar_mapping": {
+        "max_absolute_difference": 0.0,
+        "mismatches_over_tolerance": 0,
+        "passed": true
+      }
+    },
+    "xgboost_scores_vs_e1": {
+      "raw_score_max_absolute_difference": 0.0,
+      "calibrated_score_max_absolute_difference": 0.0,
+      "rows_compared": 13558,
+      "tolerance_rtol": 1e-09,
+      "tolerance_atol": 1e-10,
+      "passed": true
+    },
+    "r_output_vs_e8": {
+      "odds_ratio": {
+        "max_absolute_difference": 0.0,
+        "passed": true
+      },
+      "ci95_lower": {
+        "max_absolute_difference": 1.9984014443252818e-14,
+        "passed": true
+      },
+      "ci95_upper": {
+        "max_absolute_difference": 1.9984014443252818e-14,
+        "passed": true
+      },
+      "coefficient_vif": {
+        "max_absolute_difference": 0.0,
+        "passed": true
+      },
+      "n_population": {
+        "max_absolute_difference": 0.0,
+        "passed": true
+      },
+      "n_complete": {
+        "max_absolute_difference": 0.0,
+        "passed": true
+      },
+      "n_low": {
+        "max_absolute_difference": 0.0,
+        "passed": true
+      },
+      "n_clusters": {
+        "max_absolute_difference": 0.0,
+        "passed": true
+      },
+      "rank": {
+        "max_absolute_difference": 0.0,
+        "passed": true
+      }
+    }
+  },
+  "limits": [
+    "The bridge replays the frozen XGBoost model and descriptive R_A association on the already exposed retrospective test_S_A rows; it does not create independent evaluation.",
+    "Canonical E1/E8 artifacts are used as parity references and are not rewritten by this bridge.",
+    "Spark Q1-Q7 aggregate query outputs remain separate descriptive outputs and are not used as model predictors.",
+    "No raw HTTP status or browser screenshot is recorded; authenticated Research page acceptance is documented separately."
+  ]
+}

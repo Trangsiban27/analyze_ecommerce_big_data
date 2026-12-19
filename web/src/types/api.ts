@@ -430,6 +430,25 @@ export interface V6ResearchDashboardItem {
   r_spearman: Array<Record<string, unknown>>;
   missing_r_artifacts: string[];
   artifact_paths: string[];
+  spark_feature_bridge?: {
+    status: string;
+    source_run_id: string;
+    source_data_version: string;
+    source_manifest_sha256: string;
+    repair_run_id: string;
+    feature_run_id: string;
+    feature_artifact_sha256: string;
+    xgb_bundle_sha256: string;
+    xgboost_raw_score_max_abs_difference: number;
+    xgboost_calibrated_score_max_abs_difference: number;
+    xgboost_rows_compared: number;
+    frozen_xgboost_replay_passed: boolean;
+    evaluation_run_id: string;
+    n_labeled: number;
+    n_clusters: number;
+    r_output_matches_e8_reference: boolean;
+    artifact_paths: string[];
+  } | null;
 }
 
 export interface V6ResearchResponse {
