@@ -1845,26 +1845,15 @@ Vì vậy Chương 7 **hoàn tất ở mức đặc tả, tổng hợp và công
 
 ---
 
-# CHƯƠNG 8. KẾT LUẬN DỰ KIẾN, GIỚI HẠN VÀ HƯỚNG PHÁT TRIỂN
+# CHƯƠNG 8. KẾT LUẬN, GIỚI HẠN VÀ HƯỚNG PHÁT TRIỂN
 
-## 8.1. Kết quả dự kiến được phép kết luận sau khi có dữ liệu đo
+## 8.1. Kết luận có điều kiện từ bằng chứng hiện có
 
-1. RQ1: năng lực phân biệt review 1–2 sao **tại thời điểm đặt hàng theo A_core và A_extended** của XGBoost so baseline và baseline prevalence; ghi rõ quần thể có review trong H.
-2. RQ2: mức tăng/giảm do thêm dữ liệu giao hàng thực tế khi so A/B trên cùng tập `S_B`.
-3. RQ3: tác động định lượng của các quy tắc xử lý chất lượng dữ liệu, cách chọn review và H đến số mẫu, missing rate, coverage và metric.
-4. RQ4: các yếu tố liên hệ thống kê với review thấp, có effect size và CI, không suy ra nguyên nhân.
-5. RQ5: chi phí chạy PySpark/MongoDB/pandas trong điều kiện đo và giới hạn quy mô.
-6. RQ6: SHAP giải thích mô hình như thế nào và có được kiểm tra bằng ablation/parity hay không.
-7. RQ7: kết quả nào so trực tiếp được với nghiên cứu trước, kết quả nào chỉ dùng tham khảo và test đã từng được dùng ra quyết định hay chưa.
-
-Kết luận cần trình bày **cả giả thuyết không được dữ liệu ủng hộ**, đặc biệt nếu XGBoost không cải thiện hoặc PySpark không nhanh hơn pandas ở quy mô gốc.
-
-8. **RQ8:** khả năng hoàn thành một vòng mua hàng có bằng chứng đối soát stock, money, order state và webhook sandbox; công bố cả lỗi thử nghiệm chưa sửa, không tự nhận live-ready.
-9. **RQ9:** tỷ lệ feature đủ hợp đồng/compatible, trường hợp out-of-domain và khả năng fail-open khi chấm đơn mới; **tách technical success khỏi online predictive validity**.
+Chương này tổng kết trạng thái tại ngày 19/12/2026. Kết quả Olist được ghi là hồi cứu/development theo đúng run; kết quả Commerce là nghiệm thu trong phạm vi sandbox/fixture. Protocol chính thức vẫn `draft`, test `partially_exposed`, do đó không có kết luận độc lập hay xác nhận chất lượng online. Bảng dưới đây trả lời RQ1–RQ9 ở mức mà bằng chứng hiện tại cho phép.
 
 ### 8.1.1. Đối chiếu kết quả hiện có và câu kết luận được phép dùng
 
-Bảng này là trạng thái bằng chứng tại ngày 18/12/2026, dùng để soạn **kết luận sơ bộ**. Các metric Olist dưới đây là hồi cứu; test `partially_exposed`, formal protocol `draft`. Vì vậy, kể cả kết quả có khoảng tin cậy, chúng không phải xác nhận độc lập hoặc ước lượng production.
+Bảng này tổng hợp kết quả hiện có để viết kết luận sơ bộ trong báo cáo. Các metric Olist là hồi cứu; test `partially_exposed`, formal protocol `draft`. Vì vậy, kể cả kết quả có khoảng tin cậy, chúng không phải xác nhận độc lập hoặc ước lượng production.
 
 | Câu hỏi | Kết quả và bằng chứng hiện có | Kết luận được phép / việc còn thiếu |
 |---|---|---|
@@ -1876,35 +1865,53 @@ Bảng này là trạng thái bằng chứng tại ngày 18/12/2026, dùng để
 | **RQ5 / H6 và benchmark — pipeline, calibration** | E10 cùng tác vụ local cho thấy Spark median 0,1650s so với pandas 0,0737s ở ×1, và 0,1889s so với 0,1549s ở ×10; không có lợi thế tốc độ tổng quát ở các scale đã đo. E12 parity bốn engine đạt tại ×1, các scale lớn hơn chỉ đo thời gian. E1 XGBoost có AP không đổi sau phép hiệu chỉnh đơn điệu; Brier 0,2407→0,0934 và log-loss 0,6751→0,3354. [E10](../artifacts/v6/research/e10-scale-20261218-v1/report.md) · [E12](../artifacts/v6/research/e12-j1-j4-current-20261218-v3/report.md) · [E13 hai lượt](../artifacts/v6/research/e13-api-cache-bench-20261218-v4/report.md) | H6 có tín hiệu hồi cứu rằng calibration giảm Brier/log-loss mà giữ AP quan sát được, nhưng chưa chứng minh non-inferiority theo biên đăng ký trước. Benchmark chỉ là local single-host; E13 hai lượt biến động nên không suy rộng thành SLO, scale-out hoặc khẳng định Spark nhanh hơn pandas/MongoDB. |
 | **RQ6 — SHAP và ablation** | E3 retrospective: bỏ basket composition làm ΔAP -0,0506 (95% CI [-0,0650; -0,0393]); thêm ETA vào A_core có ΔAP +0,0008 (CI [-0,0040; +0,0056]). Tương quan thứ hạng SHAP nhóm với ΔAP ablation là 0 trên năm nhóm; E11 stability chỉ dùng development/`val_tune`. [E3](../artifacts/v6/research/e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) | Ablation cho thấy basket composition quan trọng với AP trong phép đo này; SHAP attribution và ablation không đo cùng đại lượng. Đây không phải quan hệ nhân quả; test retrospective và ít nhóm giới hạn độ khái quát. |
 | **RQ7 — đối chiếu nghiên cứu và độc lập test** | T18 ghi nhận test `partially_exposed`; một phần membership trùng/tái dựng được từ artifact lịch sử, còn lịch sử người đã xem metric không đầy đủ. [Exposure audit](../artifacts/v6/research/g0-t18-test-exposure-v1/report.md) | Định vị đóng góp ở quy trình tái lập/tích hợp trên Olist và prototype; không tuyên bố nghiên cứu đầu tiên hoặc independent validation. Bảng so sánh nghiên cứu trước cần chỉ đối chiếu task, nhãn, thời điểm, split và metric tương thích. |
-| **RQ8 — website và giao dịch sandbox** | Checklist Commerce đã chốt 13/13 mục VERIFIED, gồm checkout, webhook sandbox, fulfillment/review, RBAC, audit và fail-open theo phạm vi MVP. [Commerce MVP](Commerce_MVP_V6_Chot_2026-12-17.md) · [T42 E2E](../artifacts/v6/commerce/t42-smoke-runs/ecd771ac-7cb7-4bd5-82fa-546659b0f8df/test_report_v6.json) | Có thể kết luận MVP giao dịch sandbox đạt các tiêu chí đã chốt. Không đồng nghĩa với thanh toán live, production readiness, tuân thủ pháp lý hoặc vận hành liên tục. |
-| **RQ9 — tích hợp scoring/monitoring Commerce** | G2 current-lineage technical fixture chấm 12.541/13.558 dòng hợp miền, từ chối 1.017 dòng OOD; Commerce MVP có fail-open kỹ thuật. E18-lite chỉ mô tả fixture 10 đơn. E19 online vẫn `NOT_EVALUABLE_YET`; T41 `BLOCKED_REFERENCE`. [G2](../artifacts/v6/research/g2-serving-parity-current-20261218-v1/report.md) · [E19 maturity](../artifacts/v6/commerce/g0-t41-monitoring-maturity-v1/report.md) | Chỉ kết luận tích hợp kỹ thuật có giới hạn/fixture; chưa biết độ chính xác trên đơn Commerce mới. Chất lượng online cần dữ liệu đơn đủ H=60 và review hợp lệ; snapshot Olist cố định không thể cung cấp cohort mới đó. |
+| **RQ8 — website và giao dịch sandbox** | Checklist Commerce đã chốt 13/13 mục VERIFIED; T33 10/10 check và T42 một isolated E2E đều PASS trong fixture. T43 bổ sung một kịch bản hai dòng/hai seller cho risk integration. [Commerce MVP](Commerce_MVP_V6_Chot_2026-12-17.md) · [T33](../artifacts/v6/commerce/t33-webhook-replay-runs/d2fa483d-d625-4a40-953d-8977dead1045/test_report_v1.json) · [T42 E2E](../artifacts/v6/commerce/t42-smoke-runs/ecd771ac-7cb7-4bd5-82fa-546659b0f8df/test_report_v6.json) · [T43](../artifacts/v6/commerce/t43-risk-fixture-runs/24835c29-50c4-42f8-9dcc-cbb6beba45f8/test_report_v1.json) | Có thể kết luận MVP giao dịch sandbox đạt tiêu chí đã chốt. Không đồng nghĩa với thanh toán live, production readiness, tuân thủ pháp lý, test tải hoặc vận hành liên tục. |
+| **RQ9 — tích hợp scoring/monitoring Commerce** | G2 current-lineage fixture chấm 12.541/13.558 dòng hợp miền và từ chối 1.017 dòng OOD; E17 lưu/đọc lại assessment 10/10; T36/T37 có fixture fail-open/feature-parity; T43 có 8/8 check fixture. E18-lite mô tả 10 snapshot. E19 online vẫn `NOT_EVALUABLE_YET`; T41 `BLOCKED_REFERENCE`. [G2](../artifacts/v6/research/g2-serving-parity-current-20261218-v1/report.md) · [E17](../artifacts/v6/research/e17-commerce-risk-fixture-v1/report.md) · [T36](../artifacts/v6/commerce/g0-t36-fail-open-v1/report.md) · [T37](../artifacts/v6/commerce/g0-t37-feature-parity-v1/report.md) · [T43](../artifacts/v6/commerce/t43-risk-fixture-runs/24835c29-50c4-42f8-9dcc-cbb6beba45f8/test_report_v1.json) · [E19 maturity](../artifacts/v6/commerce/g0-t41-monitoring-maturity-v1/report.md) | Tích hợp kỹ thuật được chứng minh trong fixture và luồng đã chạy; độ chính xác trên đơn Commerce mới chưa biết. Chất lượng online cần cohort thật đủ H=60 và review hợp lệ; snapshot Olist cố định không cung cấp cohort Commerce mới đó. |
 
-**Tổng hợp sơ bộ:** bằng chứng hiện tại cho thấy pipeline offline Olist và Commerce sandbox đã tạo được các kết quả hồi cứu, artifact tái lập, benchmark local và luồng tích hợp kỹ thuật. Chưa đủ căn cứ để chấp nhận H1/H2 như kết luận xác nhận, khẳng định lợi ích Spark ở quy mô đã đo, tuyên bố kiểm định độc lập, hoặc tuyên bố chất lượng dự báo online. Bảng này không thay cho kết luận cuối của báo cáo; RQ2/H2, quyết định protocol và các nghiệm thu release còn mở phải được xử lý trước khi chốt bản nộp.
+**Kết luận tổng hợp:** đề tài đã triển khai pipeline Olist MongoDB–PySpark–R, đánh giá hồi cứu mô hình, phân tích đặc trưng và hoàn thành Commerce MVP sandbox. Trong cohort `S_A` có nhãn, các mô hình học máy xếp hạng tốt hơn baseline prevalence theo AP, nhưng Random Forest có AP cao nhất và CI của chênh lệch XGBoost–Logistic chứa 0; vì vậy chưa xác nhận XGBoost là lựa chọn vượt trội. Repair R1 không làm đổi điểm trên cohort test đo được; R1+R2 tạo trade-off giữa AP/F1/Brier. `delivery_days` có tín hiệu trên development `S_B` nhưng H2 chưa adjudicate. Benchmark Spark tại một host không cho thấy lợi thế thời gian so với pandas ở các scale đo. Commerce MVP và scoring fixture chứng minh được các luồng kỹ thuật đã kiểm; E19 không đánh giá được online quality. Không kết luận quan hệ nhân quả, độc lập test hay chất lượng dự báo trên mọi đơn/traffic mới.
+
+### 8.1.2. Trạng thái giả thuyết H1–H6
+
+| Giả thuyết | Trạng thái | Kết luận từ số liệu hiện có |
+|---|---|---|
+| **H1 — XGBoost vượt Logistic theo AP trên temporal test** | **Chưa được xác nhận** | ΔAP XGBoost−Logistic = +0,0079; cluster-bootstrap 95% CI [−0,0029; +0,0183] chứa 0. Random Forest có AP lớn nhất (0,1826), nhỉnh hơn XGBoost (0,1804). Đây là so sánh hồi cứu trên nhóm giao và có review trong H, không phải kiểm định độc lập. |
+| **H2 — B cải thiện AP so với A trên cùng `S_B`** | **Chưa adjudicate** | Development-only ΔAP = +0,0168 với CI dương; `val_tune` đã tham gia chọn cấu hình. Không có metric test A/B trong artifact hiện tại; không kết luận về lợi ích xác nhận của `delivery_days`. |
+| **H3 — địa lý, seller và phí ship liên hệ với review thấp** | **Được ủng hộ một phần** | Một số OR có CI không chứa 1, gồm `multi_seller` và `delivery_weeks`; phí ship không tách rõ khỏi 1 trong phân tích S_A nêu trên, các contrast địa lý không đồng nhất. Các mô hình là quan sát hồi cứu, không chứng minh nguyên nhân. |
+| **H4 — repair làm cải thiện/thay đổi AP** | **Chưa được xác nhận cho AP** | Raw và R1 có cùng AP 0,1817; R1+R2 so R1 có ΔAP −0,0013, CI [−0,0048; +0,0021] chứa 0. F1 giảm và Brier giảm trong phép đo này; kết quả không đồng nhất để kết luận repair luôn tốt hơn. |
+| **H5 — temporal và random hold-out khác nhau** | **Có chênh lệch mô tả; không adjudicate nguyên nhân** | AP XGBoost random 0,2517 so temporal 0,1804; random train chứa 70,39% nhãn của temporal test. Hai quần thể, maturity và quy mô train khác nhau nên không quy chênh lệch riêng cho temporal decay. |
+| **H6 — calibration giảm Brier/log-loss mà không giảm đáng kể ranking** | **Có tín hiệu mô tả; chưa xác nhận** | Với XGBoost, Brier 0,2407→0,0934, log-loss 0,6751→0,3354 và AP giữ 0,1804 sau hiệu chỉnh đơn điệu trong run này. Không có biên non-inferiority được khóa trước test; test đã `partially_exposed`. |
+
+Không gộp các trạng thái “chưa xác nhận”, “chưa adjudicate” và “bị bác bỏ”. H1/H4/H6 không có đủ căn cứ confirmatory; H2 thiếu phép đo test; H3 chỉ được ủng hộ một phần; H5 là khác biệt mô tả có overlap.
 
 ## 8.2. Giới hạn nghiên cứu bắt buộc thảo luận
 
-- Dataset chỉ từ Olist ở Brazil giai đoạn 2016–2018; không đại diện đầy đủ cho thương mại điện tử hiện nay hoặc các quốc gia khác.
-- Lớp nhãn phụ thuộc việc khách có review trong H và được giao trong H; đây là quần thể chọn **sau khi biết kết quả**, có selection bias, không đại diện toàn bộ đơn mới.
-- Không có log giao vận liên tục, thay đổi giá/catalog/seller location và can thiệp thực tế; A_core vẫn có giả định transaction snapshot, A_extended có giả định ổn định catalog/location.
-- Dữ liệu review có thể trùng/nhiều-to-one; thứ tự sự kiện có độ chính xác ngày/giờ không đồng nhất.
-- Không quan sát đầy đủ lý do đánh giá thấp: lỗi sản phẩm, đóng gói, kỳ vọng, hành vi cá nhân.
-- SHAP mô tả đóng góp của feature vào **dự đoán mô hình**, không chứng minh quan hệ nhân quả hoặc hiệu quả can thiệp.
-- Spark `local[*]` chỉ kiểm chứng song song trên máy đơn; benchmark dữ liệu nhân bản không chứng minh fault tolerance hoặc scalability trên cluster.
-- Công bố P1 năm 2026 đã nghiên cứu cùng task và cùng dữ liệu, nên đồ án **không tuyên bố là nghiên cứu đầu tiên**.
-- Tính độc lập của test **chưa được chứng minh** khi các run legacy từng dùng tập dữ liệu Olist; báo `test_exposure_status` và tách nghiên cứu hồi cứu khỏi xác nhận độc lập.
-- H fixed cùng điều kiện delivered/reviewed trong H có thể loại bớt đơn giao chậm, gây chọn mẫu; kết quả sensitivity theo H phải đi kèm coverage.
-
-- **Website Commerce nếu ở sandbox:** chưa chứng minh đáp ứng điều kiện pháp lý, bảo mật, thanh toán live, xử lý refund, chăm sóc khách hàng và vận hành 24/7. “Ứng dụng thực tế” trong V6 có nghĩa là hệ thống giao dịch end-to-end được triển khai/kiểm thử, **không** mặc định sẵn sàng thu tiền thật.
-- **Chuyển miền Olist→Commerce:** khác quốc gia, tiền tệ, danh mục sản phẩm, seller count, chính sách giao hàng và propensity review có thể gây covariate/label shift; hiệu quả ước lượng trên Olist không còn được bảo đảm. E18 chỉ kiểm tra coverage/drift; E19 cần nhãn sau H.
+| Giới hạn | Bằng chứng/ảnh hưởng | Cách diễn giải trong báo cáo |
+|---|---|---|
+| **Thời gian và miền dữ liệu** | Olist là snapshot Brazil 2016–2018; không sinh thêm order Commerce mới để tạo cohort follow-up. | Không đại diện sàn hiện nay/quốc gia khác. Với snapshot cố định, không thể chờ thêm 60 ngày để làm E19 trên đơn mới; online quality giữ `NOT_EVALUABLE_YET`. |
+| **Chọn mẫu nhãn** | Nhãn chỉ có khi đơn giao và khách gửi review hợp lệ trong H; nhiều order không có nhãn hoặc chưa đủ maturity. | Kết quả ước lượng trên quần thể `S_A`/`S_B` có review, không phải mọi đơn đặt; báo coverage, maturity và censoring cạnh metric. |
+| **Timestamp và cohort** | Timestamp Olist là calendar-naive; cutoff là proxy hồi cứu. Cohort Commerce dùng quy ước tháng `America/Sao_Paulo`, nhưng chưa có owner attestation timezone nguồn Olist. | Không khẳng định hai nguồn có semantics lịch tương đương. T41 giữ `BLOCKED_REFERENCE`; không phát hành so sánh E19 với G0 cho đến khi có chứng cứ nguồn tương thích. |
+| **Exposure và protocol** | Test đã `partially_exposed`; formal protocol `draft`. H2 development run sử dụng `val_tune` đã tham gia chọn cấu hình. | CI đo bất định lấy mẫu có điều kiện theo các model/run, không khôi phục tính độc lập, không loại selection bias. H1/H2 không phải kết luận confirmatory; H2 chưa adjudicate. |
+| **Feature availability** | Không có event-time/version history đầy đủ cho catalog, seller location và ETA; payment source không có event timestamp đủ để chứng minh availability tại A. | A_core vẫn có giả định snapshot transaction; A_extended là sensitivity; không trình bày chúng như bằng chứng production as-of nếu thiếu nguồn lịch sử. |
+| **Nhãn và cơ chế nguyên nhân** | Không quan sát đầy đủ lý do review thấp, trải nghiệm khách, lỗi sản phẩm/đóng gói và các can thiệp service recovery. | R/SHAP thể hiện association/contribution, không chứng minh nguyên nhân hoặc tác động của một chính sách can thiệp. |
+| **Metric và so sánh** | AP, Recall@K, CI chỉ tính trên cohort đủ nhãn; E5 random/temporal dùng tập và mức overlap khác nhau; nhiều phép so sánh chưa có biên confirmatory khóa trước. | Không dùng Accuracy/CI đơn lẻ để nói hiệu quả trên mọi order. Không diễn giải chênh lệch temporal–random là temporal decay thuần túy. |
+| **Benchmark Big Data** | E10/E12/E13 chạy trên một host; dữ liệu nhân bản là tải tổng hợp, E12 parity chỉ được xác nhận tại ×1; E13 chỉ có hai lượt. | Đây là runtime quan sát ở môi trường local, không chứng minh cluster scale-out, fault tolerance, production SLO hay MongoDB workload lớn. Spark không nhanh hơn pandas ở các cấu hình đã báo. |
+| **MVP Commerce/AI** | T33/T42/T43 và checklist 13/13 xác nhận sandbox/fixture. E17 dùng bundle `DEVELOPMENT_ONLY`; E18 chỉ có mẫu nhỏ, đồng nhất. | Có thể kết luận các luồng đã kiểm hoạt động trong scope; không kết luận live payment/security/production readiness hoặc model quality. T41/E19 vẫn mở. |
+| **So sánh học thuật** | Nghiên cứu P1 năm 2026 đã dùng cùng bài toán/dữ liệu; các bài khác có thể khác label, cohort, feature và split. | Không tuyên bố “nghiên cứu đầu tiên” hoặc xếp hạng AP giữa các protocol không tương thích. Đối chiếu theo task, label, timing, split và metric. |
+| **An toàn và vận hành live** | Chưa nghiệm thu PSP live, pháp lý, privacy/security production, hoàn tiền toàn diện, hỗ trợ khách hàng, khôi phục/backup hay vận hành liên tục. | “Ứng dụng thực tế” trong V6 chỉ là prototype/MVP giao dịch sandbox; không đồng nghĩa được phép thu tiền thật hoặc mở production. |
 
 ## 8.3. Hướng phát triển sau đồ án
 
-- Tạo historical seller-risk features bằng aggregate as-of, tuân thủ label availability và grouped temporal validation.
-- Dữ liệu thật có event streaming (carrier scan, ETA update) để bổ sung mốc dự báo trong vận chuyển; **Commerce V6 đã thiết kế luồng OrderPlaced nhưng chưa chứng minh Kafka/streaming production**.
-- Cost-sensitive alerting: chi phí liên hệ/đền bù và ngân sách top-K; kiểm chứng hiệu quả bằng thử nghiệm ngẫu nhiên nếu có quyền can thiệp thực tế.
-- Kiểm tra shift theo thời gian, calibration định kỳ và đánh giá trên bộ dữ liệu ngoài Olist.
-- Triển khai cụm Spark nhiều máy và MongoDB replica set, đánh giá fault tolerance/scale-out thực.
-- Mở rộng mô hình sang multi-class/ordinal score 1–5 nếu có lý do nghiệp vụ.
+| Ưu tiên | Hướng phát triển | Điều kiện cần | Đầu ra mong đợi |
+|---|---|---|---|
+| **1 — đánh giá độc lập** | Thu cohort mới hoặc dataset độc lập; khóa protocol, features, H, cutoff, model-selection/calibration và CI trước khi chạm test. Với S_B, so A/B trên cùng order IDs và cùng quy tắc eligibility. | Dữ liệu event-time đủ; cohort test chưa dùng; review mature theo H. Olist snapshot hiện tại không đáp ứng yêu cầu cohort mới. | Kết quả confirmatory cho H1/H2 với membership, label, prediction và manifest độc lập; ghi cả coverage và test exposure. |
+| **2 — provenance thời gian** | Xin xác nhận có thẩm quyền timezone nguồn Olist hoặc duy trì `preserve_source_calendar_naive` và giới hạn so sánh theo tháng. | Chứng cứ owner/source có hash và được gắn với registry/protocol/feature contract. | Có thể đánh giá tương thích calendar cho E19; nếu không có attestation, tiếp tục giữ T41 blocked và không so baseline tháng. |
+| **3 — đánh giá online có nhãn** | Tích lũy đơn Commerce thật, theo dõi maturity, review delay/missingness, rồi báo AP/Brier/Recall@K cùng CI và selection profile; không tính fixture. | Luồng có consent/policy phù hợp, domain/feature contract được phê duyệt, một cohort đủ H=60 và review hợp lệ. | E19 đo trên traffic eligible; trước mốc đó chỉ báo monitoring kỹ thuật, không báo model quality. |
+| **4 — chuyển miền và vận hành AI** | Mở rộng E18 theo nhiều category/state/currency/seller, kiểm tra OOD, calibration và fallback; kiểm định threshold theo chi phí nghiệp vụ. | Sample đủ lớn, nguồn đầu vào rõ, quy tắc chuyển đổi tiền tệ/địa lý được định nghĩa; bundle đã đánh giá độc lập. | Compatibility report đại diện hơn; quyết định có/không cho scoring theo domain và báo cáo chi phí false positive/false negative. |
+| **5 — hiệu quả can thiệp** | Kiểm tra alert top-K/cost-sensitive recovery bằng thử nghiệm can thiệp có đối chứng, nếu được phép. | Có quy trình xử lý, chi phí, quyền can thiệp và thiết kế ngẫu nhiên/đối chứng đã duyệt. | Ước lượng tác động vận hành/kinh doanh; không dùng SHAP hoặc association thay cho causal evidence. |
+| **6 — quy mô và độ sẵn sàng production** | Benchmark Spark/MongoDB nhiều node; đo tải, retry, recovery, backup, security/privacy, payment provider và SLO. | Môi trường production-like, baseline tải và tiêu chí chấp nhận được đăng ký trước. | Bằng chứng scale-out và readiness riêng; sandbox/fixture hiện tại không thay thế gate này. |
+| **7 — mở rộng bài toán** | Tạo seller-risk feature as-of, streaming event (carrier scan/ETA) hoặc ordinal/multiclass 1–5 nếu nghiệp vụ cần. | Lịch sử sự kiện và lý do nhãn đủ chính xác; protocol riêng cho từng target/horizon. | Model/timing khác biệt có thể tái lập; không trộn kết quả mới với A_core/H=60 hiện tại. |
+
+Do bộ Olist đã cố định và thời gian theo dõi H=60 dài hơn cửa sổ nộp bài hai tuần, các hướng 1 và 3 là công việc sau đồ án nếu không có dataset ngoài đã trưởng thành. Chương trình hiện tại nên nộp kết quả hồi cứu với giới hạn nêu trên, không hạ H sau khi xem test để tạo kết quả E19.
 
 ---
 
