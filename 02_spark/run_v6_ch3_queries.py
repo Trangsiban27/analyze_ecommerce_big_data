@@ -67,6 +67,21 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def sha256_directory(path: Path) -> str:
+    """Hash a Spark directory output through its sorted file manifest."""
+    entries: list[dict[str, Any]] = []
+    for item in sorted(candidate for candidate in path.rglob("*") if candidate.is_file()):
+        entries.append({
+            "path": item.relative_to(path).as_posix(),
+            "size_bytes": item.stat().st_size,
+            "sha256": sha256_file(item),
+        })
+    if not entries:
+        raise RuntimeError(f"Spark feature export is empty: {path}")
+    payload = json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -599,7 +614,7 @@ def _pandas_oracle_from_mongo(client: MongoClient, lineage: dict[str, str], snap
     return _pandas_aggregates(client[MONGO_DATABASE], lineage, snapshot_id, feature)
 
 
-def run(output: Path) -> dict[str, Any]:
+def run(output: Path, *, export_model_features: bool = False) -> dict[str, Any]:
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite Chapter 3 evidence: {output}")
     if not URI or not os.getenv("MONGO_URI"):
@@ -754,6 +769,35 @@ def run(output: Path) -> dict[str, Any]:
         feature_ids = current_features.select("order_id").distinct().count()
         if feature_count != feature["row_count"] or feature_count != feature_ids:
             raise RuntimeError("Current feature snapshot count or order uniqueness differs from its pointer.")
+
+        model_feature_frame: DataFrame | None = None
+        if export_model_features:
+            model_feature_frame = read_scoped_collection(spark, feature["output_collection"]).filter(
+                (F.col("source_run_id") == lineage["source_run_id"])
+                & (F.col("data_version").cast("string") == lineage["source_data_version"])
+                & (F.col("source_manifest_sha256") == lineage["source_manifest_sha256"])
+                & (F.col("feature_run_id") == feature["feature_run_id"])
+                & (F.col("source_collection") == "clean_orders")
+            ).select(
+                F.col("order_id").cast("string").alias("order_id"),
+                F.col("customer_state").cast("string").alias("customer_state"),
+                F.col("customer_zip_code_prefix").cast("string").alias("customer_zip_code_prefix"),
+                F.col("order_month").cast("int").alias("order_month"),
+                F.col("order_day_of_week").cast("int").alias("order_day_of_week"),
+                F.col("item_count").cast("int").alias("item_count"),
+                F.col("seller_count").cast("int").alias("seller_count"),
+                F.col("total_price").cast("double").alias("total_price"),
+                F.col("total_freight").cast("double").alias("total_freight"),
+                F.col("source_collection").cast("string").alias("source_collection"),
+                F.col("source_run_id").cast("string").alias("source_run_id"),
+                F.col("data_version").cast("string").alias("data_version"),
+                F.col("feature_run_id").cast("string").alias("feature_run_id"),
+                F.col("source_manifest_sha256").cast("string").alias("source_manifest_sha256"),
+            ).persist(StorageLevel.MEMORY_AND_DISK)
+            caches.append(model_feature_frame)
+            exported_rows = model_feature_frame.count()
+            if exported_rows != feature_count or model_feature_frame.select("order_id").distinct().count() != exported_rows:
+                raise RuntimeError("Model-feature export count or order uniqueness differs from the active feature pointer.")
 
         payment_rows = explode_valid_payments(raw_orders).persist(StorageLevel.MEMORY_AND_DISK)
         caches.append(payment_rows)
@@ -985,9 +1029,34 @@ def run(output: Path) -> dict[str, Any]:
             },
         }
 
+        model_feature_export = None
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".ch3-q1-q7-", dir=output.parent) as temporary:
             stage = Path(temporary)
+            if export_model_features:
+                export_columns = [
+                    "order_id", "customer_state", "customer_zip_code_prefix", "order_month",
+                    "order_day_of_week", "item_count", "seller_count", "total_price", "total_freight",
+                    "source_collection", "source_run_id", "data_version", "feature_run_id",
+                    "source_manifest_sha256",
+                ]
+                export_path = Path("model_features") / "order_features_clean_orders.parquet"
+                if model_feature_frame is None:
+                    raise RuntimeError("Model feature export was requested but no source frame was read.")
+                export_frame = model_feature_frame.orderBy("order_id")
+                exported_rows = export_frame.count()
+                if exported_rows != feature_count:
+                    raise RuntimeError("Exported model feature count differs from the active feature pointer.")
+                export_frame.write.mode("errorifexists").parquet(str(stage / export_path))
+                model_feature_export = {
+                    "path": (output / export_path).relative_to(ROOT).as_posix(),
+                    "row_count": exported_rows,
+                    "columns": export_columns,
+                    "sha256": sha256_directory(stage / export_path),
+                    "source_collection": "clean_orders",
+                    "read_only_mongo_source": True,
+                }
+                run_metadata["model_feature_export"] = model_feature_export
             output_hashes: dict[str, str] = {}
             for query_id, result in q_spark_results.items():
                 name = f"{query_id}_{QUERY_NAMES[query_id]}.csv"
@@ -1017,6 +1086,7 @@ def run(output: Path) -> dict[str, Any]:
 - Child arrays were reduced independently: {item_count:,} item rows and {payment_count:,} payment rows. LEFT JOINs retain one row per source order.
 - Integer minor-unit totals match the existing full-snapshot audit: item price {money['item_price_minor']:,}, freight {money['freight_minor']:,}, payments {money['payment_value_minor']:,}.
 - All reads use the analytics reader. No Mongo collections were written; aggregate results are local CSV evidence.
+{f'- This run also exports the approved clean-order feature rows to `{model_feature_export["path"]}` for the downstream frozen model/R bridge; the file hash and active feature lineage are recorded in `acceptance.json`.' if model_feature_export else ''}
 
 ## Definitions and limits
 
@@ -1046,6 +1116,7 @@ See `acceptance.json`, `manifest.json` and the seven aggregate CSV files for mac
                 "runner": run_metadata["runner"],
                 "runner_sha256": run_metadata["runner_sha256"],
                 "source_lineage": lineage_out,
+                "model_feature_export": model_feature_export,
                 "artifact_sha256": {
                     **run_metadata["artifact_sha256"],
                     "acceptance.json": sha256_file(acceptance_path),
@@ -1071,9 +1142,14 @@ See `acceptance.json`, `manifest.json` and the seven aggregate CSV files for mac
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--export-model-features",
+        action="store_true",
+        help="write the verified active feature snapshot into this run for the frozen ML/R bridge",
+    )
     args = parser.parse_args()
     output = args.output_dir if args.output_dir.is_absolute() else ROOT / args.output_dir
-    result = run(output)
+    result = run(output, export_model_features=args.export_model_features)
     print(json.dumps({
         "status": result["status"],
         "queries": len(result["queries"]),

@@ -1,0 +1,244 @@
+{
+  "artifact_id": "v6-ch3-spark-queries-20261218-v1",
+  "artifact_sha256": {
+    "q1_agg_monthly_orders.csv": "938fe077b220e3e2a06f434ec567dd1fd20bedb6043d721dff78821d9f3690c5",
+    "q2_agg_review_distribution.csv": "f8d49a2b1e5a4de1b122ade1d10ee927fe8f1b0f76fd4fb05f8d3560aeb130bd",
+    "q3_agg_state_risk.csv": "448d17e0017e5ce4cff95cc071521ec63c2cddaf39dc94e627ce383aa99f3e72",
+    "q4_agg_delay_score.csv": "1ab5ad59cb4f2d06754bab4b02ce781ee7474eb97ea78afdbbebafe003bef765",
+    "q5_agg_distance_risk.csv": "0c365c8ea0ec08952f2bde66f41bd63468a9d8817cd62e57e25c5ba63a70d518",
+    "q6_agg_category_risk.csv": "c8d0cbf6a9c1f00b56ae84be70b2cf2b3cfdef8815ac880efee17fe817ca3aa9",
+    "q7_agg_payment_mix.csv": "cb9e8b249687db19c5c1f949e848da24d9cc9b180c4b4ecfa7323fcb0108f88d",
+    "report.md": "179c7a01bfe068116c0ef4eb4e6f3bf19b25148ed924bd4c0bda2bb75af3a3c2"
+  },
+  "checks": {
+    "all_seven_spark_results_match_independent_pandas": true,
+    "approved_label_snapshot_matches_active_lineage": true,
+    "approved_registry_and_feature_pointer_current": true,
+    "canonical_labels_unique_and_count_matches_publication": true,
+    "clean_orders_unique_and_count_matches_registry": true,
+    "feature_covers_delivered_population": true,
+    "feature_customer_state_matches_order_snapshot": true,
+    "feature_rows_unique_and_count_matches_pointer": true,
+    "item_and_freight_minor_units_conserved": true,
+    "item_child_rows_match_full_snapshot_audit": true,
+    "order_level_joins_conserve_rows_and_unique_keys": true,
+    "payment_child_rows_match_full_snapshot_audit": true,
+    "payment_minor_units_conserved": true,
+    "q1_monthly_counts_conserve_all_orders": true,
+    "q2_review_distribution_conserves_valid_canonical_labels": true,
+    "q6_minimum_reviewed_orders_applied": true,
+    "q7_payment_records_and_value_conserve_source": true,
+    "registry_and_feature_pointer_stable_for_entire_run": true
+  },
+  "dependency_sha256": {
+    "child_arrays.py": "d077fafe4ec1d02234750a2192f78736279cbf67cbeae917b7dbbdad0418eb1a",
+    "spark_session.py": "a20e8721d2dfd1fcaa5a0e85bf63343edcf7352656d2be9b01bd894d6379ad45"
+  },
+  "evidence_input_sha256": {
+    "artifacts/v6/research/e9-retrospective-h60-approved-08901c8f5be346f9825c966a4f36670d-v7/data_quality_report.json": "5882c12b05dd83da54f924a0b32dad44d45a38052c39989b235110f86cfddee6",
+    "artifacts/v6/research/g0-v6-label-split-mongo-publish-20261218-v7/publication.json": "2387ca0778de368f7304f29b8b6d3d2b2b978ed91b713a0ce0b2ca19d2be5d81"
+  },
+  "generated_at_utc": "2026-12-19T08:58:33+00:00",
+  "model_feature_export": {
+    "columns": [
+      "order_id",
+      "customer_state",
+      "customer_zip_code_prefix",
+      "order_month",
+      "order_day_of_week",
+      "item_count",
+      "seller_count",
+      "total_price",
+      "total_freight",
+      "source_collection",
+      "source_run_id",
+      "data_version",
+      "feature_run_id",
+      "source_manifest_sha256"
+    ],
+    "path": "artifacts/v6/research/spark-demo-bd09-20261219T094500Z/model_features/order_features_clean_orders.parquet",
+    "read_only_mongo_source": true,
+    "row_count": 96478,
+    "sha256": "f190a24761e1fd775359888a5262fa5c0970563c91f8f7c904f0530c521001e9",
+    "source_collection": "clean_orders"
+  },
+  "money_conservation": {
+    "freight_minor": 225190954,
+    "item_price_minor": 1359164370,
+    "payment_value_minor": 1600887212,
+    "source_audit_expected_minor": {
+      "payment_total_minor": 1600887212,
+      "total_freight_minor": 225190954,
+      "total_price_minor": 1359164370
+    }
+  },
+  "mongo_write_attempted": false,
+  "output_sha256": {
+    "q1_agg_monthly_orders.csv": "938fe077b220e3e2a06f434ec567dd1fd20bedb6043d721dff78821d9f3690c5",
+    "q2_agg_review_distribution.csv": "f8d49a2b1e5a4de1b122ade1d10ee927fe8f1b0f76fd4fb05f8d3560aeb130bd",
+    "q3_agg_state_risk.csv": "448d17e0017e5ce4cff95cc071521ec63c2cddaf39dc94e627ce383aa99f3e72",
+    "q4_agg_delay_score.csv": "1ab5ad59cb4f2d06754bab4b02ce781ee7474eb97ea78afdbbebafe003bef765",
+    "q5_agg_distance_risk.csv": "0c365c8ea0ec08952f2bde66f41bd63468a9d8817cd62e57e25c5ba63a70d518",
+    "q6_agg_category_risk.csv": "c8d0cbf6a9c1f00b56ae84be70b2cf2b3cfdef8815ac880efee17fe817ca3aa9",
+    "q7_agg_payment_mix.csv": "cb9e8b249687db19c5c1f949e848da24d9cc9b180c4b4ecfa7323fcb0108f88d"
+  },
+  "queries": {
+    "q1": {
+      "execution_ms_spark_collect": 976.89,
+      "output_collection": "agg_monthly_orders",
+      "output_rows": 25,
+      "pandas_parity": {
+        "cells_compared": 172,
+        "max_abs_numeric_difference": 0.0,
+        "passed": true,
+        "rows_compared": 25
+      },
+      "source_rows_after_eligibility": 99441,
+      "source_rows_before": 99441
+    },
+    "q2": {
+      "execution_ms_spark_collect": 399.5,
+      "output_collection": "agg_review_distribution",
+      "output_rows": 2350,
+      "pandas_parity": {
+        "cells_compared": 14100,
+        "max_abs_numeric_difference": 0.0,
+        "passed": true,
+        "rows_compared": 2350
+      },
+      "source_rows_after_eligibility": 98245,
+      "source_rows_before": 99441
+    },
+    "q3": {
+      "execution_ms_spark_collect": 567.5,
+      "output_collection": "agg_state_risk",
+      "output_rows": 27,
+      "pandas_parity": {
+        "cells_compared": 216,
+        "max_abs_numeric_difference": 0.0,
+        "passed": true,
+        "rows_compared": 27
+      },
+      "source_rows_after_eligibility": 99441,
+      "source_rows_before": 99441
+    },
+    "q4": {
+      "execution_ms_spark_collect": 434.92,
+      "output_collection": "agg_delay_score",
+      "output_rows": 6,
+      "pandas_parity": {
+        "cells_compared": 35,
+        "max_abs_numeric_difference": 0.0,
+        "passed": true,
+        "rows_compared": 6
+      },
+      "source_rows_after_eligibility": 96478,
+      "source_rows_before": 99441
+    },
+    "q5": {
+      "execution_ms_spark_collect": 500.96,
+      "output_collection": "agg_distance_risk",
+      "output_rows": 5,
+      "pandas_parity": {
+        "cells_compared": 35,
+        "max_abs_numeric_difference": 0.0,
+        "passed": true,
+        "rows_compared": 5
+      },
+      "source_rows_after_eligibility": 96478,
+      "source_rows_before": 99441
+    },
+    "q6": {
+      "execution_ms_spark_collect": 435.07,
+      "output_collection": "agg_category_risk",
+      "output_rows": 52,
+      "pandas_parity": {
+        "cells_compared": 260,
+        "max_abs_numeric_difference": 0.0,
+        "passed": true,
+        "rows_compared": 52
+      },
+      "source_rows_after_eligibility": 96478,
+      "source_rows_before": 99441
+    },
+    "q7": {
+      "execution_ms_spark_collect": 561.96,
+      "output_collection": "agg_payment_mix",
+      "output_rows": 5,
+      "pandas_parity": {
+        "cells_compared": 30,
+        "max_abs_numeric_difference": 0.0,
+        "passed": true,
+        "rows_compared": 5
+      },
+      "source_rows_after_eligibility": 103886,
+      "source_rows_before": 103886
+    }
+  },
+  "query_definitions": {
+    "q1": "All approved clean source orders by stored purchase month; item value and freight are summed in integer minor units. Empty item arrays remain in order counts and are flagged.",
+    "q2": "Valid canonical first-review labels by purchase month, customer state and 1–5 score; shares use valid canonical labels in that month/state as denominator.",
+    "q3": "Per-state late rate uses delivered orders with a binary late flag; low-review rate uses valid canonical H=60 labels. The two denominators are separately reported.",
+    "q4": "Delivered feature rows by date-level delay (delivered date minus estimated date): early, on time, 1–7, 8–14, 15+ days late, or missing. Low-review denominator is valid canonical labels per bucket.",
+    "q5": "Delivered feature rows by maximum cleaned ZIP-centroid distance band; reports average distance/freight and low-review rate among valid canonical labels.",
+    "q6": "Most-expensive-item category among delivered feature rows; category is retained only with at least 100 distinct valid canonical reviewed orders.",
+    "q7": "Payment child rows are aggregated at order+method before method rollup. Record/value shares use all valid payment records/value as denominator; distinct order counts by method can overlap."
+  },
+  "query_scope": "Q1-Q7 full approved Olist clean snapshot; descriptive retrospective aggregates only",
+  "read_only": true,
+  "runner": "02_spark/run_v6_ch3_queries.py",
+  "runner_sha256": "2dacc00a7b7e7a7ea9a3545286c9a30d685d7578c59d0d4d00dc541d32e73f5e",
+  "runtime": {
+    "hardware_scope": "single local Docker container; no distributed cluster",
+    "host_cpu_count": 12,
+    "mongo_read_partitioner": "com.mongodb.spark.sql.connector.read.partitioner.SinglePartitionPartitioner",
+    "python_version": "3.14.5",
+    "spark_driver_memory": "4g",
+    "spark_master": "local[2]",
+    "spark_shuffle_partitions": "8",
+    "spark_version": "3.5.9"
+  },
+  "source_counts": {
+    "canonical_label_rows": 99441,
+    "clean_orders": 99441,
+    "delivered_orders": 96478,
+    "feature_rows": 96478,
+    "item_child_rows": 112650,
+    "joined_low_review_orders": 14397,
+    "joined_order_rows": 99441,
+    "orders_with_items": 98666,
+    "orders_with_valid_payments": 99440,
+    "payment_child_rows": 103886,
+    "unique_order_ids": 99441,
+    "valid_canonical_labels": 98245,
+    "valid_payment_rows": 103886
+  },
+  "source_lineage": {
+    "cohort_timezone": "America/Sao_Paulo",
+    "feature_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "label_snapshot_id": "f35607e5ab324790989cc982bf8697b0:1:08901c8f5be346f9825c966a4f36670d:08c62034c406",
+    "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS_QUERY_SCOPE",
+  "study_limits": [
+    "These grouped outcomes are retrospective descriptions, not predictors, causal estimates, or model validation.",
+    "Delivery, review and cleaned geolocation fields are post-order outcomes/snapshot assumptions; do not feed them into A_core features.",
+    "Feature distance uses cleaned ZIP centroids and is not a ground-truth route distance.",
+    "Spark ran locally in a single Docker container with local[2]; this is not cluster-scale evidence.",
+    "The source timestamp timezone attestation remains BLOCKED_REFERENCE (T41)."
+  ],
+  "timestamp_policy": {
+    "cohort_timezone": "America/Sao_Paulo",
+    "monthly_bucket": "date_format of stored naive Olist timestamp in UTC Spark session; no source-local-time reinterpretation",
+    "source_timezone_attestation": "BLOCKED_REFERENCE",
+    "spark_sql_timezone": "UTC"
+  }
+}

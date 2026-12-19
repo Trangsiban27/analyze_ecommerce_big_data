@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import subprocess
@@ -66,6 +67,23 @@ def require(condition: bool, message: str) -> None:
 
 
 def main() -> None:
+    global SPARK_RUN, SPARK_FEATURES, OUTPUT
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--spark-run-dir", type=Path, default=SPARK_RUN)
+    parser.add_argument("--feature-parquet", type=Path, default=SPARK_FEATURES)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT)
+    args = parser.parse_args()
+    SPARK_RUN = args.spark_run_dir if args.spark_run_dir.is_absolute() else ROOT / args.spark_run_dir
+    SPARK_FEATURES = args.feature_parquet if args.feature_parquet.is_absolute() else ROOT / args.feature_parquet
+    OUTPUT = args.output_dir if args.output_dir.is_absolute() else ROOT / args.output_dir
+    for path in (SPARK_RUN, SPARK_FEATURES):
+        if not path.exists():
+            raise FileNotFoundError(f"Required Spark run input is missing: {path}")
+    try:
+        OUTPUT.relative_to(ROOT)
+    except ValueError as exc:
+        raise ValueError("Bridge output must be inside this repository.") from exc
+
     OUTPUT.mkdir(parents=True, exist_ok=False)
     spark_manifest_path = SPARK_RUN / "manifest.json"
     spark_acceptance_path = SPARK_RUN / "acceptance.json"
@@ -74,13 +92,25 @@ def main() -> None:
     e8_manifest_path = E8 / "e8_manifest.json"
     spark_manifest = json.loads(spark_manifest_path.read_text(encoding="utf-8"))
     spark_acceptance = json.loads(spark_acceptance_path.read_text(encoding="utf-8"))
+    exported_features = spark_acceptance.get("model_feature_export")
     e1_protocol = json.loads(e1_protocol_path.read_text(encoding="utf-8"))
     e1_run = json.loads(e1_run_path.read_text(encoding="utf-8"))
     e8_manifest = json.loads(e8_manifest_path.read_text(encoding="utf-8"))
     lineage = spark_manifest["source_lineage"]
     require(spark_manifest.get("status") == "PASS_QUERY_SCOPE", "Spark run is not accepted.")
+    require(isinstance(exported_features, dict), "Spark run did not produce its model-feature export.")
+    exported_path = ROOT / str(exported_features.get("path", ""))
+    require(exported_path.resolve() == SPARK_FEATURES.resolve(), "Bridge input is not the feature export from this Spark run.")
+    require(exported_features.get("sha256") == sha256_directory(SPARK_FEATURES),
+            "Spark model-feature export hash differs from the run acceptance.")
+    require(exported_features.get("read_only_mongo_source") is True,
+            "Spark feature export is not attested as read-only Mongo input.")
+    require(exported_features.get("row_count") == 96_478,
+            "Spark model-feature export has an unexpected row count.")
     require(spark_acceptance.get("checks", {}).get("feature_rows_unique_and_count_matches_pointer") is True,
             "Spark acceptance does not confirm the active feature pointer.")
+    require(spark_acceptance.get("source_lineage") == lineage,
+            "Spark acceptance and manifest source lineage differ.")
     require(lineage.get("feature_run_id") == FEATURE_RUN_ID, "Unexpected Spark feature run.")
     require(lineage.get("repair_run_id") == REPAIR_RUN_ID, "Unexpected Spark repair run.")
     require(e8_manifest.get("source_lineage") == {
@@ -293,7 +323,7 @@ def main() -> None:
         "xgb_bundle_sha256": e1_protocol["xgb_bundle_sha256"],
         "e1_protocol_sha256": sha256_file(e1_protocol_path),
         "e1_predictions_sha256": sha256_file(E1 / "results" / "test_predictions.parquet"),
-        "source_feature_artifact": "order_features_clean_orders.parquet",
+        "source_feature_artifact": SPARK_FEATURES.relative_to(ROOT).as_posix(),
         "source_feature_sha256": sha256_directory(SPARK_FEATURES),
         "feature_code_sha256_from_spark_run": lineage["feature_code_sha256"],
         "r_runner_sha256": sha256_file(R_RUNNER),
@@ -310,8 +340,9 @@ def main() -> None:
     session_text = "\n".join(line.rstrip() for line in session.stdout.splitlines()).strip() + "\n"
     (OUTPUT / "sessionInfo.txt").write_text(session_text, encoding="utf-8")
 
+    artifact_id = f"v6-{OUTPUT.name}"
     acceptance = {
-        "artifact_id": "v6-bd09-spark-ml-r-bridge-20261219-v2",
+        "artifact_id": artifact_id,
         "status": "PASS_SPARK_FEATURES_REPLAYED_THROUGH_XGBOOST_AND_R",
         "scope": "frozen XGBoost prediction replay plus descriptive R_A reproduction; no model fitting, model selection, or independent validation",
         "source_lineage": {key: lineage[key] for key in (
@@ -337,6 +368,8 @@ def main() -> None:
         },
         "checks": {
             "spark_acceptance_confirms_active_feature_pointer": True,
+            "spark_run_contains_read_only_model_feature_export": True,
+            "bridge_consumes_feature_export_from_same_spark_run": True,
             "spark_feature_rows_have_single_approved_lineage": True,
             "spark_features_joined_one_to_one_to_e8_membership": True,
             "spark_features_cover_all_labeled_e8_primary_sa_rows": True,
@@ -355,6 +388,7 @@ def main() -> None:
             "The bridge replays the frozen XGBoost model and descriptive R_A association on the already exposed retrospective test_S_A rows; it does not create independent evaluation.",
             "Canonical E1/E8 artifacts are used as parity references and are not rewritten by this bridge.",
             "Spark Q1-Q7 aggregate query outputs remain separate descriptive outputs and are not used as model predictors.",
+            "This read-only run starts from the currently approved Mongo source/repair/feature lineage; it does not re-ingest CSVs or rebuild the active generation.",
             "No raw HTTP status or browser screenshot is recorded; authenticated Research page acceptance is documented separately.",
         ],
     }
