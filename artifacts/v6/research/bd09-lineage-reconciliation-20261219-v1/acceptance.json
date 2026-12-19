@@ -1,0 +1,95 @@
+{
+  "artifact_id": "v6-bd09-lineage-reconciliation-20261219-v1",
+  "bd09_status": "PARTIAL",
+  "checks": {
+    "common_approved_source_lineage_across_all_stages": true,
+    "dashboard_service_payload_available_for_live_source": true,
+    "e1_e8_source_run_protocol_and_hashes_match": true,
+    "least_privilege_mongo_reader": true,
+    "live_registry_is_approved_repaired": true,
+    "live_registry_matches_mongo_demo": true,
+    "mongo_demo_hashes_and_read_only_status_valid": true,
+    "mongo_writes_performed_by_this_check": false,
+    "r_reproduction_acceptance_and_manifest_valid": true,
+    "spark_q1_q7_hashes_status_and_all_checks_valid": true
+  },
+  "generated_at_utc": "2026-12-19T08:01:22+00:00",
+  "host": {
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "integration_gaps": {
+    "authenticated_http_and_browser_dashboard_acceptance_in_this_run": false,
+    "dashboard_exposes_repair_and_feature_run_ids": false,
+    "spark_feature_run_id_in_e1_r_lineage": false,
+    "spark_outputs_consumed_by_ml_or_r": false
+  },
+  "limits": [
+    "The package reconciles separately generated stage artifacts that share one approved Olist source digest; it does not execute a linear dataflow.",
+    "E1/ML and R use pinned local G0/E1/E8 inputs; they do not consume the Spark Q1-Q7 aggregate CSVs.",
+    "The dashboard service function resolves the E1/E8 pair and verifies hashes. This run does not authenticate to the protected HTTP route or perform browser UI acceptance.",
+    "Research remains retrospective: formal protocol draft and test partially_exposed; this is not independent validation or online quality acceptance."
+  ],
+  "repository_head_before_audit": "869decde33e28d9ba791d83747d7e61b39d57766",
+  "source_lineage": {
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "stages": {
+    "dashboard_payload": {
+      "artifact_path_count": 9,
+      "dashboard_payload_contains_order_ids": false,
+      "kind": "v6_research_dashboard",
+      "message": "Đã nạp artifact E1/E8 V6; đây là kết quả hồi cứu, không phải nghiệm thu độc lập.",
+      "status": "AVAILABLE_HASHES_VERIFIED"
+    },
+    "e1_ml_e8_r": {
+      "bundle_sha256": "97a647297de5d8ce7962e2ad816df3054c180f57a849c25874d0a91b9cf8ff02",
+      "e1_protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+      "e1_run_sha256": "b74dcb79041196d48e81f1b7fff245c806cd92028dcb4cd891758a754a56325e",
+      "e8_manifest_sha256": "536109ec4b84ce2cb4e5306d5c08544adea1138d2e1ad9055fa7be5d987a24d9",
+      "evaluation_protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+      "evaluation_run_id": "v6-e1-retrospective-h60-r1",
+      "formal_protocol_lock_status": "draft",
+      "model_count": 5,
+      "test_independence_status": "partially_exposed"
+    },
+    "mongo_read_demo": {
+      "artifact_id": "v6-mongodb-readonly-demo-v1",
+      "generated_at_utc": "2026-12-19T06:57:08+00:00",
+      "manifest_sha256": "d6d8a7cf34bac399de0d1ee08f30868869797aff6b99441a007f41beaf035066",
+      "mongo_write_attempted": false,
+      "queries_sha256": "1fb688ffae7f5ef1a1f73e31f6ac3c611253909f9124582733a59ccba82252f3",
+      "read_only": true,
+      "status": "PASS_READ_ONLY_DEMO"
+    },
+    "r_chapter4_reproduction": {
+      "acceptance_sha256": "50379da65718a90ee038fbaa36455221484ba16b5d07bb7124d00ad711e37641",
+      "artifact_id": "v6-ch4-r-reproduction-acceptance-v1",
+      "manifest_sha256": "529b337fbc395868ac0e4634f71ccb65ac9a40d91cc007d9adb68ad22b21e196",
+      "max_absolute_metric_difference": 0.0,
+      "metric_comparison_count": 28,
+      "status": "PASS_REPRODUCIBILITY_CHECKS"
+    },
+    "spark_q1_q7": {
+      "acceptance_sha256": "92a259bc97f2ddfe0156056a321771dc58d7384de40be776c00e2b249d5922d0",
+      "artifact_id": "v6-ch3-spark-queries-20261218-v1",
+      "checks_passed": 18,
+      "generated_at_utc": "2026-12-19T06:55:02+00:00",
+      "manifest_sha256": "2744ceed4eff1155ddcdb92343229adb747f0b893b1074a0283b4af914668465",
+      "query_count": 7,
+      "status": "PASS_QUERY_SCOPE"
+    }
+  },
+  "status": "PASS_LINEAGE_RECONCILIATION_PARTIAL_INTEGRATION",
+  "upstream_spark_lineage": {
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "label_snapshot_id": "f35607e5ab324790989cc982bf8697b0:1:08901c8f5be346f9825c966a4f36670d:08c62034c406",
+    "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "artifact_id": "v6-bd09-lineage-reconciliation-20261219-v1",
+  "artifact_sha256": {
+    "acceptance.json": "8d2feb4dfa57e2fd9eb3d49e4aba1b06e107ef9bfbd2fd096a13426f6594971a",
+    "report.md": "da3c20f4ded856dfe6a961bdf03b4dba1c7a9051eb4b5768ff43bc41e55f7604"
+  },
+  "generated_at_utc": "2026-12-19T08:01:22+00:00",
+  "repository_head_before_audit": "869decde33e28d9ba791d83747d7e61b39d57766",
+  "runner_sha256": "372bd95343154e445d7ec9c8d254f411e79571348dd0b55466560d235061606b",
+  "source_lineage": {
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS_LINEAGE_RECONCILIATION_PARTIAL_INTEGRATION"
+}

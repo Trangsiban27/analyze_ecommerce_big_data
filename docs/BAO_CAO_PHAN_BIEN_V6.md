@@ -130,7 +130,7 @@ Nguồn: [Crosswalk v10](../artifacts/v6/research/g0-chapter-2-crosswalk-2026121
 - Các tổng integer minor-unit được đối soát: item price `1.359.164.370`, freight `225.190.954`, payment `1.600.887.212`.
 - Bảy aggregate: 25, 2.350, 27, 6, 5, 52 và 5 groups tương ứng Q1–Q7. Denominator của low-review và delivery được tách rõ.
 - MapReduce có bốn engine: Python tuần tự, multiprocessing, Spark RDD và Spark DataFrame/SQL; bốn job J1–J4.
-- E12 hoàn thành 9/9 scale-worker cells/120 measurement rows trong current lineage; parity chỉ được xác nhận ở ×1. ×2/×5 chỉ là timing. Một cell chỉ có một timing sample; một host, không phải cluster benchmark.
+- E12 có 360 timing rows, 120 median cells và ba lượt/cell trong current lineage; parity được xác nhận tại ×1 trong cả ba lượt. ×2/×5 chỉ là timing; input/RDD partitions cố định 256; một host, không phải cluster benchmark.
 
 Nguồn: [Q1–Q7 report](../artifacts/v6/research/ch3-spark-queries-20261218-v1/report.md), [E12 repeated benchmark](../artifacts/v6/research/e12-repeated-20261219-v1/report.md).
 
