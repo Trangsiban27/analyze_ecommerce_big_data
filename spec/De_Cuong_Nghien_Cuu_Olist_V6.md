@@ -185,7 +185,7 @@ Không trộn các đơn Commerce mới vào train/test Olist, không dùng revi
 
 ### 1.3.1. Bài báo cạnh tranh trực tiếp P1
 
-P1 báo cáo mô hình at-order sử dụng Random Forest/Gradient Boosting và mô hình có thêm tín hiệu giao hàng thực tế; nghiên cứu dùng hold-out theo thời gian và hiệu chỉnh xác suất. P1 công bố, trên giao thức riêng của họ, at-order Gradient Boosting AUC 0,607 và PR-AUC 0,176; khi thêm fulfillment Gradient Boosting đã hiệu chỉnh đạt ROC-AUC 0,724 và PR-AUC 0,348. Các số liệu này **chỉ mô tả nghiên cứu P1**, không phải mục tiêu hay kết quả dự kiến của đồ án. Việc so sánh trực tiếp chỉ hợp lệ nếu tái lập được nhãn, tập chia và thời điểm đặc trưng tương thích.
+Madane và Azeroual đề xuất khung Value–Risk–Recoverability trên Olist, dùng phân tích phân cụm, dự đoán review 1–2 sao, SHAP và đánh giá policy theo ngân sách can thiệp. Bài tách mô hình at-order khỏi mô hình in-fulfillment; tập risk gồm 93.663 đơn đã giao/được review, temporal holdout có 68.892 train và 24.771 test. At-order Random Forest đạt ROC-AUC 0,611, PR-AUC 0,181, Brier 0,087; calibrated Gradient Boosting at-order đạt 0,609/0,178/0,084. Mô hình in-fulfillment thêm delivery thực tế, độ trễ và cờ giao muộn, đạt 0,724/0,348/0,075. Đây là số liệu theo giao thức P1, không phải mục tiêu cho V6. Xem [P1 §2.2–2.5, Table 5–6 và §3.2](https://www.mdpi.com/2673-6470/6/3/57).
 
 ### 1.3.2. Khoảng trống có thể kiểm chứng (không tuyên bố tính mới quá mức)
 
@@ -204,14 +204,33 @@ P1 báo cáo mô hình at-order sử dụng Random Forest/Gradient Boosting và 
 | Dữ liệu Olist | Có | Có | Có | Có |
 | Nhãn rủi ro 1–2 sao | Có | Có | Khác tiêu chí nhị phân | Có |
 | XGBoost | Không phải mô hình chính | Baseline | Thành phần ensemble | Mô hình trọng tâm |
-| Mốc ra dự báo | At-order có phương thức và số kỳ thanh toán. In-fulfillment dùng kết quả giao. | Phân loại hồi cứu với tín hiệu fulfillment. | Phân tích hồi cứu sau giao, có tín hiệu review. | A_core tại lúc mua, A_extended là phép so sánh phụ. |
+| Mốc ra dự báo | At-order dùng các field dự kiến; in-fulfillment dùng kết quả giao. | Phân loại hồi cứu, feature có fulfillment/order status; publisher abstract không xác định chính xác mốc as-of. | Phân tích hồi cứu sau giao, có tín hiệu review. | A_core tại lúc mua, A_extended là phép so sánh phụ. |
 | Chia tập | Temporal, train trước 01/05/2018 và test từ mốc đó | Phân tầng 80:20 | Phân tầng 80:20 | Temporal, có điều kiện đủ H tại từng mốc |
-| H cố định và thời điểm nhãn khả dụng | Tập phân tích gồm đơn đã giao/được đánh giá; temporal split theo ngày đặt đơn, chưa thấy maturity guard H=60 tương đương trong mô tả đã kiểm tra | Hậu nghiệm; không cùng thời điểm dự báo | Hậu nghiệm sau giao | Đặc tả maturity H=60; test còn `partially_exposed` |
+| H cố định và thời điểm nhãn khả dụng | Tập phân tích gồm đơn đã giao/được đánh giá; temporal split theo ngày đặt đơn, chưa thấy maturity guard H=60 tương đương trong mô tả đã kiểm tra | Abstract không nêu H=60/maturity guard; exact outcome availability chưa được xác minh | Hậu nghiệm sau giao | Đặc tả maturity H=60; test còn `partially_exposed` |
 | JOIN/repair có bảo toàn nhãn | Chưa đủ chứng cứ để kết luận | Chưa đủ chứng cứ | Chưa đủ chứng cứ | T03/T04/T10 |
 | MongoDB–PySpark–R | Không phải trọng tâm bài | Không phải trọng tâm bài | Không phải trọng tâm bài | Trục công nghệ của đồ án |
 | SHAP/diễn giải | Có | Cần kiểm tra phạm vi | Có phương pháp giải thích | Đúng bundle + kiểm thử raw margin |
 
-Nguồn cho cột mốc và chia tập gồm [P1 §2.2–2.4 và Table 5](https://www.mdpi.com/2673-6470/6/3/57), [P2 abstract](https://www.sciencedirect.com/science/article/pii/S2590005626004765), [P3 §3.1 và §4.2–4.3](https://link.springer.com/article/10.1007/s44163-026-02317-6). Ngưỡng P3 là hài lòng khi điểm sao ≥4, khác nhãn 1–2 của V6. Các con số đã công bố và giới hạn so sánh được ghi trong [báo cáo crosswalk E6](../artifacts/v6/research/e6-literature-crosswalk-v1/report.md). Ô chưa kiểm chứng tiếp tục ghi rõ phạm vi bằng chứng.
+Nguồn cho cột mốc và chia tập gồm [P1 §2.2–2.4 và Table 5](https://www.mdpi.com/2673-6470/6/3/57), [P2 publisher abstract](https://www.sciencedirect.com/science/article/pii/S2590005626004765), [P3 §3.1 và §4.2–4.3](https://link.springer.com/article/10.1007/s44163-026-02317-6). Ngưỡng P3 là hài lòng khi điểm sao ≥4, khác nhãn 1–2 của V6. Ma trận truy xuất mới nhất ghi rõ phần nào của P2 chỉ xác minh được từ abstract tại [related-work evidence matrix](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md); báo cáo crosswalk E6 v1 được giữ làm phiên bản lịch sử.
+
+### 1.3.4. Đối chiếu kết quả công bố với V6 và giới hạn diễn giải
+
+| Nghiên cứu/model | Kết quả công bố | Kết quả V6 đặt cạnh để tham khảo | Có thể kết luận gì? |
+|---|---|---|---|
+| P1 at-order Random Forest | Temporal test 24.771 đơn, prevalence 10,0%; ROC-AUC 0,611; PR-AUC 0,181; Brier 0,087. | V6 Random Forest trên `S_A`, H=60, n=13.558, prevalence 10,16%: ROC-AUC 0,5939; AP 0,1826; Brier 0,0945. | Cùng Olist, nhãn và mốc at-order gần nhau nên là đối chiếu gần nhất, nhưng chỉ C2. PR-AUC của P1 không được mặc định đồng nhất với AP của V6; population, maturity rule, split và exposure khác. Không kết luận hòa/thắng/thua từ các số gần nhau. |
+| P1 at-order calibrated Gradient Boosting | ROC-AUC 0,609; PR-AUC 0,178; Brier 0,084. | V6 Spark GBT: ROC-AUC 0,5867; AP 0,1715; Brier 0,0935. | Chỉ đặt cạnh để mô tả; thuật toán, cohort, calibration và split không giống nhau. |
+| P1 in-fulfillment calibrated Gradient Boosting | Có actual delivery/delay features; ROC-AUC 0,724; PR-AUC 0,348; Brier 0,075. | Không có hàng tương ứng trong E1; E1 dự báo theo A_core lúc đặt hàng. | Khác thời điểm và tập feature; không so hiệu năng trực tiếp với E1. |
+| P2 GRU-LSTM, lớp dissatisfied | Publisher abstract: precision 0,7603, recall 0,1435, F1 0,2414; stratified random 80:20 và SMOTE chỉ trên train. | V6 XGBoost: AP 0,1804; Recall@5% 0,1358; F1 tại ngưỡng khóa 0,2196. | Cùng Olist và nhãn 1–2/3–5 nhưng F1/recall theo threshold của P2 không tương đương AP/Recall@5% và policy threshold V6; chỉ C2. |
+
+P1 là công trình gần nhất với câu hỏi V6: thông tin nào dùng được ở checkout và thông tin nào chỉ xuất hiện khi fulfillment diễn ra. P1 cho thấy at-order model có tín hiệu thấp hơn model thêm thời gian giao/thực giao; tuy nhiên in-fulfillment model không trả lời cùng estimand với V6 A_core. Khác biệt mẫu số cũng quan trọng: P1 báo 24.771 đơn trong temporal test, còn V6 metric E1 là 13.558 đơn `S_A` đủ maturity H=60, đã giao và có review hợp lệ. Tỷ lệ positive test khá gần nhau không xóa được khác biệt trong tiêu chí chọn mẫu hoặc thời điểm nhãn. V6 test còn `partially_exposed`, trong khi không được suy ra mức độc lập của một nghiên cứu chỉ từ nhãn “temporal holdout” của bài khác.
+
+Các giá trị P1 PR-AUC và V6 AP đều tổng hợp precision/recall qua ngưỡng, nhưng định nghĩa/aggregation không được chứng minh đồng nhất giữa hai nguồn. P1 at-order RF PR-AUC 0,181 và V6 RF AP 0,1826 vì vậy không phải so sánh trực tiếp. ROC-AUC và Brier cũng phụ thuộc population, split và quy trình calibration; con số gần/khác nhau chỉ là bối cảnh, không phải bằng chứng một mô hình tái lập hoặc vượt mô hình kia. Kết quả in-fulfillment của P1 không được đem đối chiếu với E1, vì P1 dùng actual delivery/delay information mà A_core không có.
+
+P2 cũng dùng Olist và cùng ánh xạ low-review 1–2 sao, nhưng nguồn publisher mô tả split ngẫu nhiên phân tầng 80:20, feature có order status/fulfillment và SMOTE trên train. Abstract báo GRU-LSTM chỉ recall 14,35% và F1 24,14% cho lớp dissatisfied, dù một số metric tổng thể/lớp satisfied cao hơn. Điều này minh họa vì sao accuracy/weighted metric có thể che khuất lớp hiếm và ủng hộ việc V6 báo AP, Recall@5% cùng chỉ số phân lớp. Tuy nhiên P2 chưa được xác nhận là dự báo tại checkout, abstract không cung cấp AP, còn V6 Recall@5% là recall khi giới hạn ngân sách top 5%, không phải recall tại threshold nhị phân. Không dùng hai giá trị đó như head-to-head.
+
+Đóng góp V6 được định vị hẹp: kiểm soát lineage/chất lượng của pipeline MongoDB–PySpark–R, tách availability của feature và maturity nhãn, so nhiều model trên cùng danh sách order, rồi nối sang prototype Commerce sandbox. Olist low-rating prediction, XGBoost, SHAP hay temporal split tự thân không phải novelty của đồ án. Do protocol V6 còn `draft` và test `partially_exposed`, kết quả literature comparison không nâng E1 thành independent validation, không xác nhận mô hình V6 tốt hơn công trình đã công bố, và không chứng minh hiệu quả thương mại.
+
+Ma trận claim–nguồn–vị trí bảng/phần, các con số và chi tiết access limitation nằm ở [Related-work evidence matrix](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md). P1 được kiểm tra ở trang publisher gồm §2.2–2.5, Tables 2/5/6 và §§3.2–3.4. Với P2, công cụ tra cứu đọc được metadata và abstract của publisher nhưng không mở được full text; do đó không khẳng định timestamp dự báo chính xác, hyperparameter hoặc metric/bảng không hiện trong abstract. Nếu yêu cầu phản biện cần các chi tiết đó, cần đối chiếu toàn văn trước khi nộp.
 
 ## 1.4. Mục tiêu nghiên cứu
 

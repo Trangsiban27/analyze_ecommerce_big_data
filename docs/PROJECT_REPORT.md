@@ -65,6 +65,12 @@ Trên `val_tune` của `S_B`, A_core AP là `0,1663`; thêm `delivery_days` AP l
 - **Ablation/SHAP:** E3 retrospective ghi nhận bỏ nhóm thành phần giỏ hàng làm ΔAP `-0,0506` (95% cluster CI `[-0,0650; -0,0393]`). SHAP và ablation đo các đại lượng khác nhau; E11 độ ổn định SHAP chỉ là development-only. [E3](../artifacts/v6/research/e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md) · [E11](../artifacts/v6/research/e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/report.md)
 - Các kết luận RQ/H được tổng hợp trong §8 của [đề cương V6](../spec/De_Cuong_Nghien_Cuu_Olist_V6.md#chương-8-kết-luận-giới-hạn-và-hướng-phát-triển).
 
+### 2.5. Đối chiếu nghiên cứu cùng chủ đề
+
+P1 Madane & Azeroual là đối chiếu gần nhất: cùng Olist/nhãn 1–2 sao, có at-order model và temporal holdout; RF báo ROC-AUC 0,611, PR-AUC 0,181, Brier 0,087 trên test 24.771 đơn. V6 RF báo AUC 0,5939, AP 0,1826, Brier 0,0945 trên 13.558 đơn `S_A`, H=60. Do PR-AUC và AP chưa được chứng minh cùng cách tính, quần thể/split/maturity khác, các số được đặt cạnh để tham khảo chứ không dùng kết luận thắng/thua. P1 in-fulfillment model có actual delivery/delay fields và không tương ứng E1 A_core. [P1 publisher source](https://www.mdpi.com/2673-6470/6/3/57).
+
+P2 Orman có cùng mapping 1–2 sao nhưng sử dụng random stratified 80:20 và feature set bao gồm fulfillment/order status. Abstract publisher báo GRU-LSTM recall 0,1435, F1 0,2414 cho lớp dissatisfied; đây là class-threshold metric, không tương đương V6 Recall@5% hay AP. P2 full text chưa truy cập được khi rà soát nên chỉ các nội dung trong abstract được xác nhận. [P2 publisher source](https://www.sciencedirect.com/science/article/pii/S2590005626004765). Bảng nguồn–phương pháp–metric và caveat đầy đủ tại [evidence matrix](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md).
+
 ## 3. Hệ thống đã xây dựng
 
 ```text
