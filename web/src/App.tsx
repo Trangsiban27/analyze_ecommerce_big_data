@@ -31,7 +31,7 @@ function AdminRoutes() {
     <RequireAdmin>
       <AppShell>
         <Routes>
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/" element={COMMERCE ? <Navigate to="/catalog" replace /> : <DashboardPage />} />
           <Route path="/admin" element={<Navigate to="/" replace />} />
           {COMMERCE && <Route path="/catalog" element={<CommerceProductsPage />} />}
           {COMMERCE && <Route path="/customers" element={<CommerceCustomersPage />} />}
