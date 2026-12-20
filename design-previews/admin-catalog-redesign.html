@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Olist — Bản xem trước danh mục sản phẩm</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #687386;
+      --line: #e3e7ed;
+      --surface: #fff;
+      --canvas: #f6f8fa;
+      --teal: #0c7a70;
+      --teal-dark: #09675f;
+      --teal-soft: #e7f5f2;
+      --green: #18794e;
+      --green-soft: #eaf7ef;
+      --amber: #a45b08;
+      --amber-soft: #fff5df;
+      --shadow: 0 12px 32px rgba(23, 32, 51, .045);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); font-size: 14px; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .topbar { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 0 42px; background: #fff; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 280px; }
+    .brand-mark { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--teal); color: #fff; font-size: 20px; font-weight: 800; letter-spacing: -.06em; }
+    .brand-name { font-size: 17px; line-height: 1.15; font-weight: 760; }
+    .brand-sub { margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 9px; }
+    .health, .top-button { height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-weight: 600; white-space: nowrap; }
+    .health { border-radius: 999px; background: #f8fafb; color: #435064; font-size: 12px; font-weight: 550; }
+    .health-dot { width: 8px; height: 8px; border-radius: 50%; background: #14a76c; }
+    .top-button.muted { background: #f4f6f8; }
+    .top-button.theme { width: 42px; justify-content: center; padding: 0; font-size: 17px; }
+    .layout { max-width: 1500px; margin: 0 auto; padding: 28px 32px 44px; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 26px; }
+    .sidebar { align-self: start; position: sticky; top: 100px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+    .nav-item { min-height: 46px; display: flex; align-items: center; gap: 12px; margin: 3px 0; padding: 0 13px; border-radius: 10px; color: #394355; font-size: 13px; font-weight: 570; text-decoration: none; }
+    .nav-item svg { width: 18px; height: 18px; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .nav-item.active { color: var(--teal-dark); background: var(--teal-soft); font-weight: 700; }
+    .nav-item.active::before { content: ""; width: 3px; height: 26px; margin-left: -13px; margin-right: -3px; border-radius: 0 4px 4px 0; background: var(--teal); }
+    main { min-width: 0; }
+    .crumb { display: flex; align-items: center; gap: 8px; margin: 2px 0 13px; color: #7a8494; font-size: 12px; }
+    .crumb strong { color: #475367; font-weight: 600; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+    .page-head h1 { margin: 0; font-size: 27px; line-height: 1.2; letter-spacing: -.035em; font-weight: 760; }
+    .page-head p { margin: 7px 0 0; color: var(--muted); font-size: 13px; }
+    .preview-badge { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 10px; padding: 5px 9px; color: #6b5200; background: #fff6d9; border: 1px solid #f3e7b6; border-radius: 999px; font-size: 11px; font-weight: 650; }
+    .preview-badge .spark { font-size: 12px; }
+    .primary { height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 15px; border: 1px solid var(--teal); border-radius: 10px; background: var(--teal); color: #fff; font-weight: 650; box-shadow: 0 3px 8px rgba(12,122,112,.14); }
+    .primary:hover { background: var(--teal-dark); }
+    .primary svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .toolbar { display: grid; grid-template-columns: minmax(230px, 1.5fr) repeat(3, minmax(130px, .8fr)) auto auto; align-items: end; gap: 10px; margin-bottom: 14px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+    .field { display: grid; gap: 6px; min-width: 0; }
+    .field label { color: #647084; font-size: 11px; font-weight: 650; }
+    .control { width: 100%; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 11px; color: #344055; background: #fff; border: 1px solid #dce2e9; border-radius: 8px; outline: none; }
+    .control:focus { border-color: #7bbab3; box-shadow: 0 0 0 3px rgba(12,122,112,.1); }
+    .search-icon { color: #8a94a3; font-size: 15px; }
+    input.control { min-width: 0; }
+    select.control { appearance: none; padding-right: 28px; background-image: linear-gradient(45deg, transparent 50%, #657184 50%),linear-gradient(135deg,#657184 50%,transparent 50%); background-position: calc(100% - 15px) 16px,calc(100% - 10px) 16px; background-size: 5px 5px; background-repeat: no-repeat; }
+    .outline-button { height: 38px; padding: 0 12px; border: 1px solid #dce2e9; border-radius: 8px; background: #fff; color: #475367; font-weight: 620; white-space: nowrap; }
+    .reset-button { height: 38px; border: 0; padding: 0 3px; background: transparent; color: var(--teal-dark); font-weight: 650; white-space: nowrap; }
+    .list-card { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+    .list-head { min-height: 61px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 17px; border-bottom: 1px solid var(--line); }
+    .list-title { display: flex; align-items: baseline; gap: 9px; }
+    .list-title strong { font-size: 14px; font-weight: 720; }
+    .list-title span, .result-count { color: var(--muted); font-size: 12px; }
+    .view-tools { display: flex; align-items: center; gap: 8px; color: #788395; font-size: 12px; }
+    .view-tools button { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; color: #677286; background: #fff; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; min-width: 1000px; border-collapse: separate; border-spacing: 0; text-align: left; }
+    thead { background: #f8fafb; }
+    th { height: 42px; padding: 0 12px; border-bottom: 1px solid var(--line); color: #6b7687; font-size: 10px; letter-spacing: .055em; text-transform: uppercase; font-weight: 700; white-space: nowrap; }
+    td { height: 77px; padding: 11px 12px; border-bottom: 1px solid #edf0f3; color: #344055; vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #fbfcfd; }
+    th:first-child, td:first-child { padding-left: 18px; }
+    th:last-child, td:last-child { padding-right: 18px; }
+    .product-cell { min-width: 205px; }
+    .product-title { display: block; max-width: 260px; overflow: hidden; color: #202a3b; font-size: 13px; font-weight: 670; text-overflow: ellipsis; white-space: nowrap; }
+    .product-sub { display: block; margin-top: 5px; color: #8791a0; font-size: 11px; }
+    .sku { display: inline-flex; align-items: center; gap: 5px; max-width: 160px; color: #6d7889; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+    .sku span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy { border: 0; padding: 2px; color: #8791a0; background: none; font-size: 12px; }
+    .category { max-width: 150px; overflow: hidden; color: #536074; text-overflow: ellipsis; white-space: nowrap; }
+    .seller { color: #718095; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+    .price { color: #202a3b; font-size: 13px; font-weight: 670; white-space: nowrap; }
+    .status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 999px; color: var(--green); background: var(--green-soft); font-size: 10px; font-weight: 680; white-space: nowrap; }
+    .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #25a568; }
+    .stock { min-width: 120px; }
+    .stock-line { display: flex; gap: 9px; color: #687487; font-size: 10px; white-space: nowrap; }
+    .stock-line b { color: #344055; font-weight: 650; }
+    .stock-status { margin-top: 5px; color: var(--green); font-size: 10px; font-weight: 640; }
+    .stock-status.low { color: var(--amber); }
+    .actions { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .action-button { height: 31px; padding: 0 9px; border: 1px solid #dfe4ea; border-radius: 7px; color: #465267; background: #fff; font-size: 11px; font-weight: 620; }
+    .more { width: 31px; height: 31px; border: 1px solid #dfe4ea; border-radius: 7px; color: #687487; background: #fff; font-weight: 700; }
+    .list-footer { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 17px; border-top: 1px solid var(--line); }
+    .footer-left { display: flex; align-items: center; gap: 12px; color: #748093; font-size: 11px; }
+    .footer-left select { height: 31px; min-width: 58px; padding: 0 8px; border: 1px solid #dfe4ea; border-radius: 7px; background: #fff; color: #354054; }
+    .pagination { display: flex; align-items: center; gap: 5px; }
+    .page { min-width: 30px; height: 30px; padding: 0 8px; border: 1px solid #e0e5eb; border-radius: 7px; color: #596579; background: #fff; font-size: 11px; }
+    .page.current { border-color: var(--teal); color: #fff; background: var(--teal); font-weight: 700; }
+    .page.ellipsis { border-color: transparent; background: transparent; }
+    .preview-note { margin: 13px 2px 0; color: #8993a1; font-size: 10px; }
+    @media (max-width: 1050px) {
+      .topbar { padding: 0 20px; }
+      .layout { grid-template-columns: 190px minmax(0,1fr); gap: 16px; padding: 22px 20px; }
+      .toolbar { grid-template-columns: repeat(3,minmax(120px,1fr)); }
+      .field.search-field { grid-column: span 3; }
+    }
+    @media (max-width: 720px) {
+      .topbar { height: auto; min-height: 68px; padding: 12px 16px; }
+      .brand { min-width: 0; }
+      .brand-sub, .health, .top-button:not(.theme) { display: none; }
+      .layout { display: block; padding: 16px 12px 28px; }
+      .sidebar { position: static; display: flex; overflow-x: auto; margin-bottom: 18px; padding: 6px; white-space: nowrap; }
+      .nav-item { flex: 0 0 auto; }
+      .page-head { align-items: flex-start; }
+      .page-head h1 { font-size: 22px; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .field.search-field { grid-column: span 2; }
+      .list-footer { align-items: flex-start; flex-direction: column; padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">OL</div>
+      <div><div class="brand-name">Olist Seller Center</div><div class="brand-sub">Quản trị vận hành &amp; đơn hàng</div></div>
+    </div>
+    <div class="top-actions">
+      <span class="health"><i class="health-dot"></i> MongoDB sẵn sàng</span>
+      <button class="top-button">▣&nbsp; Xem cửa hàng</button>
+      <button class="top-button muted">♙&nbsp; Quản trị Olist</button>
+      <button class="top-button">⇥&nbsp; Đăng xuất</button>
+      <button class="top-button theme" aria-label="Đổi giao diện">☾</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Điều hướng quản trị">
+      <a class="nav-item active" href="#"><svg viewBox="0 0 24 24"><path d="M4 7h16M6 7l1-3h10l1 3M5 7v12h14V7M9 11h6"/></svg>Sản phẩm và tồn kho</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5M16 11l2 2 4-5"/></svg>Khách hàng</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.7 7.5 4.5 7.5-4.5M12 12.2V21M16 5.3l-8 4.6"/></svg>Đơn Commerce</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24"><path d="M3 19v-5M8 19V9M13 19V5M18 19v-8M2 20h20"/></svg>Rủi ro đơn Commerce</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Giám sát Commerce</a>
+      <a class="nav-item" href="#"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Duyệt nguồn Olist</a>
+    </aside>
+
+    <main>
+      <div class="crumb"><span>Quản trị</span><span>›</span><strong>Danh mục sản phẩm</strong></div>
+      <div class="page-head">
+        <div>
+          <span class="preview-badge"><span class="spark">✦</span> BẢN THIẾT KẾ XEM TRƯỚC</span>
+          <h1>Sản phẩm và tồn kho</h1>
+          <p>Tìm nhanh listing, kiểm tra hàng khả dụng và cập nhật giá tại cùng một nơi.</p>
+        </div>
+        <button class="primary"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tạo sản phẩm</button>
+      </div>
+
+      <section class="toolbar" aria-label="Tìm kiếm và lọc sản phẩm">
+        <div class="field search-field"><label for="product-search">Tìm kiếm</label><div class="control"><span class="search-icon">⌕</span><input id="product-search" style="border:0;outline:0;width:100%;background:transparent;color:inherit" placeholder="Tên sản phẩm, SKU hoặc người bán"></div></div>
+        <div class="field"><label for="category">Danh mục</label><select id="category" class="control"><option>Tất cả danh mục</option><option>Nước hoa</option><option>Phụ kiện máy tính</option></select></div>
+        <div class="field"><label for="status">Trạng thái listing</label><select id="status" class="control"><option>Tất cả trạng thái</option><option>Đang bán</option><option>Đã ẩn</option></select></div>
+        <div class="field"><label for="stock">Tình trạng kho</label><select id="stock" class="control"><option>Tất cả</option><option>Còn hàng</option><option>Sắp hết hàng</option><option>Hết hàng</option></select></div>
+        <button class="outline-button">Lọc</button>
+        <button class="reset-button">Đặt lại</button>
+      </section>
+
+      <section class="list-card" aria-label="Danh sách sản phẩm">
+        <div class="list-head">
+          <div class="list-title"><strong>Danh sách listing</strong><span>•</span><span>Thông tin tồn kho theo SKU</span></div>
+          <div class="view-tools"><span>Sắp xếp: Mới cập nhật</span><button aria-label="Tùy chọn bảng">⋯</button></div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Sản phẩm</th><th>SKU</th><th>Danh mục</th><th>Người bán</th><th>Giá</th><th>Listing</th><th>Tồn kho</th><th>Thao tác</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="product-cell"><span class="product-title">Nước hoa Chanel</span><span class="product-sub">Sản phẩm · cập nhật gần đây</span></td>
+                <td><span class="sku"><span>861bda7024304b81…ecb0532</span><button class="copy" aria-label="Sao chép SKU">▢</button></span></td>
+                <td><span class="category">Nước hoa</span></td>
+                <td><span class="seller">0015a82c…ecb0532</span></td>
+                <td><span class="price">R$ 1.200,00</span></td>
+                <td><span class="status">Đang bán</span></td>
+                <td class="stock"><div class="stock-line"><span>Kho <b>5</b></span><span>Giữ <b>0</b></span></div><div class="stock-status">5 có thể bán</div></td>
+                <td><div class="actions"><button class="action-button">Giá &amp; tồn kho</button><button class="more" aria-label="Thao tác khác">⋯</button></div></td>
+              </tr>
+              <tr>
+                <td class="product-cell"><span class="product-title">Kitchen dining laundry garden furniture B989992</span><span class="product-sub">Sản phẩm · chưa có tồn kho</span></td>
+                <td><span class="sku"><span>b98992ea80b46798…a979a90</span><button class="copy" aria-label="Sao chép SKU">▢</button></span></td>
+                <td><span class="category">Kitchen dining laundry garden furniture</span></td>
+                <td><span class="seller">25be943a…a979a90</span></td>
+                <td><span class="price">R$ 145,00</span></td>
+                <td><span class="status">Đang bán</span></td>
+                <td class="stock"><div class="stock-line"><span>Kho <b>0</b></span><span>Giữ <b>0</b></span></div><div class="stock-status low">Hết hàng</div></td>
+                <td><div class="actions"><button class="action-button">Giá &amp; tồn kho</button><button class="more" aria-label="Thao tác khác">⋯</button></div></td>
+              </tr>
+              <tr>
+                <td class="product-cell"><span class="product-title">Phụ kiện máy tính D04857</span><span class="product-sub">Sản phẩm · còn hàng</span></td>
+                <td><span class="sku"><span>d04857e7b4b708ee…c21508025</span><button class="copy" aria-label="Sao chép SKU">▢</button></span></td>
+                <td><span class="category">Phụ kiện máy tính</span></td>
+                <td><span class="seller">9f505651…c21508025</span></td>
+                <td><span class="price">R$ 68,99</span></td>
+                <td><span class="status">Đang bán</span></td>
+                <td class="stock"><div class="stock-line"><span>Kho <b>20</b></span><span>Giữ <b>0</b></span></div><div class="stock-status">20 có thể bán</div></td>
+                <td><div class="actions"><button class="action-button">Giá &amp; tồn kho</button><button class="more" aria-label="Thao tác khác">⋯</button></div></td>
+              </tr>
+              <tr>
+                <td class="product-cell"><span class="product-title">Chăn ga cotton premium</span><span class="product-sub">Sản phẩm · tồn kho thấp</span></td>
+                <td><span class="sku"><span>e6a4232d…53a8149b</span><button class="copy" aria-label="Sao chép SKU">▢</button></span></td>
+                <td><span class="category">Chăn ga và đồ dùng nhà tắm</span></td>
+                <td><span class="seller">7a0d2f8e…a0381881</span></td>
+                <td><span class="price">R$ 89,90</span></td>
+                <td><span class="status">Đang bán</span></td>
+                <td class="stock"><div class="stock-line"><span>Kho <b>2</b></span><span>Giữ <b>1</b></span></div><div class="stock-status low">1 có thể bán · Sắp hết</div></td>
+                <td><div class="actions"><button class="action-button">Giá &amp; tồn kho</button><button class="more" aria-label="Thao tác khác">⋯</button></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="list-footer">
+          <div class="footer-left"><span>Dòng mỗi trang</span><select aria-label="Dòng mỗi trang"><option>10</option><option>20</option><option>50</option></select><span class="result-count">Đang xem trang 1 trong 3.445</span></div>
+          <nav class="pagination" aria-label="Phân trang"><button class="page">‹</button><button class="page current">1</button><button class="page">2</button><button class="page">3</button><button class="page ellipsis">…</button><button class="page">3.445</button><button class="page">›</button></nav>
+        </div>
+      </section>
+      <p class="preview-note">Bản xem trước thiết kế · một số tên và mã được rút gọn để bảng dễ đọc. Đây chưa phải giao diện đã áp dụng.</p>
+    </main>
+  </div>
+</body>
+</html>

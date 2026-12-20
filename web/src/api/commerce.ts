@@ -523,8 +523,10 @@ export const commerceApi = {
   list: (filters: Record<string, unknown>) => commerceFetch<CatalogPage>('/user/catalog/products' + buildQueryString(filters)),
   categories: () => commerceFetch<Category[]>('/user/catalog/categories'),
   detail: (id: string) => commerceFetch<Product>('/user/catalog/products/' + encodeURIComponent(id)),
-  adminProducts: (page: number, limit: number) =>
-    commerceFetch<Page<AdminListing>>('/admin/products' + buildQueryString({ page, limit })),
+  adminProducts: (page: number, limit: number, filters: {
+    q?: string; category_id?: string; visible?: 'true' | 'false'; stock_status?: 'in_stock' | 'out_of_stock'
+  } = {}) =>
+    commerceFetch<Page<AdminListing>>('/admin/products' + buildQueryString({ page, limit, ...filters })),
   adminProductOptions: () => commerceFetch<AdminProductOptions>('/admin/products/options'),
   createAdminProduct: (payload: {
     name: string; category_id: string; seller_id: string; price_minor: number; on_hand: number; reason: string
