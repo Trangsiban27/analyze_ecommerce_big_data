@@ -1,8 +1,8 @@
 # Báo cáo tổng hợp kết quả đề tài Olist V6
 
-**Tên đề tài:** Xây dựng website thương mại điện tử tích hợp Big Data và XGBoost để dự báo sớm rủi ro khách hàng đánh giá thấp  
-**Phiên bản tổng hợp:** V6  
-**Ngày cập nhật:** 20/12/2026  
+**Tên đề tài:** Xây dựng website thương mại điện tử tích hợp Big Data và XGBoost để dự báo sớm rủi ro khách hàng đánh giá thấp
+**Phiên bản tổng hợp:** V6
+**Ngày cập nhật:** 20/12/2026
 **Phạm vi báo cáo:** hệ thống Commerce MVP, pipeline dữ liệu Big Data, nghiên cứu hồi cứu, kết quả đánh giá, bằng chứng nghiệm thu và giới hạn hiện tại.
 
 ## 1. Tóm tắt điều hành
