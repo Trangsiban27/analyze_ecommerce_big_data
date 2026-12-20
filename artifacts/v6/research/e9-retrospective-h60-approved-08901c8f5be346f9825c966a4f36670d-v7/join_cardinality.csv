@@ -1,0 +1,3 @@
+relation,parent_orders,child_rows,distinct_child_order_keys,orphan_child_rows,parent_orders_with_child,parent_orders_without_child,max_child_rows_per_order,duplicate_child_order_keys
+order_items,99441,112650,98666,0,98666,775,21,0
+order_payments,99441,103886,99440,0,99440,1,29,0

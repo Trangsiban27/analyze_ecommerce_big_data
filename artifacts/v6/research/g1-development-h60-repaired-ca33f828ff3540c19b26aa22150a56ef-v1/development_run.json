@@ -1,0 +1,36 @@
+{
+  "scope": "DEVELOPMENT_ONLY",
+  "test_metrics_computed": false,
+  "bundle": {
+    "bundle_sha256": "f3134ea134e5470769eb76238c2c1b5cef093d9c34925782d711a9c1b671d7cc",
+    "files_sha256": {
+      "metadata.json": "3b33610b5553a0a44fc6f4dbd0b123eefdfabd2e45787a07ae0512ed9d404342",
+      "model.json": "f78a0da52db6b9c011a4586e3aabd5f6b81a2eb99c349bcf62faa97733d515e4",
+      "preprocess.json": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14",
+      "threshold.json": "68cb942c2be090b506bf438904120bacf576e495976d3116bac813b4a8b95061"
+    },
+    "development_round_trip_rows": 1000,
+    "development_round_trip_exact": true,
+    "serving_parity_status": "NOT_EVALUATED"
+  },
+  "source_lineage": {
+    "source_run_id": "ca33f828ff3540c19b26aa22150a56ef",
+    "source_data_version": "1",
+    "source_manifest_sha256": "a03b0cd7895e2d928bb5602615c3f056eb597f1c9d0a0238c51bb7d752b3d1b3",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "n_orders_by_split": {
+    "train": 14096,
+    "val_tune": 8613,
+    "val_calibrate": 13625
+  },
+  "artifact_sha256": {
+    "development_metrics.csv": "d1d9d552cd8a4b9604e4bc15557dc9b7c29f23daf52cc2a367656261a48252f8",
+    "development_predictions.parquet": "b0ff11ae9d8911987f21c49c254305f194af305d398224e21736a89b2ce4f6a3",
+    "development_trials.json": "b2aa89c0f931bda6a8c37f528def6468aed3de67ef4fde1cb9b70c3860d5f097",
+    "protocol_manifest.json": "fd1e46f1119c895dda8211a94474c75f10274e18aa1bdf4b7aff2afa8dda9eed",
+    "source_timestamp_coverage.csv": "55118749965cfdd08cd02c3e1366401e385dd6d73957a582724d2da2b368495c"
+  }
+}

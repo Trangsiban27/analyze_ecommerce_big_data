@@ -1,0 +1,140 @@
+{
+  "run_id": "v6-t13-reproducibility-r2",
+  "status": "PASS_DEVELOPMENT_REPRODUCIBILITY",
+  "scope": "DEVELOPMENT_ONLY",
+  "test_metrics_computed": false,
+  "test_label_columns_read": false,
+  "source_lineage_status": "VALIDATED",
+  "seed": 42,
+  "split_counts": {
+    "train": 14096,
+    "val_tune": 8613,
+    "val_calibrate": 13625
+  },
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "g0_protocol_sha256": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+  "split_manifest_sha256": "bd5bbb8150c13337494707055545ab646c65be8ff772a8f3783152f73fe79c4f",
+  "cohort_order_ids_sha256": {
+    "train": "9162aa9de32a308625e528ae9b9d2a4a350e57acc8b7c0b3857fa4d292949a63",
+    "val_calibrate": "ce1139d7c7155b646530a1e258ceb3dffe1814eac7633c0e076a94bfec09b87a",
+    "val_tune": "151f1da64c422b3d095f17019f79687e4919d8136112cd534f4d4bdd587dbcea"
+  },
+  "code_sha256": {
+    "04_ml/run_v6_development.py": "32f51601e8c23ade47413b618bf026fb0800db28d6ebf52cc319a37fc675512e",
+    "04_ml/v6_development_protocol.py": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+    "features/calibration.py": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+    "04_ml/v6_spark_gbt_worker.py": "520d9623e6875bc20a43fe28849d3f285be5993afe6bf02a7f594205f48572a2"
+  },
+  "spark_runtime_image": "olist-v6-t11-runtime:temporary",
+  "spark_runtime_image_id": "sha256:9e982a379eba71bb3fadc90eccf8e0f64e82e3d258db36bed69de90c32cf12c5",
+  "spark_gbt_version": "3.5.7",
+  "host_package_versions": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.1",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.4.1",
+    "pyspark": "3.5.9"
+  },
+  "tolerance": 1e-12,
+  "metrics": {
+    "rows": 10,
+    "columns": [
+      "model",
+      "split",
+      "n_orders",
+      "n_positive",
+      "prevalence",
+      "ap_raw",
+      "roc_auc_raw",
+      "k",
+      "precision_at_5pct",
+      "recall_at_5pct",
+      "ap_calibrated",
+      "brier_raw",
+      "brier_calibrated",
+      "log_loss_raw",
+      "log_loss_calibrated",
+      "threshold",
+      "fraction_at_or_above_threshold",
+      "f1_at_threshold",
+      "platt_fitted"
+    ],
+    "max_numeric_abs_diff": 0.0
+  },
+  "predictions": {
+    "rows": 111190,
+    "scored_splits": [
+      "val_calibrate",
+      "val_tune"
+    ],
+    "models": [
+      "constant",
+      "logistic",
+      "random_forest",
+      "spark_gbt",
+      "xgboost"
+    ],
+    "max_abs_diff": {
+      "raw_score": 2.220446049250313e-16,
+      "calibrated_score": 2.7755575615628914e-16
+    }
+  },
+  "trials_exact": {
+    "exact": true,
+    "sha256": "9e9919cd7ad66c42ff6926b5c7c60d9512fffcbf357291bbe6526842e2f3950e"
+  },
+  "preprocessing_exact": {
+    "exact": true,
+    "sha256": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14"
+  },
+  "calibration_threshold_exact": {
+    "exact": true,
+    "sha256": "68cb942c2be090b506bf438904120bacf576e495976d3116bac813b4a8b95061"
+  },
+  "model_metadata_exact": {
+    "exact": true,
+    "sha256": "6bb18d6c7c3b3c6fba0aee1ce0641104086c0b8b7285a35463808d7b94445ea9"
+  },
+  "all_output_file_hashes_exact": false,
+  "output_file_hash_match": {
+    "protocol_manifest.json": true,
+    "source_timestamp_coverage.csv": true,
+    "development_metrics.csv": true,
+    "development_predictions.parquet": false,
+    "development_trials.json": true,
+    "development_run.json": false,
+    "xgb_bundle/metadata.json": true,
+    "xgb_bundle/model.json": true,
+    "xgb_bundle/preprocess.json": true,
+    "xgb_bundle/threshold.json": true
+  },
+  "output_files_with_different_serialized_hash": [
+    "development_predictions.parquet",
+    "development_run.json"
+  ],
+  "generated_at_utc": "2026-12-18T14:06:32.218807+00:00",
+  "limitations": [
+    "This confirms repeatability of the current development runner, not byte identity with the historical G1 runner.",
+    "No test labels, test metrics, or test predictions were read or computed by either repeat run.",
+    "T13 does not change the G1 bundle from DEVELOPMENT_ONLY or lock the formal protocol."
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "artifact_id": "g0-commerce-explain-v1",
+  "created_at": "2026-12-18T09:45:50+07:00",
+  "status": "PARTIAL_LIVE_EXPLAIN_CAPTURED",
+  "git_commit": "06c0c1e4dd8f2e7ad01f5ad3747a3960a24b10f6",
+  "read_only": true,
+  "mongo_mutations": 0,
+  "tests_run": false,
+  "stack": {
+    "compose_project": "olist-commerce",
+    "services": {
+      "mongo": "running",
+      "catalog": "healthy",
+      "customer": "healthy",
+      "order": "healthy"
+    },
+    "host_mongo_port_published": false,
+    "docker_access": "read-only access via approved elevated Docker command"
+  },
+  "query_metrics": {
+    "status": "CAPTURED",
+    "scopes_connected": ["catalog", "customer", "order"],
+    "explain_cases": 14,
+    "deep_page_status": "catalog offset/keyset captured; customer and order deep pages not available due only 2 and 10 matching documents respectively",
+    "connection_strings_recorded": false
+  },
+  "files": {
+    "scripts/audit_commerce_explain.py": "b7cdffd3d48f2ec18451a83023aae00aa5e8ab1334358ab6ff85da956db341f1",
+    "services/catalog/main.py": "27e5f7a1dfc39fa7ca0348c735a7a40d02541be5a98529ba9d3ce3378e3d4ae8",
+    "services/catalog/catalog_data.py": "dc407072a9ed22e407f0c7c29960fc2a98ae45b46ded25ebcadaf62cd867a44c",
+    "services/customer/main.py": "d6250aca6b3e883757c6642465ad57990d53b2170de352e2fa5b4b9ae2956a6b",
+    "services/order/main.py": "732e0f8762ab14e0c6767c92578270c1d51c3b44fccf35bc8822bbafe76ea635",
+    "artifacts/v6/commerce/g0-commerce-explain-v1/execution_stats.json": "fd53923788eca5b516d0b746056b99a20b18ae1dbd3982122ed2d3cc43a6cc92",
+    "artifacts/v6/commerce/g0-commerce-explain-v1/catalog_execution_stats.json": "91cbc86fc967c5bcfebd404ef0a19685baf24450eec6645bfa1faa02201d874c",
+    "artifacts/v6/commerce/g0-commerce-explain-v1/customer_execution_stats.json": "d0ddb172a3af6af1c06d5c0ce833bd8fe259922c68d712e75770d8ef7eae6760",
+    "artifacts/v6/commerce/g0-commerce-explain-v1/order_execution_stats.json": "d989541edb5252ea6b35472b93884eda037108db4a24a6ba1af36547933640bc",
+    "artifacts/v6/commerce/g0-commerce-explain-v1/report.md": "f687827cf68054d6b236d5ac134074c44a2c55fc7ba952d2d8a455e4eca1474f"
+  }
+}

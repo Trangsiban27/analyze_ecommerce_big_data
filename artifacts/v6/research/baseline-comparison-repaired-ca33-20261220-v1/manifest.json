@@ -1,0 +1,24 @@
+{
+  "created_at_utc": "2026-12-20T06:02:30.930630+00:00",
+  "inputs_sha256": {
+    "e1_test_predictions.parquet": "2143bbe1de4f3b558533e0f09e4365bc1cf18d516d7226849580f7573973dfc4",
+    "e1_test_metrics.csv": "400299e5737017ee33a5a9ba3d70d2819f4b630c8cd5395911df3eabe631248a",
+    "e1_retrospective_run.json": "8e8bf468a89fba602ff3d4a01d4c4af7d9c19b6920e9e02fc2b9b48391b1b0d7",
+    "e8_selection_cohort.parquet": "ce40feb1e0ace8958cfe97a9818cd51f37956a952612202411282212fe7c0c7b",
+    "e8_manifest.json": "aa22b22f1c4f7f05ddd5794cef858bab315cc12bac695bd7f459c29fb6782abe"
+  },
+  "script_sha256": "c0a2ec60885935b81d8873a83dd138bf3e5d44758f7157c957a0da9fdb450996",
+  "outputs_sha256": {
+    "xgb_vs_rf_bootstrap.csv": "b39c905d9c359b60dc4a4664a141cdb65465b30f017cdbd91c6fe3c1a6684277",
+    "pairwise_cluster_bootstrap.csv": "33377d53e08e466daabd18bf377c6fa40f9af0ae6a8c00fd60d9f97394a71a04",
+    "pairwise_cluster_bootstrap.json": "3907ecd3442c16c9b6bcafdd4c678897df5da6b0a732ae220e78c9a75b7d3853",
+    "report.md": "2e0d7e606ccd1dbc758b8d14aa282be4556d6a55e807d2e643541a4afe4273ad"
+  },
+  "checks": {
+    "e1_e8_lineage_and_protocol_match": true,
+    "same_order_ids_labels_and_clusters_across_four_models": true,
+    "recomputed_point_ap_matches_e1": true,
+    "cohort_counts_match_e1": true,
+    "no_refit_or_tuning": true
+  }
+}

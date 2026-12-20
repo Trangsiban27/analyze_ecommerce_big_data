@@ -1,0 +1,2 @@
+"status","method","reason"
+"NOT_TESTED","Brant/proportional-odds test","No validated proportional-odds diagnostic package is installed; MASS::polr fit is descriptive only."

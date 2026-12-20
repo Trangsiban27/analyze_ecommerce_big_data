@@ -36,6 +36,7 @@ class OverviewKPIResponse(BaseModel):
     source: str
     feature_collection: str
     data_version: str
+    source_generation: str
     order_count: int
     delivered_count: int
     revenue: float
@@ -65,6 +66,7 @@ class TimeseriesPoint(BaseModel):
 class TimeseriesResponse(BaseModel):
     source: str
     granularity: str
+    source_generation: str
     points: list[TimeseriesPoint]
     cached: bool = False
 
@@ -75,11 +77,11 @@ class SparkSQLTimingItem(BaseModel):
     purpose: str
     source_collection: str
     source_rows: int
-    source_read_ms: float
+    source_read_ms: float | None = None
     result_rows: int
     execution_ms: float
-    write_ms: float
-    total_ms: float
+    write_ms: float | None = None
+    total_ms: float | None = None
     executed_at: str | None = None
 
 
@@ -89,6 +91,8 @@ class SparkSQLQueryResult(BaseModel):
     purpose: str
     rows: list[dict[str, Any]]
     timing: SparkSQLTimingItem | None = None
+    suppressed_rows: int = 0
+    cell_suppression_floor: int | None = None
 
 
 class SparkSQLBundleResponse(BaseModel):
@@ -96,11 +100,16 @@ class SparkSQLBundleResponse(BaseModel):
     available_sources: list[str]
     queries: list[SparkSQLQueryResult]
     timings: list[SparkSQLTimingItem]
+    artifact_id: str | None = None
+    source_run_id: str | None = None
+    data_version: str | None = None
+    source_generation: str | None = None
     cached: bool = False
 
 
 class OrderListItem(BaseModel):
     order_ref: str
+    detail_ref: str | None = None
     source_collection: str | None = None
     order_status: str | None = None
     customer_state: str | None = None
@@ -326,6 +335,12 @@ class ArtifactStatusResponse(BaseModel):
     message: str
     items: list[dict[str, Any]] = Field(default_factory=list)
     cached: bool = False
+
+
+class V6ResearchCollectionResponse(ArtifactStatusResponse):
+    snapshot_id: str | None = None
+    page_size: int | None = None
+    next_after_order_id: str | None = None
 
 
 class PredictRequest(BaseModel):

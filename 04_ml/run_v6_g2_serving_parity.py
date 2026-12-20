@@ -11,10 +11,12 @@ import argparse
 import asyncio
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
 from datetime import UTC, datetime
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -26,6 +28,9 @@ if str(ROOT) not in sys.path:
 API_ROOT = ROOT / "api"
 if str(API_ROOT) not in sys.path:
     sys.path.insert(0, str(API_ROOT))
+COMMON_ROOT = ROOT / "services" / "common"
+if str(COMMON_ROOT) not in sys.path:
+    sys.path.insert(0, str(COMMON_ROOT))
 
 from audit_v6 import ORDERS
 from preflight_v6 import write_json
@@ -36,13 +41,14 @@ from v6_exposure import sha_file
 from features.calibration import apply_platt_array
 from features.transform import FeatureTransformer
 from app.ml.explainers import group_shap_contributions
+from commerce import issue_service_token, json_bytes
 
 DEFAULT_G1 = ROOT / "artifacts/v6/research/g1-development-h60-v1"
 DEFAULT_E1 = ROOT / "artifacts/v6/research/e1-retrospective-h60-v1"
 DEFAULT_SOURCE = ROOT / "dataset"
 DEFAULT_OUTPUT = ROOT / "artifacts/v6/research/g2-serving-parity-fixture-v1"
 SCORE_ENDPOINT = "/internal/commerce-risk/score"
-SERVICE_TOKEN = "g2-technical-parity-fixture"
+SERVICE_TOKEN_SECRET = "g2-parity-local-only-signing-key-v1"
 TOLERANCE = 1e-9
 
 
@@ -117,20 +123,35 @@ def run_http_smoke(payload: dict, bundle_path: Path, bundle_digest: str) -> tupl
     from app.main import create_app
 
     settings = Settings(
-        commerce_service_token=SERVICE_TOKEN,
+        commerce_order_risk_token_secret=SERVICE_TOKEN_SECRET,
         commerce_risk_bundle_dir=bundle_path,
         commerce_risk_bundle_sha256=bundle_digest,
     )
     app = create_app(settings)
 
+    def signed_body_and_token(value: dict) -> tuple[bytes, str]:
+        body = json_bytes(value)
+        resource = {"body_sha256": sha256(body).hexdigest()}
+        with patch.dict(os.environ, {"COMMERCE_ORDER_RISK_TOKEN_SECRET": SERVICE_TOKEN_SECRET}):
+            token = issue_service_token("risk", "risk.score.run", resource=resource)
+        return body, token
+
     async def request_once() -> tuple[dict, int, int]:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://g2-parity.local") as client:
-            response = await client.post(SCORE_ENDPOINT, json=payload,
-                                         headers={"X-Service-Token": SERVICE_TOKEN})
+            body, service_token = signed_body_and_token(payload)
+            response = await client.post(
+                SCORE_ENDPOINT,
+                content=body,
+                headers={"Content-Type": "application/json", "X-Service-Token": service_token},
+            )
             missing = {key: value for key, value in payload.items() if key != "shipping_minor"}
-            missing_response = await client.post(SCORE_ENDPOINT, json=missing,
-                                                 headers={"X-Service-Token": SERVICE_TOKEN})
+            missing_body, missing_token = signed_body_and_token(missing)
+            missing_response = await client.post(
+                SCORE_ENDPOINT,
+                content=missing_body,
+                headers={"Content-Type": "application/json", "X-Service-Token": missing_token},
+            )
         response.raise_for_status()
         return response.json(), response.status_code, missing_response.status_code
 

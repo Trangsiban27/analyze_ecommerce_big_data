@@ -613,7 +613,9 @@ def staff_order_risk_summary(order_id: UUID,
     order = find_assigned_order(order_id, claims["sub"])
     key = str(order_id)
     assessment = database().risk_assessments.find_one(
-        {"_id": key, "source_system": "commerce_demo"}, {"status": 1, "reason_code": 1, "assessed_at": 1},
+        {"order_id": key, "source_system": "commerce_demo"},
+        {"status": 1, "reason_code": 1, "assessed_at": 1, "attempt_count": 1},
+        sort=[("attempt_count", -1), ("assessed_at", -1), ("_id", -1)],
     )
     if assessment:
         reason = assessment.get("reason_code")

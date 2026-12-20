@@ -1,0 +1,8 @@
+{
+  "artifact_id": "v6-mongodb-readonly-demo-v1",
+  "status": "PASS_READ_ONLY_DEMO",
+  "read_only": true,
+  "runner_sha256": "1eb761089925dfaed41971945fb00e23a03a7581d0236df5387a2fa79c16b2d3",
+  "mongo_queries_sha256": "1fb688ffae7f5ef1a1f73e31f6ac3c611253909f9124582733a59ccba82252f3",
+  "report_sha256": "efd6f0c6cd3f4f5207693f655a4fd36b7c6d346b3a5c98ee03d379243218bf94"
+}

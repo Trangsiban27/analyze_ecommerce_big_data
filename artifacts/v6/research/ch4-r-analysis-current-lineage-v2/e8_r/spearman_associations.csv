@@ -1,0 +1,4 @@
+"scenario","dataset_slice","H_days","split_version","label_policy_version","observation_end","created_on","feature","n_observed","n_clusters","spearman_rho","ci95_lower","ci95_upper","bootstrap_reps"
+"primary","test_S_A",60,"v6-current-lineage-H60","FIRST_VALID_REVIEW_ANSWER","2018-09-02 23:59:59","2026-12-18","total_price",13558,13418,-0.0393328604762351,-0.0567761583738132,-0.0209326318964156,499
+"primary","test_S_A",60,"v6-current-lineage-H60","FIRST_VALID_REVIEW_ANSWER","2018-09-02 23:59:59","2026-12-18","total_freight",13558,13418,-0.0833277630396771,-0.100654208298879,-0.0679284465579983,499
+"primary","test_S_B",60,"v6-current-lineage-H60","FIRST_VALID_REVIEW_ANSWER","2018-09-02 23:59:59","2026-12-18","delivery_days",13246,13114,-0.116009901002058,-0.132704902988569,-0.0987491078031756,499

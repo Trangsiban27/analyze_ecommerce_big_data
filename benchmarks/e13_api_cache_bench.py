@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -119,12 +123,22 @@ async def _fetch_cache_stats(client: httpx.AsyncClient) -> dict[str, Any]:
     return dict(resp.json())
 
 
-async def _prime_routes(base_url: str, routes: Sequence[str]) -> None:
+def _bearer_headers(bearer_token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {bearer_token}"}
+
+
+async def _prime_routes(base_url: str, routes: Sequence[str], bearer_token: str) -> None:
     unique_routes = list(dict.fromkeys(routes))
-    async with httpx.AsyncClient(base_url=base_url, timeout=30.0) as client:
+    async with httpx.AsyncClient(
+        base_url=base_url, timeout=30.0, headers=_bearer_headers(bearer_token)
+    ) as client:
         for path in unique_routes:
             resp = await client.get(path)
-            resp.raise_for_status()
+            if resp.status_code >= 400:
+                detail = resp.text.replace("\n", " ")[:300]
+                raise RuntimeError(
+                    f"Route priming failed for {path}: HTTP {resp.status_code}: {detail}"
+                )
 
 
 async def run_load_burst(
@@ -133,13 +147,19 @@ async def run_load_burst(
     concurrency: int,
     total_requests: int,
     routes: Sequence[str],
+    bearer_token: str,
 ) -> dict[str, Any]:
     """Execute `total_requests` across `concurrency` async workers and compute stats."""
     limits = httpx.Limits(
         max_connections=max(20, concurrency + 20),
         max_keepalive_connections=max(20, concurrency + 20),
     )
-    async with httpx.AsyncClient(base_url=base_url, limits=limits, timeout=30.0) as client:
+    async with httpx.AsyncClient(
+        base_url=base_url,
+        limits=limits,
+        timeout=30.0,
+        headers=_bearer_headers(bearer_token),
+    ) as client:
         stats_before = await _fetch_cache_stats(client)
 
         sem = asyncio.Semaphore(concurrency)
@@ -198,6 +218,7 @@ def _start_temp_uvicorn(
     mongo_uri: str,
     database: str,
     redis_url: str,
+    auth_token_secret: str,
 ) -> subprocess.Popen[str]:
     env = os.environ.copy()
     env.update(
@@ -207,6 +228,11 @@ def _start_temp_uvicorn(
             "REDIS_URL": redis_url,
             "CACHE_MODE": cache_mode,
             "DATA_VERSION": BENCH_DATA_VERSION,
+            # Isolated loopback-only server; never use a production identity token.
+            "APP_ENV": "test",
+            "AUTH_DEMO_ENABLED": "true",
+            "AUTH_TOKEN_SECRET": auth_token_secret,
+            "COMMERCE_AUTH_INTERNAL_URL": "",
             "PYTHONPATH": f"{PROJECT_DIR}{os.pathsep}{PROJECT_DIR / 'api'}",
         }
     )
@@ -230,6 +256,28 @@ def _start_temp_uvicorn(
         stderr=subprocess.PIPE,
         text=True,
     )
+
+
+def _make_benchmark_token(secret: str) -> str:
+    """Sign a short-lived ADMIN+RESEARCHER token for the isolated benchmark API."""
+    now = int(time.time())
+    claims = {
+        "sub": "e13-local-benchmark",
+        "email": "e13-local-benchmark@localhost",
+        "name": "E13 isolated benchmark",
+        "role": "ADMIN",
+        "roles": ["ADMIN", "RESEARCHER"],
+        "account_status": "ACTIVE",
+        "customer_state": "SP",
+        "iat": now,
+        "exp": now + 3600,
+    }
+    encoded = base64.urlsafe_b64encode(
+        json.dumps(claims, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).rstrip(b"=").decode("ascii")
+    signature = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).digest()
+    encoded_signature = base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+    return f"{encoded}.{encoded_signature}"
 
 
 def compute_h9_summary(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -294,17 +342,24 @@ async def _run_benchmark_async(
     database: str,
     redis_url: str,
     base_url: str | None,
+    bearer_token: str,
+    auth_token_secret: str,
+    weighted_routes: Sequence[tuple[str, int]],
 ) -> list[dict[str, Any]]:
-    routes = expand_route_schedule(WEIGHTED_ROUTES)
+    routes = expand_route_schedule(weighted_routes)
     runs: list[dict[str, Any]] = []
 
     if base_url:
         await _wait_for_health(base_url)
-        await _prime_routes(base_url, routes)
+        await _prime_routes(base_url, routes, bearer_token)
         for u in user_levels:
             n_req = max(60, u * requests_multiplier)
             metrics = await run_load_burst(
-                base_url, concurrency=u, total_requests=n_req, routes=routes
+                base_url,
+                concurrency=u,
+                total_requests=n_req,
+                routes=routes,
+                bearer_token=bearer_token,
             )
             runs.append(
                 {
@@ -332,17 +387,22 @@ async def _run_benchmark_async(
             mongo_uri=mongo_uri,
             database=database,
             redis_url=redis_url,
+            auth_token_secret=auth_token_secret,
         )
         try:
             await _wait_for_health(url)
             if mode == "memory":
-                await _prime_routes(url, routes)
+                await _prime_routes(url, routes, bearer_token)
 
             if mode in ("off", "memory"):
                 for u in user_levels:
                     n_req = max(60, u * requests_multiplier)
                     metrics = await run_load_burst(
-                        url, concurrency=u, total_requests=n_req, routes=routes
+                        url,
+                        concurrency=u,
+                        total_requests=n_req,
+                        routes=routes,
+                        bearer_token=bearer_token,
                     )
                     runs.append(
                         {
@@ -359,7 +419,11 @@ async def _run_benchmark_async(
                     n_req = max(60, u * requests_multiplier)
                     flush_bench_redis_keys(redis_url)
                     cold_metrics = await run_load_burst(
-                        url, concurrency=u, total_requests=n_req, routes=routes
+                        url,
+                        concurrency=u,
+                        total_requests=n_req,
+                        routes=routes,
+                        bearer_token=bearer_token,
                     )
                     runs.append(
                         {
@@ -370,9 +434,13 @@ async def _run_benchmark_async(
                             **cold_metrics,
                         }
                     )
-                    await _prime_routes(url, routes)
+                    await _prime_routes(url, routes, bearer_token)
                     warm_metrics = await run_load_burst(
-                        url, concurrency=u, total_requests=n_req, routes=routes
+                        url,
+                        concurrency=u,
+                        total_requests=n_req,
+                        routes=routes,
+                        bearer_token=bearer_token,
                     )
                     runs.append(
                         {
@@ -419,17 +487,42 @@ def run_e13_benchmarks(
     database: str = "olist",
     redis_url: str = "redis://127.0.0.1:6380/0",
     base_url: str | None = None,
+    bearer_token: str | None = None,
+    excluded_routes: Sequence[str] = (),
     output_path: Path = DEFAULT_OUTPUT_PATH,
     write_mongo: bool = False,
     dry_run: bool = False,
 ) -> dict[str, Any]:
     if dry_run:
+        excluded = set(excluded_routes)
         return {
             "dry_run": True,
             "user_levels": list(user_levels),
             "regimes": ["C0_off", "C1_memory", "C2_redis_cold", "C2_redis_warm"],
-            "routes": [r[0] for r in WEIGHTED_ROUTES],
+            "routes": [r[0] for r in WEIGHTED_ROUTES if r[0].split("?", 1)[0] not in excluded],
+            "excluded_routes": sorted(excluded),
         }
+
+    excluded = set(excluded_routes)
+    all_route_paths = {path.split("?", 1)[0] for path, _ in WEIGHTED_ROUTES}
+    unknown_exclusions = excluded - all_route_paths
+    if unknown_exclusions:
+        raise ValueError(f"Unknown route exclusions: {sorted(unknown_exclusions)}")
+    weighted_routes = tuple(
+        (path, weight)
+        for path, weight in WEIGHTED_ROUTES
+        if path.split("?", 1)[0] not in excluded
+    )
+    if not weighted_routes:
+        raise ValueError("Cannot benchmark with all routes excluded.")
+
+    if base_url and not bearer_token:
+        raise ValueError(
+            "External API benchmarking requires E13_BEARER_TOKEN for the research routes."
+        )
+
+    auth_token_secret = secrets.token_urlsafe(48)
+    effective_bearer_token = bearer_token or _make_benchmark_token(auth_token_secret)
 
     t0 = time.perf_counter()
     runs = asyncio.run(
@@ -440,9 +533,19 @@ def run_e13_benchmarks(
             database=database,
             redis_url=redis_url,
             base_url=base_url,
+            bearer_token=effective_bearer_token,
+            auth_token_secret=auth_token_secret,
+            weighted_routes=weighted_routes,
         )
     )
     summary = compute_h9_summary(runs)
+    summary["h9_thresholds_passed_on_included_routes"] = summary["h9_passed"]
+    summary["coverage_complete"] = not excluded
+    if excluded:
+        summary["h9_passed"] = False
+        summary["h9_status"] = "PARTIAL_ROUTE_COVERAGE"
+    else:
+        summary["h9_status"] = "PASS" if summary["h9_passed"] else "FAIL"
     payload = {
         "_id": "e13_api_cache_bench",
         "experiment": "E13",
@@ -451,6 +554,9 @@ def run_e13_benchmarks(
         "elapsed_seconds": round(time.perf_counter() - t0, 2),
         "user_levels": [int(u) for u in user_levels],
         "requests_multiplier": int(requests_multiplier),
+        "included_routes": [path for path, _ in weighted_routes],
+        "excluded_routes": sorted(excluded),
+        "route_coverage_status": "PARTIAL" if excluded else "COMPLETE",
         "summary": summary,
         "runs": runs,
     }
@@ -479,6 +585,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--database", default=os.getenv("MONGO_DATABASE", "olist"))
     parser.add_argument("--redis-url", default=os.getenv("REDIS_URL", "redis://127.0.0.1:6380/0"))
     parser.add_argument("--base-url", default=None)
+    parser.add_argument(
+        "--bearer-token",
+        dest="bearer_token",
+        default=os.getenv("E13_BEARER_TOKEN"),
+        help="Bearer token for --base-url mode; prefer E13_BEARER_TOKEN to avoid shell history.",
+    )
+    parser.add_argument(
+        "--exclude-routes",
+        default="",
+        help="Comma-separated route paths to omit when a fail-closed route is unavailable.",
+    )
     parser.add_argument("--output-path", type=Path, default=DEFAULT_OUTPUT_PATH)
     parser.add_argument("--write-mongo", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -494,6 +611,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         database=args.database,
         redis_url=args.redis_url,
         base_url=args.base_url,
+        bearer_token=args.bearer_token,
+        excluded_routes=[path.strip() for path in args.exclude_routes.split(",") if path.strip()],
         output_path=args.output_path,
         write_mongo=args.write_mongo,
         dry_run=args.dry_run,

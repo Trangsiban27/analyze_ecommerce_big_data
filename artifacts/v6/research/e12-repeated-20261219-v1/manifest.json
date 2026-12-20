@@ -1,0 +1,48 @@
+{
+  "artifact_id": "v6-e12-repeated-current-lineage-v1",
+  "artifacts_sha256": {
+    "acceptance.json": "35e0e2b1f31eae70a970da640bd5a573366bfc740443967caec3c74284980801",
+    "cell_medians.csv": "d34b02a838ca324d6940cabee82f459b7b0caf1d1affa5788623f2761808f829",
+    "parity_by_repeat.json": "dd78cfcd4f037d59ac60e82927f086758f19bf97652d4d5b7b5566efa7e912ca",
+    "report.md": "409d3730ca4f17886362eb0e066c22e8d2cfe2ae29dd970a77e3ced6ea4064f6",
+    "runs.csv": "786b64851aba3282887b28914ba49933dce0405af9d1c7c3b22d4d3c992986b1"
+  },
+  "finalizer_sha256": "e31757c5102393e6cdc59aac48d91a49c26acfd829bfe14911c4f1a004cb42fa",
+  "finalizer_sha256_at_initial_finalization": "84c8e5050bdef7b101689edd81674ecd082630a193d3ec9c7ce13a98375c738c",
+  "generated_at_utc": "2026-12-19T07:32:35+00:00",
+  "hardware": {
+    "cpu_count": 12,
+    "host_scope": "single local host; local Spark workers share this machine",
+    "machine": "arm64",
+    "physical_memory_bytes": 25769803776,
+    "physical_memory_gib": 24.0,
+    "physical_memory_source": "sysctl hw.memsize (host physical memory)",
+    "system": "Darwin",
+    "system_release": "25.6.0"
+  },
+  "raw_runs_sha256": {
+    "raw_runs/repeat-01.json": "c92248cd27115b98370f59a965bed70907d36b7fba316d1ef4bbfcd4932b99fd",
+    "raw_runs/repeat-02.json": "215968c5c2b8bd372410907196aa24e4c1059470552a4b6c9ee71eb533608430",
+    "raw_runs/repeat-03.json": "540545b69b6458c37d52e200a6ac57b030c2483f2966763262f10de216e68576"
+  },
+  "runner_sha256_after_cell_count_fix": "6775de05946e1d88a12b20487c025a9ceb3ee73c0c5505ad6236d0124017a77a",
+  "runner_sha256_at_measurement": "11a431681d6581b096ad9e2ca28b1ebb6081f6d8131a666a200ff756a1d7032e",
+  "source_code_sha256": {
+    "02_spark/mapreduce_rdd.py": "7a12c66eb9a6eaefe9cad083772dc64cca4b0032ce6b665616326b954f218fae",
+    "02_spark/spark_session.py": "a20e8721d2dfd1fcaa5a0e85bf63343edcf7352656d2be9b01bd894d6379ad45",
+    "mapreduce/benchmark.py": "86e74c760340d1fc40e04a7ca18c1dd17a5ab5019cfb90f3138a618ac47c3476",
+    "mapreduce/python_mr.py": "72844d633fe9cf755f646ade2eb87c898d3c827c03d1c6c2f488ffdfb7dbb268",
+    "scripts/run_v6_e12_repeated_benchmark.py": "6775de05946e1d88a12b20487c025a9ceb3ee73c0c5505ad6236d0124017a77a"
+  },
+  "source_lineage": {
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS_REPEATED_CURRENT_LINEAGE_BENCHMARK"
+}

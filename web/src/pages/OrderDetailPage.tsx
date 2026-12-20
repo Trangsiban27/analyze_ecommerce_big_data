@@ -12,8 +12,9 @@ import { formatBRL, formatDateTime, formatNumber } from '../lib/format'
 import { formatOrderStatus, formatPaymentMethod } from '../lib/labels'
 import type { ShapContributionItem } from '../types/api'
 
-export function OrderDetailPage() {
+export function OrderDetailPage({ detailReference = false }: { detailReference?: boolean }) {
   const { orderId = '' } = useParams()
+  const backToOrders = detailReference ? '/research/orders' : '/orders'
 
   useEffect(() => {
     document.title = `Đơn ${orderId.slice(0, 10)}… | Olist Analytics`
@@ -21,7 +22,9 @@ export function OrderDetailPage() {
 
   const detailQuery = useQuery({
     queryKey: ['order-detail', orderId],
-    queryFn: () => apiClient.orderDetail(orderId),
+    queryFn: () => detailReference
+      ? apiClient.orderDetailByReference(orderId)
+      : apiClient.orderDetail(orderId),
     enabled: Boolean(orderId),
   })
 
@@ -32,7 +35,7 @@ export function OrderDetailPage() {
   if (detailQuery.isError || !detailQuery.data) {
     return (
       <div className="space-y-4">
-        <Link to="/orders" className="inline-flex items-center gap-1.5 text-sm text-[var(--accent)]">
+        <Link to={backToOrders} className="inline-flex items-center gap-1.5 text-sm text-[var(--accent)]">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Quay lại danh sách</span>
         </Link>
@@ -71,7 +74,7 @@ export function OrderDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link
-            to="/orders"
+            to={backToOrders}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent)] no-underline hover:underline mb-2"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

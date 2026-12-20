@@ -84,6 +84,8 @@ async def current_source_manifest(db: AsyncDatabase, actor_id: str) -> dict[str,
         "source_manifest_sha256": digest,
         "output_collection_counts": pointer.get("output_collection_counts"),
         "repair_output_collection_counts": pointer.get("repair_output_collection_counts"),
+        "repair_run_id": pointer.get("repair_run_id"),
+        "repair_code_sha256": pointer.get("repair_code_sha256"),
         "reviewable": is_pending and integrity_error is None,
         "integrity_error": integrity_error,
         "attempt": None,
@@ -140,6 +142,8 @@ async def review_source_manifest(
                 or not isinstance(attempt, dict)
                 or attempt.get("action") != action
                 or attempt.get("source_manifest_sha256") != expected_digest
+                or attempt.get("repair_run_id") != pointer.get("repair_run_id")
+                or attempt.get("repair_code_sha256") != pointer.get("repair_code_sha256")
                 or attempt.get("actor_id") != actor_id
                 or attempt.get("reason") != reason
                 or not isinstance(attempt.get("attempt_id"), str)
@@ -164,17 +168,25 @@ async def review_source_manifest(
                 "actor_id": actor_id,
                 "reason": reason,
                 "source_manifest_sha256": expected_digest,
+                "repair_run_id": pointer.get("repair_run_id"),
+                "repair_code_sha256": pointer.get("repair_code_sha256"),
+                "repair_output_collection_counts": pointer.get("repair_output_collection_counts"),
                 "started_at": datetime.now(timezone.utc),
             }
             lock_filter = {
                 "_id": "olist", "run_id": run_id,
                 "data_version": pointer["data_version"],
                 "source_manifest_sha256": expected_digest,
+                "repair_run_id": pointer.get("repair_run_id"),
+                "repair_code_sha256": pointer.get("repair_code_sha256"),
                 "stage_status": pointer["stage_status"],
                 "approval_status": pointer["approval_status"],
                 "writer_lock_owner": {"$exists": False},
                 "status": pointer["status"],
             }
+            if pointer.get("stage_status") == "REPAIRED":
+                lock_filter["repair_run_id"] = pointer.get("repair_run_id")
+                lock_filter["repair_code_sha256"] = pointer.get("repair_code_sha256")
             claimed = await db["source_manifest_registry"].update_one(
                 lock_filter,
                 {"$set": {
@@ -194,6 +206,9 @@ async def review_source_manifest(
             "actor_roles": actor_roles,
             "reason": reason,
             "source_manifest_sha256": expected_digest,
+            "repair_run_id": attempt.get("repair_run_id"),
+            "repair_code_sha256": attempt.get("repair_code_sha256"),
+            "repair_output_collection_counts": attempt.get("repair_output_collection_counts"),
             "reviewed_at": attempt["started_at"],
         }
         source_manifests = db["source_manifests"]
@@ -225,6 +240,9 @@ async def review_source_manifest(
             "run_id": run_id,
             "data_version": pointer["data_version"],
             "source_manifest_sha256": expected_digest,
+            "repair_run_id": attempt.get("repair_run_id"),
+            "repair_code_sha256": attempt.get("repair_code_sha256"),
+            "repair_output_collection_counts": attempt.get("repair_output_collection_counts"),
             "scope": pointer["scope"],
             "stage_status": pointer["stage_status"],
             "previous_approval_status": "PENDING_REVIEW" if action == "APPROVE" else "APPROVED",

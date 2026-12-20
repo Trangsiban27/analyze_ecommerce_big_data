@@ -11,6 +11,7 @@ import { LoginPage } from './pages/LoginPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { QualityPage } from './pages/QualityPage'
+import { ResearchOverviewPage } from './pages/ResearchOverviewPage'
 import { ShopPortalPage } from './pages/ShopPortalPage'
 import { SparkHistoryPage } from './pages/SparkHistoryPage'
 import { SparkSqlPage } from './pages/SparkSqlPage'
@@ -59,8 +60,11 @@ function ResearchRoutes() {
     <RequireResearcher>
       <AppShell workspace="research">
         <Routes>
-          <Route index element={<Navigate to="/research/analytics/ml-r" replace />} />
+          <Route index element={<Navigate to="/research/dashboard" replace />} />
+          <Route path="dashboard" element={<ResearchOverviewPage />} />
           <Route path="analytics" element={<Navigate to="/research/analytics/ml-r" replace />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="orders/:orderId" element={<OrderDetailPage detailReference />} />
           <Route path="analytics/:section" element={<AnalyticsRoadmapPage />} />
           <Route path="*" element={<Navigate to="/research/analytics/ml-r" replace />} />
         </Routes>

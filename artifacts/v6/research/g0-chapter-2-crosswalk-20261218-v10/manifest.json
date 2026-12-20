@@ -1,0 +1,34 @@
+{
+  "artifact_id": "v6-ch2-crosswalk-20261218-v10",
+  "status": "PASS_IMPLEMENTATION_SCOPE",
+  "generated_at_utc": "2026-12-18T13:18:55.341873+00:00",
+  "runner": "04_ml/reconcile_v6_ch2_crosswalk_v10.py",
+  "runner_sha256": "a8f433559d3a376d0ad912fbea65418f43d8ab0f54f0926d9e0d34522bfd695c",
+  "artifact_sha256": {
+    "report.md": "c64a7bd0e94744af5035d008d6efb4c04153ee117cd90b78b1b5ae142dfc5934",
+    "acceptance.json": "b4dd1bbb6d9b8d20a8618c4f534103c02db4999845c75d519588f5579450ff20"
+  },
+  "evidence_sha256": {
+    "e9_report": "e9d32e071c7cbebcc7987f37b02b8af3c67240a2113ba6a2b5e9e365a7c03031",
+    "e9_quality": "5882c12b05dd83da54f924a0b32dad44d45a38052c39989b235110f86cfddee6",
+    "r1": "e0c44b7a623be165f6e631408556f7af02916fa8933e62d129789eac1a0b11fe",
+    "join": "a7d542efdd297ad540d51d39db9e51a528f8f31acaebc30b1efea8bffc15cf68",
+    "active": "ffb5073ab445e51d2c6a3f3c548c63e72d7450326e92a2db85f9bd22447fa171",
+    "publication": "2387ca0778de368f7304f29b8b6d3d2b2b978ed91b713a0ce0b2ca19d2be5d81",
+    "snapshot_read": "4e3e17c07d13e418bd8a20242e4f66bf5103dc32eeaab9441aa9bf3915f0d08b",
+    "downstream": "2a9c090fadcb11a0573a77639eeceeec7f73203db264ae7ebd2b21f338f9edf4",
+    "publisher_rbac": "fb058f646b22caa3ac7a32971e35ea6d0fad822051b09704dd38d1956c4794ed",
+    "rbac": "e5fc93feb385afea80c02733cb3ff5dd895a0d106596e84ca2ef220eaa48f15e",
+    "t33": "3baecad651559bd8e7c286941e218cd421a386c327e9e38d35a12ecdf700f24d",
+    "t36": "8f52a67aa912ffdbe3f1081c865f128a25e31efa8f11ce3dc952407ea806a011",
+    "risk_explain": "8b4927cea969853e45a63077a737f4a5658ca8c31547d120807481fa32c51718",
+    "commerce_runtime": "70bb6d4070333b372cd1b34eda5ee7b7d45078b7cca10ebcbcd072e9c93cc214",
+    "superseded_runtime_failure": "6befc880b85aca9203c14df9364f96ec58d5aa0c4181af8cd1abfcc60717db1f",
+    "fixture_precondition_run": "d30206026bbf1f55eaf2357392cc3b4ef4806c3e56cb0a6a709e47e36833fd39",
+    "fixture_reset_audit": "b53ca55bd9ba405edf2ee600d1a7693bfcef8cbb4dc787636043d4726e2f4981",
+    "t42": "74aa35740baa060972e9b6a1fa300c049beba2a7153be9736705faa93f7a8819",
+    "feature_parquet_manifest_sha256": "50d6052cb6823547e12316d4a43d13048616489b32ea192ad5f27b4b2fba04e3",
+    "feature_pipeline_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "precompute_code_sha256": "3935d3b46662039260a252c3c19b432c54511d92d06d741124f27b0ed15258b3"
+  }
+}

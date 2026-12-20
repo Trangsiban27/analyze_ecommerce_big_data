@@ -1,0 +1,235 @@
+{
+  "artifact_id": "v6-ch2-crosswalk-20261218-v9",
+  "status": "PASS_IMPLEMENTATION_SCOPE",
+  "completion_estimate_percent": 100,
+  "implementation_scope": "Chapter 2 implementation and data acceptance; research limits remain explicitly stated.",
+  "checks": {
+    "mongo_spark_full_snapshot_join": true,
+    "current_r1_full_snapshot_transform": true,
+    "approved_active_r1_matches_current_transform": true,
+    "labels_splits_published_and_api_readable": true,
+    "e9_current_approved_lineage": true,
+    "clean_features_and_four_read_models_match_current_generation": true,
+    "feature_parquet_artifact_matches_published_pointer": true,
+    "feature_pipeline_code_matches_published_pointer": true,
+    "precompute_code_matches_published_pointer": true,
+    "downstream_audit_matches_current_runner": true,
+    "scoped_pipeline_publisher_rbac": true,
+    "commerce_rbac_boundary": true,
+    "t33_webhook_replay_runtime": true,
+    "t36_risk_attempt_history_runtime": true,
+    "risk_history_query_plan_uses_expected_index": true,
+    "t30_t35_current_runner_runtime": true,
+    "t42_isolated_ui_stack_runtime": true
+  },
+  "sections": [
+    {
+      "section": "2.1",
+      "requirement": "Nguồn và snapshot Olist",
+      "status": "PASS",
+      "summary": "Full-snapshot source inventory, counts and arrays reconcile; Olist snapshot lineage remains approved."
+    },
+    {
+      "section": "2.2",
+      "requirement": "Collections, keys và dataset có version",
+      "status": "PASS",
+      "summary": "Versioned labels/splits are readable; clean feature and four read models match the active repair run."
+    },
+    {
+      "section": "2.3",
+      "requirement": "Schema, document keys và indexes",
+      "status": "PASS",
+      "summary": "R1 key/index audit passes; query-plan claims are limited to observed workloads."
+    },
+    {
+      "section": "2.4",
+      "requirement": "Label canonical, cohort H=60",
+      "status": "PASS",
+      "summary": "Retrospective canonical labels and Sao Paulo cohort convention are reproduced on the approved repair generation."
+    },
+    {
+      "section": "2.5",
+      "requirement": "JOIN cardinality and conservation",
+      "status": "PASS",
+      "summary": "Child arrays are reduced before LEFT JOIN; order counts and monetary totals are conserved on the full snapshot."
+    },
+    {
+      "section": "2.6",
+      "requirement": "R1 deterministic repair",
+      "status": "PASS",
+      "summary": "Current full-snapshot transform matches the approved active clean generation by run, code hash, counts and indexes."
+    },
+    {
+      "section": "2.7",
+      "requirement": "Quality reporting and lineage",
+      "status": "PASS",
+      "summary": "E9 reports raw/dedup geolocation sensitivity; feature artifact and derived outputs bind to current lineage and code."
+    },
+    {
+      "section": "2.8",
+      "requirement": "Commerce namespace and risk records",
+      "status": "PASS",
+      "summary": "RBAC boundary and immutable risk-attempt runtime evidence are present."
+    },
+    {
+      "section": "2.9",
+      "requirement": "Commerce lifecycle invariants",
+      "status": "PASS",
+      "summary": "Current isolated runtime acceptance passed for checkout, webhook, risk and UI scenarios."
+    }
+  ],
+  "downstream_counts": {
+    "order_features_clean_orders": 96478,
+    "orders_view": 96478,
+    "route_matrix": 410,
+    "agg_sellers": 2970,
+    "geo_grid": 1264
+  },
+  "pipeline_generation": {
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "precompute_run_id": "7ec220ef88404e18a40fcee582a8fc8e",
+    "parquet_path": "artifacts/v6/research/ch2-order-features-clean-08901c8f5be346f9825c966a4f36670d-v3/order_features_clean_orders.parquet",
+    "feature_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "precompute_code_sha256": "3935d3b46662039260a252c3c19b432c54511d92d06d741124f27b0ed15258b3",
+    "parquet_artifact_sha256": "50d6052cb6823547e12316d4a43d13048616489b32ea192ad5f27b4b2fba04e3",
+    "parquet_file_count": 18,
+    "parquet_size_bytes": 13289136,
+    "parquet_files": [
+      {
+        "path": "._SUCCESS.crc",
+        "size_bytes": 8,
+        "sha256": "1d44f510ec2ed7595badbec80583316defc14e8dd89130d719724149adfaa07d"
+      },
+      {
+        "path": ".part-00000-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet.crc",
+        "size_bytes": 13084,
+        "sha256": "8eca60d7f0fc367c1b47b2e436ad48db2fd44ab8a7ea846e9ecb3f0fab8d3c56"
+      },
+      {
+        "path": ".part-00001-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet.crc",
+        "size_bytes": 12792,
+        "sha256": "ca37321b53d97df8ed02f517a837be9f971e147e4b535ef3b2ac11525d7cde0e"
+      },
+      {
+        "path": ".part-00002-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet.crc",
+        "size_bytes": 12764,
+        "sha256": "6c5e73ea23de8a72a332bcd9ef101a035f1dea0a43c51be965457c48e91bd17c"
+      },
+      {
+        "path": ".part-00003-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet.crc",
+        "size_bytes": 12856,
+        "sha256": "baf3c4ade7d5c9a7a3abd48b380788b2ef86470636c8b54bbf643c8e8f740495"
+      },
+      {
+        "path": ".part-00004-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet.crc",
+        "size_bytes": 12752,
+        "sha256": "29a560810ca683e6632a57bc9909af4733188c0209bea3a9ea2a2d71ff43eb75"
+      },
+      {
+        "path": ".part-00005-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet.crc",
+        "size_bytes": 13088,
+        "sha256": "37d998b7207755519629adcbee93e163d861d412566c0deaeae009d5fa3360b6"
+      },
+      {
+        "path": ".part-00006-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet.crc",
+        "size_bytes": 12856,
+        "sha256": "45badf60743c6537e2fc78b0b924f637008581c7c2213585122086673daa91c0"
+      },
+      {
+        "path": ".part-00007-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet.crc",
+        "size_bytes": 12912,
+        "sha256": "efdd211afbdeab7d6bd8a93b4d4f3ac196afa4e551d5225407016b703a9eb952"
+      },
+      {
+        "path": "_SUCCESS",
+        "size_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "part-00000-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet",
+        "size_bytes": 1673467,
+        "sha256": "5b6138eec2eb440460976f0fda40cca1b6dae3faf0874bfe559bcf23ac4dba50"
+      },
+      {
+        "path": "part-00001-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet",
+        "size_bytes": 1636081,
+        "sha256": "a66203e75566c4d54771bbf00e534fe69522580ed42ff633f7ff05a3717f2721"
+      },
+      {
+        "path": "part-00002-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet",
+        "size_bytes": 1632261,
+        "sha256": "2d3aa60e6f7ba00bfa98a2cbb8c0c6e34cc8ca2325988242c33e120e55061510"
+      },
+      {
+        "path": "part-00003-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet",
+        "size_bytes": 1644120,
+        "sha256": "c91466b7b144076fe35357494dca8cd076f6291d551ba771c5e97cfe43cf1024"
+      },
+      {
+        "path": "part-00004-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet",
+        "size_bytes": 1630826,
+        "sha256": "fd735297008b2d002a48b0517e2e4180b488b844ad6d3aa7b9f848fc8fc544cb"
+      },
+      {
+        "path": "part-00005-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet",
+        "size_bytes": 1673804,
+        "sha256": "d99ffbeb8bb5fd88e0c64ac1f70ce2bea234d2862ce6300f6f7003fcb06fa870"
+      },
+      {
+        "path": "part-00006-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet",
+        "size_bytes": 1644073,
+        "sha256": "fbf454912e0c6fd4a1fe2e772bc5375d5087a45493fa70343ab99ac1f373c0ff"
+      },
+      {
+        "path": "part-00007-59ff52cb-fbd4-4374-86e9-eef0c3af6bca-c000.snappy.parquet",
+        "size_bytes": 1651392,
+        "sha256": "5b5d2c6c037aa7c371ec90b88dbef87b7f2196a3817f72873421209043c50ddf"
+      }
+    ]
+  },
+  "study_limits": {
+    "formal_protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "source_timezone_attestation": "BLOCKED_REFERENCE",
+    "agreed_cohort_timezone": "America/Sao_Paulo",
+    "e19": "NOT_EVALUABLE_YET"
+  },
+  "runtime_history": {
+    "current_runner_pass": "011de8ac-aed5-42cf-b43e-a262cf595b66",
+    "current_runner_sha256": "c73c4fbeddc4e243fce58789edfe5cf162909ad8d4441d806f12f69ad6c1062d",
+    "superseded_different_runner": {
+      "run_id": "92ab996a-d92a-4672-a59a-3e63542cf78c",
+      "status": "FAIL",
+      "runner_sha256": "cf34d25966a2e8ceb149861ad3b669aad7a9502be84098614cb374dce0874ac2"
+    },
+    "fixture_precondition_run": {
+      "run_id": "5fe26992-562e-450b-a605-a696efc4e59e",
+      "status": "FAIL",
+      "reason": "The isolated dedicated fixture must have exactly one available unit at start"
+    }
+  },
+  "evidence_sha256": {
+    "e9_report": "e9d32e071c7cbebcc7987f37b02b8af3c67240a2113ba6a2b5e9e365a7c03031",
+    "e9_quality": "5882c12b05dd83da54f924a0b32dad44d45a38052c39989b235110f86cfddee6",
+    "r1": "e0c44b7a623be165f6e631408556f7af02916fa8933e62d129789eac1a0b11fe",
+    "join": "a7d542efdd297ad540d51d39db9e51a528f8f31acaebc30b1efea8bffc15cf68",
+    "active": "ffb5073ab445e51d2c6a3f3c548c63e72d7450326e92a2db85f9bd22447fa171",
+    "publication": "2387ca0778de368f7304f29b8b6d3d2b2b978ed91b713a0ce0b2ca19d2be5d81",
+    "snapshot_read": "4e3e17c07d13e418bd8a20242e4f66bf5103dc32eeaab9441aa9bf3915f0d08b",
+    "downstream": "2a9c090fadcb11a0573a77639eeceeec7f73203db264ae7ebd2b21f338f9edf4",
+    "publisher_rbac": "fb058f646b22caa3ac7a32971e35ea6d0fad822051b09704dd38d1956c4794ed",
+    "rbac": "e5fc93feb385afea80c02733cb3ff5dd895a0d106596e84ca2ef220eaa48f15e",
+    "t33": "3baecad651559bd8e7c286941e218cd421a386c327e9e38d35a12ecdf700f24d",
+    "t36": "8f52a67aa912ffdbe3f1081c865f128a25e31efa8f11ce3dc952407ea806a011",
+    "risk_explain": "8b4927cea969853e45a63077a737f4a5658ca8c31547d120807481fa32c51718",
+    "commerce_runtime": "70bb6d4070333b372cd1b34eda5ee7b7d45078b7cca10ebcbcd072e9c93cc214",
+    "superseded_runtime_failure": "6befc880b85aca9203c14df9364f96ec58d5aa0c4181af8cd1abfcc60717db1f",
+    "fixture_precondition_run": "d30206026bbf1f55eaf2357392cc3b4ef4806c3e56cb0a6a709e47e36833fd39",
+    "fixture_reset_audit": "b53ca55bd9ba405edf2ee600d1a7693bfcef8cbb4dc787636043d4726e2f4981",
+    "t42": "74aa35740baa060972e9b6a1fa300c049beba2a7153be9736705faa93f7a8819",
+    "feature_parquet_manifest_sha256": "50d6052cb6823547e12316d4a43d13048616489b32ea192ad5f27b4b2fba04e3",
+    "feature_pipeline_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "precompute_code_sha256": "3935d3b46662039260a252c3c19b432c54511d92d06d741124f27b0ed15258b3"
+  }
+}

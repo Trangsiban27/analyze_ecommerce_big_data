@@ -1,0 +1,123 @@
+{
+  "artifact_id": "v6-ch2-crosswalk-20261218-v8",
+  "status": "PARTIAL",
+  "completion_estimate_percent": 98,
+  "implementation_scope": "Chapter 2 implementation and data acceptance; research limits remain explicitly stated.",
+  "checks": {
+    "mongo_spark_full_snapshot_join": true,
+    "current_r1_full_snapshot_transform": true,
+    "approved_active_r1_matches_current_transform": true,
+    "labels_splits_published_and_api_readable": true,
+    "e9_current_approved_lineage": true,
+    "clean_features_and_four_read_models_match_current_generation": false,
+    "commerce_rbac_boundary": true,
+    "t33_webhook_replay_runtime": true,
+    "t36_risk_attempt_history_runtime": true,
+    "risk_history_query_plan_uses_expected_index": true,
+    "t30_t35_current_runner_runtime": true,
+    "t42_isolated_ui_stack_runtime": true
+  },
+  "sections": [
+    {
+      "section": "2.1",
+      "requirement": "Nguồn và snapshot Olist",
+      "status": "PASS",
+      "summary": "Full-snapshot source inventory, counts and arrays reconcile; Olist snapshot lineage remains approved."
+    },
+    {
+      "section": "2.2",
+      "requirement": "Collections, keys và dataset có version",
+      "status": "PENDING",
+      "summary": "Labels/splits are complete and readable; derived clean feature and four read models must match the active repair run."
+    },
+    {
+      "section": "2.3",
+      "requirement": "Schema, document keys và indexes",
+      "status": "PASS",
+      "summary": "R1 key/index audit passes; query-plan claims are limited to observed workloads."
+    },
+    {
+      "section": "2.4",
+      "requirement": "Label canonical, cohort H=60",
+      "status": "PASS",
+      "summary": "Retrospective canonical labels and Sao Paulo cohort convention are reproduced on the approved repair generation."
+    },
+    {
+      "section": "2.5",
+      "requirement": "JOIN cardinality and conservation",
+      "status": "PASS",
+      "summary": "Child arrays are reduced before LEFT JOIN; order counts and monetary totals are conserved on the full snapshot."
+    },
+    {
+      "section": "2.6",
+      "requirement": "R1 deterministic repair",
+      "status": "PASS",
+      "summary": "Current full-snapshot transform matches the approved active clean generation by run, code hash, counts and indexes."
+    },
+    {
+      "section": "2.7",
+      "requirement": "Quality reporting and lineage",
+      "status": "PENDING",
+      "summary": "E9 reports raw/dedup geolocation sensitivity and data-quality limits; derived outputs still require current lineage."
+    },
+    {
+      "section": "2.8",
+      "requirement": "Commerce namespace and risk records",
+      "status": "PASS",
+      "summary": "RBAC boundary and immutable risk-attempt runtime evidence are present."
+    },
+    {
+      "section": "2.9",
+      "requirement": "Commerce lifecycle invariants",
+      "status": "PASS",
+      "summary": "Current isolated runtime acceptance passed for checkout, webhook, risk and UI scenarios."
+    }
+  ],
+  "downstream_counts": {
+    "order_features_clean_orders": 96470,
+    "orders_view": 96470,
+    "route_matrix": 410,
+    "agg_sellers": 2970,
+    "geo_grid": 1272
+  },
+  "study_limits": {
+    "formal_protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "source_timezone_attestation": "BLOCKED_REFERENCE",
+    "agreed_cohort_timezone": "America/Sao_Paulo",
+    "e19": "NOT_EVALUABLE_YET"
+  },
+  "runtime_history": {
+    "current_runner_pass": "011de8ac-aed5-42cf-b43e-a262cf595b66",
+    "current_runner_sha256": "c73c4fbeddc4e243fce58789edfe5cf162909ad8d4441d806f12f69ad6c1062d",
+    "superseded_different_runner": {
+      "run_id": "92ab996a-d92a-4672-a59a-3e63542cf78c",
+      "status": "FAIL",
+      "runner_sha256": "cf34d25966a2e8ceb149861ad3b669aad7a9502be84098614cb374dce0874ac2"
+    },
+    "fixture_precondition_run": {
+      "run_id": "5fe26992-562e-450b-a605-a696efc4e59e",
+      "status": "FAIL",
+      "reason": "The isolated dedicated fixture must have exactly one available unit at start"
+    }
+  },
+  "evidence_sha256": {
+    "e9_report": "e9d32e071c7cbebcc7987f37b02b8af3c67240a2113ba6a2b5e9e365a7c03031",
+    "e9_quality": "5882c12b05dd83da54f924a0b32dad44d45a38052c39989b235110f86cfddee6",
+    "r1": "e0c44b7a623be165f6e631408556f7af02916fa8933e62d129789eac1a0b11fe",
+    "join": "a7d542efdd297ad540d51d39db9e51a528f8f31acaebc30b1efea8bffc15cf68",
+    "active": "0ca4ae01d26bdb9104982661c8405a62e608a29e8f02f37bbe908a1237f25628",
+    "publication": "2387ca0778de368f7304f29b8b6d3d2b2b978ed91b713a0ce0b2ca19d2be5d81",
+    "snapshot_read": "4e3e17c07d13e418bd8a20242e4f66bf5103dc32eeaab9441aa9bf3915f0d08b",
+    "downstream": "2aaecc571f50326827166b603bd12837f3568c91ded917720a9c7699e74834ce",
+    "rbac": "e5fc93feb385afea80c02733cb3ff5dd895a0d106596e84ca2ef220eaa48f15e",
+    "t33": "3baecad651559bd8e7c286941e218cd421a386c327e9e38d35a12ecdf700f24d",
+    "t36": "8f52a67aa912ffdbe3f1081c865f128a25e31efa8f11ce3dc952407ea806a011",
+    "risk_explain": "8b4927cea969853e45a63077a737f4a5658ca8c31547d120807481fa32c51718",
+    "commerce_runtime": "70bb6d4070333b372cd1b34eda5ee7b7d45078b7cca10ebcbcd072e9c93cc214",
+    "superseded_runtime_failure": "6befc880b85aca9203c14df9364f96ec58d5aa0c4181af8cd1abfcc60717db1f",
+    "fixture_precondition_run": "d30206026bbf1f55eaf2357392cc3b4ef4806c3e56cb0a6a709e47e36833fd39",
+    "fixture_reset_audit": "b53ca55bd9ba405edf2ee600d1a7693bfcef8cbb4dc787636043d4726e2f4981",
+    "t42": "74aa35740baa060972e9b6a1fa300c049beba2a7153be9736705faa93f7a8819"
+  }
+}

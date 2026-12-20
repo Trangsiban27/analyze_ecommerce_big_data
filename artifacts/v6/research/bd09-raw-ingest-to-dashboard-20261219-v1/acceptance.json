@@ -1,0 +1,182 @@
+{
+  "api_acceptance": {
+    "/admin/source-manifests/audit?limit=10": 200,
+    "/admin/source-manifests/current": 200,
+    "/health": 200,
+    "/research/v6": 200,
+    "/stats/overview": 200,
+    "/stats/timeseries?granularity=month": 200,
+    "/system/mongo-overview": 200
+  },
+  "artifact_id": "bd09-raw-ingest-to-dashboard-20261219-v1",
+  "browser_acceptance": {
+    "predictor_status": "NO_MATCHING_SERVING_BUNDLE_FOR_NEW_SOURCE_LINEAGE",
+    "screenshot_archived": false,
+    "status": "PASS",
+    "surface": "staging Admin overview, logged in with Admin+Researcher demo principal",
+    "visible_average_distance_km": "602.5",
+    "visible_average_score": "4.16",
+    "visible_data_version": "1",
+    "visible_delivered_count": 96478,
+    "visible_late_percentage": "6.77%",
+    "visible_low_rating_rate": "12.81%",
+    "visible_mongo_status": "MongoDB sẵn sàng",
+    "visible_order_count": 99441,
+    "visible_revenue_brl": "16008872.12",
+    "visible_source": "orders_view"
+  },
+  "browser_observed_kpi_values_match_api": true,
+  "code_sha256": {
+    "01_ingest/load_to_mongo.py": "f990db78972b1fa752bc2a35a167cf57526abd530985826d9ce1598b33c02e6f",
+    "01_ingest/mongo_schema.py": "ccaf567d508f0733c051e2169d692d1387e009445ecbb1e0626ba8c4c16d60c5",
+    "02_spark/features.py": "a48d0eef64c74ab304868609a2b5083c31e27d87e44be014aae78a36b0da3413",
+    "02_spark/precompute_views.py": "3935d3b46662039260a252c3c19b432c54511d92d06d741124f27b0ed15258b3",
+    "02_spark/repair.py": "a3ec2bc6da404b6b40fd16aba315ec948a4876e8316193621feda3ca9ea92b52",
+    "api/app/routers/source_manifests.py": "2fec36406f2ffb24001689950a8005fc7d691a8ba0be7a1830680a69f74e5e7d",
+    "api/app/source_manifest_contract.py": "c328a28992c6a519a3076afce484a20b892a93b9647da7de6ff64312b78e5198"
+  },
+  "dashboard_api": {
+    "average_distance_km": 602.5,
+    "average_score": 4.156,
+    "delivered_count": 96478,
+    "distance_order_count": 96478,
+    "late_orders": 6534,
+    "late_percentage": 6.77,
+    "low_rating_count": 12273,
+    "low_rating_rate_pct": 12.81,
+    "order_count": 99441,
+    "revenue": 16008872.12
+  },
+  "features": {
+    "artifact_path": "order_features_clean_orders.parquet/",
+    "collection": "order_features_clean_orders",
+    "feature_run_id": "74618b90687a469dbc6b4b39294aa9bd",
+    "file_count": 18,
+    "parquet_sha256": "36fa4e038d44fdaa5b7073c7eea79fe6468ee0d343725deb9875c00b4547c6c3",
+    "row_count": 96478,
+    "status": "PASS"
+  },
+  "generated_at_utc": "2026-12-19T09:48:40.348950+00:00",
+  "health": {
+    "mongo_authenticated": true,
+    "mongodb": "connected",
+    "read_only": false,
+    "status": "ok"
+  },
+  "limits": [
+    "Single host, local Spark only; no multi-node scalability claim.",
+    "The static V6 ML/R evaluation artifacts remain pinned to the previous approved source generation; no fresh E1/E8 validation was run.",
+    "The UI displays aggregate Olist KPI data from the fresh orders_view, but interactive prediction is correctly unavailable because the frozen serving bundle is not registered to this new source generation.",
+    "This is a same-file-content retrospective replay, not independent validation.",
+    "The packaged Parquet contains cleaned, order-level derived features for 96,478 orders; it does not contain the raw source CSV files."
+  ],
+  "overall_status": "PARTIAL",
+  "read_models": {
+    "counts": {
+      "agg_sellers": 2970,
+      "geo_grid": 1264,
+      "orders_view": 96478,
+      "route_matrix": 410
+    },
+    "model_scoring": null,
+    "precompute_run_id": "018fccf25f3f4c4aba8c51a30eec09a2",
+    "status": "PASS"
+  },
+  "repair": {
+    "code_sha256": "a3ec2bc6da404b6b40fd16aba315ec948a4876e8316193621feda3ca9ea92b52",
+    "counts": {
+      "clean_geo_city": 6343,
+      "clean_geo_zip": 19011,
+      "clean_orders": 99441,
+      "clean_products": 32951,
+      "clean_sellers": 3095,
+      "repair_log": 16
+    },
+    "status": "PASS"
+  },
+  "review_audit": {
+    "actions": [
+      "APPROVE",
+      "APPROVE"
+    ],
+    "actor_ids": [
+      "adm_olist_ops",
+      "adm_olist_ops"
+    ],
+    "all_actions_for_same_digest": true,
+    "api_status": 200,
+    "audit_count": 2,
+    "audit_ids": [
+      "None",
+      "None"
+    ]
+  },
+  "scope": "isolated local MongoDB container; database name olist; localhost port 27018; one host/local[*]",
+  "source_integrity": {
+    "active_database_pointer_unchanged": true,
+    "raw_manifest_digest": "c00c05b5a5e35af8153072c532eed2e1e46934a18fcc652c99657bac0326e482",
+    "raw_output_counts": {
+      "geo_zip": 19015,
+      "geolocation_raw": 1000163,
+      "orders": 99441,
+      "products": 32951,
+      "sellers": 3095
+    },
+    "source_file_hashes": {
+      "olist_customers_dataset.csv": {
+        "records": 99441,
+        "sha256": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2"
+      },
+      "olist_geolocation_dataset.csv": {
+        "records": 1000163,
+        "sha256": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6"
+      },
+      "olist_order_items_dataset.csv": {
+        "records": 112650,
+        "sha256": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279"
+      },
+      "olist_order_payments_dataset.csv": {
+        "records": 103886,
+        "sha256": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0"
+      },
+      "olist_order_reviews_dataset.csv": {
+        "records": 99224,
+        "sha256": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7"
+      },
+      "olist_orders_dataset.csv": {
+        "records": 99441,
+        "sha256": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf"
+      },
+      "olist_products_dataset.csv": {
+        "records": 32951,
+        "sha256": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc"
+      },
+      "olist_sellers_dataset.csv": {
+        "records": 3095,
+        "sha256": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e"
+      },
+      "product_category_name_translation.csv": {
+        "records": 71,
+        "sha256": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+      }
+    },
+    "source_file_hashes_match_existing_approved_snapshot": true
+  },
+  "source_lineage": {
+    "approval_status": "APPROVED",
+    "data_version": "1",
+    "feature_run_id": "74618b90687a469dbc6b4b39294aa9bd",
+    "precompute_run_id": "018fccf25f3f4c4aba8c51a30eec09a2",
+    "repair_run_id": "ef425b7d4aa34f30827597278b701042",
+    "scope": "RAW_DATASET",
+    "source_manifest_sha256": "c00c05b5a5e35af8153072c532eed2e1e46934a18fcc652c99657bac0326e482",
+    "source_run_id": "c0cbf9c4753f4f1d80966d46bf36f531",
+    "stage_status": "REPAIRED"
+  },
+  "strict_data_to_dashboard_status": "PASS",
+  "v6_research_ml_r": {
+    "available": false,
+    "http_status": 200,
+    "reason": "Existing locked V6 evaluation and Spark/R bridge artifacts reference the prior approved source run; this raw ingest generated a new source_run_id and digest. Do not rebind/relabel frozen evaluation lineage. New-generation ML/R acceptance remains open."
+  }
+}

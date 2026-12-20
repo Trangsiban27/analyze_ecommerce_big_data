@@ -17,6 +17,8 @@ export interface SourceManifestCandidate {
   source_manifest_sha256: string | null
   output_collection_counts: Record<string, number> | null
   repair_output_collection_counts: Record<string, number> | null
+  repair_run_id: string | null
+  repair_code_sha256: string | null
   reviewable: boolean
   integrity_error: string | null
   attempt: {
@@ -39,6 +41,9 @@ export interface SourceManifestAuditItem {
   run_id: string
   data_version: string
   source_manifest_sha256: string
+  repair_run_id?: string | null
+  repair_code_sha256?: string | null
+  repair_output_collection_counts?: Record<string, number> | null
   scope: string
   stage_status: string
   previous_approval_status: string
@@ -68,6 +73,7 @@ export interface OverviewKPIResponse {
   source: string;
   feature_collection: string;
   data_version: string;
+  source_generation: string;
   order_count: number;
   delivered_count: number;
   revenue: number;
@@ -97,6 +103,7 @@ export interface TimeseriesPoint {
 export interface TimeseriesResponse {
   source: string;
   granularity: string;
+  source_generation: string;
   points: TimeseriesPoint[];
   cached: boolean;
 }
@@ -107,11 +114,11 @@ export interface SparkSQLTimingItem {
   purpose: string;
   source_collection: string;
   source_rows: number;
-  source_read_ms: number;
+  source_read_ms: number | null;
   result_rows: number;
   execution_ms: number;
-  write_ms: number;
-  total_ms: number;
+  write_ms: number | null;
+  total_ms: number | null;
   executed_at: string | null;
 }
 
@@ -121,6 +128,8 @@ export interface SparkSQLQueryResult {
   purpose: string;
   rows: Array<Record<string, unknown>>;
   timing: SparkSQLTimingItem | null;
+  suppressed_rows?: number;
+  cell_suppression_floor?: number | null;
 }
 
 export interface SparkSQLBundleResponse {
@@ -128,11 +137,16 @@ export interface SparkSQLBundleResponse {
   available_sources: string[];
   queries: SparkSQLQueryResult[];
   timings: SparkSQLTimingItem[];
+  artifact_id?: string | null;
+  source_run_id?: string | null;
+  data_version?: string | null;
+  source_generation?: string | null;
   cached: boolean;
 }
 
 export interface OrderListItem {
   order_ref: string;
+  detail_ref?: string | null;
   source_collection: string | null;
   order_status: string | null;
   customer_state: string | null;
@@ -416,6 +430,25 @@ export interface V6ResearchDashboardItem {
   r_spearman: Array<Record<string, unknown>>;
   missing_r_artifacts: string[];
   artifact_paths: string[];
+  spark_feature_bridge?: {
+    status: string;
+    source_run_id: string;
+    source_data_version: string;
+    source_manifest_sha256: string;
+    repair_run_id: string;
+    feature_run_id: string;
+    feature_artifact_sha256: string;
+    xgb_bundle_sha256: string;
+    xgboost_raw_score_max_abs_difference: number;
+    xgboost_calibrated_score_max_abs_difference: number;
+    xgboost_rows_compared: number;
+    frozen_xgboost_replay_passed: boolean;
+    evaluation_run_id: string;
+    n_labeled: number;
+    n_clusters: number;
+    r_output_matches_e8_reference: boolean;
+    artifact_paths: string[];
+  } | null;
 }
 
 export interface V6ResearchResponse {

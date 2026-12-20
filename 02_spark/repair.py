@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import hashlib
+import os
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,6 +19,8 @@ from pyspark.sql.types import StructType
 from pyspark.storagelevel import StorageLevel
 
 from spark_session import MONGO_DATABASE, URI, create_spark_session, read
+
+REPAIR_URI = os.getenv("REPAIR_MONGO_URI", URI)
 
 BRAZIL_LAT_MIN = -33.75
 BRAZIL_LAT_MAX = 5.27
@@ -32,6 +36,26 @@ CATEGORY_TRANSLATION_OVERRIDES: dict[str, str] = {
 
 _TRANSLATE_SRC = "áàâãäåéèêëíìîïóòôõöøúùûüçñýÿšž´º³ª²¹"
 _TRANSLATE_DST = "aaaaaaeeeeiiiioooooouuuucnyysz o3a21"
+
+DELIVERY_CALENDAR_TIMEZONE = "America/Sao_Paulo"
+V6_RULE_CROSSWALK: dict[str, tuple[str, str]] = {
+    "R1.1": ("V6 R1.1", "retain_and_flag_missing_delivery_timestamp"),
+    "R1.2": ("V6 R1.2", "retain_and_flag_invalid_delivery_order"),
+    "R1.3": ("V6 R1.2", "flag_invalid_approval_order_and_preserve_original"),
+    "R1.4": ("V6 R1.2", "flag_invalid_carrier_order_and_preserve_original"),
+    "R1.5": ("V6 R1.3", "preserve_all_source_reviews"),
+    "R1.6": ("V6 R1.4", "flag_shared_review_dependency"),
+    "R1.7": ("V6 R1.5", "flag_payment_mismatch_without_rewrite"),
+    "R1.8": ("SUPPLEMENTARY_PAYMENT_QA", "flag_payment_anomaly"),
+    "R1.9": ("V6 R1.6", "fill_missing_category_with_unknown"),
+    "R1.10": ("V6 R1.12", "apply_fixed_category_translation"),
+    "R1.11": ("V6 R1.9", "deduplicate_exact_rows_and_measure_sensitivity"),
+    "R1.12": ("V6 R1.8", "exclude_out_of_bounds_coordinates"),
+    "R1.13": ("V6 R1.9", "robust_zip_median_mad_and_dedup_sensitivity"),
+    "R1.14": ("V6 R1.12", "normalize_city_names_with_fixed_rule"),
+    "R1.15": ("V6 R1.11", "compare_brazil_calendar_dates_not_instants"),
+    "R1.16": ("V6 R1.10", "attach_zip_city_match_tier_and_uncertainty"),
+}
 
 RAW_SOURCE_COLLECTIONS = (
     "orders",
@@ -92,9 +116,15 @@ def _make_log_entry(
     details: str = "",
     executed_at: datetime | None = None,
 ) -> dict[str, Any]:
+    v6_spec_rule, v6_action = V6_RULE_CROSSWALK.get(
+        rule_id, ("UNMAPPED", "UNMAPPED")
+    )
     return {
         "_id": rule_id,
         "rule_id": rule_id,
+        "implementation_rule": rule_id,
+        "v6_spec_rule": v6_spec_rule,
+        "v6_action": v6_action,
         "tier": "R1",
         "collection": collection,
         "action": action,
@@ -106,7 +136,7 @@ def _make_log_entry(
 
 
 def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
-    """Claim the current raw source run before reading or replacing clean outputs."""
+    """Claim the approved source before building a first or refreshed R1 generation."""
     registry = database[SOURCE_MANIFEST_REGISTRY]
     pointer = registry.find_one({"_id": "olist"})
     if not isinstance(pointer, dict):
@@ -114,10 +144,11 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
     source_run_id = pointer.get("run_id")
     data_version = pointer.get("data_version")
     manifest_sha256 = pointer.get("source_manifest_sha256")
+    previous_stage = pointer.get("stage_status")
     if (
         pointer.get("status") != "READY"
         or pointer.get("scope") != "RAW_DATASET"
-        or pointer.get("stage_status") != "RAW_READY"
+        or previous_stage not in {"RAW_READY", "REPAIRED"}
         or pointer.get("approval_status") != "APPROVED"
         or not isinstance(source_run_id, str)
         or not isinstance(data_version, str)
@@ -147,6 +178,28 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
     ):
         raise RuntimeError("The current raw source manifest has incomplete or inconsistent collection counts.")
 
+    # A refreshed repair replaces the fixed clean collection names. Verify the
+    # currently approved generation first, then archive it before any overwrite
+    # so a failed build can restore the exact previously active data.
+    previous_clean_counts = pointer.get("repair_output_collection_counts")
+    if previous_stage == "REPAIRED":
+        if (
+            not isinstance(previous_clean_counts, dict)
+            or set(previous_clean_counts) != {*CLEAN_OUTPUT_COLLECTIONS, "repair_log"}
+            or any(type(previous_clean_counts[name]) is not int for name in previous_clean_counts)
+        ):
+            raise RuntimeError("The current repaired generation is incomplete; refusing refresh.")
+        for name, expected in previous_clean_counts.items():
+            total = int(database[name].count_documents({}))
+            matching = int(database[name].count_documents({
+                "source_run_id": source_run_id,
+                "data_version": data_version,
+            }))
+            if total != expected or matching != total:
+                raise RuntimeError(
+                    f"Approved collection {name!r} no longer matches its registered count or source lineage; refusing refresh."
+                )
+
     # Validate the complete raw generation before taking the writer lock. A
     # count/lineage mismatch must not leave the Research source unavailable.
     for name in RAW_SOURCE_COLLECTIONS:
@@ -168,7 +221,7 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
             "_id": "olist",
             "status": "READY",
             "scope": "RAW_DATASET",
-            "stage_status": "RAW_READY",
+            "stage_status": previous_stage,
             "approval_status": "APPROVED",
             "run_id": source_run_id,
             "data_version": data_version,
@@ -190,7 +243,6 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
     )
     if claimed.matched_count != 1:
         raise RuntimeError("Olist source changed or another writer holds the lock; refusing repair.")
-    feature_outputs = pointer.get("feature_outputs")
     return {
         "source_run_id": source_run_id,
         "repair_run_id": repair_run_id,
@@ -199,11 +251,78 @@ def _claim_raw_source_for_repair(database: Any) -> dict[str, Any]:
         "raw_collection_counts": expected_counts,
         "source_approval_record": manifest.get("approval_record"),
         "registry_approval_record": pointer.get("approval_record"),
-        "previous_clean_feature_output": (
-            feature_outputs.get("clean") if isinstance(feature_outputs, dict) else None
-        ),
-        "previous_precompute_outputs": pointer.get("precompute_outputs"),
+        "previous_stage_status": previous_stage,
+        "previous_pointer": deepcopy(pointer),
+        "previous_manifest": deepcopy(manifest),
+        "previous_clean_counts": previous_clean_counts,
+        "archive_collections": {},
     }
+
+
+def _archive_approved_repair_generation(database: Any, context: dict[str, Any]) -> None:
+    """Copy the active clean collections to immutable archive collections."""
+    if context["previous_stage_status"] != "REPAIRED":
+        return
+    archive_map: dict[str, str] = {}
+    created: list[str] = []
+    try:
+        for name in (*CLEAN_OUTPUT_COLLECTIONS, "repair_log"):
+            # Fixed archive names allow a narrowly scoped Mongo writer role;
+            # the associated metadata binds their contents to one prior run.
+            archive_name = f"archive_{name}"
+            database[name].aggregate([{"$match": {}}, {"$out": archive_name}], allowDiskUse=True)
+            if archive_name not in created:
+                created.append(archive_name)
+            expected = context["previous_clean_counts"][name]
+            actual = int(database[archive_name].count_documents({}))
+            if actual != expected:
+                raise RuntimeError(
+                    f"Archived collection {name!r} has {actual} rows; expected {expected}."
+                )
+            archive_map[name] = archive_name
+    except Exception:
+        for name in created:
+            database.drop_collection(name)
+        database["repair_generation_archives"].update_many(
+            {"state": "ROLLBACK_READY"},
+            {"$set": {"state": "ARCHIVE_INVALIDATED", "invalidated_at": datetime.now(timezone.utc)}},
+        )
+        raise
+    context["archive_collections"] = archive_map
+    database["repair_generation_archives"].update_many(
+        {"state": "ROLLBACK_READY"},
+        {"$set": {"state": "SUPERSEDED_BY_NEW_REFRESH", "superseded_at": datetime.now(timezone.utc)}},
+    )
+    database["repair_generation_archives"].insert_one({
+        "_id": context["repair_run_id"],
+        "source_run_id": context["source_run_id"],
+        "data_version": context["data_version"],
+        "source_manifest_sha256": context["source_manifest_sha256"],
+        "archived_repair_run_id": context["previous_pointer"].get("repair_run_id"),
+        "archived_repair_code_sha256": context["previous_pointer"].get("repair_code_sha256"),
+        "repair_candidate_run_id": context["repair_run_id"],
+        "collection_map": archive_map,
+        "collection_counts": context["previous_clean_counts"],
+        "archived_at": datetime.now(timezone.utc),
+        "state": "ROLLBACK_READY",
+    })
+
+
+def _restore_archived_repair_generation(database: Any, context: dict[str, Any]) -> None:
+    """Restore every archived clean collection after an unsuccessful refresh."""
+    archive_map = context.get("archive_collections") or {}
+    if not archive_map:
+        return
+    for name in (*CLEAN_OUTPUT_COLLECTIONS, "repair_log"):
+        archive_name = archive_map.get(name)
+        if not isinstance(archive_name, str):
+            raise RuntimeError(f"Repair rollback archive for {name!r} is missing.")
+        database[archive_name].aggregate([{"$match": {}}, {"$out": name}], allowDiskUse=True)
+        actual = int(database[name].count_documents({}))
+        expected = context["previous_clean_counts"][name]
+        if actual != expected:
+            raise RuntimeError(f"Restored collection {name!r} has {actual} rows; expected {expected}.")
+    create_clean_indexes(database)
 
 
 def _filter_source_frame(
@@ -313,64 +432,68 @@ def _publish_repair_ready(database: Any, context: dict[str, Any], output_counts:
 
 
 def _restore_raw_source_after_repair_failure(database: Any, context: dict[str, Any]) -> None:
-    """Restore the previously approved RAW_READY pointer after a failed repair."""
-    lock_filter = {
+    """Restore the prior approved generation and exact registry after a failed build."""
+    registry = database[SOURCE_MANIFEST_REGISTRY]
+    pointer = registry.find_one({"_id": "olist"})
+    if (
+        not isinstance(pointer, dict)
+        or pointer.get("run_id") != context["source_run_id"]
+        or pointer.get("source_manifest_sha256") != context["source_manifest_sha256"]
+    ):
+        raise RuntimeError("Repair failed after the source identity changed; manual recovery is required.")
+    is_locked_build = (
+        pointer.get("stage_status") == "REPAIR_BUILDING"
+        and pointer.get("writer_lock_owner") == context["repair_run_id"]
+    )
+    is_pending_candidate = (
+        pointer.get("stage_status") == "REPAIRED"
+        and pointer.get("status") == "BUILDING"
+        and pointer.get("approval_status") == "PENDING_REVIEW"
+        and pointer.get("repair_run_id") == context["repair_run_id"]
+    )
+    if not (is_locked_build or is_pending_candidate):
+        raise RuntimeError("Repair failed after registry ownership changed; manual recovery is required.")
+
+    # Keep readers fail-closed until all data and both registry documents have
+    # been restored. A first-ever repair has no prior clean generation to copy.
+    _restore_archived_repair_generation(database, context)
+    previous_manifest = context.get("previous_manifest")
+    if not isinstance(previous_manifest, dict):
+        raise RuntimeError("Previous source manifest snapshot is unavailable for repair rollback.")
+    manifest_restored = database[SOURCE_MANIFESTS].replace_one(
+        {
+            "_id": context["source_run_id"],
+            "source_manifest_sha256": context["source_manifest_sha256"],
+            "approval_status": {"$in": ["APPROVED", "PENDING_REVIEW"]},
+        },
+        previous_manifest,
+    )
+    if manifest_restored.matched_count != 1:
+        raise RuntimeError("Could not restore the previous source-manifest state after repair failure.")
+    previous_pointer = context.get("previous_pointer")
+    if not isinstance(previous_pointer, dict):
+        raise RuntimeError("Previous registry snapshot is unavailable for repair rollback.")
+    current_filter = {
         "_id": "olist",
         "run_id": context["source_run_id"],
-        "data_version": context["data_version"],
         "source_manifest_sha256": context["source_manifest_sha256"],
-        "stage_status": "REPAIR_BUILDING",
-        "writer_lock_owner": context["repair_run_id"],
+        "stage_status": pointer["stage_status"],
+        "status": pointer["status"],
+        "approval_status": pointer["approval_status"],
     }
-    pointer = database[SOURCE_MANIFEST_REGISTRY].find_one(lock_filter, {"_id": 1})
-    if not pointer:
-        raise RuntimeError("Repair failed after the source lock changed; manual registry recovery is required.")
-
-    manifest_filter = {
-        "_id": context["source_run_id"],
-        "source_manifest_sha256": context["source_manifest_sha256"],
-        "approval_status": {"$in": ["APPROVED", "PENDING_REVIEW"]},
-    }
-    manifest_update: dict[str, dict[str, Any]] = {
-        "$set": {"approval_status": "APPROVED"},
-        "$unset": {"repair_candidate": ""},
-    }
-    if context.get("source_approval_record") is not None:
-        manifest_update["$set"]["approval_record"] = context["source_approval_record"]
+    if is_locked_build:
+        current_filter["writer_lock_owner"] = context["repair_run_id"]
     else:
-        manifest_update["$unset"]["approval_record"] = ""
-    manifest_restored = database[SOURCE_MANIFESTS].update_one(manifest_filter, manifest_update)
-    if manifest_restored.matched_count != 1:
-        raise RuntimeError("Could not restore the original source-manifest approval after repair failure.")
-
-    set_fields: dict[str, Any] = {
-        "status": "READY",
-        "stage_status": "RAW_READY",
-        "approval_status": "APPROVED",
-        "updated_at": datetime.now(timezone.utc),
-    }
-    unset_fields: dict[str, str] = {
-        "writer_lock_owner": "",
-        "writer_lock_acquired_at": "",
-    }
-    if context.get("registry_approval_record") is not None:
-        set_fields["approval_record"] = context["registry_approval_record"]
-    else:
-        unset_fields["approval_record"] = ""
-    if context.get("previous_clean_feature_output") is not None:
-        set_fields["feature_outputs.clean"] = context["previous_clean_feature_output"]
-    else:
-        unset_fields["feature_outputs.clean"] = ""
-    if context.get("previous_precompute_outputs") is not None:
-        set_fields["precompute_outputs"] = context["previous_precompute_outputs"]
-    else:
-        unset_fields["precompute_outputs"] = ""
-    restored = database[SOURCE_MANIFEST_REGISTRY].update_one(
-        lock_filter,
-        {"$set": set_fields, "$unset": unset_fields},
-    )
+        current_filter["repair_run_id"] = context["repair_run_id"]
+    restored = registry.replace_one(current_filter, previous_pointer)
     if restored.matched_count != 1:
-        raise RuntimeError("Could not restore the original RAW_READY registry after repair failure.")
+        raise RuntimeError("Could not restore the previous approved registry after repair failure.")
+    archive_id = context.get("repair_run_id")
+    if context.get("archive_collections"):
+        database["repair_generation_archives"].update_one(
+            {"_id": archive_id},
+            {"$set": {"state": "RESTORED_AFTER_FAILED_CANDIDATE", "restored_at": datetime.now(timezone.utc)}},
+        )
 
 
 def _existing_flag(df: DataFrame, flag_name: str) -> Column:
@@ -392,38 +515,49 @@ def _ensure_id_column(df: DataFrame, id_source_col: str) -> DataFrame:
 def repair_orders(
     orders_df: DataFrame, executed_at: datetime | None = None
 ) -> tuple[DataFrame, list[dict[str, Any]], int]:
-    """Apply Tier R1 deterministic repair rules R1.1-R1.8 and R1.14 to orders."""
+    """Apply deterministic repair rules and retain original timestamp evidence."""
     ts = executed_at or datetime.now(timezone.utc)
     df = _ensure_id_column(orders_df, "order_id")
+    if "timestamps_original" not in df.columns:
+        df = df.withColumn("timestamps_original", F.col("timestamps"))
+    original_ts = F.col("timestamps_original")
 
-    # Count and filter R1.1 and R1.2 in a single pass before downstream transforms.
+    # R1.1/R1.2 are quality signals, not grounds to remove source orders. Keep
+    # rows and original timestamps so later pipelines can apply their own policy.
     is_delivered = F.lower(F.trim(F.col("order_status"))) == F.lit("delivered")
-    r1_1_cond = is_delivered & F.col("timestamps.delivered_customer").isNull()
-    r1_2_cond = (
+    r1_1_cond = F.coalesce(
+        is_delivered & original_ts.getField("delivered_customer").isNull(), F.lit(False)
+    )
+    r1_2_cond = F.coalesce(
         ~r1_1_cond
-        & F.col("timestamps.delivered_customer").isNotNull()
-        & F.col("timestamps.purchase").isNotNull()
-        & (F.col("timestamps.delivered_customer") < F.col("timestamps.purchase"))
+        & original_ts.getField("delivered_customer").isNotNull()
+        & original_ts.getField("purchase").isNotNull()
+        & (original_ts.getField("delivered_customer") < original_ts.getField("purchase")),
+        F.lit(False),
     )
+    existing_delivery_missing = _existing_flag(df, "delivered_customer_missing")
+    existing_delivery_before_purchase = _existing_flag(df, "delivered_before_purchase")
+    r1_1_new = ~existing_delivery_missing & r1_1_cond
+    r1_2_new = ~existing_delivery_before_purchase & r1_2_cond
+    existing_approved_before_purchase = _existing_flag(df, "approved_before_purchase")
+    existing_carrier_before_approved = _existing_flag(df, "carrier_before_approved")
+    df = df.withColumn("_r1_2_hit", r1_2_new)
+    timestamps_after_r1_2 = F.when(
+        F.col("_r1_2_hit"),
+        F.col("timestamps").withField(
+            "delivered_customer", F.lit(None).cast("timestamp")
+        ),
+    ).otherwise(F.col("timestamps"))
+    df = df.withColumn("timestamps", timestamps_after_r1_2)
 
-    drop_counts = (
-        df.agg(
-            F.sum(F.when(r1_1_cond, 1).otherwise(0)).alias("r1_1"),
-            F.sum(F.when(r1_2_cond, 1).otherwise(0)).alias("r1_2"),
-        ).collect()[0]
-    )
-    r1_1_affected = int(drop_counts["r1_1"] or 0)
-    r1_2_affected = int(drop_counts["r1_2"] or 0)
-
-    df = df.filter(~r1_1_cond & ~r1_2_cond)
-
-    # R1.3 & R1.4: materialize hit flags BEFORE mutating `timestamps` (Spark columns are lazy).
+    # R1.3 & R1.4: validate against originals, retain them in timestamps_original,
+    # and null invalid values only in the downstream-safe timestamps struct.
     r1_3_cond = (
-        F.col("timestamps.approved").isNotNull()
-        & F.col("timestamps.purchase").isNotNull()
-        & (F.col("timestamps.approved") < F.col("timestamps.purchase"))
+        original_ts.getField("approved").isNotNull()
+        & original_ts.getField("purchase").isNotNull()
+        & (original_ts.getField("approved") < original_ts.getField("purchase"))
     )
-    df = df.withColumn("_r1_3_hit", r1_3_cond)
+    df = df.withColumn("_r1_3_hit", ~existing_approved_before_purchase & r1_3_cond)
     timestamps_after_r1_3 = F.when(
         F.col("_r1_3_hit"),
         F.col("timestamps").withField("approved", F.lit(None).cast("timestamp")),
@@ -431,11 +565,11 @@ def repair_orders(
     df = df.withColumn("timestamps", timestamps_after_r1_3)
 
     r1_4_cond = (
-        F.col("timestamps.delivered_carrier").isNotNull()
-        & F.col("timestamps.approved").isNotNull()
-        & (F.col("timestamps.delivered_carrier") < F.col("timestamps.approved"))
+        original_ts.getField("delivered_carrier").isNotNull()
+        & original_ts.getField("approved").isNotNull()
+        & (original_ts.getField("delivered_carrier") < original_ts.getField("approved"))
     )
-    df = df.withColumn("_r1_4_hit", r1_4_cond)
+    df = df.withColumn("_r1_4_hit", ~existing_carrier_before_approved & r1_4_cond)
     timestamps_after_r1_4 = F.when(
         F.col("_r1_4_hit"),
         F.col("timestamps").withField(
@@ -444,36 +578,13 @@ def repair_orders(
     ).otherwise(F.col("timestamps"))
     df = df.withColumn("timestamps", timestamps_after_r1_4)
 
-    # R1.5: keep only the latest review per order (answer_timestamp desc, review_id desc).
+    # R1.5 preserves the source array; canonical label selection belongs to the
+    # separate versioned label pipeline.
     empty_reviews = F.array().cast(df.schema["reviews"].dataType)
     reviews_arr = F.coalesce(F.col("reviews"), empty_reviews)
     r1_5_cond = F.size(reviews_arr) > 1
-
-    latest_reviews = (
-        df.select("order_id", F.explode(reviews_arr).alias("_rev"))
-        .withColumn(
-            "_rk",
-            F.row_number().over(
-                Window.partitionBy("order_id").orderBy(
-                    F.col("_rev.answer_timestamp").desc_nulls_last(),
-                    F.col("_rev.review_id").desc_nulls_last(),
-                )
-            ),
-        )
-        .filter(F.col("_rk") == 1)
-        .select("order_id", F.array(F.col("_rev")).alias("_dedup_reviews"))
-    )
-    df = (
-        df.withColumn("_r1_5_hit", r1_5_cond)
-        .join(latest_reviews, on="order_id", how="left")
-        .withColumn(
-            "reviews",
-            F.when(F.col("_dedup_reviews").isNotNull(), F.col("_dedup_reviews")).otherwise(
-                empty_reviews
-            ),
-        )
-        .drop("_dedup_reviews")
-    )
+    existing_multiple_reviews = _existing_flag(df, "multiple_reviews")
+    r1_5_new = ~existing_multiple_reviews & r1_5_cond
 
     # R1.6: flag orders whose kept review_id is shared by >1 order (do not drop reviews).
     shared_review_ids = (
@@ -539,6 +650,38 @@ def repair_orders(
         ),
     )
 
+    # V6 R1.11: expected delivery is a source calendar date, commonly encoded
+    # at 00:00. Preserve that calendar date and convert the delivered timestamp
+    # from UTC to the Brazil calendar before comparing days. The Olist source
+    # timezone is not attested, so the UTC interpretation remains an explicit
+    # assumption in each row and in the repair log.
+    expected_delivery_calendar_date = F.to_date(
+        original_ts.getField("estimated_delivery")
+    )
+    delivered_customer_brazil_date = F.to_date(
+        F.from_utc_timestamp(
+            original_ts.getField("delivered_customer"), DELIVERY_CALENDAR_TIMEZONE
+        )
+    )
+    delivery_calendar_comparable = (
+        is_delivered
+        & ~r1_2_cond
+        & expected_delivery_calendar_date.isNotNull()
+        & delivered_customer_brazil_date.isNotNull()
+    )
+    late_days_brazil = F.when(
+        delivery_calendar_comparable,
+        F.datediff(delivered_customer_brazil_date, expected_delivery_calendar_date),
+    ).cast("int")
+    delivered_late_brazil = F.when(
+        delivery_calendar_comparable, late_days_brazil > F.lit(0)
+    ).otherwise(F.lit(None).cast("boolean"))
+    existing_late = _existing_flag(df, "delivered_after_estimated_date")
+    late_new = F.coalesce(delivered_late_brazil, F.lit(False)) & ~existing_late
+    late_flag = F.coalesce(existing_late, F.lit(False)) | F.coalesce(
+        delivered_late_brazil, F.lit(False)
+    )
+
     # R1.14 (customer.city normalization).
     norm_cust_city = normalize_city_col(F.col("customer.city"))
     cust_city_changed = F.col("customer").isNotNull() & ~(
@@ -553,18 +696,63 @@ def repair_orders(
     existing_shared = _existing_flag(df, "shared_review_id")
     existing_mismatch = _existing_flag(df, "payment_mismatch")
     existing_anomaly = _existing_flag(df, "payment_anomaly")
+    existing_timestamp_delivery_issue = (
+        existing_delivery_missing
+        | existing_delivery_before_purchase
+        | existing_approved_before_purchase
+        | existing_carrier_before_approved
+    )
 
     df = (
         df.withColumn("_r1_6_new", ~existing_shared & F.col("_r1_6_hit"))
         .withColumn("_r1_7_new", ~existing_mismatch & r1_7_cond)
         .withColumn("_r1_8_new", ~existing_anomaly & r1_8_cond)
+        .withColumn("_r1_1_new", r1_1_new)
+        .withColumn("_r1_2_new", r1_2_new)
+        .withColumn("_r1_5_new", r1_5_new)
         .withColumn("_r1_14_hit", cust_city_changed)
         .withColumn("customer", updated_customer)
         .withColumn(
+            "delivery_calendar",
+            F.struct(
+                F.lit(DELIVERY_CALENDAR_TIMEZONE).alias("timezone"),
+                expected_delivery_calendar_date.alias("expected_delivery_date"),
+                delivered_customer_brazil_date.alias("delivered_customer_date"),
+                late_days_brazil.alias("late_days"),
+                delivered_late_brazil.alias("is_late"),
+                F.lit("EXPECTED_DATE_PRESERVED_AS_SOURCE_CALENDAR").alias(
+                    "expected_date_policy"
+                ),
+                F.lit("UTC_INSTANT_TO_BRAZIL_CALENDAR_ASSUMED").alias(
+                    "delivery_timestamp_policy"
+                ),
+                F.lit("BLOCKED_REFERENCE").alias(
+                    "source_timezone_attestation"
+                ),
+            ),
+        )
+        .withColumn(
             "flags",
             F.struct(
-                (existing_ts_issue | F.col("_r1_3_hit") | F.col("_r1_4_hit")).alias("timestamp_order_issue"),
+                (
+                    existing_ts_issue
+                    | existing_timestamp_delivery_issue
+                    | r1_1_cond
+                    | r1_2_cond
+                    | F.col("_r1_3_hit")
+                    | F.col("_r1_4_hit")
+                ).alias("timestamp_order_issue"),
+                (existing_delivery_missing | r1_1_cond).alias("delivered_customer_missing"),
+                (existing_delivery_before_purchase | r1_2_cond).alias("delivered_before_purchase"),
+                (existing_approved_before_purchase | F.col("_r1_3_hit")).alias(
+                    "approved_before_purchase"
+                ),
+                (existing_carrier_before_approved | F.col("_r1_4_hit")).alias(
+                    "carrier_before_approved"
+                ),
+                late_flag.alias("delivered_after_estimated_date"),
                 (existing_shared | F.col("_r1_6_hit")).alias("shared_review_id"),
+                (existing_multiple_reviews | r1_5_cond).alias("multiple_reviews"),
                 (existing_mismatch | r1_7_cond).alias("payment_mismatch"),
                 (existing_anomaly | r1_8_cond).alias("payment_anomaly"),
             ),
@@ -574,9 +762,11 @@ def repair_orders(
 
     stats = (
         df.agg(
+            F.sum(F.when(F.col("_r1_1_new"), 1).otherwise(0)).alias("r1_1"),
+            F.sum(F.when(F.col("_r1_2_new"), 1).otherwise(0)).alias("r1_2"),
             F.sum(F.when(F.col("_r1_3_hit"), 1).otherwise(0)).alias("r1_3"),
             F.sum(F.when(F.col("_r1_4_hit"), 1).otherwise(0)).alias("r1_4"),
-            F.sum(F.when(F.col("_r1_5_hit"), 1).otherwise(0)).alias("r1_5"),
+            F.sum(F.when(F.col("_r1_5_new"), 1).otherwise(0)).alias("r1_5"),
             F.sum(F.when(F.col("_r1_6_new"), 1).otherwise(0)).alias("r1_6"),
             F.sum(F.when(F.col("flags.shared_review_id"), 1).otherwise(0)).alias(
                 "r1_6_total"
@@ -584,17 +774,24 @@ def repair_orders(
             F.sum(F.when(F.col("_r1_7_new"), 1).otherwise(0)).alias("r1_7"),
             F.sum(F.when(F.col("_r1_8_new"), 1).otherwise(0)).alias("r1_8"),
             F.sum(F.when(F.col("_r1_14_hit"), 1).otherwise(0)).alias("r1_14_cust"),
+            F.sum(F.when(late_new, 1).otherwise(0)).alias("r1_15_late"),
+            F.sum(F.when(delivery_calendar_comparable, 1).otherwise(0)).alias(
+                "r1_15_comparable"
+            ),
         ).collect()[0]
     )
 
     clean_orders = df.drop(
+        "_r1_2_hit",
         "_r1_3_hit",
         "_r1_4_hit",
-        "_r1_5_hit",
         "_r1_6_hit",
         "_r1_6_new",
         "_r1_7_new",
         "_r1_8_new",
+        "_r1_1_new",
+        "_r1_2_new",
+        "_r1_5_new",
         "_r1_14_hit",
     )
 
@@ -602,46 +799,60 @@ def repair_orders(
         _make_log_entry(
             "R1.1",
             "clean_orders",
-            "drop_rows",
-            "Drop delivered orders missing timestamps.delivered_customer",
-            r1_1_affected,
-            f"Removed {r1_1_affected:,} delivered orders without delivered_customer timestamp",
+            "set_flag",
+            "Retain delivered orders missing timestamps.delivered_customer; flag delivered_customer_missing and timestamp_order_issue",
+            int(stats["r1_1"] or 0),
+            f"Retained rows and flagged {int(stats['r1_1'] or 0):,} delivered orders without delivered_customer timestamp; original timestamps preserved",
             ts,
         ),
         _make_log_entry(
             "R1.2",
             "clean_orders",
-            "drop_rows",
-            "Drop orders with timestamps.delivered_customer < timestamps.purchase",
-            r1_2_affected,
-            f"Removed {r1_2_affected:,} orders where delivered_customer preceded purchase",
+            "set_flag",
+            "Retain the original timestamps_original.delivered_customer; null the downstream-safe timestamps.delivered_customer when it precedes purchase and flag the invalid order",
+            int(stats["r1_2"] or 0),
+            f"Retained rows and original timestamps; flagged {int(stats['r1_2'] or 0):,} delivery-before-purchase orders and nullified only the downstream-safe timestamp",
             ts,
         ),
         _make_log_entry(
             "R1.3",
             "clean_orders",
-            "nullify_and_flag",
-            "Nullify timestamps.approved < timestamps.purchase and flag timestamp_order_issue",
+            "null_invalid_usable_value_preserve_original",
+            "Retain the original approval timestamp in timestamps_original; null the downstream-safe timestamps.approved field and flag invalid order",
             int(stats["r1_3"] or 0),
-            "Set timestamps.approved = null and flags.timestamp_order_issue = true",
+            "Original event remains in timestamps_original.approved; the invalid value is null only in timestamps.approved and flags.approved_before_purchase is set",
             ts,
         ),
         _make_log_entry(
             "R1.4",
             "clean_orders",
-            "nullify_and_flag",
-            "Nullify timestamps.delivered_carrier < timestamps.approved and flag timestamp_order_issue",
+            "null_invalid_usable_value_preserve_original",
+            "Retain the original carrier timestamp in timestamps_original; null the downstream-safe timestamps.delivered_carrier field and flag invalid order",
             int(stats["r1_4"] or 0),
-            "Set timestamps.delivered_carrier = null and flags.timestamp_order_issue = true",
+            "Original event remains in timestamps_original.delivered_carrier; the invalid value is null only in timestamps.delivered_carrier and flags.carrier_before_approved is set",
+            ts,
+        ),
+        _make_log_entry(
+            "R1.15",
+            "clean_orders",
+            "derive_brazil_calendar_lateness",
+            "Compare the delivered Brazil calendar date with the preserved expected-delivery source calendar date; do not treat expected midnight as an instant",
+            int(stats["r1_15_late"] or 0),
+            (
+                f"Compared {int(stats['r1_15_comparable'] or 0):,} rows using "
+                f"{DELIVERY_CALENDAR_TIMEZONE}; expected delivery was compared as a calendar date, "
+                "delivery timestamps were interpreted as UTC instants, and source-owner timezone "
+                "attestation remains BLOCKED_REFERENCE"
+            ),
             ts,
         ),
         _make_log_entry(
             "R1.5",
             "clean_orders",
-            "deduplicate_array",
-            "Keep only latest review per order (answer_timestamp desc, review_id desc)",
+            "preserve_source_array",
+            "Preserve all source reviews and flag orders with multiple reviews; canonical label selection is handled by the separate label pipeline",
             int(stats["r1_5"] or 0),
-            f"Reduced multi-review orders ({int(stats['r1_5'] or 0):,}) to 1 latest review",
+            f"Preserved every source review in {int(stats['r1_5'] or 0):,} multi-review orders",
             ts,
         ),
         _make_log_entry(
@@ -791,10 +1002,56 @@ def _deterministic_mode(df: DataFrame, key_col: str, value_col: str) -> DataFram
     )
 
 
+def _robust_coordinate_summary(df: DataFrame) -> DataFrame:
+    """Summarize ZIP coordinates with exact medians and MAD outlier counts."""
+    zip_col = "zip_code_prefix"
+    centers = df.groupBy(zip_col).agg(
+        F.expr("percentile(lat, 0.5)").cast("double").alias("latitude_median"),
+        F.expr("percentile(lng, 0.5)").cast("double").alias("longitude_median"),
+    )
+    deviations = (
+        df.join(centers, on=zip_col, how="inner")
+        .withColumn("_latitude_abs_deviation", F.abs(F.col("lat") - F.col("latitude_median")))
+        .withColumn("_longitude_abs_deviation", F.abs(F.col("lng") - F.col("longitude_median")))
+    )
+    dispersions = deviations.groupBy(zip_col).agg(
+        F.expr("percentile(_latitude_abs_deviation, 0.5)").cast("double").alias("latitude_mad"),
+        F.expr("percentile(_longitude_abs_deviation, 0.5)").cast("double").alias("longitude_mad"),
+    )
+    scored = (
+        deviations.join(dispersions, on=zip_col, how="inner")
+        .withColumn(
+            "_latitude_outlier",
+            F.when(F.col("latitude_mad") == 0, F.col("_latitude_abs_deviation") > 0).otherwise(
+                F.col("_latitude_abs_deviation") > (F.lit(3.5 * 1.4826) * F.col("latitude_mad"))
+            ),
+        )
+        .withColumn(
+            "_longitude_outlier",
+            F.when(F.col("longitude_mad") == 0, F.col("_longitude_abs_deviation") > 0).otherwise(
+                F.col("_longitude_abs_deviation") > (F.lit(3.5 * 1.4826) * F.col("longitude_mad"))
+            ),
+        )
+        .withColumn("_coordinate_outlier", F.col("_latitude_outlier") | F.col("_longitude_outlier"))
+    )
+    outlier_sum = F.sum(F.when(F.col("_coordinate_outlier"), 1).otherwise(0))
+    return scored.groupBy(zip_col).agg(
+        F.count(F.lit(1)).cast("int").alias("coordinate_count"),
+        F.first("latitude_median").alias("latitude_median"),
+        F.first("longitude_median").alias("longitude_median"),
+        F.first("latitude_mad").alias("latitude_mad"),
+        F.first("longitude_mad").alias("longitude_mad"),
+        (F.first("latitude_mad") * F.lit(1.4826)).alias("latitude_robust_sigma"),
+        (F.first("longitude_mad") * F.lit(1.4826)).alias("longitude_robust_sigma"),
+        outlier_sum.cast("int").alias("robust_outlier_count"),
+        (outlier_sum / F.count(F.lit(1))).cast("double").alias("robust_outlier_fraction"),
+    )
+
+
 def repair_geolocation(
     geo_raw_df: DataFrame, executed_at: datetime | None = None
 ) -> tuple[DataFrame, DataFrame, list[dict[str, Any]], int, int]:
-    """Apply R1.11, R1.12, R1.14, and R1.13 centroid aggregation from geolocation_raw."""
+    """Apply R1.11-R1.14 and build robust ZIP locations from geolocation_raw."""
     ts = executed_at or datetime.now(timezone.utc)
     base_df = geo_raw_df.select(
         normalize_zip(F.col("zip_code_prefix")).alias("zip_code_prefix"),
@@ -825,15 +1082,29 @@ def repair_geolocation(
         F.count(F.lit(1)).alias("dedup_count"),
         F.sum(F.when(~in_bounds_expr, 1).otherwise(0)).alias("dedup_oob"),
     ).collect()[0]
-    base_df.unpersist()
     dedup_count = int(dedup_stats["dedup_count"] or 0)
     dedup_oob = int(dedup_stats["dedup_oob"] or 0)
     r1_11_affected = raw_count - dedup_count
 
+    # Keep both profiles to quantify the effect of exact-row deduplication on
+    # ZIP locations. These summaries use only in-country points with a ZIP.
+    raw_coordinate_summary = _robust_coordinate_summary(
+        base_df.filter(in_bounds_expr & F.col("zip_code_prefix").isNotNull())
+    ).select(
+        "zip_code_prefix",
+        F.col("coordinate_count").alias("coordinate_count_raw"),
+        F.col("latitude_median").alias("_raw_median_lat"),
+        F.col("longitude_median").alias("_raw_median_lng"),
+    )
+    dedup_coordinate_summary = _robust_coordinate_summary(
+        dedup_df.filter(in_bounds_expr & F.col("zip_code_prefix").isNotNull())
+    )
+    base_df.unpersist()
+
     # R1.12: drop coordinates outside Brazil bounding box.
     bounded_df = dedup_df.filter(in_bounds_expr)
 
-    # Measure how many zip centroids would have changed before normalizing city names.
+    # Measure how many ZIP mode-city labels would change before normalizing names.
     raw_mode_city = _deterministic_mode(bounded_df, "zip_code_prefix", "city")
     raw_zip_city_changed = int(
         raw_mode_city.filter(
@@ -841,7 +1112,7 @@ def repair_geolocation(
         ).count()
     )
 
-    # R1.14: normalize city names prior to centroid aggregation.
+    # R1.14: normalize city names before building ZIP and city summaries.
     norm_city = normalize_city_col(F.col("city"))
     geo_clean_rows = (
         bounded_df.withColumn("_city_changed", ~(F.col("city").eqNullSafe(norm_city)))
@@ -856,16 +1127,27 @@ def repair_geolocation(
     )
     dedup_df.unpersist()
 
-    # R1.13: compute clean_geo_zip centroids (GeoJSON Point) and clean_geo_city fallback table.
+    # R1.13: use coordinate-wise medians for ZIP locations and retain the city
+    # fallback table as a mean-based summary. Exact-dedup sensitivity is exposed.
     valid_zip_rows = geo_clean_rows.filter(F.col("zip_code_prefix").isNotNull())
     zip_agg = valid_zip_rows.groupBy("zip_code_prefix").agg(
-        F.count(F.lit(1)).cast("int").alias("coordinate_count"),
-        F.avg("lat").cast("double").alias("_avg_lat"),
-        F.avg("lng").cast("double").alias("_avg_lng"),
         F.min("lat").cast("double").alias("_min_lat"),
         F.max("lat").cast("double").alias("_max_lat"),
         F.min("lng").cast("double").alias("_min_lng"),
         F.max("lng").cast("double").alias("_max_lng"),
+    ).join(dedup_coordinate_summary, on="zip_code_prefix", how="inner").join(
+        raw_coordinate_summary, on="zip_code_prefix", how="left"
+    )
+    delta_lat = F.col("latitude_median") - F.col("_raw_median_lat")
+    delta_lng = F.col("longitude_median") - F.col("_raw_median_lng")
+    haversine_a = (
+        F.pow(F.sin(F.radians(delta_lat) / F.lit(2.0)), 2)
+        + F.cos(F.radians(F.col("latitude_median")))
+        * F.cos(F.radians(F.col("_raw_median_lat")))
+        * F.pow(F.sin(F.radians(delta_lng) / F.lit(2.0)), 2)
+    )
+    sensitivity_km = F.lit(2.0 * 6371.0088) * F.asin(
+        F.sqrt(F.least(F.lit(1.0), haversine_a))
     )
     mode_city = _deterministic_mode(valid_zip_rows, "zip_code_prefix", "city")
     mode_state = _deterministic_mode(valid_zip_rows, "zip_code_prefix", "state")
@@ -879,8 +1161,23 @@ def repair_geolocation(
             "coordinate_count",
             F.struct(
                 F.lit("Point").alias("type"),
-                F.array(F.col("_avg_lng"), F.col("_avg_lat")).alias("coordinates"),
+                F.array(F.col("longitude_median"), F.col("latitude_median")).alias("coordinates"),
             ).alias("location"),
+            F.col("coordinate_count_raw"),
+            F.struct(
+                F.lit("Point").alias("type"),
+                F.array(F.col("_raw_median_lng"), F.col("_raw_median_lat")).alias("coordinates"),
+            ).alias("location_without_exact_dedup"),
+            delta_lat.alias("dedup_sensitivity_latitude_degrees"),
+            delta_lng.alias("dedup_sensitivity_longitude_degrees"),
+            sensitivity_km.alias("dedup_sensitivity_km"),
+            "latitude_mad",
+            "longitude_mad",
+            "latitude_robust_sigma",
+            "longitude_robust_sigma",
+            "robust_outlier_count",
+            "robust_outlier_fraction",
+            F.lit(3.5).alias("robust_outlier_threshold_mad"),
             F.array(F.col("_min_lat"), F.col("_max_lat")).alias("latitude_range"),
             F.array(F.col("_min_lng"), F.col("_max_lng")).alias("longitude_range"),
             "city",
@@ -958,7 +1255,7 @@ def compute_missing_zip_fallback_stats(
     clean_geo_zip_df: DataFrame,
     clean_geo_city_df: DataFrame,
 ) -> dict[str, int]:
-    """Measure missing-zip counts across clean_orders & clean_sellers and fallback coverage."""
+    """Measure trusted city fallback candidates and avoid unsafe state-only guesses."""
     known_zips = F.broadcast(
         clean_geo_zip_df.select(F.col("zip_code_prefix").alias("_known_zip")).distinct()
     )
@@ -1004,12 +1301,14 @@ def compute_missing_zip_fallback_stats(
                     & F.coalesce(F.col("_has_state_fallback"), F.lit(False)),
                     1,
                 ).otherwise(0)
-            ).alias("state_fallback"),
+            ).alias("state_only_candidate_unapplied"),
         ).collect()[0]
         return {
             "missing_total": int(row["missing_total"] or 0),
             "city_fallback": int(row["city_fallback"] or 0),
-            "state_fallback": int(row["state_fallback"] or 0),
+            "state_only_candidate_unapplied": int(
+                row["state_only_candidate_unapplied"] or 0
+            ),
         }
 
     order_entities = clean_orders_df.select(
@@ -1028,12 +1327,168 @@ def compute_missing_zip_fallback_stats(
     return {
         "orders_missing": ord_stats["missing_total"],
         "orders_city_fallback": ord_stats["city_fallback"],
-        "orders_state_fallback": ord_stats["state_fallback"],
+        "orders_state_only_candidate_unapplied": ord_stats[
+            "state_only_candidate_unapplied"
+        ],
         "sellers_missing": sell_stats["missing_total"],
         "sellers_city_fallback": sell_stats["city_fallback"],
-        "sellers_state_fallback": sell_stats["state_fallback"],
+        "sellers_state_only_candidate_unapplied": sell_stats[
+            "state_only_candidate_unapplied"
+        ],
         "total_missing": ord_stats["missing_total"] + sell_stats["missing_total"],
     }
+
+
+def annotate_geography_match(
+    entities_df: DataFrame,
+    clean_geo_zip_df: DataFrame,
+    clean_geo_city_df: DataFrame,
+    *,
+    zip_prefix_col: str,
+    city_col: str,
+    state_col: str,
+    output_col: str,
+) -> tuple[DataFrame, dict[str, int]]:
+    """Attach a row-level trusted location tier and explicit uncertainty metadata.
+
+    ZIP matches use the robust ZIP point and its 3.5-sigma MAD radius. A city+state
+    centroid is a medium-quality fallback with unquantified spread. State-only
+    guesses are intentionally not applied because they are not a reliable mapping
+    for a customer or seller address.
+    """
+    zip_lookup = F.broadcast(
+        clean_geo_zip_df.select(
+            F.col("zip_code_prefix").alias("_v6_zip_key"),
+            F.col("location").alias("_v6_zip_location"),
+            F.col("latitude_robust_sigma").alias("_v6_lat_sigma"),
+            F.col("longitude_robust_sigma").alias("_v6_lng_sigma"),
+            F.col("coordinate_count").alias("_v6_zip_coordinate_count"),
+            F.upper(F.trim(F.col("state"))).alias("_v6_zip_state"),
+            normalize_city_col(F.col("city")).alias("_v6_zip_city"),
+        )
+    )
+    city_lookup = F.broadcast(
+        clean_geo_city_df.select(
+            F.upper(F.trim(F.col("state"))).alias("_v6_city_state_key"),
+            normalize_city_col(F.col("city")).alias("_v6_city_key"),
+            F.col("location").alias("_v6_city_location"),
+            F.col("coordinate_count").alias("_v6_city_coordinate_count"),
+        )
+    )
+    base = (
+        entities_df.withColumn("_v6_input_zip", normalize_zip(F.col(zip_prefix_col)))
+        .withColumn("_v6_input_city", normalize_city_col(F.col(city_col)))
+        .withColumn("_v6_input_state", F.upper(F.trim(F.col(state_col).cast("string"))))
+    )
+    joined = (
+        base.join(zip_lookup, F.col("_v6_input_zip") == F.col("_v6_zip_key"), "left")
+        .join(
+            city_lookup,
+            (F.col("_v6_input_state") == F.col("_v6_city_state_key"))
+            & (F.col("_v6_input_city") == F.col("_v6_city_key")),
+            "left",
+        )
+    )
+    zip_exists = F.col("_v6_zip_location").isNotNull()
+    zip_state_conflict = (
+        zip_exists
+        & F.col("_v6_input_state").isNotNull()
+        & F.col("_v6_zip_state").isNotNull()
+        & (F.col("_v6_input_state") != F.col("_v6_zip_state"))
+    )
+    zip_city_conflict = (
+        zip_exists
+        & F.col("_v6_input_city").isNotNull()
+        & F.col("_v6_zip_city").isNotNull()
+        & (F.col("_v6_input_city") != F.col("_v6_zip_city"))
+    )
+    zip_metadata_conflict = zip_state_conflict | zip_city_conflict
+    exact_zip = zip_exists & ~zip_metadata_conflict
+    city_match = ~exact_zip & F.col("_v6_city_location").isNotNull()
+    zip_uncertainty_measured = (
+        F.col("_v6_zip_coordinate_count") >= 2
+    ) & F.col("_v6_lat_sigma").isNotNull() & F.col("_v6_lng_sigma").isNotNull()
+    zip_latitude = F.col("_v6_zip_location.coordinates").getItem(1)
+    radius_lat_km = F.abs(F.col("_v6_lat_sigma")) * F.lit(3.5 * 111.32)
+    radius_lng_km = (
+        F.abs(F.col("_v6_lng_sigma"))
+        * F.lit(3.5 * 111.32)
+        * F.abs(F.cos(F.radians(zip_latitude)))
+    )
+    zip_uncertainty_km = F.greatest(radius_lat_km, radius_lng_km).cast("double")
+    selected_location = F.when(exact_zip, F.col("_v6_zip_location")).when(
+        city_match, F.col("_v6_city_location")
+    )
+    geography = F.struct(
+        F.when(F.col("_v6_input_zip").isNull(), F.lit("MISSING"))
+        .when(zip_metadata_conflict, F.lit("CONFLICT"))
+        .when(zip_exists, F.lit("MATCHED"))
+        .otherwise(F.lit("UNMATCHED"))
+        .alias("zip_match_status"),
+        F.when(exact_zip, F.lit("ZIP_EXACT"))
+        .when(city_match, F.lit("CITY_STATE_FALLBACK"))
+        .when(zip_metadata_conflict, F.lit("ZIP_METADATA_CONFLICT_UNRESOLVED"))
+        .otherwise(F.lit("UNRESOLVED"))
+        .alias("match_tier"),
+        F.when(city_match, F.lit("CITY_STATE"))
+        .otherwise(F.lit("NONE"))
+        .alias("fallback_tier"),
+        selected_location.alias("location"),
+        F.when(exact_zip, F.col("_v6_zip_key"))
+        .when(city_match, F.lit(None).cast("string"))
+        .otherwise(F.lit(None).cast("string"))
+        .alias("matched_zip_prefix"),
+        F.col("_v6_input_state").alias("reported_state"),
+        F.col("_v6_zip_state").alias("zip_metadata_state"),
+        F.col("_v6_zip_city").alias("zip_metadata_city"),
+        zip_state_conflict.alias("zip_state_conflict"),
+        zip_city_conflict.alias("zip_city_conflict"),
+        F.when(exact_zip & zip_uncertainty_measured, zip_uncertainty_km)
+        .otherwise(F.lit(None).cast("double"))
+        .alias("uncertainty_km"),
+        F.when(exact_zip & zip_uncertainty_measured, F.lit("ZIP_ROBUST_RADIUS_3_5_SIGMA"))
+        .when(exact_zip, F.lit("ZIP_SPREAD_UNQUANTIFIED"))
+        .when(city_match, F.lit("CITY_STATE_SPREAD_UNQUANTIFIED"))
+        .otherwise(F.lit("UNRESOLVED_HIGH_UNCERTAINTY"))
+        .alias("uncertainty_level"),
+        F.when(exact_zip & zip_uncertainty_measured, F.lit("ZIP_COORDINATE_MAD"))
+        .when(exact_zip, F.lit("ZIP_COORDINATE_MAD_INSUFFICIENT_SUPPORT"))
+        .when(city_match, F.lit("CITY_STATE_CENTROID_NO_SPREAD_ESTIMATE"))
+        .when(zip_metadata_conflict, F.lit("ZIP_METADATA_CONFLICT_NO_TRUSTED_FALLBACK"))
+        .otherwise(F.lit("NO_TRUSTED_MAPPING"))
+        .alias("uncertainty_method"),
+        F.when(exact_zip, F.col("_v6_zip_coordinate_count"))
+        .when(city_match, F.col("_v6_city_coordinate_count"))
+        .otherwise(F.lit(None).cast("int"))
+        .alias("supporting_coordinate_count"),
+        F.lit(False).alias("state_only_fallback_applied"),
+    )
+    enriched = (
+        joined.withColumn(output_col, geography)
+        .drop(
+            "_v6_input_zip",
+            "_v6_input_city",
+            "_v6_input_state",
+            "_v6_zip_key",
+            "_v6_zip_location",
+            "_v6_lat_sigma",
+            "_v6_lng_sigma",
+            "_v6_zip_coordinate_count",
+            "_v6_zip_state",
+            "_v6_zip_city",
+            "_v6_city_state_key",
+            "_v6_city_key",
+            "_v6_city_location",
+            "_v6_city_coordinate_count",
+        )
+    )
+    tier_counts = {
+        row["tier"]: int(row["count"])
+        for row in enriched.groupBy(F.col(f"{output_col}.match_tier").alias("tier"))
+        .count()
+        .collect()
+    }
+    return enriched, tier_counts
 
 
 def _write_mongo(dataframe: DataFrame, collection: str) -> int:
@@ -1078,7 +1533,7 @@ def create_clean_indexes(database: Any) -> None:
     database.repair_log.create_index("source_run_id")
 
 
-def run_repair(spark: SparkSession, mongo_uri: str = URI) -> list[dict[str, Any]]:
+def run_repair(spark: SparkSession, mongo_uri: str = REPAIR_URI) -> list[dict[str, Any]]:
     """Repair only the currently registered raw run and hold its writer lock."""
     # Keep the Spark connector on the same Mongo deployment whose registry and
     # output collections are checked through PyMongo below.
@@ -1090,6 +1545,7 @@ def run_repair(spark: SparkSession, mongo_uri: str = URI) -> list[dict[str, Any]
         context = _claim_raw_source_for_repair(database)
         context["repair_code_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         try:
+            _archive_approved_repair_generation(database, context)
             return _run_repair_locked(spark, database, context)
         except Exception:
             _restore_raw_source_after_repair_failure(database, context)
@@ -1145,6 +1601,29 @@ def _run_repair_locked(
         repair_geolocation(geo_raw_df, executed_at=executed_at)
     )
 
+    clean_orders_before_geo = clean_orders
+    clean_orders, order_geo_tiers = annotate_geography_match(
+        clean_orders,
+        clean_geo_zip,
+        clean_geo_city,
+        zip_prefix_col="customer.zip_code_prefix",
+        city_col="customer.city",
+        state_col="customer.state",
+        output_col="customer_geography",
+    )
+    clean_orders_before_geo.unpersist()
+    clean_sellers_before_geo = clean_sellers
+    clean_sellers, seller_geo_tiers = annotate_geography_match(
+        clean_sellers,
+        clean_geo_zip,
+        clean_geo_city,
+        zip_prefix_col="zip_code_prefix",
+        city_col="city",
+        state_col="state",
+        output_col="seller_geography",
+    )
+    clean_sellers_before_geo.unpersist()
+
     clean_orders = _stamp_source_lineage(clean_orders, source_run_id, data_version)
     clean_products = _stamp_source_lineage(clean_products, source_run_id, data_version)
     clean_sellers = _stamp_source_lineage(clean_sellers, source_run_id, data_version)
@@ -1166,17 +1645,36 @@ def _run_repair_locked(
     r1_13_log = _make_log_entry(
         "R1.13",
         "clean_geo_zip",
-        "build_centroids_and_fallback",
-        "Build clean_geo_zip and clean_geo_city centroids with city/state fallback for missing ZIP prefixes",
+        "build_robust_zip_medians_and_fallback",
+        "Build clean_geo_zip locations with coordinate-wise medians, MAD dispersion and outlier summaries; expose exact-dedup sensitivity and city/state fallback for missing ZIP prefixes",
         fallback_stats["total_missing"],
         (
-            f"Built {zip_count:,} ZIP centroids and {city_count:,} (state, city) centroids; "
+            f"Built {zip_count:,} robust-median ZIP locations and {city_count:,} (state, city) fallback centroids; "
+            "ZIP outliers use 3.5 × 1.4826 × MAD; raw vs exact-deduplicated location sensitivity is included; "
             f"missing ZIPs: {fallback_stats['orders_missing']:,} orders "
             f"({fallback_stats['orders_city_fallback']:,} city+state, "
-            f"{fallback_stats['orders_state_fallback']:,} state), "
+            f"{fallback_stats['orders_state_only_candidate_unapplied']:,} state-only candidates left unresolved), "
             f"{fallback_stats['sellers_missing']:,} sellers "
             f"({fallback_stats['sellers_city_fallback']:,} city+state, "
-            f"{fallback_stats['sellers_state_fallback']:,} state)"
+            f"{fallback_stats['sellers_state_only_candidate_unapplied']:,} state-only candidates left unresolved)"
+        ),
+        executed_at,
+    )
+    r1_16_log = _make_log_entry(
+        "R1.16",
+        "clean_orders, clean_sellers",
+        "attach_zip_match_tier_and_uncertainty",
+        "Attach ZIP match status, trusted city+state fallback tier, point uncertainty, and explicit unresolved state-only cases to each customer and seller",
+        sum(
+            count
+            for tier_counts in (order_geo_tiers, seller_geo_tiers)
+            for tier, count in tier_counts.items()
+            if tier != "ZIP_EXACT"
+        ),
+        (
+            f"Customer geography tiers: {order_geo_tiers}; seller geography tiers: {seller_geo_tiers}. "
+            "ZIP matches report a 3.5-sigma MAD radius; city+state fallback is marked with unquantified spread; "
+            "state-only fallback is not applied when no trusted city match exists."
         ),
         executed_at,
     )
@@ -1196,7 +1694,7 @@ def _run_repair_locked(
     )
 
     all_logs = sorted(
-        [*order_logs, *product_logs, *geo_logs, r1_13_log, r1_14_log],
+        [*order_logs, *product_logs, *geo_logs, r1_13_log, r1_14_log, r1_16_log],
         key=lambda entry: (int(entry["rule_id"].split(".")[1]), entry["rule_id"]),
     )
     all_logs = [
@@ -1246,12 +1744,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--mongo-uri",
-        default=URI,
-        help=f"MongoDB URI (default: {URI})",
+        default=REPAIR_URI,
+        help="MongoDB URI (defaults to the scoped repair writer URI)",
     )
     args = parser.parse_args()
 
-    spark = create_spark_session("olist-tier-r1-repair")
+    spark = create_spark_session("olist-tier-r1-repair", mongo_uri=args.mongo_uri)
     try:
         run_repair(spark, mongo_uri=args.mongo_uri)
     finally:

@@ -65,17 +65,23 @@ class FakeAssessments:
         self.documents = {doc["_id"]: deepcopy(doc) for doc in (documents or [])}
         self.updates = 0
 
-    def find_one(self, filters, _projection=None, **_kwargs):
-        document = self.documents.get(filters.get("_id"))
-        return deepcopy(document) if document else None
+    def find_one(self, filters, _projection=None, sort=None, **_kwargs):
+        matches = [doc for doc in self.documents.values()
+                   if all(doc.get(key) == value for key, value in filters.items())]
+        if sort:
+            for key, direction in reversed(sort):
+                matches.sort(key=lambda row: (row.get(key) is None, row.get(key)), reverse=direction < 0)
+        return deepcopy(matches[0]) if matches else None
 
     def update_one(self, filters, update, upsert=False, **_kwargs):
         ident = filters["_id"]
-        if ident not in self.documents and not upsert:
-            return SimpleNamespace(matched_count=0)
-        self.documents.setdefault(ident, {"_id": ident}).update(deepcopy(update["$set"]))
+        if ident in self.documents:
+            return SimpleNamespace(matched_count=1, upserted_id=None)
+        if not upsert:
+            return SimpleNamespace(matched_count=0, upserted_id=None)
+        self.documents[ident] = deepcopy(update["$setOnInsert"])
         self.updates += 1
-        return SimpleNamespace(matched_count=1, upserted_id=ident if upsert else None)
+        return SimpleNamespace(matched_count=0, upserted_id=ident)
 
 
 class FakeDatabase:
@@ -207,6 +213,34 @@ def install(monkeypatch, db, clock):
     monkeypatch.setattr(risk, "now", lambda: clock[0])
 
 
+def test_initialize_limits_unique_attempt_index_to_new_attempt_rows():
+    class IndexCollection:
+        def __init__(self):
+            self.indexes = []
+
+        def create_index(self, keys, **options):
+            self.indexes.append((keys, options))
+
+    assessments = IndexCollection()
+    risk.initialize(SimpleNamespace(outbox_events=IndexCollection(), risk_assessments=assessments))
+
+    unique_attempt = next(options for _keys, options in assessments.indexes
+                          if options.get("name") == "risk_attempt_unique")
+    assert unique_attempt["unique"] is True
+    assert unique_attempt["partialFilterExpression"] == {"attempt_id": {"$exists": True}}
+
+
+def test_latest_attempt_pipeline_keeps_legacy_assessments_and_selects_newest_first():
+    pipeline = risk.latest_attempt_per_order_pipeline({"source_system": "commerce_demo"})
+
+    assert pipeline[0] == {"$match": {"source_system": "commerce_demo"}}
+    assert pipeline[1]["$sort"] == {
+        "order_id": 1, "attempt_count": -1, "assessed_at": -1, "_id": -1,
+    }
+    assert pipeline[2] == {"$group": {"_id": "$order_id", "assessment": {"$first": "$$ROOT"}}}
+    assert pipeline[3] == {"$replaceRoot": {"newRoot": "$assessment"}}
+
+
 @pytest.mark.parametrize(
     ("failure", "reason"),
     [
@@ -296,8 +330,10 @@ def test_unavailable_assessment_retries_then_recovers(monkeypatch):
     monkeypatch.setattr(risk, "evaluate", lambda _event: next(results))
 
     assert risk.work_one() is True
-    first = db.risk_assessments.documents[ORDER_ID]
+    first = db.risk_assessments.documents[f"{EVENT_ID}:1"]
     assert first["status"] == "UNAVAILABLE" and first["attempt_count"] == 1
+    assert first["attempt_id"] == first["_id"] == f"{EVENT_ID}:1"
+    assert first["decision_status"] == "UNAVAILABLE"
     assert first["next_retry_at"] == NOW + timedelta(seconds=2)
     outbox = db.outbox_events.documents[EVENT_ID]
     assert outbox["risk_done_at"] is None
@@ -306,10 +342,14 @@ def test_unavailable_assessment_retries_then_recovers(monkeypatch):
 
     clock[0] += timedelta(seconds=2)
     assert risk.work_one() is True
-    recovered = db.risk_assessments.documents[ORDER_ID]
+    recovered = db.risk_assessments.documents[f"{EVENT_ID}:2"]
     assert recovered["status"] == "EXPERIMENTAL"
     assert recovered["attempt_count"] == 2
     assert recovered["next_retry_at"] is None
+    assert len(db.risk_assessments.documents) == 2
+    assert [row["status"] for row in sorted(db.risk_assessments.documents.values(), key=lambda row: row["attempt_count"])] == [
+        "UNAVAILABLE", "EXPERIMENTAL",
+    ]
     assert db.outbox_events.documents[EVENT_ID]["risk_done_at"] == clock[0]
     assert db.risk_assessments.updates == 2
 
@@ -321,18 +361,19 @@ def test_repeated_inference_failure_stops_after_three_attempts(monkeypatch):
     monkeypatch.setattr(risk, "evaluate", lambda _event: unavailable())
 
     assert risk.work_one() is True
-    assert db.risk_assessments.documents[ORDER_ID]["next_retry_at"] == NOW + timedelta(seconds=2)
+    assert db.risk_assessments.documents[f"{EVENT_ID}:1"]["next_retry_at"] == NOW + timedelta(seconds=2)
     clock[0] += timedelta(seconds=2)
     assert risk.work_one() is True
-    assert db.risk_assessments.documents[ORDER_ID]["next_retry_at"] == NOW + timedelta(seconds=6)
+    assert db.risk_assessments.documents[f"{EVENT_ID}:2"]["next_retry_at"] == NOW + timedelta(seconds=6)
     clock[0] += timedelta(seconds=4)
     assert risk.work_one() is True
 
-    final = db.risk_assessments.documents[ORDER_ID]
+    final = db.risk_assessments.documents[f"{EVENT_ID}:3"]
     assert final["status"] == "UNAVAILABLE"
     assert final["reason_code"] == "SCORER_UNAVAILABLE"
     assert final["attempt_count"] == risk.MAX_ATTEMPTS == 3
     assert final["next_retry_at"] is None
+    assert len(db.risk_assessments.documents) == risk.MAX_ATTEMPTS
     assert db.outbox_events.documents[EVENT_ID]["risk_done_at"] == clock[0]
     assert risk.work_one() is False
     assert db.risk_assessments.updates == 3
@@ -341,9 +382,12 @@ def test_repeated_inference_failure_stops_after_three_attempts(monkeypatch):
 def test_duplicate_order_placed_event_does_not_replace_completed_assessment(monkeypatch):
     duplicate = event("event-t36-duplicate")
     existing = {
-        "_id": ORDER_ID,
+        "_id": f"{EVENT_ID}:1",
+        "attempt_id": f"{EVENT_ID}:1",
         "order_id": ORDER_ID,
         "event_id": EVENT_ID,
+        "attempt_count": 1,
+        "source_system": "commerce_demo",
         "status": "EXPERIMENTAL",
         "model_id": "original-model",
         "next_retry_at": None,
@@ -358,6 +402,6 @@ def test_duplicate_order_placed_event_does_not_replace_completed_assessment(monk
     monkeypatch.setattr(risk, "evaluate", unexpected)
     assert risk.work_one() is True
     assert db.outbox_events.documents[duplicate["_id"]]["risk_done_at"] == NOW
-    assert db.risk_assessments.documents[ORDER_ID] == existing
+    assert db.risk_assessments.documents[f"{EVENT_ID}:1"] == existing
     assert db.risk_assessments.updates == 0
 

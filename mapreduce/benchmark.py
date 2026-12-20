@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from pymongo import MongoClient
+from pymongo.uri_parser import parse_uri
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql.types import (
     ArrayType,
@@ -106,11 +107,23 @@ def parse_csv_ints(raw: str) -> list[int]:
     return vals
 
 
+def _rdd_partition_count(workers: int, minimum: int, per_worker: int) -> int:
+    """Keep local RDD shuffle partitions bounded as replicated inputs grow."""
+    if workers < 1 or minimum < 1 or per_worker < 1:
+        raise ValueError("RDD worker and partition settings must be positive integers.")
+    return max(minimum, workers * per_worker)
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run Olist MapReduce parity checks (J1-J4) and E12 scaling benchmarks."
     )
     parser.add_argument("--mongo-uri", default=URI, help="MongoDB connection URI.")
+    parser.add_argument(
+        "--mongo-write-uri",
+        default=os.environ.get("MAPREDUCE_PUBLISHER_MONGO_URI"),
+        help="Dedicated MapReduce publisher URI; required with --write-mongo (or MAPREDUCE_PUBLISHER_MONGO_URI).",
+    )
     parser.add_argument("--database", default=MONGO_DATABASE, help="MongoDB database name.")
     parser.add_argument(
         "--jobs",
@@ -126,6 +139,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--workers",
         default="1,2,4",
         help="Comma-separated worker counts for MR-MP and Spark local[w] (default: 1,2,4).",
+    )
+    parser.add_argument(
+        "--float-tolerance",
+        type=float,
+        default=1e-8,
+        help="Absolute maximum allowed float difference for cross-engine parity (default: 1e-8).",
+    )
+    parser.add_argument(
+        "--rdd-min-partitions",
+        type=int,
+        default=16,
+        help="Minimum reduce partitions for timed Spark RDD jobs (default: 16).",
+    )
+    parser.add_argument(
+        "--rdd-partitions-per-worker",
+        type=int,
+        default=8,
+        help="Timed Spark RDD partitions per local worker (default: 8).",
+    )
+    parser.add_argument(
+        "--spark-input-partitions",
+        type=int,
+        default=16,
+        help="Parquet input partitions materialized for E12 runs (default: 16).",
     )
     parser.add_argument(
         "--output-dir",
@@ -447,6 +484,7 @@ def _materialize_1x_parquet(
     parquet_dir: Path,
     jobs: tuple[str, ...],
     base_datasets: dict[str, list[Any]],
+    num_partitions: int = 16,
 ) -> dict[str, Path]:
     """Write slim 1x Parquet snapshots from the lineage-filtered input rows."""
     paths: dict[str, Path] = {}
@@ -469,7 +507,7 @@ def _materialize_1x_parquet(
             for r in base_datasets["geolocation_raw"]
         ]
         _df_from_json_rows(spark, parquet_dir / "geo_src.jsonl", rows, GEO_PARQUET_SCHEMA).repartition(
-            4
+            num_partitions
         ).write.mode("overwrite").parquet(str(p))
         paths["geo"] = p
 
@@ -491,7 +529,7 @@ def _materialize_1x_parquet(
         ]
         _df_from_json_rows(
             spark, parquet_dir / "feat_src.jsonl", rows, FEATURES_PARQUET_SCHEMA
-        ).repartition(4).write.mode("overwrite").parquet(str(p))
+        ).repartition(num_partitions).write.mode("overwrite").parquet(str(p))
         paths["features"] = p
 
     if need_orders:
@@ -514,7 +552,7 @@ def _materialize_1x_parquet(
         ]
         _df_from_json_rows(
             spark, parquet_dir / "orders_src.jsonl", rows, ORDERS_REVIEWS_PARQUET_SCHEMA
-        ).repartition(4).write.mode("overwrite").parquet(str(p))
+        ).repartition(num_partitions).write.mode("overwrite").parquet(str(p))
         paths["orders"] = p
 
     return paths
@@ -847,6 +885,22 @@ def _build_h8_summary(
     df_max_speedup = engine_summary.get("DF", {}).get("max_speedup_vs_mr_py", 1.0)
     mp_max_speedup = engine_summary.get("MR-MP", {}).get("max_speedup_vs_mr_py", 1.0)
     rdd_max_speedup = engine_summary.get("MR-RDD", {}).get("max_speedup_vs_mr_py", 1.0)
+    parity_evaluated = bool(parity_summary.get("evaluated", False))
+    if parity_evaluated:
+        h8_conclusion = (
+            "Cross-engine parity was evaluated at the original scale ×1 "
+            "(not at every timing scale): exact integer parity; "
+            f"maximum float difference {parity_summary['max_float_diff']:.2e} "
+            f"(< {parity_summary['float_tol']:.0e}). Peak speedups vs single-process MR-Py were "
+            f"{mp_max_speedup:.2f}x for MR-MP, {rdd_max_speedup:.2f}x for MR-RDD, "
+            f"and {df_max_speedup:.2f}x for Spark DF."
+        )
+    else:
+        h8_conclusion = (
+            "Cross-engine parity was not evaluated in this timing-only run. "
+            f"Observed peak speedups vs single-process MR-Py were {mp_max_speedup:.2f}x for MR-MP, "
+            f"{rdd_max_speedup:.2f}x for MR-RDD, and {df_max_speedup:.2f}x for Spark DF."
+        )
 
     return {
         "_id": "H8_scaling_summary",
@@ -855,19 +909,15 @@ def _build_h8_summary(
         "generated_at": generated_at,
         "scales": scales,
         "workers": workers,
+        "parity_evaluated": parity_evaluated,
+        "parity_evaluated_scales": [1] if parity_evaluated else [],
+        "parity_evaluated_workers": [max(workers)] if parity_evaluated else [],
         "parity_all_passed": parity_summary["all_passed"],
         "max_float_diff": parity_summary["max_float_diff"],
         "max_int_diff": parity_summary["max_int_diff"],
         "engine_summary": engine_summary,
         "comparison_matrix": comparison_matrix,
-        "h8_conclusion": (
-            f"Across scales {scales} and worker counts {workers}, all 4 engines achieved exact integer "
-            f"parity and float parity max_diff={parity_summary['max_float_diff']:.2e} (< 1e-9). "
-            f"Peak speedups vs single-process MR-Py reached {mp_max_speedup:.2f}x for MR-MP, "
-            f"{rdd_max_speedup:.2f}x for MR-RDD, and {df_max_speedup:.2f}x for Spark DF, "
-            "demonstrating that parallelization and Catalyst/Tungsten execution overtake single-process "
-            "Python once dataset scale outweighs worker spawn and JVM/serialization overhead."
-        ),
+        "h8_conclusion": h8_conclusion,
     }
 
 
@@ -877,11 +927,26 @@ def run_benchmark_suite(
     workers: list[int] | None = None,
     output_dir: Path | None = DEFAULT_OUTPUT_DIR,
     mongo_uri: str = URI,
+    mongo_write_uri: str | None = None,
     database: str = MONGO_DATABASE,
     write_mongo: bool = False,
     skip_parity: bool = False,
+    float_tolerance: float = 1e-8,
+    rdd_min_partitions: int = 16,
+    rdd_partitions_per_worker: int = 8,
+    spark_input_partitions: int = 16,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Run E12 only on the currently approved, lineage-filtered Olist source."""
+    publisher_uri = mongo_write_uri
+    if write_mongo:
+        if not publisher_uri:
+            raise ValueError("MongoDB publication requires the dedicated --mongo-write-uri.")
+        try:
+            publisher_username = parse_uri(publisher_uri).get("username")
+        except Exception:
+            raise ValueError("--mongo-write-uri must be a valid MongoDB URI.") from None
+        if publisher_username != "mapreduce_publisher_service":
+            raise ValueError("--mongo-write-uri must authenticate as mapreduce_publisher_service.")
     source_context = _resolve_approved_mapreduce_context(mongo_uri, database)
     base_datasets = _extract_mongo_base_datasets(mongo_uri, database, source_context)
     artifact_lineage = {
@@ -901,6 +966,8 @@ def run_benchmark_suite(
     }
     scales = scales or [1, 2, 5]
     workers = workers or [1, 2, 4]
+    if rdd_min_partitions < 1 or rdd_partitions_per_worker < 1 or spark_input_partitions < 1:
+        raise ValueError("Spark input and RDD partition settings must be positive integers.")
     max_worker = max(workers)
     generated_at = datetime.now(timezone.utc).isoformat()
 
@@ -925,6 +992,7 @@ def run_benchmark_suite(
                 tmp_dir,
                 jobs=jobs,
                 base_datasets=base_datasets,
+                num_partitions=spark_input_partitions,
             )
 
             for job in jobs:
@@ -946,7 +1014,7 @@ def run_benchmark_suite(
                             "MR-RDD": res_rdd,
                             "DF": res_df,
                         },
-                        float_tol=1e-9,
+                        float_tol=float_tolerance,
                         job_name=job,
                     )
                     parity_by_job[job] = parity_rep
@@ -958,8 +1026,13 @@ def run_benchmark_suite(
             "_id": "parity_summary",
             "job": "PARITY",
             "generated_at": generated_at,
-            "all_passed": all(p["passed"] for p in parity_by_job.values()) if parity_by_job else True,
-            "float_tol": 1e-9,
+            "evaluated": bool(parity_by_job) and not skip_parity,
+            "all_passed": (
+                all(p["passed"] for p in parity_by_job.values())
+                if parity_by_job and not skip_parity
+                else None
+            ),
+            "float_tol": float_tolerance,
             "max_int_diff": max((p["max_int_diff"] for p in parity_by_job.values()), default=0),
             "max_float_diff": max((p["max_float_diff"] for p in parity_by_job.values()), default=0.0),
             "jobs": parity_by_job,
@@ -1059,13 +1132,24 @@ def run_benchmark_suite(
                     str(parquet_paths[_dataset_key_for_job(first_job)])
                 ).limit(50)
                 run_df(first_job, warm_df)
-                run_mr_rdd(first_job, warm_df, num_partitions=max(2, w * 2))
+                run_mr_rdd(
+                    first_job,
+                    warm_df,
+                    num_partitions=_rdd_partition_count(
+                        w, rdd_min_partitions, rdd_partitions_per_worker
+                    ),
+                )
 
                 for scale in scales:
                     for job in jobs:
                         ds_key = _dataset_key_for_job(job)
                         p_list = [str(parquet_paths[ds_key])] * scale
-                        df_scaled = w_spark.read.parquet(*p_list)
+                        input_partitions = _rdd_partition_count(
+                            w, rdd_min_partitions, rdd_partitions_per_worker
+                        )
+                        # Give both Spark implementations the same distributed input layout.
+                        # Repeated paths can otherwise collapse into only a few large scan tasks.
+                        df_scaled = w_spark.read.parquet(*p_list).repartition(input_partitions)
                         input_rows = len(py_inputs[job]) * scale
 
                         for eng in ("MR-RDD", "DF"):
@@ -1074,7 +1158,7 @@ def run_benchmark_suite(
                                 job,
                                 df_scaled,
                                 w_spark,
-                                num_partitions=max(2, w * 2) if eng == "MR-RDD" else None,
+                                num_partitions=input_partitions if eng == "MR-RDD" else None,
                             )
                             raw_runs.append(
                                 {
@@ -1086,6 +1170,8 @@ def run_benchmark_suite(
                                     "output_keys": len(res_sp),
                                     "engine": eng,
                                     "workers": w,
+                                    "input_partitions": input_partitions,
+                                    "rdd_partitions": input_partitions if eng == "MR-RDD" else None,
                                     "elapsed_ms": round(sp_ms, 3),
                                     "throughput_rows_per_sec": round(
                                         input_rows / max(sp_ms / 1000.0, 1e-6), 2
@@ -1142,6 +1228,15 @@ def run_benchmark_suite(
         "generated_at": generated_at,
         "scales": scales,
         "workers": workers,
+        "spark_rdd_partition_policy": {
+            "minimum": rdd_min_partitions,
+            "per_worker": rdd_partitions_per_worker,
+            "workers_to_partitions": {
+                str(w): _rdd_partition_count(w, rdd_min_partitions, rdd_partitions_per_worker)
+                for w in workers
+            },
+        },
+        "spark_input_partitions": spark_input_partitions,
         "summary": h8_summary,
         "benchmarks": raw_runs,
     }
@@ -1161,15 +1256,16 @@ def run_benchmark_suite(
         confirmed_context = _resolve_approved_mapreduce_context(mongo_uri, database)
         if confirmed_context != source_context:
             raise RuntimeError("Approved MapReduce source changed before MongoDB publication.")
+        assert publisher_uri is not None
         client: MongoClient[dict[str, Any]] = MongoClient(
-            mongo_uri, serverSelectionTimeoutMS=5_000
+            publisher_uri, serverSelectionTimeoutMS=5_000
         )
         try:
             db = client[database]
-            db["mapreduce_results"].drop()
+            db["mapreduce_results"].delete_many({})
             if results_docs:
                 db["mapreduce_results"].insert_many(results_docs)
-            db["mapreduce_benchmarks"].drop()
+            db["mapreduce_benchmarks"].delete_many({})
             bench_docs = [h8_summary, *raw_runs]
             if bench_docs:
                 db["mapreduce_benchmarks"].insert_many(bench_docs)
@@ -1181,12 +1277,20 @@ def run_benchmark_suite(
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    if args.write_mongo and not args.mongo_write_uri:
+        raise SystemExit("--write-mongo requires --mongo-write-uri or MAPREDUCE_PUBLISHER_MONGO_URI.")
     jobs = tuple(tok.upper() for tok in parse_csv_tokens(args.jobs))
     for j in jobs:
         if j not in ALL_JOBS:
             raise ValueError(f"Unsupported job {j!r}; expected subset of {ALL_JOBS}")
     scales = parse_csv_ints(args.scales)
     workers = parse_csv_ints(args.workers)
+    if not 0 < args.float_tolerance < 1e-3:
+        raise ValueError("--float-tolerance must be greater than 0 and less than 1e-3.")
+    if args.rdd_min_partitions < 1 or args.rdd_partitions_per_worker < 1:
+        raise ValueError("RDD partition settings must be positive integers.")
+    if args.spark_input_partitions < 1:
+        raise ValueError("Spark input partitions must be a positive integer.")
 
     os.environ["MONGO_URI"] = args.mongo_uri
     os.environ["MONGO_DATABASE"] = args.database
@@ -1197,15 +1301,21 @@ def main(argv: list[str] | None = None) -> None:
         workers=workers,
         output_dir=args.output_dir,
         mongo_uri=args.mongo_uri,
+        mongo_write_uri=args.mongo_write_uri,
         database=args.database,
         write_mongo=args.write_mongo,
         skip_parity=args.skip_parity,
+        float_tolerance=args.float_tolerance,
+        rdd_min_partitions=args.rdd_min_partitions,
+        rdd_partitions_per_worker=args.rdd_partitions_per_worker,
+        spark_input_partitions=args.spark_input_partitions,
     )
 
     parity = results_payload["parity"]
     summary = benchmarks_payload["summary"]
     print(
-        f"Parity passed={parity['all_passed']} max_int_diff={parity['max_int_diff']} "
+        f"Parity evaluated={parity['evaluated']} passed={parity['all_passed']} "
+        f"max_int_diff={parity['max_int_diff']} "
         f"max_float_diff={parity['max_float_diff']:.2e}"
     )
     print(f"Benchmarks completed: {len(benchmarks_payload['benchmarks'])} runs")

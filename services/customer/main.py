@@ -134,7 +134,9 @@ class IdentityRoleAuditEntry(BaseModel):
     actor_id: str
     actor_role: str
     subject_id: str
-    role: Literal["STAFF", "RESEARCHER"]
+    # ADMIN grants are restricted to audited break-glass provisioning; this schema
+    # also needs to render those records without widening the self-service role API.
+    role: Literal["STAFF", "RESEARCHER", "ADMIN"]
     action: Literal["identity.role.grant", "identity.role.revoke"]
     roles_before: list[str]
     roles_after: list[str]

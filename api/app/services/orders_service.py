@@ -28,7 +28,7 @@ from app.ml.predictor import (
     serving_bundle_matches_source,
     serving_bundle_shap_filter,
 )
-from app.pseudonym import order_reference, validate_pseudonym_config
+from app.pseudonym import order_detail_reference, order_reference, validate_pseudonym_config
 from app.research_views import SHAP_ORDER_PROJECTION
 
 SORT_FIELDS: dict[str, str] = {
@@ -519,6 +519,7 @@ async def list_orders(
     source_data_version: str = "1",
     pseudonym_secret: str | None = None,
     pseudonym_namespace: str | None = None,
+    detail_reference_key_namespace: str | None = None,
     **filters: Any,
 ) -> dict[str, Any]:
     if sort_by not in SORT_FIELDS:
@@ -722,6 +723,14 @@ async def list_orders(
             source=resolved_source,
             namespace=str(pseudonym_namespace),
             secret=pseudonym_secret,
+        )
+        serialized["detail_ref"] = order_detail_reference(
+            raw_order_id,
+            source=resolved_source,
+            data_version=str(source_data_version),
+            namespace=str(pseudonym_namespace),
+            secret=pseudonym_secret,
+            key_namespace=detail_reference_key_namespace,
         )
         items.append(serialized)
 

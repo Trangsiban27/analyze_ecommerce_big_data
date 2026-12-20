@@ -1,0 +1,22 @@
+{
+  "artifact_id": "v6-ch2-isolated-fixture-reset-audit-v1",
+  "read_only_source": true,
+  "compose_project": "olist-v6-demo",
+  "gateway_origin": "http://127.0.0.1:8090",
+  "runtime_acceptance_run_id": "011de8ac-aed5-42cf-b43e-a262cf595b66",
+  "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90",
+  "admin_inventory_audit_event": {
+    "audit_id": "593e4902-d4c7-4858-b476-0baeea7fd2bc",
+    "occurred_at": "2026-12-18T05:21:27.792000Z",
+    "correlation_id": "08e249bf-1c39-4401-b2c3-e4f098bec825",
+    "actor_id": "c02f9d54-0ed5-4de7-908e-e9e35640551d",
+    "actor_role": "ADMIN",
+    "action": "inventory.adjustment",
+    "delta": 1,
+    "previous_on_hand": 0,
+    "on_hand": 1,
+    "reserved": 0,
+    "reason": "Reset isolated Chapter 2 acceptance one-unit fixture"
+  },
+  "captured_at_utc": "2026-12-18T05:26:31.736567+00:00"
+}

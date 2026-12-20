@@ -1,0 +1,26 @@
+{
+  "run_id": "g2-w1-generation-cache-acceptance-20261218-v1",
+  "generated_at_ict": "2026-12-18T19:04:00+07:00",
+  "evidence_type": "TECHNICAL_FIXTURE",
+  "status": "PASS_API_GENERATION_CACHE_ISOLATION",
+  "endpoints": ["/stats/overview", "/stats/timeseries"],
+  "cache_mode": "memory",
+  "mongo_or_redis_required": false,
+  "source_data_mutated": false,
+  "fixture": {
+    "data_version_reused_across_generations": true,
+    "generation_1_cache_identity": "olist-approved:run-1",
+    "generation_2_cache_identity": "olist-approved:run-2",
+    "requests_per_generation_per_endpoint": 2,
+    "cache_results_per_endpoint": ["miss", "hit", "miss", "hit"]
+  },
+  "regression": {
+    "path": "api/tests/test_stats_generation_cache.py",
+    "command": ".venv/bin/python -m pytest -q api/tests/test_stats_generation_cache.py",
+    "passed": 2
+  },
+  "limitations": [
+    "Registry generation was simulated in an isolated route fixture; live Mongo registry was not changed.",
+    "A mounted browser page auto-refreshing immediately after an Admin generation change remains unverified."
+  ]
+}

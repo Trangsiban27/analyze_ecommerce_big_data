@@ -1,0 +1,21 @@
+{
+  "captured_at_utc": "2026-12-19T07:11:42+00:00",
+  "evaluation_protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "formal_protocol_lock_status": "draft",
+  "machine": "arm64",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "python_executable": ".venv/bin/python",
+  "python_packages_sha256": "dc9f7bcddacf57e80363b8267c7f9b7b5b6c5789505eccb5408833ee47aaec9e",
+  "python_version": "3.14.5",
+  "r_invocation": "Rscript --vanilla",
+  "r_session_info_sha256": "f196bc333012b3c9e2c98e871636d7c2fe2d7cc6067502bf648c9bc30da76967",
+  "r_version": "Rscript (R) version 4.6.2 (2026-10-29)",
+  "reference_bundle_manifest_sha256": "830a13207f1bc5c050d409de57ebb66dba48e02f0265cee523cf8bca060ba143",
+  "requirements_sha256": "ac084c3e86f36cfe09621d83f3d4d20ce021435b0429bc45c0aa83e810f79204",
+  "seed": 42,
+  "source_artifact_id": "v6-ch4-current-lineage-v2",
+  "source_data_version": "1",
+  "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+  "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+  "test_independence_status": "partially_exposed"
+}

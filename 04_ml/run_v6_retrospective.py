@@ -27,6 +27,7 @@ CODE_FILES = (
     "04_ml/run_v6_retrospective.py", "04_ml/v6_retrospective_metrics.py", "04_ml/v6_retrospective_models.py",
     "04_ml/preflight_v6.py", "04_ml/audit_v6.py", "04_ml/v6_core_data.py", "04_ml/v6_development_protocol.py",
     "04_ml/run_v6_development.py", "04_ml/v6_exposure.py", "04_ml/evaluate.py", "features/transform.py", "features/calibration.py",
+    "04_ml/v6_spark_gbt_retro_worker.py",
 )
 
 

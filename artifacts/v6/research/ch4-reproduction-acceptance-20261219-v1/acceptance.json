@@ -1,0 +1,96 @@
+{
+  "all_numeric_metrics_within_tolerance": true,
+  "artifact_id": "v6-ch4-r-reproduction-acceptance-v1",
+  "evaluation_protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "exact_checks": {
+    "all_input_hashes_match": true,
+    "all_source_code_hashes_match": true,
+    "lineage_protocol_and_status_match": true,
+    "model_ids_and_sample_counts_match": true,
+    "sample_flow_counts_match": true
+  },
+  "formal_protocol_lock_status": "draft",
+  "generated_at_utc": "2026-12-19T07:36:16+00:00",
+  "limits": [
+    "Reproduction uses the same historical snapshot and partially exposed test; it is not independent validation.",
+    "Date-generated fields may differ; hash comparisons are applied to source/input/code, not generated timestamps.",
+    "Protocol remains draft and online E19 quality remains NOT_EVALUABLE_YET."
+  ],
+  "max_absolute_metric_difference": 0.0,
+  "metric_comparison_count": 28,
+  "model_ids": [
+    "logistic",
+    "random_forest",
+    "spark_gbt",
+    "xgboost"
+  ],
+  "model_metric_tolerance_absolute": 0.0001,
+  "reference_artifact_id": "v6-ch4-current-lineage-v2",
+  "reference_manifest_sha256": "830a13207f1bc5c050d409de57ebb66dba48e02f0265cee523cf8bca060ba143",
+  "reproduction_manifest_sha256": "529b337fbc395868ac0e4634f71ccb65ac9a40d91cc007d9adb68ad22b21e196",
+  "reproduction_run_dir": "artifacts/v6/research/ch4-r-reproduction-20261219-v1",
+  "sample_flow": [
+    {
+      "n_all": 23297,
+      "n_eligible_b": 13740,
+      "n_labeled": 14096,
+      "n_low": 1563,
+      "n_matured": 15128,
+      "n_review_score_1": 1137,
+      "n_review_score_2": 426,
+      "n_review_score_3": 1261,
+      "n_review_score_4": 2863,
+      "n_review_score_5": 8409,
+      "split": "train"
+    },
+    {
+      "n_all": 22133,
+      "n_eligible_b": 8357,
+      "n_labeled": 8613,
+      "n_low": 907,
+      "n_matured": 9027,
+      "n_review_score_1": 673,
+      "n_review_score_2": 234,
+      "n_review_score_3": 685,
+      "n_review_score_4": 1775,
+      "n_review_score_5": 5246,
+      "split": "validation_tune"
+    },
+    {
+      "n_all": 28147,
+      "n_eligible_b": 12576,
+      "n_labeled": 13625,
+      "n_low": 2208,
+      "n_matured": 14274,
+      "n_review_score_1": 1727,
+      "n_review_score_2": 481,
+      "n_review_score_3": 1281,
+      "n_review_score_4": 2641,
+      "n_review_score_5": 7495,
+      "split": "validation_calibrate"
+    },
+    {
+      "n_all": 25844,
+      "n_eligible_b": 13246,
+      "n_labeled": 13558,
+      "n_low": 1377,
+      "n_matured": 13868,
+      "n_review_score_1": 1028,
+      "n_review_score_2": 349,
+      "n_review_score_3": 995,
+      "n_review_score_4": 2598,
+      "n_review_score_5": 8588,
+      "split": "test_retrospective"
+    }
+  ],
+  "source_lineage": {
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS_REPRODUCIBILITY_CHECKS",
+  "test_independence_status": "partially_exposed"
+}

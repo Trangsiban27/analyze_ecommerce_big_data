@@ -1,0 +1,17 @@
+"dataset_slice","feature","n_low","n_nonlow","median_low","median_nonlow","U","rank_biserial_low_minus_nonlow","median_shift_low_minus_nonlow","shift_ci_method","shift_ci95_lower","shift_ci95_upper","bootstrap_reps","p_value","p_adjusted_holm"
+"train","total_price",1563,12533,89,83.36,10097379.5,0.0309192688436246,5.64,"development order-level; CI not computed",,,0,0.0458914906473054,0.0458914906473054
+"train","total_freight",1563,12533,17.63,16.5,10638695,0.0861863388268536,1.13,"development order-level; CI not computed",,,0,2.61826580416624e-08,5.23653160833248e-08
+"train","item_count",1563,12533,1,1,10606152,0.0828637732279298,0,"development order-level; CI not computed",,,0,0,0
+"train","seller_count",1563,12533,1,1,9977197,0.018648911467456,0,"development order-level; CI not computed",,,0,2.22044604925031e-16,6.66133814775094e-16
+"validation_tune","total_price",907,7706,89.99,85,3665248.5,0.0488107464193339,4.99,"development order-level; CI not computed",,,0,0.0160281625871992,0.0160281625871992
+"validation_tune","total_freight",907,7706,17.95,16.74,4030836,0.153423598387373,1.21,"development order-level; CI not computed",,,0,3.73034936274053e-14,7.46069872548105e-14
+"validation_tune","item_count",907,7706,1,1,4032045,0.153769553700477,0,"development order-level; CI not computed",,,0,0,0
+"validation_tune","seller_count",907,7706,1,1,3652453,0.0451493144848256,0,"development order-level; CI not computed",,,0,0,0
+"validation_calibrate","total_price",2208,11417,99.8,81.5,14106227,0.119153852061444,18.3,"development order-level; CI not computed",,,0,0,0
+"validation_calibrate","total_freight",2208,11417,17.63,16.11,15147834,0.201792426244616,1.52,"development order-level; CI not computed",,,0,0,0
+"validation_calibrate","item_count",2208,11417,1,1,14355550.5,0.138934574109547,0,"development order-level; CI not computed",,,0,0,0
+"validation_calibrate","seller_count",2208,11417,1,1,13073567.5,0.0372251508365988,0,"development order-level; CI not computed",,,0,0,0
+"test_retrospective","total_price",1377,12181,99.99,89.9,9352691.5,0.11519219575804,10.09,"test-only customer/review cluster bootstrap",8.09999999999999,18.141,199,2.25841567669249e-12,2.25841567669249e-12
+"test_retrospective","total_freight",1377,12181,19.44,18.25,9549843.5,0.138700120912857,1.19,"test-only customer/review cluster bootstrap",0.799249999999997,1.871,199,0,0
+"test_retrospective","item_count",1377,12181,1,1,9822566,0.171218888757131,0,"test-only customer/review cluster bootstrap",0,0,199,0,0
+"test_retrospective","seller_count",1377,12181,1,1,8843966,0.0545330039753209,0,"test-only customer/review cluster bootstrap",0,0,199,0,0

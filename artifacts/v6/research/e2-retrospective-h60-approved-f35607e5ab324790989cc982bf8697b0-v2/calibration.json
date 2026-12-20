@@ -1,0 +1,29 @@
+{
+  "raw": {
+    "method": "platt",
+    "fitted_on": "val_calibrate",
+    "coef": 2.046326383976177,
+    "intercept": -1.6093678951416541,
+    "eps": 1e-06,
+    "raw_threshold": 0.5,
+    "calibrated_threshold": 0.166676
+  },
+  "r1": {
+    "method": "platt",
+    "fitted_on": "val_calibrate",
+    "coef": 2.046326383976177,
+    "intercept": -1.6093678951416541,
+    "eps": 1e-06,
+    "raw_threshold": 0.5,
+    "calibrated_threshold": 0.166676
+  },
+  "r1_r2": {
+    "method": "platt",
+    "fitted_on": "val_calibrate",
+    "coef": 1.8454055716032887,
+    "intercept": -1.6290650255987602,
+    "eps": 1e-06,
+    "raw_threshold": 0.5,
+    "calibrated_threshold": 0.163958
+  }
+}

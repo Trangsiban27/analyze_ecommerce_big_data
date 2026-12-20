@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "experiment": "E13",
+  "hypothesis": "H9",
+  "status": "PASS_REPEATED_LOCAL_RUNS",
+  "coverage_complete": true,
+  "included_routes": [
+    "/stats/overview",
+    "/stats/timeseries?granularity=month",
+    "/geo/overview",
+    "/geo/grid?limit=200",
+    "/orders?limit=25",
+    "/sellers?min_orders=20&limit=25",
+    "/stats/spark-sql"
+  ],
+  "excluded_routes": [],
+  "repetitions": 2,
+  "statistical_independence_claimed": false,
+  "total_measured_requests": 4080,
+  "http_errors": 0,
+  "mongo_write_enabled": false,
+  "redis_for_repetition_2": {
+    "disposable": true,
+    "persistence": false,
+    "container_removed_after_run": true
+  },
+  "source_lineage": {
+    "run_id": "f35607e5ab324790989cc982bf8697b0",
+    "data_version": "1",
+    "stage_status": "REPAIRED",
+    "registry_status": "READY",
+    "approval_status": "APPROVED",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "clean_feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "clean_feature_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "precompute_run_id": "7ec220ef88404e18a40fcee582a8fc8e",
+    "precompute_code_sha256": "3935d3b46662039260a252c3c19b432c54511d92d06d741124f27b0ed15258b3",
+    "precompute_variant": "clean",
+    "cache_generation_identity": "olist-approved:f35607e5ab324790989cc982bf8697b0:1:c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110:d1e9ab9c4d4d463ab810c05988f0f04f:7ec220ef88404e18a40fcee582a8fc8e"
+  },
+  "repetition_1": {
+    "artifact": "../e13-api-cache-bench-20261218-v3/api_cache_benchmarks.json",
+    "generated_at": "2026-12-18T12:59:55.288109+00:00",
+    "requests": 2040,
+    "http_errors": 0,
+    "h9_passed": true,
+    "at_concurrency_100": {
+      "c0_rps_at_max": 32.26,
+      "c1_rps_at_max": 295.38,
+      "c2_cold_rps_at_max": 208.24,
+      "c2_warm_rps_at_max": 319.26,
+      "c0_p95_ms_at_max": 7292.6,
+      "c1_p95_ms_at_max": 560.82,
+      "c2_warm_p95_ms_at_max": 412.57,
+      "speedup_c2_warm_vs_c0_rps": 9.9,
+      "p95_latency_reduction_c2_vs_c0_pct": 94.34
+    }
+  },
+  "repetition_2": {
+    "artifact": "repetition_2.json",
+    "generated_at": "2026-12-18T13:11:24.243159+00:00",
+    "requests": 2040,
+    "http_errors": 0,
+    "h9_passed": true,
+    "at_concurrency_100": {
+      "c0_rps_at_max": 33.92,
+      "c1_rps_at_max": 343.65,
+      "c2_cold_rps_at_max": 138.09,
+      "c2_warm_rps_at_max": 182.94,
+      "c0_p95_ms_at_max": 7031.7,
+      "c1_p95_ms_at_max": 476.91,
+      "c2_warm_p95_ms_at_max": 1153.7,
+      "speedup_c2_warm_vs_c0_rps": 5.39,
+      "p95_latency_reduction_c2_vs_c0_pct": 83.59
+    }
+  },
+  "limitations": [
+    "Both runs used separate temporary API/Redis lifecycles on the same local host and active Olist stack; this is repeatability evidence, not multi-host or production evidence.",
+    "One observation per cache mode/concurrency cell in each run; no confidence interval is inferred from two runs.",
+    "Redis-warm p95 varied from 412.57 ms to 1,153.70 ms between runs, so H9 threshold success does not imply stable latency.",
+    "Admin-only Research access remains pending because the accepted RBAC policy requires the RESEARCHER role."
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "artifact_id": "v6-ch2-commerce-risk-query-explain-v1",
+  "status": "PASS_FOR_OBSERVED_WORKLOADS",
+  "captured_at": "2026-12-18T10:46:29.430006+07:00",
+  "scope_status": {
+    "order": {
+      "status": "CONNECTED",
+      "database": "commerce_orders"
+    }
+  },
+  "isolated_project": "olist-mvp-acceptance-order-webhook-20261218",
+  "read_only": true,
+  "shared_commerce_db_accessed": false,
+  "runner": "scripts/audit_commerce_explain.py",
+  "runner_sha256": "df6bb2a328ffb393a7d53c65f1c259ad72b1b9b7819f183a9d407e5bcf77c15c",
+  "runtime_source_sha256": {
+    "services/order/risk.py": "517e77cc20ce16f16e6c47b0516779e66149d4025d17f2750b3b74147cf76c7b",
+    "services/order/main.py": "103fe9948090df9524d12cb87033686419bb12ad155d7ff0612323dc321b46f5"
+  },
+  "execution_stats_sha256": "8b4927cea969853e45a63077a737f4a5658ca8c31547d120807481fa32c51718",
+  "report_sha256": "c59293bf094f39f577b1eade0b023ba4e4a259769f8305a85f9aecfa32e27832"
+}

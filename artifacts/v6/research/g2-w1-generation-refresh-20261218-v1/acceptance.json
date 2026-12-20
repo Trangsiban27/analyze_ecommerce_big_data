@@ -1,0 +1,26 @@
+{
+  "run_id": "g2-w1-generation-refresh-20261218-v1",
+  "generated_at_ict": "2026-12-18T19:10:00+07:00",
+  "evidence_type": "IMPLEMENTATION_AND_FIXTURE",
+  "status": "PASS_IMPLEMENTATION_BUILD_API_FIXTURE",
+  "endpoints": ["/stats/overview", "/stats/timeseries"],
+  "dashboard_poll_interval_seconds": 30,
+  "polling_only_while_page_active": true,
+  "source_generation_exposed_in_response": true,
+  "generation_mismatch_triggers_immediate_refresh": true,
+  "api_regression": {
+    "command": ".venv/bin/python -m pytest -q api/tests/test_stats_generation_cache.py",
+    "passed": 2
+  },
+  "web_build": {
+    "command": "npm run build",
+    "passed": true,
+    "warning": "ECharts output chunk exceeds 500 kB; build succeeds."
+  },
+  "browser_generation_swap_verified": false,
+  "live_registry_mutated": false,
+  "limitations": [
+    "A real Admin-approved registry generation swap has not been exercised in a mounted browser page.",
+    "Polling follows React Query foreground behavior and is paused while the tab is in the background."
+  ]
+}

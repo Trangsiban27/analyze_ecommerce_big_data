@@ -1,0 +1,31 @@
+{
+  "artifact_id": "v6-bl06-constant-brier-baseline-20261219-v1",
+  "artifacts_sha256": {
+    "acceptance.json": "eac25fa40e9a4e8a4e590ed5c37cbf56f69c88763dfd93ae51105e8d58794444",
+    "brier_comparison.csv": "75c7d758b2eef418a1580bf09366aa3a434111c623a661b946d35f015f54c79b",
+    "report.md": "4994f689ef3a51abbcec5dba888e9f0af3c96f798aab68dba0b0a7ea447ee83a"
+  },
+  "generated_at_utc": "2026-12-19T08:13:07+00:00",
+  "inputs_sha256": {
+    "e1/evaluation_protocol.json": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "e1/results/retrospective_run.json": "b74dcb79041196d48e81f1b7fff245c806cd92028dcb4cd891758a754a56325e",
+    "e1/results/test_metrics.csv": "f612b56f8e064406c3a6d6ee6794e9c79ef39df207902b03e8f9d4b57338adc8",
+    "e1/results/test_predictions.parquet": "56066744b6a5b3aa9970d20faacb28c6e999393dccdada50bfe856f841ddafd8",
+    "g0/development_membership.parquet": "3f87e8c1c7711e1bd58f53fd987bc5685a2c4d570aec2135bbaaf839faaeaa57",
+    "g0/protocol_manifest.json": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+    "g1/development_predictions.parquet": "57536a1320e01db7460c74c551462cdc7602819e6b62d3c1db50bb727ea63a57",
+    "g1/development_run.json": "3a77755c87926854b6469ba2a5e468ed742189dc723731fac1105400e55b6a09",
+    "g1/development_trials.json": "3c1c7bc6dd4f35aa1310c047855e940bec015b79f02251a1473e08307b531c5b",
+    "g1/protocol_manifest.json": "890ec436130517e0b77354633537949d542e5619440a7612f24fb11bcf3ed917"
+  },
+  "runner_sha256": "494d03ff0436a6223e0ad029e4b013bac5cbdfb3ddee343604a60d8176ea8858",
+  "source_lineage": {
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS_TRAIN_FIT_CONSTANT_BRIER_BASELINE_RETROSPECTIVE"
+}

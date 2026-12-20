@@ -1,0 +1,304 @@
+{
+  "artifact_id": "v6-ch2-commerce-runtime-acceptance-v1",
+  "checks": [
+    {
+      "correlation_id": "01014d3b-1b25-4d5d-aacd-74394fa83e57",
+      "http_status": 200,
+      "name": "dedicated_product_available",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "224187d2-2419-48de-884d-216c21870a99",
+      "http_status": 201,
+      "name": "customer_a_registration",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "9b9ea587-4bd4-4a25-b240-0d16aae87f22",
+      "http_status": 200,
+      "name": "customer_a_login",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "14dd79e7-1895-40f5-9110-545fb6f8dbad",
+      "http_status": 201,
+      "name": "customer_a_address",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "1237bfc6-48fe-4376-a8ee-96e641e70b98",
+      "http_status": 201,
+      "name": "customer_b_registration",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "6c441cba-0b13-431b-b47f-3db6a1865e57",
+      "http_status": 200,
+      "name": "customer_b_login",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "7adbf035-47d9-446f-a80c-330e7436727f",
+      "http_status": 201,
+      "name": "customer_b_address",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "22e04bef-9ae3-402c-ada9-406f44b08f39",
+      "http_status": 404,
+      "name": "T30_nonexistent_product_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "9dee54b8-f9d4-46c9-bd8a-1a03fb7dec39",
+      "http_status": 400,
+      "name": "T30_invalid_quantity_0_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "77e2adb4-9bbc-441f-89f5-b27d780f15fb",
+      "http_status": 400,
+      "name": "T30_invalid_quantity_-1_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "44213703-338c-4416-b12f-a264dd440a0f",
+      "http_status": 409,
+      "name": "T30_unknown_sku_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "04561b21-3a73-4aaa-8343-9a157a3b4727",
+      "http_status": 409,
+      "name": "T30_quantity_above_fixture_stock_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "52d07af1-028b-4c85-8521-4b74dba5e51a",
+      "http_status": 200,
+      "name": "customer_a_cart_one_unit",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "cf7d72ed-2ea8-49fa-af6c-e4f6c56a5ff6",
+      "http_status": 201,
+      "name": "customer_a_quote",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "bd52e574-b887-4e36-ac7b-a4f3e4498f9c",
+      "http_status": 200,
+      "name": "customer_b_cart_one_unit",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "7e1e4497-daaf-4d74-885f-9cdf2e527af8",
+      "http_status": 201,
+      "name": "customer_b_quote",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "90732d06-373e-4810-95b4-ec371416c990",
+      "http_status": 400,
+      "name": "T31_customer_1_client_reprice_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "0504178a-fe49-4949-a249-e413d9076cf7",
+      "http_status": 400,
+      "name": "T31_customer_2_client_reprice_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "004185e4-c40f-463d-a0b6-141cb3454a19",
+      "http_status": 200,
+      "name": "admin_inventory_read",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "8105ec5a-f8b2-409e-94be-959d79a5edf4",
+      "http_status": 202,
+      "name": "T32_customer_1_checkout",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "01134d0d-f7a0-4249-a5ef-aa6dae509219",
+      "http_status": 202,
+      "name": "T32_customer_2_checkout",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "7186cd38-9003-44f2-af79-1b96d07c956a",
+      "http_status": 200,
+      "name": "T32_customer_1_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "2abbd16c-61b6-433d-8958-276f868a3869",
+      "http_status": 200,
+      "name": "T32_customer_1_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "d89228f7-1bbe-4cfd-89ef-41eb8152d16b",
+      "http_status": 200,
+      "name": "T32_customer_1_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "90d212db-967c-4559-99b0-1e84920bbfbc",
+      "http_status": 200,
+      "name": "T32_customer_2_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "051ebd55-49f3-45e0-ac56-951fa66d86f8",
+      "http_status": 202,
+      "name": "T32_exact_same_key_retry_returns_same_order",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "9b36aa7e-1415-4324-9158-58e037c1ffea",
+      "http_status": 409,
+      "name": "T32_changed_payment_same_key_conflict",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "eae6fdad-dc94-46ca-8ad1-11b8fe2667e9",
+      "http_status": 200,
+      "name": "T32_winner_after_retry_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "bd166ea3-f24c-41d5-88f7-1476365d37af",
+      "http_status": 200,
+      "name": "T32_loser_after_retry_poll",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "0c7380ed-72b3-430f-a62b-a34e07502671",
+      "http_status": 200,
+      "name": "T32_customer_1_order_count",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "dd0751c4-b8fa-4714-a3e5-ea530ef02fa8",
+      "http_status": 200,
+      "name": "T32_customer_2_order_count",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "9efe76a2-b53c-4920-86bb-fdc84985498e",
+      "http_status": 200,
+      "name": "admin_inventory_read",
+      "status": "PASS"
+    },
+    {
+      "actual": {
+        "final_stock": {
+          "available": 0,
+          "on_hand": 0,
+          "reserved": 0,
+          "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90"
+        },
+        "initial_stock": {
+          "available": 1,
+          "on_hand": 1,
+          "reserved": 0,
+          "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90"
+        },
+        "per_customer_order_counts": [
+          1,
+          1
+        ],
+        "terminal_states": [
+          "CANCELLED",
+          "CONFIRMED"
+        ]
+      },
+      "name": "T32_exactly_one_confirmed_one_cancelled_stock_committed_once",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "8e105a6c-f98e-4d7f-a8a3-17d473c4de87",
+      "http_status": 409,
+      "name": "T34_direct_deliver_before_shipment_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "6f081fcf-57ce-44a2-ac1e-7d9e01cda0b7",
+      "http_status": 404,
+      "name": "T35_non_owner_review_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "898a472d-33fe-4660-b6be-1030c9ba3e38",
+      "http_status": 409,
+      "name": "T35_review_before_delivery_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "c2dfbbb5-58d1-4465-9c50-68926ce5506c",
+      "http_status": 400,
+      "name": "T35_invalid_review_score_0_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "277d25a1-6cf9-4107-8322-dcc8ee79cf4c",
+      "http_status": 400,
+      "name": "T35_invalid_review_score_6_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "5210bee1-cbf0-42f3-b908-87ce6545bb7d",
+      "http_status": 400,
+      "name": "T35_invalid_review_score_1.5_rejected",
+      "status": "PASS"
+    },
+    {
+      "correlation_id": "fe64c0dc-823c-4a46-bf49-9d0ad8d4a02f",
+      "http_status": 400,
+      "name": "T35_invalid_review_score_5_rejected",
+      "status": "PASS"
+    }
+  ],
+  "checks_failed": 0,
+  "checks_passed": 40,
+  "completed_at_utc": "2026-12-18T03:08:15.946064+00:00",
+  "environment": {
+    "compose_project": "olist-v6-demo",
+    "gateway_origin": "http://127.0.0.1:8090",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.14.5"
+  },
+  "fixture": {
+    "currency": "BRL",
+    "initial_available": 1,
+    "price_minor": 14500,
+    "product_id": "b98992ea80b467987a7fbb88e7f2076a",
+    "sku": "b98992ea80b467987a7fbb88e7f2076a-25be943a321c8938947bdaabca979a90"
+  },
+  "loser_order_id": "b89bc58c-f72d-44ed-ae97-e31437548232",
+  "mutated_only_isolated_demo_db": true,
+  "result": "PASS",
+  "run_id": "e34a6afe-c1dd-481e-938a-1926e8072c8c",
+  "scope": "Only isolated Compose project olist-v6-demo at http://127.0.0.1:8090; no shared olist-commerce service or database accessed.",
+  "shared_commerce_db_accessed": false,
+  "source": {
+    "commit": "619f1d96c5695f86bbbb45dc5739da9abc859a57",
+    "dirty_entry_count": 25,
+    "script_path": "scripts/run_v6_ch2_commerce_runtime_acceptance.py",
+    "script_sha256": "c73c4fbeddc4e243fce58789edfe5cf162909ad8d4441d806f12f69ad6c1062d",
+    "working_tree_clean": false
+  },
+  "started_at_utc": "2026-12-18T03:08:15.024729+00:00",
+  "status": "PASS",
+  "test_ids": [
+    "T30",
+    "T31",
+    "T32",
+    "T34",
+    "T35"
+  ],
+  "winner_order_id": "169aabef-9e00-4e0a-bcbb-a2fb400b190b"
+}

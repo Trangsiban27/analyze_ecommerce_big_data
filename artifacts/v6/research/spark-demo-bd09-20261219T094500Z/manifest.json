@@ -1,0 +1,55 @@
+{
+  "artifact_id": "v6-ch3-spark-queries-20261218-v1",
+  "artifact_sha256": {
+    "acceptance.json": "6e8889bb359a9e76bb4bbd2c3d4dd59d55a91fd99d25678d89e14406725f86f1",
+    "q1_agg_monthly_orders.csv": "938fe077b220e3e2a06f434ec567dd1fd20bedb6043d721dff78821d9f3690c5",
+    "q2_agg_review_distribution.csv": "f8d49a2b1e5a4de1b122ade1d10ee927fe8f1b0f76fd4fb05f8d3560aeb130bd",
+    "q3_agg_state_risk.csv": "448d17e0017e5ce4cff95cc071521ec63c2cddaf39dc94e627ce383aa99f3e72",
+    "q4_agg_delay_score.csv": "1ab5ad59cb4f2d06754bab4b02ce781ee7474eb97ea78afdbbebafe003bef765",
+    "q5_agg_distance_risk.csv": "0c365c8ea0ec08952f2bde66f41bd63468a9d8817cd62e57e25c5ba63a70d518",
+    "q6_agg_category_risk.csv": "c8d0cbf6a9c1f00b56ae84be70b2cf2b3cfdef8815ac880efee17fe817ca3aa9",
+    "q7_agg_payment_mix.csv": "cb9e8b249687db19c5c1f949e848da24d9cc9b180c4b4ecfa7323fcb0108f88d",
+    "report.md": "179c7a01bfe068116c0ef4eb4e6f3bf19b25148ed924bd4c0bda2bb75af3a3c2"
+  },
+  "generated_at_utc": "2026-12-19T08:58:33+00:00",
+  "model_feature_export": {
+    "columns": [
+      "order_id",
+      "customer_state",
+      "customer_zip_code_prefix",
+      "order_month",
+      "order_day_of_week",
+      "item_count",
+      "seller_count",
+      "total_price",
+      "total_freight",
+      "source_collection",
+      "source_run_id",
+      "data_version",
+      "feature_run_id",
+      "source_manifest_sha256"
+    ],
+    "path": "artifacts/v6/research/spark-demo-bd09-20261219T094500Z/model_features/order_features_clean_orders.parquet",
+    "read_only_mongo_source": true,
+    "row_count": 96478,
+    "sha256": "f190a24761e1fd775359888a5262fa5c0970563c91f8f7c904f0530c521001e9",
+    "source_collection": "clean_orders"
+  },
+  "runner": "02_spark/run_v6_ch3_queries.py",
+  "runner_sha256": "2dacc00a7b7e7a7ea9a3545286c9a30d685d7578c59d0d4d00dc541d32e73f5e",
+  "source_lineage": {
+    "cohort_timezone": "America/Sao_Paulo",
+    "feature_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "label_snapshot_id": "f35607e5ab324790989cc982bf8697b0:1:08901c8f5be346f9825c966a4f36670d:08c62034c406",
+    "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS_QUERY_SCOPE"
+}

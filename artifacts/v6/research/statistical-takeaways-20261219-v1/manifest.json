@@ -1,0 +1,26 @@
+{
+  "artifact_id": "v6-statistical-takeaways-v1",
+  "builder_sha256": "3445d9423e00965b0c399a3514f98678ae371291591854f6a14d2e05db8e2cc5",
+  "evaluation_protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "generated_at_utc": "2026-12-19T07:06:39+00:00",
+  "limitations": [
+    "Retrospective test is partially exposed; formal protocol is draft.",
+    "Associations do not establish causal effects or independent predictive performance.",
+    "This builder packages existing GLM output; it does not fit or validate a new model."
+  ],
+  "output_sha256": {
+    "report.md": "96422b6f1f752c9a6e86863a1068cb5ee02ea945e317394b34850791f4ba297a",
+    "statistical_takeaways.csv": "2be0f04897616e65da6fbc82c55849b68f8bf0e1c266969e79c96c2d76888b40"
+  },
+  "source_glm_sha256": "5fd06fa6c7fd86b6dc908b2c1954035e0a582b3c387f3f7edb2105fe40749f50",
+  "source_lineage": {
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "source_manifest_sha256": "830a13207f1bc5c050d409de57ebb66dba48e02f0265cee523cf8bca060ba143",
+  "status": "PASS_SOURCE_HASH_AND_LINEAGE_CHECKS"
+}

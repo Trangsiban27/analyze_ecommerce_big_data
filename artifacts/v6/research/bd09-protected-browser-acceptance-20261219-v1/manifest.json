@@ -1,0 +1,11 @@
+{
+  "artifact_id": "v6-bd09-protected-browser-acceptance-20261219-v1",
+  "created_on": "2026-12-19",
+  "status": "PASS_AUTHENTICATED_RESEARCH_ROUTE_RENDERED",
+  "bd09_status": "PARTIAL",
+  "files": {
+    "report.md": "33e18435f3c09a746e86b6fabc701659aa3af1b97c615592e9fb9ce61b93bda0",
+    "acceptance.json": "3c849cdc4ca5113bed1ade942544a1eefe52513ac4982d94d1eeb0a108f07dbe"
+  },
+  "scope": "authenticated browser route and rendered artifact acceptance; no raw HTTP status or screenshot captured"
+}

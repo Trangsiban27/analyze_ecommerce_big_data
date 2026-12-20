@@ -1,0 +1,4 @@
+rule,source,raw_pattern_redacted,repair_policy,clean_pattern_redacted,affected_records,denominator,count_basis
+R1.1,orders,order_status=delivered; delivered_customer timestamp=NULL,Retain the order and source evidence; mark missing delivery timestamp.,timestamps.delivered_customer=NULL; flags.delivered_customer_missing=true,8,99441,Active clean_orders flag count; equals E9 source audit hit count.
+R1.4,orders,delivered_carrier timestamp < approved timestamp,Preserve original timestamps; null the invalid downstream carrier timestamp and flag.,timestamps.delivered_carrier=NULL; timestamps_original retained; flags.carrier_before_approved=true,1359,99441,Active clean_orders flag count; equals E9 source audit hit count.
+R1.9,products,category.name_pt is NULL or blank,Fill only missing category; do not infer from reviews or unrelated fields.,"category={name_pt:unknown,name_en:unknown}",610,32951,Active repair_log affected count; equals E9 source audit hit count.

@@ -1,0 +1,11 @@
+{
+  "artifact_id": "v6-ch2-snapshot-read-acceptance-v1",
+  "artifact_sha256": {
+    "acceptance.json": "9138010abd0ffde7e94de8b4d3c2ed87d5a7784953f5dc8ca09815767273a44b"
+  },
+  "read_only": true,
+  "runner": "scripts/run_v6_ch2_snapshot_read_acceptance.py",
+  "runner_sha256": "ca9f8268a04955ad47feb57efbc02527070a93f3fe6918734895aa8681d603c3",
+  "snapshot_id": "f35607e5ab324790989cc982bf8697b0:1:e7fb235783874f9baaf44c5084c18d6e:08c62034c406",
+  "status": "PASS"
+}

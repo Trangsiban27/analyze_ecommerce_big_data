@@ -1,0 +1,55 @@
+{
+  "artifact_id": "chapter-7-single-order-shap-development-20261218-v1",
+  "generated_at": "2026-12-18T23:18:52+07:00",
+  "status": "PASS_DEVELOPMENT_ILLUSTRATION",
+  "scope": {
+    "split": "val_tune",
+    "horizon_days": 60,
+    "feature_tier": "A_core",
+    "feature_count": 35,
+    "selection_rule": "minimum SHA-256(order_id) over H=60 val_tune S_A membership rows with logged predictions; outcome/score is not used for selection",
+    "test_rows_read": false,
+    "formal_protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "interpretation": "single-row additive explanation in raw-margin log-odds; descriptive example only, not causal or population evidence"
+  },
+  "example": {
+    "order_id_short": "919c9191",
+    "order_id_sha256": "00038e2be85297e41861dd3487611787114a7e2dad73f263eecf6136bac7a23c",
+    "model_id": "v6_a_core_dev_890ec4361305",
+    "g1_protocol_manifest_sha256": "890ec436130517e0b77354633537949d542e5619440a7612f24fb11bcf3ed917",
+    "feature_values_by_group": {
+      "purchase_month": "9",
+      "purchase_weekday": "2",
+      "customer_state": "SP",
+      "customer_zip_prefix": "01452 (mapped to other)",
+      "item_count": "1",
+      "seller_count": "1",
+      "total_price": "44.00",
+      "total_freight": "7.78"
+    },
+    "base_value_raw_margin": 0.005380860064178705,
+    "reconstructed_raw_margin": 0.26298245787620544,
+    "model_probability": 0.5653693079948425,
+    "recorded_val_tune_raw_score": 0.5653693079948425,
+    "probability_abs_difference": 0.0,
+    "tree_shap_additivity_abs_error": 8.940696716308594e-08,
+    "sum_group_contributions": 0.2576016840466764
+  },
+  "input_sha256": {
+    "artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3/protocol_manifest.json": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+    "artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3/development_a_core.parquet": "25f250f83e06413e2c72665bc858b6852f02688abd9b6120aa15c5978ecf0182",
+    "artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3/development_membership.parquet": "3f87e8c1c7711e1bd58f53fd987bc5685a2c4d570aec2135bbaaf839faaeaa57",
+    "artifacts/v6/research/g1-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v4/protocol_manifest.json": "890ec436130517e0b77354633537949d542e5619440a7612f24fb11bcf3ed917",
+    "artifacts/v6/research/g1-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v4/development_predictions.parquet": "57536a1320e01db7460c74c551462cdc7602819e6b62d3c1db50bb727ea63a57",
+    "artifacts/v6/research/g1-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v4/xgb_bundle/model.json": "f78a0da52db6b9c011a4586e3aabd5f6b81a2eb99c349bcf62faa97733d515e4",
+    "artifacts/v6/research/g1-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v4/xgb_bundle/preprocess.json": "695c5508ae6851788b187970927ad891a0c5c2d3c4cb2c6a847defe616061c14",
+    "artifacts/v6/research/g1-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v4/xgb_bundle/metadata.json": "0366bc2167212c3f838404f1b08360a5c090efe816e5cc0c3e4bb266c9696f8a",
+    "artifacts/v6/research/e1-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v5/evaluation_protocol.json": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "artifacts/v6/research/chapter-7-figures-20261218-v1/generate_single_order_shap.py": "811f6e700e9892dba38fff19f688033fdb4c9b215062f3ac862324ee91752ee1"
+  },
+  "output_sha256": {
+    "single_order_shap_grouped.csv": "cc4fa6d779bf6d5d8f016b0aef89a1b660ec51c92a4092e26aabe502ccb2314e",
+    "single_order_shap_features.csv": "0e81688836942079384b1baad7ab43d723a7f3cb4d5cb2325b2f0bd7e0fd2acf"
+  }
+}

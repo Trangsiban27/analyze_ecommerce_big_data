@@ -42,6 +42,7 @@ _spark_session_mod = _load_spark_module("spark_session_under_test", "spark_sessi
 build_order_features_from_frames = _spark_features.build_order_features_from_frames
 resolve_variant_and_orders_collection = _spark_features.resolve_variant_and_orders_collection
 compute_missing_zip_fallback_stats = _spark_repair.compute_missing_zip_fallback_stats
+annotate_geography_match = _spark_repair.annotate_geography_match
 normalize_city_text = _spark_repair.normalize_city_text
 normalize_clean_geo_zip = _spark_repair.normalize_clean_geo_zip
 repair_geolocation = _spark_repair.repair_geolocation
@@ -181,6 +182,169 @@ def _utc(year: int, month: int, day: int, hour: int = 12) -> datetime:
     return datetime(year, month, day, hour, 0, tzinfo=timezone.utc)
 
 
+class _MemoryCollection:
+    def __init__(self, database, name: str, docs=None):
+        self.database = database
+        self.name = name
+        self.docs = list(docs or [])
+        self.indexes = []
+
+    def count_documents(self, _query):
+        return len(self.docs)
+
+    def find_one(self, _query):
+        return dict(self.docs[0]) if self.docs else None
+
+    def aggregate(self, pipeline, **_kwargs):
+        output = pipeline[-1]["$out"]
+        self.database[output].docs = json.loads(json.dumps(self.docs))
+        return iter(())
+
+    def insert_one(self, document):
+        self.docs.append(dict(document))
+
+    def create_index(self, key, *args, **kwargs):
+        self.indexes.append((key, args, kwargs))
+
+    def update_one(self, _query, update):
+        if self.docs:
+            self.docs[0].update(update.get("$set", {}))
+
+    def update_many(self, _query, _update):
+        return None
+
+    def replace_one(self, query, replacement):
+        if not self.docs:
+            return type("Result", (), {"matched_count": 0})()
+        current = self.docs[0]
+        matches = all(
+            (current.get(key) in value["$in"] if isinstance(value, dict) and "$in" in value else current.get(key) == value)
+            for key, value in query.items()
+        )
+        if matches:
+            self.docs[0] = dict(replacement)
+        return type("Result", (), {"matched_count": int(matches)})()
+
+
+class _MemoryDatabase:
+    def __init__(self, collections):
+        self.collections = {name: _MemoryCollection(self, name, docs) for name, docs in collections.items()}
+
+    def __getitem__(self, name):
+        if name not in self.collections:
+            self.collections[name] = _MemoryCollection(self, name)
+        return self.collections[name]
+
+    def __getattr__(self, name):
+        return self[name]
+
+    def list_collection_names(self):
+        return list(self.collections)
+
+    def drop_collection(self, name):
+        self.collections.pop(name, None)
+
+
+def test_refresh_archives_and_restores_approved_repair_outputs():
+    from copy import deepcopy
+
+    names = (*_spark_repair.CLEAN_OUTPUT_COLLECTIONS, "repair_log")
+    initial = {name: [{"_id": name, "value": 1}] for name in names}
+    database = _MemoryDatabase(initial)
+    context = {
+        "previous_stage_status": "REPAIRED",
+        "previous_clean_counts": {name: 1 for name in names},
+        "previous_pointer": {
+            "repair_run_id": "old-run",
+            "repair_code_sha256": "a" * 64,
+        },
+        "repair_run_id": "new-run-123456789",
+        "source_run_id": "source-run",
+        "data_version": "1",
+        "source_manifest_sha256": "b" * 64,
+    }
+
+    _spark_repair._archive_approved_repair_generation(database, context)
+    assert context["archive_collections"] == {
+        name: f"archive_{name}" for name in names
+    }
+    for name in names:
+        database[name].docs = [{"_id": name, "value": 2}]
+
+    _spark_repair._restore_archived_repair_generation(database, context)
+
+    for name in names:
+        assert database[name].docs == deepcopy(initial[name])
+    assert all(database[name].indexes for name in _spark_repair.CLEAN_OUTPUT_COLLECTIONS)
+    assert database["repair_generation_archives"].docs[0]["state"] == "ROLLBACK_READY"
+
+
+def test_refresh_archive_failure_cleans_partial_archive_and_does_not_touch_source():
+    names = (*_spark_repair.CLEAN_OUTPUT_COLLECTIONS, "repair_log")
+    initial = {name: [{"_id": name}] for name in names}
+    database = _MemoryDatabase(initial)
+    context = {
+        "previous_stage_status": "REPAIRED",
+        "previous_clean_counts": {name: 2 if name == "clean_orders" else 1 for name in names},
+        "previous_pointer": {"repair_run_id": "old-run"},
+        "repair_run_id": "candidate-123456789",
+    }
+
+    with pytest.raises(RuntimeError, match="Archived collection 'clean_orders'"):
+        _spark_repair._archive_approved_repair_generation(database, context)
+
+    assert all(database[name].docs == initial[name] for name in names)
+    assert not any(name.startswith("archive_") for name in database.list_collection_names())
+
+
+def test_failed_refresh_restores_prior_clean_data_manifest_and_registry():
+    names = (*_spark_repair.CLEAN_OUTPUT_COLLECTIONS, "repair_log")
+    initial = {name: [{"_id": name, "value": "approved"}] for name in names}
+    previous_pointer = {
+        "_id": "olist", "status": "READY", "stage_status": "REPAIRED",
+        "approval_status": "APPROVED", "run_id": "source-run",
+        "data_version": "1", "source_manifest_sha256": "b" * 64,
+        "repair_run_id": "old-run", "repair_code_sha256": "a" * 64,
+        "repair_output_collection_counts": {name: 1 for name in names},
+        "feature_outputs": {"clean": {"feature_run_id": "old-feature"}},
+    }
+    previous_manifest = {
+        "_id": "source-run", "source_manifest_sha256": "b" * 64,
+        "approval_status": "APPROVED", "approval_record": {"approval_id": "old-approval"},
+    }
+    pending_pointer = {
+        **previous_pointer, "status": "BUILDING", "approval_status": "PENDING_REVIEW",
+        "repair_run_id": "new-run-123456789", "repair_code_sha256": "c" * 64,
+    }
+    pending_manifest = {**previous_manifest, "approval_status": "PENDING_REVIEW"}
+    database = _MemoryDatabase({
+        **initial,
+        "source_manifest_registry": [pending_pointer],
+        "source_manifests": [pending_manifest],
+    })
+    context = {
+        "previous_stage_status": "REPAIRED",
+        "previous_clean_counts": {name: 1 for name in names},
+        "previous_pointer": previous_pointer,
+        "previous_manifest": previous_manifest,
+        "repair_run_id": "new-run-123456789",
+        "source_run_id": "source-run",
+        "data_version": "1",
+        "source_manifest_sha256": "b" * 64,
+    }
+    _spark_repair._archive_approved_repair_generation(database, context)
+    for name in names:
+        database[name].docs = [{"_id": name, "value": "partial-candidate"}]
+
+    _spark_repair._restore_raw_source_after_repair_failure(database, context)
+
+    assert database["source_manifest_registry"].docs[0] == previous_pointer
+    assert database["source_manifests"].docs[0] == previous_manifest
+    for name in names:
+        assert database[name].docs == initial[name]
+    assert database["repair_generation_archives"].docs[0]["state"] == "RESTORED_AFTER_FAILED_CANDIDATE"
+
+
 def _item(order_item_id: int, product_id: str, seller_id: str, price: float, freight: float) -> dict:
     return {
         "order_item_id": order_item_id,
@@ -274,7 +438,7 @@ def test_resolve_variant_and_orders_collection() -> None:
 
 def test_repair_orders_all_rules_and_idempotency(spark: SparkSession, tmp_path: Path) -> None:
     rows = [
-        # R1.1: delivered missing delivered_customer -> dropped
+        # R1.1: delivered missing delivered_customer -> retained and flagged
         {
             "_id": "ord_r1_1",
             "order_id": "ord_r1_1",
@@ -292,7 +456,7 @@ def test_repair_orders_all_rules_and_idempotency(spark: SparkSession, tmp_path: 
                 "estimated_delivery": _utc(2018, 5, 10),
             },
         },
-        # R1.2: delivered_customer < purchase -> dropped
+        # R1.2: delivered_customer < purchase -> retained and flagged
         {
             "_id": "ord_r1_2",
             "order_id": "ord_r1_2",
@@ -346,7 +510,7 @@ def test_repair_orders_all_rules_and_idempotency(spark: SparkSession, tmp_path: 
                 "estimated_delivery": _utc(2018, 5, 15),
             },
         },
-        # R1.5 + R1.6: >1 review (tie-break review_id desc) and shared review_id across 2 orders
+        # R1.5 + R1.6: preserve >1 review and flag a review_id shared across 2 orders
         {
             "_id": "ord_r1_5_6a",
             "order_id": "ord_r1_5_6a",
@@ -427,6 +591,61 @@ def test_repair_orders_all_rules_and_idempotency(spark: SparkSession, tmp_path: 
                 "estimated_delivery": _utc(2018, 5, 15),
             },
         },
+        # Expected delivery is a calendar date at midnight, not an instant. This
+        # delivery is 23:59 in Brazil on the expected date and must be on time.
+        {
+            "_id": "ord_calendar_on_time",
+            "order_id": "ord_calendar_on_time",
+            "customer_id": "c9",
+            "customer": {"customer_id": "c9", "customer_unique_id": "u9", "zip_code_prefix": "01001", "city": "sao paulo", "state": "SP"},
+            "order_status": "delivered",
+            "items": [],
+            "payments": [],
+            "reviews": [],
+            "timestamps": {
+                "purchase": _utc(2018, 5, 1),
+                "approved": _utc(2018, 5, 1, 13),
+                "delivered_carrier": _utc(2018, 5, 2),
+                "delivered_customer": datetime(2018, 5, 11, 2, 59, tzinfo=timezone.utc),
+                "estimated_delivery": _utc(2018, 5, 10, 0),
+            },
+        },
+        # At exactly 00:00 Brazil time on the next calendar day, it is one day late.
+        {
+            "_id": "ord_calendar_late",
+            "order_id": "ord_calendar_late",
+            "customer_id": "c10",
+            "customer": {"customer_id": "c10", "customer_unique_id": "u10", "zip_code_prefix": "01001", "city": "sao paulo", "state": "SP"},
+            "order_status": "delivered",
+            "items": [],
+            "payments": [],
+            "reviews": [],
+            "timestamps": {
+                "purchase": _utc(2018, 5, 1),
+                "approved": _utc(2018, 5, 1, 13),
+                "delivered_carrier": _utc(2018, 5, 2),
+                "delivered_customer": _utc(2018, 5, 11, 3),
+                "estimated_delivery": _utc(2018, 5, 10, 0),
+            },
+        },
+        # No expected-date value means the comparison is unavailable, not on-time.
+        {
+            "_id": "ord_calendar_unknown",
+            "order_id": "ord_calendar_unknown",
+            "customer_id": "c11",
+            "customer": {"customer_id": "c11", "customer_unique_id": "u11", "zip_code_prefix": "01001", "city": "sao paulo", "state": "SP"},
+            "order_status": "delivered",
+            "items": [],
+            "payments": [],
+            "reviews": [],
+            "timestamps": {
+                "purchase": _utc(2018, 5, 1),
+                "approved": _utc(2018, 5, 1, 13),
+                "delivered_carrier": _utc(2018, 5, 2),
+                "delivered_customer": _utc(2018, 5, 11, 3),
+                "estimated_delivery": None,
+            },
+        },
     ]
 
     df = _df_from_rows(spark, tmp_path, "orders_r1", rows, ORDER_SCHEMA)
@@ -442,26 +661,73 @@ def test_repair_orders_all_rules_and_idempotency(spark: SparkSession, tmp_path: 
         "R1.6": 2,
         "R1.7": 1,
         "R1.8": 2,
+        "R1.15": 1,
     }
     assert cust_city_changed_1 == 1
 
     by_id = {row["order_id"]: row.asDict(recursive=True) for row in clean_1.collect()}
     assert set(by_id.keys()) == {
+        "ord_r1_1",
+        "ord_r1_2",
         "ord_r1_3",
         "ord_r1_4",
         "ord_r1_5_6a",
         "ord_r1_6b_7",
         "ord_r1_8a",
         "ord_r1_8b",
+        "ord_calendar_on_time",
+        "ord_calendar_late",
+        "ord_calendar_unknown",
     }
+    assert by_id["ord_r1_1"]["timestamps"]["delivered_customer"] is None
+    assert by_id["ord_r1_1"]["flags"]["delivered_customer_missing"] is True
+    assert by_id["ord_r1_1"]["flags"]["timestamp_order_issue"] is True
+    source_r1_2_timestamp = (
+        df.filter(df.order_id == "ord_r1_2").first()["timestamps"]["delivered_customer"]
+    )
+    assert by_id["ord_r1_2"]["timestamps"]["delivered_customer"] is None
+    assert by_id["ord_r1_2"]["timestamps_original"]["delivered_customer"] == source_r1_2_timestamp
+    assert by_id["ord_r1_2"]["flags"]["delivered_before_purchase"] is True
+    assert by_id["ord_r1_2"]["flags"]["timestamp_order_issue"] is True
     assert by_id["ord_r1_3"]["timestamps"]["approved"] is None
+    source_r1_3_approved = (
+        df.filter(df.order_id == "ord_r1_3").first()["timestamps"]["approved"]
+    )
+    assert by_id["ord_r1_3"]["timestamps_original"]["approved"] == source_r1_3_approved
+    assert by_id["ord_r1_3"]["flags"]["approved_before_purchase"] is True
     assert by_id["ord_r1_3"]["flags"]["timestamp_order_issue"] is True
     assert by_id["ord_r1_3"]["customer"]["city"] == "sao paulo"
 
     assert by_id["ord_r1_4"]["timestamps"]["delivered_carrier"] is None
+    source_r1_4_carrier = (
+        df.filter(df.order_id == "ord_r1_4").first()["timestamps"]["delivered_carrier"]
+    )
+    assert by_id["ord_r1_4"]["timestamps_original"]["delivered_carrier"] == source_r1_4_carrier
+    assert by_id["ord_r1_4"]["flags"]["carrier_before_approved"] is True
     assert by_id["ord_r1_4"]["flags"]["timestamp_order_issue"] is True
 
-    assert [r["review_id"] for r in by_id["ord_r1_5_6a"]["reviews"]] == ["rev_shared"]
+    on_time = by_id["ord_calendar_on_time"]["delivery_calendar"]
+    assert on_time["timezone"] == "America/Sao_Paulo"
+    assert on_time["expected_delivery_date"].isoformat() == "2018-05-10"
+    assert on_time["delivered_customer_date"].isoformat() == "2018-05-10"
+    assert on_time["late_days"] == 0
+    assert on_time["is_late"] is False
+    late = by_id["ord_calendar_late"]["delivery_calendar"]
+    assert late["delivered_customer_date"].isoformat() == "2018-05-11"
+    assert late["late_days"] == 1
+    assert late["is_late"] is True
+    unknown = by_id["ord_calendar_unknown"]["delivery_calendar"]
+    assert unknown["late_days"] is None
+    assert unknown["is_late"] is None
+    assert unknown["source_timezone_attestation"] == "BLOCKED_REFERENCE"
+
+    crosswalk = {entry["rule_id"]: entry for entry in logs_1}
+    assert crosswalk["R1.7"]["v6_spec_rule"] == "V6 R1.5"
+    assert crosswalk["R1.15"]["v6_spec_rule"] == "V6 R1.11"
+    assert crosswalk["R1.15"]["implementation_rule"] == "R1.15"
+
+    assert [r["review_id"] for r in by_id["ord_r1_5_6a"]["reviews"]] == ["rev_old", "rev_shared"]
+    assert by_id["ord_r1_5_6a"]["flags"]["multiple_reviews"] is True
     assert by_id["ord_r1_5_6a"]["flags"]["shared_review_id"] is True
     assert by_id["ord_r1_6b_7"]["flags"]["shared_review_id"] is True
     assert by_id["ord_r1_6b_7"]["flags"]["payment_mismatch"] is True
@@ -551,6 +817,8 @@ def test_repair_geo_sellers_r1_11_to_r1_14_and_idempotency(spark: SparkSession, 
         {"zip_code_prefix": "01001", "lat": -23.55, "lng": -46.63, "city": "São Paulo", "state": "SP"},
         # Second valid coordinate in same zip with decomposed tilde
         {"zip_code_prefix": "01001", "lat": -23.56, "lng": -46.64, "city": "sa\u0303o paulo", "state": "SP"},
+        # In-bounds coordinate outlier used to validate robust dispersion summary
+        {"zip_code_prefix": "01001", "lat": -23.70, "lng": -46.80, "city": "sao paulo", "state": "SP"},
         # Out-of-bounds coordinate -> R1.12 drops 1
         {"zip_code_prefix": "01001", "lat": 41.15, "lng": -8.61, "city": "porto", "state": "SP"},
     ]
@@ -567,13 +835,24 @@ def test_repair_geo_sellers_r1_11_to_r1_14_and_idempotency(spark: SparkSession, 
     assert set(zips.keys()) == {"01001"}
     assert zips["01001"]["city"] == "sao paulo"
     assert zips["01001"]["state"] == "SP"
-    assert zips["01001"]["coordinate_count"] == 2
+    assert zips["01001"]["coordinate_count"] == 3
     assert zips["01001"]["location"]["type"] == "Point"
-    assert zips["01001"]["location"]["coordinates"] == pytest.approx([-46.635, -23.555])
+    assert zips["01001"]["location"]["coordinates"] == pytest.approx([-46.64, -23.56])
+    assert zips["01001"]["coordinate_count_raw"] == 4
+    assert zips["01001"]["location_without_exact_dedup"]["coordinates"] == pytest.approx(
+        [-46.635, -23.555]
+    )
+    assert zips["01001"]["dedup_sensitivity_latitude_degrees"] == pytest.approx(-0.005)
+    assert zips["01001"]["dedup_sensitivity_longitude_degrees"] == pytest.approx(-0.005)
+    assert zips["01001"]["dedup_sensitivity_km"] > 0
+    assert zips["01001"]["latitude_mad"] == pytest.approx(0.01)
+    assert zips["01001"]["robust_outlier_count"] == 1
+    assert zips["01001"]["robust_outlier_fraction"] == pytest.approx(1 / 3)
+    assert zips["01001"]["robust_outlier_threshold_mad"] == 3.5
 
     cities = {row["_id"]: row.asDict(recursive=True) for row in clean_geo_city.collect()}
     assert "SP|sao paulo" in cities
-    assert cities["SP|sao paulo"]["coordinate_count"] == 2
+    assert cities["SP|sao paulo"]["coordinate_count"] == 3
 
     # Idempotency on clean_geo_zip and clean_sellers
     clean_geo_zip_2, zip_changed_2 = normalize_clean_geo_zip(clean_geo_zip)
@@ -598,6 +877,114 @@ def test_repair_geo_sellers_r1_11_to_r1_14_and_idempotency(spark: SparkSession, 
     clean_sellers_2, sell_changed_2 = repair_sellers(clean_sellers_1)
     assert sell_changed_2 == 0
     assert clean_sellers_2.collect()[0].asDict(recursive=True) == sell_1_dict
+
+    geo_entities = _df_from_rows(
+        spark,
+        tmp_path,
+        "geo_match_tiers",
+        [
+            {
+                "_id": "geo_exact",
+                "order_id": "geo_exact",
+                "customer_id": "c1",
+                "customer": {"customer_id": "c1", "customer_unique_id": "u1", "zip_code_prefix": "01001", "city": "sao paulo", "state": "SP"},
+                "order_status": "delivered",
+                "items": [],
+                "payments": [],
+                "reviews": [],
+                "timestamps": {"purchase": None, "approved": None, "delivered_carrier": None, "delivered_customer": None, "estimated_delivery": None},
+            },
+            {
+                "_id": "geo_city_fallback",
+                "order_id": "geo_city_fallback",
+                "customer_id": "c2",
+                "customer": {"customer_id": "c2", "customer_unique_id": "u2", "zip_code_prefix": "99999", "city": "sao paulo", "state": "SP"},
+                "order_status": "delivered",
+                "items": [],
+                "payments": [],
+                "reviews": [],
+                "timestamps": {"purchase": None, "approved": None, "delivered_carrier": None, "delivered_customer": None, "estimated_delivery": None},
+            },
+            {
+                "_id": "geo_unresolved_state_only",
+                "order_id": "geo_unresolved_state_only",
+                "customer_id": "c3",
+                "customer": {"customer_id": "c3", "customer_unique_id": "u3", "zip_code_prefix": "88888", "city": "unknown city", "state": "SP"},
+                "order_status": "delivered",
+                "items": [],
+                "payments": [],
+                "reviews": [],
+                "timestamps": {"purchase": None, "approved": None, "delivered_carrier": None, "delivered_customer": None, "estimated_delivery": None},
+            },
+            {
+                "_id": "geo_zip_metadata_conflict",
+                "order_id": "geo_zip_metadata_conflict",
+                "customer_id": "c4",
+                "customer": {"customer_id": "c4", "customer_unique_id": "u4", "zip_code_prefix": "01001", "city": "rio de janeiro", "state": "RJ"},
+                "order_status": "delivered",
+                "items": [],
+                "payments": [],
+                "reviews": [],
+                "timestamps": {"purchase": None, "approved": None, "delivered_carrier": None, "delivered_customer": None, "estimated_delivery": None},
+            },
+        ],
+        ORDER_SCHEMA,
+    )
+    geo_enriched, geo_tiers = annotate_geography_match(
+        geo_entities,
+        clean_geo_zip,
+        clean_geo_city,
+        zip_prefix_col="customer.zip_code_prefix",
+        city_col="customer.city",
+        state_col="customer.state",
+        output_col="customer_geography",
+    )
+    enriched_by_id = {
+        row["order_id"]: row.asDict(recursive=True)
+        for row in geo_enriched.collect()
+    }
+    exact_geo = enriched_by_id["geo_exact"]["customer_geography"]
+    assert exact_geo["zip_match_status"] == "MATCHED"
+    assert exact_geo["match_tier"] == "ZIP_EXACT"
+    assert exact_geo["fallback_tier"] == "NONE"
+    assert exact_geo["uncertainty_km"] > 0
+    assert exact_geo["uncertainty_method"] == "ZIP_COORDINATE_MAD"
+    city_geo = enriched_by_id["geo_city_fallback"]["customer_geography"]
+    assert city_geo["zip_match_status"] == "UNMATCHED"
+    assert city_geo["match_tier"] == "CITY_STATE_FALLBACK"
+    assert city_geo["fallback_tier"] == "CITY_STATE"
+    assert city_geo["uncertainty_km"] is None
+    assert city_geo["uncertainty_level"] == "CITY_STATE_SPREAD_UNQUANTIFIED"
+    unresolved_geo = enriched_by_id["geo_unresolved_state_only"]["customer_geography"]
+    assert unresolved_geo["match_tier"] == "UNRESOLVED"
+    assert unresolved_geo["location"] is None
+    assert unresolved_geo["state_only_fallback_applied"] is False
+    assert unresolved_geo["uncertainty_level"] == "UNRESOLVED_HIGH_UNCERTAINTY"
+    conflict_geo = enriched_by_id["geo_zip_metadata_conflict"]["customer_geography"]
+    assert conflict_geo["zip_match_status"] == "CONFLICT"
+    assert conflict_geo["match_tier"] == "ZIP_METADATA_CONFLICT_UNRESOLVED"
+    assert conflict_geo["location"] is None
+    assert conflict_geo["zip_state_conflict"] is True
+    assert conflict_geo["uncertainty_level"] == "UNRESOLVED_HIGH_UNCERTAINTY"
+    assert geo_tiers == {
+        "ZIP_EXACT": 1,
+        "CITY_STATE_FALLBACK": 1,
+        "UNRESOLVED": 1,
+        "ZIP_METADATA_CONFLICT_UNRESOLVED": 1,
+    }
+    sellers_with_geo, seller_tiers = annotate_geography_match(
+        clean_sellers_1,
+        clean_geo_zip,
+        clean_geo_city,
+        zip_prefix_col="zip_code_prefix",
+        city_col="city",
+        state_col="state",
+        output_col="seller_geography",
+    )
+    seller_geo = sellers_with_geo.first()["seller_geography"]
+    assert seller_geo["match_tier"] == "ZIP_METADATA_CONFLICT_UNRESOLVED"
+    assert seller_geo["location"] is None
+    assert seller_tiers == {"ZIP_METADATA_CONFLICT_UNRESOLVED": 1}
 
 
 def test_clean_features_r1_13_fallback_and_new_columns(spark: SparkSession, tmp_path: Path) -> None:
@@ -733,7 +1120,7 @@ def test_clean_features_r1_13_fallback_and_new_columns(spark: SparkSession, tmp_
         orders_df, sellers_df, clean_geo_zip, clean_geo_city
     )
     assert fallback_stats["orders_missing"] == 1
-    assert fallback_stats["orders_state_fallback"] == 1
+    assert fallback_stats["orders_state_only_candidate_unapplied"] == 1
     assert fallback_stats["sellers_missing"] == 1
     assert fallback_stats["sellers_city_fallback"] == 1
 

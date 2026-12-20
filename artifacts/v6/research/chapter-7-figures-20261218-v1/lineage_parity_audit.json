@@ -1,0 +1,141 @@
+{
+  "artifact_id": "chapter-7-lineage-parity-20261218-v1",
+  "generated_at": "2026-12-18T23:18:51+07:00",
+  "status": "PASS_SHARED_SOURCE_AND_SCORE_PARITY_WITH_DISTINCT_GENERATIONS",
+  "scope": {
+    "protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "model_retrained": false,
+    "claim_boundary": "The active Chapter 2 feature generation is not the feature artifact used to fit the historical E1 model. The comparison establishes identical source CSV digests, test membership, labels and near-machine-precision E1 scores across recorded runs; it does not claim that E1 was refit on the active feature generation."
+  },
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "evaluation_runs": {
+    "canonical_e1_r1": {
+      "protocol_sha256": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d",
+      "g0_protocol_sha256": "74702636e646bbe48dcea6f6b4afded1237ca85f759f94a3be871a76079613de",
+      "g1_run_sha256": "22d625c71c83b34cffac6981f3c057dbeced66df83555163d27b941e98f3d0cf",
+      "run_record_sha256": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c",
+      "membership_sha256": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+      "predictions_sha256": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8",
+      "e14_run_id": "v6-e14-a-core-vs-extended-h60-r1",
+      "e15_run_id": "v6-e15-horizon-audit-h60-r1"
+    },
+    "source_bound_e1": {
+      "source_lineage": {
+        "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+        "source_data_version": "1",
+        "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": "REPAIRED",
+        "source_approval_status": "APPROVED"
+      },
+      "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+      "g0_protocol_sha256": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+      "g1_run_sha256": "3a77755c87926854b6469ba2a5e468ed742189dc723731fac1105400e55b6a09",
+      "run_record_sha256": "b74dcb79041196d48e81f1b7fff245c806cd92028dcb4cd891758a754a56325e",
+      "membership_sha256": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+      "predictions_sha256": "56066744b6a5b3aa9970d20faacb28c6e999393dccdada50bfe856f841ddafd8"
+    },
+    "prediction_comparison": {
+      "matched_rows": 128885,
+      "key_columns": [
+        "scenario",
+        "model",
+        "order_id"
+      ],
+      "labels_exact": true,
+      "thresholds_exact": true,
+      "max_abs_score_difference": {
+        "raw_score": 2.220446049250313e-16,
+        "calibrated_score": 4.996003610813204e-16
+      },
+      "tolerance": 1e-12
+    }
+  },
+  "active_chapter_2_generation": {
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f",
+    "precompute_run_id": "7ec220ef88404e18a40fcee582a8fc8e",
+    "feature_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "precompute_code_sha256": "3935d3b46662039260a252c3c19b432c54511d92d06d741124f27b0ed15258b3",
+    "parquet_artifact_sha256": "50d6052cb6823547e12316d4a43d13048616489b32ea192ad5f27b4b2fba04e3"
+  },
+  "test_exposure_audit": {
+    "status": "PASS_AUDIT_PARTIALLY_EXPOSED",
+    "candidate_test_orders": 25844,
+    "recorded_overlap_orders": 8478,
+    "recorded_and_reconstructed_overlap_orders": 8750,
+    "legacy_union_ids": 19374,
+    "human_metric_view_history": "unknown/unavailable",
+    "decision_influence_history": "unknown",
+    "summary_csv": {
+      "path": "artifacts/v6/research/chapter-7-figures-20261218-v1/test_exposure_overlap_summary.csv",
+      "sha256": "4f9c9f92e9c9bc0d5704b983f1078083f6c6e184316bba66b0997581b7497add"
+    }
+  },
+  "inputs": [
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-v1/evaluation_protocol.json",
+      "sha256": "3f9074699dca837d9fc35dc3f7cddd3a11ca7bdafbd216b5aec84cd6cb2b616d"
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v5/evaluation_protocol.json",
+      "sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821"
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-v1/results/retrospective_run.json",
+      "sha256": "f0968567c0d89213862e024a72b77dd1c0d5317b6047482ec2cfa63a4c4c968c"
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v5/results/retrospective_run.json",
+      "sha256": "b74dcb79041196d48e81f1b7fff245c806cd92028dcb4cd891758a754a56325e"
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-v1/results/test_predictions.parquet",
+      "sha256": "0c79dca0b7c4433c894d38d764342af9b23bcc421e985e7d5f2eda03108adbf8"
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v5/results/test_predictions.parquet",
+      "sha256": "56066744b6a5b3aa9970d20faacb28c6e999393dccdada50bfe856f841ddafd8"
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-v1/results/test_membership.parquet",
+      "sha256": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f"
+    },
+    {
+      "path": "artifacts/v6/research/e1-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v5/results/test_membership.parquet",
+      "sha256": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f"
+    },
+    {
+      "path": "artifacts/v6/research/e14-retrospective-h60-v1/e14_manifest.json",
+      "sha256": "8391d4b06da41e5ac31d50af6c74a3be524cf68330f7f6903d613248ce1c8054"
+    },
+    {
+      "path": "artifacts/v6/research/e15-horizon-audit-h60-v1/e15_manifest.json",
+      "sha256": "84991b5463a729fb410cd83af0fe416423eea6fd39f849b3bd45a569c2660bad"
+    },
+    {
+      "path": "artifacts/v6/research/e9-retrospective-h60-approved-08901c8f5be346f9825c966a4f36670d-v7/e9_manifest.json",
+      "sha256": "4f8dd91bbcc97ef08a82da04f9de5b1fe6dc57a6a3901c9cb70b2cce9d574ef3"
+    },
+    {
+      "path": "artifacts/v6/research/g0-chapter-2-crosswalk-20261218-v10/acceptance.json",
+      "sha256": "b4dd1bbb6d9b8d20a8618c4f534103c02db4999845c75d519588f5579450ff20"
+    },
+    {
+      "path": "artifacts/v6/research/g0-t18-test-exposure-v1/summary.json",
+      "sha256": "14ee8cc9434fe6888d530c28f7962e379ba7bd8c56721a7172d04e7bc931afde"
+    },
+    {
+      "path": "artifacts/v6/research/g0-t18-test-exposure-v1/test_exposure_audit.csv",
+      "sha256": "ff0696b6ea1a209d6a1400eff9613b0379d18a914c683bf2e273c084a54473bf"
+    }
+  ]
+}

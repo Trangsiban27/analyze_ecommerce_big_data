@@ -1,0 +1,2 @@
+"status","method","statistic","df","p_value","reason"
+"TESTED","stacked cumulative-logit cluster-sandwich Wald (Brant-style)",9511.81341176247,60,0,"Slope equality tested across four cumulative logits with cross-threshold score covariance."

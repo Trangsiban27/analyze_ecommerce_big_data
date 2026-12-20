@@ -1,0 +1,41 @@
+{
+  "run_id": "g2-admin-research-rbac-browser-check-20261218-v2",
+  "generated_at_ict": "2026-12-18T20:56:00+07:00",
+  "environment": "olist-commerce, localhost:8088, isolated in-app browser",
+  "result": "PASS_DUAL_ROLE_ADMIN_AND_RESEARCH_ACCESS",
+  "provisioning": {
+    "account_created": true,
+    "roles": ["ADMIN", "RESEARCHER"],
+    "provisioning_mode": "single transaction with append-only role audit",
+    "audit_events": 2,
+    "audit_actor": "SYSTEM",
+    "correlation_id": "req-1333b1eb1eb0",
+    "password_recorded": false,
+    "permission_bundles_changed": false,
+    "self_service_role_api_widened": false
+  },
+  "admin_workspace": {
+    "path": "/admin/source-review",
+    "status": "PASS_ACCESS",
+    "mongodb_ready": true,
+    "source_stage": "REPAIRED",
+    "source_approval": "APPROVED"
+  },
+  "identity_admin_page": {
+    "path": "/admin/customers",
+    "status": "PASS_ROLES_AND_AUDIT_VISIBLE",
+    "roles_displayed": ["ADMIN", "RESEARCHER"],
+    "audit_events_visible": 2
+  },
+  "research_workspace": {
+    "path": "/admin/research/orders",
+    "status": "PASS_DATA_RENDERING",
+    "orders_rendered": 96478,
+    "model_rows_labeled_legacy": true
+  },
+  "limitations": [
+    "Browser acceptance does not establish model quality or independent test validation.",
+    "Browser acceptance does not establish online Commerce prediction effectiveness.",
+    "The displayed order-list model rows are LEGACY_RUN."
+  ]
+}

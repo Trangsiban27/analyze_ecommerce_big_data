@@ -1,0 +1,19 @@
+{
+  "artifact_id": "v6-protocol-lock-readiness-20261218-v1",
+  "status": "READY_FOR_OWNER_REVIEW_NOT_LOCKED",
+  "generated_at_utc": "2026-12-18T13:23:50.700465+00:00",
+  "runner": "04_ml/audit_v6_protocol_lock_readiness.py",
+  "inputs_sha256": {
+    "runner_sha256": "a360887869a2d79f2ce9ca88eb2b09c780cd77811363bf5f9c2a08150413f0cb",
+    "g0_protocol_manifest_sha256": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+    "g0_feature_contract_sha256": "657d9a6b81bd5bffa3edef0912fecd53183c44d3ae63d82e9cc3b900cf428e02",
+    "g0_split_manifest_sha256": "bd5bbb8150c13337494707055545ab646c65be8ff772a8f3783152f73fe79c4f",
+    "g1_protocol_manifest_sha256": "890ec436130517e0b77354633537949d542e5619440a7612f24fb11bcf3ed917",
+    "e1_evaluation_protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+    "t26_lock_blockers_sha256": "7d70fad5056f2595e169f759d80b5e940d7cd022a2fa1586424ea0f8763e786d"
+  },
+  "outputs_sha256": {
+    "report.md": "6d4a07ecd67cd615292197669b5c4682c1bd08570c1cda82469419878dfeb4ae",
+    "acceptance.json": "8a348a6a47f2a303ee5888afb7f80dd359a9bf79e29d43471e783f6ddfe63072"
+  }
+}

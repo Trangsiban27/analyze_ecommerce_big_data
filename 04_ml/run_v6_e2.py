@@ -335,11 +335,11 @@ def run(source, g0, g1, retrospective, output, protocol_sha, replicates):
     test_labeled = expected_membership.loc[expected_membership["label_main"].notna(), ["order_id", "label_main"]].merge(
         raw_features, on="order_id", how="left", validate="one_to_one",
     )
+    test_labeled = test_labeled.assign(split="test")
     dev_frames = {name: development.loc[development["split"].eq(name)].copy().reset_index(drop=True)
                   for name in development_protocol["cohort_order_ids_sha256"]}
     dev_frames["test"] = test_labeled.sort_values("order_id", ignore_index=True)
-    # Use an explicit split label only for the repair impact ledger.
-    impact_source = pd.concat([development, test_labeled.assign(split="test")], ignore_index=True)
+    impact_source = pd.concat([development, test_labeled], ignore_index=True)
     impact = repair_impact(impact_source, raw_customers)
 
     # Assemble each branch once with explicit split IDs and labels.

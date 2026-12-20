@@ -29,6 +29,7 @@ from app.research_views import (
     SHAP_ORDER_PROJECTION,
     sanitize_research_document,
 )
+from app.research_scope import OLIST_V6_RESEARCH_COLLECTIONS
 from app.schemas.models import PredictRequest
 from features.checkpoint import CHECKPOINT_FORMAT_VERSION, load_pt_checkpoint
 
@@ -81,6 +82,104 @@ async def fetch_collection_items(
         "available": True,
         "message": f"Đã nạp {len(docs)} bản ghi từ `{collection_name}`.",
         "items": docs,
+    }
+
+
+async def fetch_v6_research_collection(
+    db: AsyncDatabase,
+    *,
+    collection_name: str,
+    source_lineage: dict[str, str],
+    repair_run_id: str,
+    snapshot_id: str | None = None,
+    page_size: int = 50,
+    after_order_id: str | None = None,
+    split: str | None = None,
+    scenario: str | None = None,
+) -> dict[str, Any]:
+    """Read only rows from the latest matching V6 snapshot with a COMPLETE marker."""
+    if collection_name not in OLIST_V6_RESEARCH_COLLECTIONS:
+        raise ValueError("Collection is outside the V6 Research read allowlist.")
+    if not 1 <= page_size <= 200:
+        raise ValueError("page_size must be between 1 and 200.")
+    if collection_name != "v6_split_membership" and (split is not None or scenario is not None):
+        raise ValueError("split/scenario filters only apply to v6_split_membership.")
+
+    lineage_filter = {
+        f"source_lineage.{key}": value for key, value in source_lineage.items()
+    }
+    lineage_filter["repair_run_id"] = repair_run_id
+    marker_filter: dict[str, Any] = {
+        "status": "COMPLETE",
+        "record_type": "V6_LABEL_SPLIT_PUBLICATION_COMPLETE",
+        **lineage_filter,
+    }
+    if snapshot_id:
+        marker_filter["snapshot_id"] = snapshot_id
+
+    marker = await db["v6_quality_reports"].find_one(
+        marker_filter,
+        RESEARCH_MONGO_PROJECTIONS["v6_quality_reports"],
+        sort=[("generated_at", -1), ("_id", -1)],
+        max_time_ms=10_000,
+    )
+    safe_marker = sanitize_research_document(
+        "v6_quality_reports", serialize_bson(marker) if marker is not None else None
+    )
+    if not isinstance(safe_marker, dict) or not isinstance(safe_marker.get("snapshot_id"), str):
+        return {
+            "module": f"v6_{collection_name}",
+            "available": False,
+            "message": "Chưa có snapshot V6 COMPLETE khớp nguồn Olist đã duyệt.",
+            "items": [],
+            "snapshot_id": None,
+            "page_size": page_size,
+            "next_after_order_id": None,
+        }
+
+    selected_snapshot = safe_marker["snapshot_id"]
+    if collection_name == "v6_quality_reports":
+        return {
+            "module": "v6_quality_reports",
+            "available": True,
+            "message": "Đã nạp quality report của snapshot V6 COMPLETE.",
+            "items": [safe_marker],
+            "snapshot_id": selected_snapshot,
+            "page_size": 1,
+            "next_after_order_id": None,
+        }
+
+    query: dict[str, Any] = {"snapshot_id": selected_snapshot, **lineage_filter}
+    if collection_name == "v6_split_membership":
+        query["scenario"] = scenario or "primary"
+        if split is not None:
+            query["split"] = split
+    if after_order_id:
+        query["order_id"] = {"$gt": after_order_id}
+
+    cursor = (
+        db[collection_name]
+        .find(query, RESEARCH_MONGO_PROJECTIONS[collection_name], max_time_ms=10_000)
+        .sort("order_id", 1)
+        .limit(page_size + 1)
+    )
+    rows: list[dict[str, Any]] = []
+    async for document in cursor:
+        safe_document = sanitize_research_document(
+            collection_name, serialize_bson(document)
+        )
+        if safe_document is not None:
+            rows.append(safe_document)
+    has_more = len(rows) > page_size
+    items = rows[:page_size]
+    return {
+        "module": f"v6_{collection_name}",
+        "available": True,
+        "message": f"Đã nạp {len(items)} bản ghi trong snapshot V6 COMPLETE.",
+        "items": items,
+        "snapshot_id": selected_snapshot,
+        "page_size": page_size,
+        "next_after_order_id": items[-1].get("order_id") if has_more and items else None,
     }
 
 
@@ -286,6 +385,103 @@ def _latest_complete_e1_e8_pair(
         if matching_e8:
             e8_dir, manifest = matching_e8[0]
             return e1_dir, e8_dir, protocol, run, manifest
+    return None
+
+
+def _matching_spark_r_bridge(
+    research_dir: Path,
+    source_lineage: dict[str, str],
+    evaluation_run_id: Any,
+    evaluation_protocol_sha256: Any,
+) -> dict[str, Any] | None:
+    """Expose a Spark-to-R reproduction only when its source, E8 run, and files match."""
+    candidates = sorted(
+        (path for path in research_dir.glob("bd09-spark-ml-r-bridge-*") if path.is_dir()),
+        key=lambda path: path.name,
+        reverse=True,
+    )
+    for bridge_dir in candidates:
+        acceptance_path = bridge_dir / "acceptance.json"
+        manifest = _safe_load_json(bridge_dir / "manifest.json")
+        acceptance = _safe_load_json(acceptance_path)
+        if not isinstance(manifest, dict) or not isinstance(acceptance, dict):
+            continue
+        files = manifest.get("files_sha256")
+        if not isinstance(files, dict):
+            continue
+        if (
+            acceptance.get("status") != "PASS_SPARK_FEATURES_REPLAYED_THROUGH_XGBOOST_AND_R"
+            or acceptance.get("source_lineage") != source_lineage
+            or manifest.get("source_lineage", {}).get("source_run_id") != source_lineage.get("source_run_id")
+            or manifest.get("source_lineage", {}).get("source_data_version") != source_lineage.get("source_data_version")
+            or manifest.get("source_lineage", {}).get("source_manifest_sha256") != source_lineage.get("source_manifest_sha256")
+        ):
+            continue
+        evaluation = acceptance.get("evaluation_lineage")
+        spark = acceptance.get("spark_lineage")
+        checks = acceptance.get("checks")
+        if (
+            not isinstance(evaluation, dict)
+            or not isinstance(spark, dict)
+            or not isinstance(checks, dict)
+            or evaluation.get("evaluation_run_id") != evaluation_run_id
+            or evaluation.get("evaluation_protocol_sha256") != evaluation_protocol_sha256
+            or evaluation.get("formal_protocol_lock_status") != "draft"
+            or evaluation.get("test_independence_status") != "partially_exposed"
+            or not all(checks.get(name) is True for name in (
+                "spark_feature_rows_have_single_approved_lineage",
+                "spark_features_joined_one_to_one_to_e8_membership",
+                "spark_features_cover_all_labeled_e8_primary_sa_rows",
+                "feature_values_match_e8_reference_within_1e-8",
+                "r_uses_spark_feature_export_as_predictor_source",
+                "r_a_coefficients_and_cluster_ci_match_pinned_e8",
+                "frozen_xgboost_bundle_hash_matches_e1",
+                "spark_features_directly_scored_by_frozen_xgboost",
+                "xgboost_raw_and_calibrated_scores_match_e1",
+            ))
+        ):
+            continue
+        if checks.get("order_ids_written_to_r_input_or_outputs") is not False:
+            continue
+        if not all(
+            _sha256_matches(bridge_dir / name, files.get(name))
+            for name in ("acceptance.json", "spark_features_to_r_input.csv", "glm_associations.csv", "ml_score_parity.csv", "report.md", "sessionInfo.txt")
+        ):
+            continue
+        repair_run_id = spark.get("repair_run_id")
+        feature_run_id = spark.get("feature_run_id")
+        feature_hash = spark.get("feature_artifact_sha256")
+        xgb_bundle_hash = manifest.get("source_lineage", {}).get("xgb_bundle_sha256")
+        xgb_parity = acceptance.get("parity", {}).get("xgboost_scores_vs_e1")
+        if (
+            not all(isinstance(value, str) and value for value in (repair_run_id, feature_run_id, feature_hash, xgb_bundle_hash))
+            or not isinstance(xgb_parity, dict)
+            or xgb_parity.get("passed") is not True
+        ):
+            continue
+        return {
+            "status": acceptance["status"],
+            "source_run_id": source_lineage["source_run_id"],
+            "source_data_version": source_lineage["source_data_version"],
+            "source_manifest_sha256": source_lineage["source_manifest_sha256"],
+            "repair_run_id": repair_run_id,
+            "feature_run_id": feature_run_id,
+            "feature_artifact_sha256": feature_hash,
+            "xgb_bundle_sha256": xgb_bundle_hash,
+            "xgboost_raw_score_max_abs_difference": xgb_parity.get("raw_score_max_absolute_difference"),
+            "xgboost_calibrated_score_max_abs_difference": xgb_parity.get("calibrated_score_max_absolute_difference"),
+            "xgboost_rows_compared": xgb_parity.get("rows_compared"),
+            "frozen_xgboost_replay_passed": True,
+            "evaluation_run_id": evaluation_run_id,
+            "n_labeled": evaluation.get("n_labeled"),
+            "n_clusters": evaluation.get("n_clusters"),
+            "r_output_matches_e8_reference": True,
+            "artifact_paths": [
+                f"artifacts/v6/research/{bridge_dir.name}/report.md",
+                f"artifacts/v6/research/{bridge_dir.name}/glm_associations.csv",
+                f"artifacts/v6/research/{bridge_dir.name}/ml_score_parity.csv",
+            ],
+        }
     return None
 
 
@@ -502,6 +698,14 @@ def fetch_v6_research_dashboard(
             f"{e8_artifact_prefix}/report.md",
         ],
     }
+    spark_feature_bridge = _matching_spark_r_bridge(
+        research_dir,
+        source_lineage,
+        protocol.get("run_id"),
+        protocol_sha,
+    )
+    if spark_feature_bridge is not None:
+        item["spark_feature_bridge"] = spark_feature_bridge
     return {
         "module": "v6_research",
         "available": True,
@@ -1599,6 +1803,179 @@ async def fetch_week7_experiments(
         feature_run_id=feature_run_id,
         repair_run_id=repair_run_id,
     )
+
+
+def _load_lineage_pinned_v6_artifact(
+    research_dir: Path,
+    artifact_dir_name: str,
+    experiment_name: str,
+    source_lineage: dict[str, str],
+    required_outputs: tuple[str, ...],
+) -> tuple[Path, dict[str, Any]] | None:
+    """Load an immutable V6 artifact only when its manifest, lineage and output hashes match."""
+    folder = research_dir / artifact_dir_name
+    manifest = _safe_load_json(folder / "manifest.json")
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("experiment") != experiment_name
+        or manifest.get("source_lineage") != source_lineage
+    ):
+        return None
+    output_hashes = manifest.get("outputs_sha256")
+    if not isinstance(output_hashes, dict):
+        return None
+    for filename in required_outputs:
+        # Required output names are fixed by code; reject any manifest path traversal.
+        if Path(filename).name != filename or not _sha256_matches(folder / filename, output_hashes.get(filename)):
+            return None
+    return folder, manifest
+
+
+def fetch_v6_e3_retrospective(research_dir: Path, source_lineage: dict[str, str]) -> dict[str, Any]:
+    """Expose only aggregate, hash-verified E3 retrospective results for the approved lineage."""
+    module = "e3_retrospective"
+    folder_name = "e3-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v1"
+    required = ("e3_summary.json", "e3_retrospective_group_metrics.csv", "e3_retrospective_cluster_ci.csv")
+    pinned = _load_lineage_pinned_v6_artifact(
+        research_dir, folder_name, "E3_V6_RETROSPECTIVE", source_lineage, required,
+    )
+    if pinned is None:
+        return {
+            "module": module,
+            "available": False,
+            "message": "Chưa có E3 retrospective artifact khớp nguồn Olist đã duyệt hoặc hash không hợp lệ.",
+            "items": [],
+        }
+    folder, manifest = pinned
+    summary = _safe_load_json(folder / "e3_summary.json")
+    if (
+        not isinstance(summary, dict)
+        or summary.get("status") != "RETROSPECTIVE_OBSERVATION_PROXY"
+        or summary.get("source_lineage") != source_lineage
+        or summary.get("test_independence_status") != "partially_exposed"
+    ):
+        return {"module": module, "available": False,
+                "message": "E3 artifact không thỏa trạng thái retrospective đã đăng ký.", "items": []}
+
+    raw_groups = _read_csv_rows(folder / "e3_retrospective_group_metrics.csv")
+    raw_intervals = _read_csv_rows(folder / "e3_retrospective_cluster_ci.csv")
+    if not raw_groups or not raw_intervals:
+        return {"module": module, "available": False,
+                "message": "E3 artifact thiếu bảng metric hoặc khoảng tin cậy.", "items": []}
+
+    group_fields = (
+        "variant", "kind", "group", "reference_variant", "n_orders", "n_positive", "prevalence",
+        "average_precision", "recall_at_5pct", "precision_at_5pct", "delta_ap_vs_reference",
+        "test_independence_status",
+    )
+    groups = [
+        {key: _csv_value(row.get(key)) for key in group_fields if key in row}
+        for row in raw_groups
+    ]
+    interval_fields = (
+        "contrast", "left_variant", "right_variant", "metric", "delta", "ci95_lower", "ci95_upper",
+        "n_clusters", "n_orders", "bootstrap_draws_used",
+    )
+    intervals = [
+        {key: _csv_value(row.get(key)) for key in interval_fields if key in row}
+        for row in raw_intervals
+        if row.get("metric") == "ap"
+    ]
+    cohort = summary.get("test_cohort") if isinstance(summary.get("test_cohort"), dict) else {}
+    audit = summary.get("e1_a_core_score_reproduction") if isinstance(summary.get("e1_a_core_score_reproduction"), dict) else {}
+    item = {
+        "experiment": "E3_V6_RETROSPECTIVE",
+        "status": "RETROSPECTIVE_OBSERVATION_PROXY",
+        "evidence_scope": "RETROSPECTIVE_ONLY",
+        "H_primary_days": summary.get("H_primary_days"),
+        "formal_protocol_lock_status": summary.get("formal_protocol_lock_status"),
+        "test_independence_status": summary.get("test_independence_status"),
+        "cohort": {
+            key: cohort.get(key)
+            for key in ("n_orders", "n_positive", "n_negative", "prevalence", "scenario")
+            if key in cohort
+        },
+        "candidate_selection": summary.get("candidate_selection"),
+        "a_core_score_reproduction": {
+            key: audit.get(key) for key in ("rows", "max_abs_raw_score_difference") if key in audit
+        },
+        "groups": groups,
+        "ap_cluster_intervals": intervals,
+        "bootstrap": {
+            key: summary.get("bootstrap", {}).get(key)
+            for key in ("samples_requested", "seed", "n_clusters")
+            if isinstance(summary.get("bootstrap"), dict) and key in summary["bootstrap"]
+        },
+        "artifact_manifest_sha256": hashlib.sha256((folder / "manifest.json").read_bytes()).hexdigest(),
+        "artifact_generated_at_utc": manifest.get("generated_at_utc"),
+        "warning": "Test đã partially_exposed; đây không phải validation độc lập. A_extended có thuộc tính catalog/địa lý dạng snapshot.",
+    }
+    return {
+        "module": module,
+        "available": True,
+        "message": "Đã nạp E3 retrospective; lineage và các bảng tổng hợp đã khớp hash. Chỉ diễn giải như kết quả hồi cứu.",
+        "items": [item],
+    }
+
+
+def fetch_v6_e11_seed_stability(research_dir: Path, source_lineage: dict[str, str]) -> dict[str, Any]:
+    """Expose aggregate E11 seed-stability results from train/val_tune only."""
+    module = "e11_seed_stability"
+    folder_name = "e11-shap-stability-h60-approved-f35607e5ab324790989cc982bf8697b0-v1"
+    required = ("e11_summary.json", "e11_group_importance_stability.csv")
+    pinned = _load_lineage_pinned_v6_artifact(
+        research_dir, folder_name, "E11_SHAP_SEED_STABILITY", source_lineage, required,
+    )
+    if pinned is None:
+        return {
+            "module": module,
+            "available": False,
+            "message": "Chưa có E11 seed-stability artifact khớp nguồn Olist đã duyệt hoặc hash không hợp lệ.",
+            "items": [],
+        }
+    folder, manifest = pinned
+    summary = _safe_load_json(folder / "e11_summary.json")
+    if (
+        not isinstance(summary, dict)
+        or summary.get("status") != "DEVELOPMENT_ONLY"
+        or summary.get("source_lineage") != source_lineage
+        or summary.get("test_labels_read") is not False
+        or summary.get("test_metrics_computed") is not False
+    ):
+        return {"module": module, "available": False,
+                "message": "E11 artifact không thỏa điều kiện development-only.", "items": []}
+
+    raw_groups = _read_csv_rows(folder / "e11_group_importance_stability.csv")
+    if not raw_groups:
+        return {"module": module, "available": False,
+                "message": "E11 artifact thiếu bảng grouped SHAP stability.", "items": []}
+    group_fields = ("group", "mean_group_shap", "sd_group_shap", "min_group_shap", "max_group_shap",
+                    "mean_rank", "min_rank", "max_rank")
+    groups = [{key: _csv_value(row.get(key)) for key in group_fields if key in row} for row in raw_groups]
+    item = {
+        "experiment": "E11_SHAP_SEED_STABILITY",
+        "status": "DEVELOPMENT_ONLY",
+        "evidence_scope": "TRAIN_VAL_TUNE_ONLY",
+        "H_primary_days": summary.get("H_primary_days"),
+        "protocol_lock_status": summary.get("protocol_lock_status"),
+        "test_independence_status": summary.get("test_independence_status"),
+        "test_labels_read": False,
+        "test_metrics_computed": False,
+        "seeds": summary.get("seeds"),
+        "val_tune_ap": summary.get("val_tune_ap"),
+        "rank_stability": summary.get("rank_stability"),
+        "shap": summary.get("shap"),
+        "groups": groups,
+        "artifact_manifest_sha256": hashlib.sha256((folder / "manifest.json").read_bytes()).hexdigest(),
+        "artifact_generated_at_utc": manifest.get("generated_at_utc"),
+        "warning": "Seed stability on this development design only; it does not establish population stability or causal importance.",
+    }
+    return {
+        "module": module,
+        "available": True,
+        "message": "Đã nạp E11 grouped SHAP seed stability từ train/val_tune; không dùng test labels hoặc metrics.",
+        "items": [item],
+    }
 
 
 async def fetch_pipeline_benchmarks(

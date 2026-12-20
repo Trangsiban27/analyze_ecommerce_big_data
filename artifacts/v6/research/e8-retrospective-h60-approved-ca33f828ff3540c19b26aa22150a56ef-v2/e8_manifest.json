@@ -1,0 +1,62 @@
+{
+  "generated_at_utc": "2026-12-20T03:45:17+00:00",
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "test_independence_status": "partially_exposed",
+  "source_lineage": {
+    "source_run_id": "ca33f828ff3540c19b26aa22150a56ef",
+    "source_data_version": "1",
+    "source_manifest_sha256": "a03b0cd7895e2d928bb5602615c3f056eb597f1c9d0a0238c51bb7d752b3d1b3",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "RAW_READY",
+    "source_approval_status": "APPROVED"
+  },
+  "formal_protocol_lock_status": "draft",
+  "evaluation_run_id": "v6-e1-retrospective-h60-r1",
+  "evaluation_protocol_sha256": "7464c068e5348033c3814a71f32ad8803bc3a72ce8c335279ceaba5d62641f7f",
+  "retrospective_run_sha256": "5f62e98dcc4570237d67479432d89f33b2a49bb034fe577f7720c7b656584de9",
+  "input_artifact_sha256": {
+    "test_membership.parquet": "dfdfce6f2b7c717b71444bbd311416b1ce00d8dcdb15253b1380e547fc06f39f",
+    "test_predictions.parquet": "8ec8c4b53b23f83b1cf224d212179350bd738beb28bd49542ffc7fca051298f2",
+    "cohort_coverage.csv": "c26d0b92bc6314a51f4747581d8c1cc2a87d15e97127bee1519c3c8173c56b39"
+  },
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "bootstrap_seed": 42,
+  "H_primary_days": 60,
+  "scenarios": {
+    "primary": "2018-09-02T23:59:59",
+    "cutoff_minus_7_days": "2018-08-26T23:59:59"
+  },
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "XGBoost_bundle_sha256": "1ff0f30feb988783a391826d20f1cbeeacdc7b56f2f12bb379d7f3e24a56591a",
+  "XGBoost_primary_S_A_score_parity": true,
+  "code_sha256": {
+    "04_ml/run_v6_e8.py": "4a90ae11ab9213af33ae53c88b26198b1a2accf02e72a138d0c101418d1aaaeb",
+    "03_r_analysis/v6_selection_audit.R": "be079a138cb920cd1aeddf1093a58d78c015bafc485b9b3f2ad265a352757426",
+    "04_ml/run_v6_retrospective.py": "4c49a84711a09726dd7d601be8bbf3d1835537594113018507fafa2e6e54c2e9",
+    "04_ml/v6_development_protocol.py": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9"
+  },
+  "artifact_sha256": {
+    "glm_associations.csv": "86928a3e9a3eafbab647116912f8aa86c45ae35f9f5c61b128a09494d567dbbe",
+    "selection_cohort.parquet": "ce40feb1e0ace8958cfe97a9818cd51f37956a952612202411282212fe7c0c7b",
+    "selection_distributions.png": "26be04bc92762c9a29145eddb908ee69ae890b0e7050085e3194d7ea84f1d16e",
+    "selection_features.csv": "c428048762890f18c8f07feac599d18c2c8465e3f72a8c7399d334381adb7089",
+    "selection_groups.csv": "6a1fab6d455d51657bbbf5845692e5f7ed7dbd71635e3b9dc349c8523c6da5aa",
+    "selection_prevalence.csv": "6277ec4114b294160ff7aaf751b8026d120a38e13ff98f4f0cbb8322fa9487e9",
+    "selection_profile.csv": "b6f209966c0c9c264239d223c0bed8fae667029135e352b5dde3b66311a8aecb",
+    "selection_reviews.csv": "123b866abfc11c40e9b1cd5c303385611ac784aa5722954c2c9b652a4eb5e8c1",
+    "selection_smd.csv": "98159ff8b903e9d60705ac5290941128c998b55d4534cdbb983d1e4dfa174761",
+    "sessionInfo.txt": "f196bc333012b3c9e2c98e871636d7c2fe2d7cc6067502bf648c9bc30da76967",
+    "source_join.json": "d2b1315a162094d0fee6da60da435be7222f9289b59cff175a62e8c2bd023287",
+    "spearman_associations.csv": "bb28c460bc4c929a22a4214769963498b6c6ae74a5b3c9c183342fa65fc29a7a"
+  }
+}

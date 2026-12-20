@@ -1,0 +1,61 @@
+{
+  "model_id": "v6_a_core_dev_aef45bfbec9c",
+  "model_family": "xgboost",
+  "scenario": "A",
+  "feature_tier": "A_core",
+  "feature_version": "A_CORE_CHECKOUT_V1",
+  "target": "Y_main",
+  "evidence": "DEVELOPMENT_ONLY",
+  "data_version": "v6_g0_development",
+  "protocol_manifest_sha256": "aef45bfbec9c89899573d6693e3b092d31008faf6fd77ea577e958875108f2cd",
+  "source_lineage": {
+    "source_run_id": "ca33f828ff3540c19b26aa22150a56ef",
+    "source_data_version": "1",
+    "source_manifest_sha256": "a03b0cd7895e2d928bb5602615c3f056eb597f1c9d0a0238c51bb7d752b3d1b3",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "RAW_READY",
+    "source_approval_status": "APPROVED"
+  },
+  "time_policy": "preserve_source_calendar_naive",
+  "hyperparameters": {
+    "eta": 0.05,
+    "subsample": 0.85,
+    "colsample_bytree": 0.85,
+    "lambda": 2,
+    "tree_method": "hist",
+    "objective": "binary:logistic",
+    "nthread": 2,
+    "disable_default_eval_metric": true,
+    "seed": 42,
+    "max_depth": 3,
+    "scale_pos_weight": 8.018554062699936,
+    "weight_mode": "negative_to_positive_train",
+    "tree_rounds": 52
+  },
+  "commerce_ranges": {
+    "purchase_month": [
+      1.0,
+      12.0
+    ],
+    "purchase_weekday": [
+      0.0,
+      6.0
+    ],
+    "item_count": [
+      1.0,
+      15.0
+    ],
+    "seller_count": [
+      1.0,
+      3.0
+    ],
+    "total_price": [
+      2.9,
+      6735.0
+    ],
+    "total_freight": [
+      7.78,
+      1002.29
+    ]
+  }
+}

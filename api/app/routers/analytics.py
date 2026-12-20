@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import anyio
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.authz import require_permission
@@ -17,7 +17,12 @@ from app.ml.predictor import (
     serving_bundle_matches_source,
     serving_bundle_shap_filter,
 )
-from app.schemas.models import ArtifactStatusResponse, PredictRequest, PredictResponse
+from app.schemas.models import (
+    ArtifactStatusResponse,
+    PredictRequest,
+    PredictResponse,
+    V6ResearchCollectionResponse,
+)
 from app.services.analytics_service import (
     explain_single_order,
     fetch_api_cache_benchmarks,
@@ -26,6 +31,9 @@ from app.services.analytics_service import (
     fetch_mapreduce_overview,
     fetch_pipeline_benchmarks,
     fetch_v6_research_dashboard,
+    fetch_v6_research_collection,
+    fetch_v6_e3_retrospective,
+    fetch_v6_e11_seed_stability,
     fetch_week7_experiments,
     fetch_xai_global,
     fetch_xai_validation,
@@ -95,6 +103,52 @@ async def research_v6_dashboard(
         "source_approval_status": "APPROVED",
     }
     return fetch_v6_research_dashboard(settings.v6_research_dir, source_lineage)
+
+
+@router.get(
+    "/research/v6/collections/{collection_name}",
+    response_model=V6ResearchCollectionResponse,
+    dependencies=[Depends(require_permission("research.read"))],
+)
+async def research_v6_collection(
+    collection_name: str,
+    snapshot_id: str | None = Query(default=None, min_length=1, max_length=240),
+    page_size: int = Query(default=50, ge=1, le=200),
+    after_order_id: str | None = Query(default=None, min_length=1, max_length=128),
+    split: str | None = Query(default=None, pattern="^(train|val_tune|val_calibrate|test|excluded)$"),
+    scenario: str | None = Query(default=None, pattern="^(primary|cutoff_minus_7_days|source_partition)$"),
+    db: AsyncDatabase = Depends(get_db_dep),
+) -> dict:
+    """Read a bounded page from a complete, approved, immutable V6 snapshot."""
+    if collection_name not in {
+        "v6_labels", "v6_split_membership", "v6_quality_reports"
+    }:
+        raise HTTPException(status_code=404, detail="Unknown V6 Research collection.")
+    source = await resolve_approved_source_context(
+        db, "auto", require_feature=False, require_repaired=True
+    )
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
+    try:
+        return await fetch_v6_research_collection(
+            db,
+            collection_name=collection_name,
+            source_lineage=source_lineage,
+            repair_run_id=source["repair_run_id"],
+            snapshot_id=snapshot_id,
+            page_size=page_size,
+            after_order_id=after_order_id,
+            split=split,
+            scenario=scenario,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/experiments", response_model=ArtifactStatusResponse,
@@ -188,6 +242,26 @@ async def experiments_week7(
     return {**data, "cached": hit}
 
 
+@router.get("/experiments/e3-retrospective", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
+async def experiments_e3_retrospective(
+    db: AsyncDatabase = Depends(get_db_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    source = await resolve_approved_source_context(
+        db, "clean_orders", require_feature=True, require_repaired=True
+    )
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
+    return fetch_v6_e3_retrospective(settings.v6_research_dir, source_lineage)
+
+
 @router.get("/benchmarks/pipeline", response_model=ArtifactStatusResponse,
             dependencies=[Depends(require_permission("research.read"))])
 async def benchmarks_pipeline(
@@ -243,6 +317,26 @@ async def benchmarks_api_cache(
         ),
     )
     return {**data, "cached": hit}
+
+
+@router.get("/xai/seed-stability", response_model=ArtifactStatusResponse,
+            dependencies=[Depends(require_permission("research.read"))])
+async def xai_seed_stability(
+    db: AsyncDatabase = Depends(get_db_dep),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    source = await resolve_approved_source_context(
+        db, "clean_orders", require_feature=True, require_repaired=True
+    )
+    source_lineage = {
+        "source_run_id": source["run_id"],
+        "source_data_version": source["data_version"],
+        "source_manifest_sha256": source["source_manifest_sha256"],
+        "source_scope": "RAW_DATASET",
+        "source_stage_status": source["stage_status"],
+        "source_approval_status": "APPROVED",
+    }
+    return fetch_v6_e11_seed_stability(settings.v6_research_dir, source_lineage)
 
 
 @router.get("/xai/global", response_model=ArtifactStatusResponse,

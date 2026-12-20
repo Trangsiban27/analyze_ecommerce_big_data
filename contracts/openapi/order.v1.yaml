@@ -1472,6 +1472,11 @@ components:
       title: ReviewInput
     RiskAssessment:
       properties:
+        attempt_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Attempt Id
         order_id:
           type: string
           title: Order Id
@@ -1488,6 +1493,16 @@ components:
           - EXPERIMENTAL
           - UNAVAILABLE
           title: Status
+        decision_status:
+          anyOf:
+          - type: string
+            enum:
+            - PENDING
+            - NOT_APPLICABLE
+            - EXPERIMENTAL
+            - UNAVAILABLE
+          - type: 'null'
+          title: Decision Status
         event_id:
           anyOf:
           - type: string
@@ -1512,6 +1527,13 @@ components:
             format: date-time
           - type: 'null'
           title: Assessed At
+        attempt_count:
+          anyOf:
+          - type: integer
+            minimum: 1
+            maximum: 3
+          - type: 'null'
+          title: Attempt Count
         next_retry_at:
           anyOf:
           - type: string

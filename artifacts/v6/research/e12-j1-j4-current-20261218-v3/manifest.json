@@ -1,0 +1,102 @@
+{
+  "artifact_id": "v6-e12-j1-j4-current-20261218-v3",
+  "generated_at_utc": "2026-12-18T08:50:50.678490+00:00",
+  "status": "PASS_CURRENT_LINEAGE_MULTI_SCALE_TIMING",
+  "scope": {
+    "jobs": [
+      "J1",
+      "J2",
+      "J3",
+      "J4"
+    ],
+    "scales": [
+      1,
+      2,
+      5
+    ],
+    "workers": [
+      1,
+      2,
+      4
+    ],
+    "covered_cells": 9,
+    "expected_cells": 9,
+    "accepted_measurements": 120
+  },
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "feature_run_id": "d1e9ab9c4d4d463ab810c05988f0f04f"
+  },
+  "mongo_write_enabled": false,
+  "files_sha256": {
+    "mapreduce_benchmarks.json": "171e6b311255498a6cb14c75109a36bf451f42eaa84a8e82944852bf6cd1a1a1",
+    "mapreduce_results.json": "1aa5c6984e727418cbcb244a00712d42c25be0a497b2577b6d004354e8742619",
+    "runs.csv": "f3dff0e6bf9c2c1dc1d80af445b3c6611064240885251b01a366a14a0bb1cac8",
+    "scale_summary.csv": "e6753ce4f1183b5f6cace903a8d53d6cbbefc9181ea542b41ee8fc4a8c97a02b",
+    "report.md": "3b110215808fc2e5c2857d8cfb669593dae2300f110cc8b8a3c00e8084d33999",
+    "raw_runs/scale-1-worker-1.json": "b528c57969dcc5da221b06cba87cb9bb1c2ca8049a12dac43b84dc4ea90b9df7",
+    "raw_runs/scale-1-worker-2.json": "9b98548e45ddab1065635ed86c39f9625ed51d02ade1f79d7c400769b854583b",
+    "raw_runs/scale-1-worker-4.json": "df1a328736f6ecb79adcf0382fb95317aa689c529d0c43c04da3924cf3846187",
+    "raw_runs/scale-2-worker-1.json": "4580872422d0e437fdb556bf182ba8c4f5098b88e28cfc620d5f88fd7cf1c041",
+    "raw_runs/scale-2-worker-2.json": "d33d3fc27f51e73dfe3012361d1ba3246e5bd7d5ef87b57b78e137e0bab0b355",
+    "raw_runs/scale-2-worker-4.json": "102cd4cbdafcd61c54fb5875733606145461cc253c3b265b1f4d808410df49ee",
+    "raw_runs/scale-5-worker-1.json": "5f10d00a5a3dd9e3f215e6b965563ce1ba31feb62096e6fba2e4177560faa60f",
+    "raw_runs/scale-5-worker-2.json": "02d2ac5dc447a900a3f7c6a2591dbbfe49c4d443c81d4bc8469d6cfa1f6b4f59",
+    "raw_runs/scale-5-worker-4.json": "168da702f352c353e4b8ce3046d543c96b72a3cdbc65db07c403cc6a07ffecc4"
+  },
+  "dependency_sha256": {
+    "mapreduce/benchmark.py": "86e74c760340d1fc40e04a7ca18c1dd17a5ab5019cfb90f3138a618ac47c3476",
+    "02_spark/mapreduce_rdd.py": "7a12c66eb9a6eaefe9cad083772dc64cca4b0032ce6b665616326b954f218fae",
+    "mapreduce/python_mr.py": "72844d633fe9cf755f646ade2eb87c898d3c827c03d1c6c2f488ffdfb7dbb268"
+  },
+  "raw_cell_outputs": [
+    {
+      "cell": "raw_runs/scale-1-worker-1.json",
+      "sha256": "b528c57969dcc5da221b06cba87cb9bb1c2ca8049a12dac43b84dc4ea90b9df7"
+    },
+    {
+      "cell": "raw_runs/scale-1-worker-2.json",
+      "sha256": "9b98548e45ddab1065635ed86c39f9625ed51d02ade1f79d7c400769b854583b"
+    },
+    {
+      "cell": "raw_runs/scale-1-worker-4.json",
+      "sha256": "df1a328736f6ecb79adcf0382fb95317aa689c529d0c43c04da3924cf3846187"
+    },
+    {
+      "cell": "raw_runs/scale-2-worker-1.json",
+      "sha256": "4580872422d0e437fdb556bf182ba8c4f5098b88e28cfc620d5f88fd7cf1c041"
+    },
+    {
+      "cell": "raw_runs/scale-2-worker-2.json",
+      "sha256": "d33d3fc27f51e73dfe3012361d1ba3246e5bd7d5ef87b57b78e137e0bab0b355"
+    },
+    {
+      "cell": "raw_runs/scale-2-worker-4.json",
+      "sha256": "102cd4cbdafcd61c54fb5875733606145461cc253c3b265b1f4d808410df49ee"
+    },
+    {
+      "cell": "raw_runs/scale-5-worker-1.json",
+      "sha256": "5f10d00a5a3dd9e3f215e6b965563ce1ba31feb62096e6fba2e4177560faa60f"
+    },
+    {
+      "cell": "raw_runs/scale-5-worker-2.json",
+      "sha256": "02d2ac5dc447a900a3f7c6a2591dbbfe49c4d443c81d4bc8469d6cfa1f6b4f59"
+    },
+    {
+      "cell": "raw_runs/scale-5-worker-4.json",
+      "sha256": "168da702f352c353e4b8ce3046d543c96b72a3cdbc65db07c403cc6a07ffecc4"
+    }
+  ],
+  "open_scope": [
+    "Parity is established at ×1 only; ×2 and ×5 are timing-only.",
+    "Single-host local Spark only; no cluster scale-out evidence.",
+    "One timing sample per accepted job/engine/scale/worker cell; synthetic replicated inputs are not independent research observations."
+  ],
+  "measurement_note": "x5 worker1/2/4 rerun at 256 input and RDD partitions; x1/x2 retained from v2 at 16 partitions. Each raw cell records the source run timestamp; MR-Py reference for ×5 is shared from the worker1/2 run."
+}

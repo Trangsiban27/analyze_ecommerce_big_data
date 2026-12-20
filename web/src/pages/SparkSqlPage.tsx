@@ -373,6 +373,15 @@ export function SparkSqlPage() {
             </div>
           </div>
 
+          {bundle?.artifact_id && (
+            <div className="surface-card px-4 py-3 text-xs text-[var(--text-muted)]">
+              Kết quả Spark đã xác minh: <strong>{formatSourceLabel(bundle.source)}</strong>
+              {' · '}run <code>{bundle.source_run_id ?? '—'}</code>
+              {' · '}data version <code>{bundle.data_version ?? '—'}</code>
+              {' · '}artifact <code>{bundle.artifact_id}</code>
+            </div>
+          )}
+
           {currentQuery?.timing && (
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <div className="surface-card p-3">
@@ -408,6 +417,12 @@ export function SparkSqlPage() {
             </div>
           )}
 
+          {currentQuery && (currentQuery.suppressed_rows ?? 0) > 0 && (
+            <div className="surface-card px-4 py-3 text-xs text-[var(--text-muted)]">
+              Đã ẩn {formatNumber(currentQuery.suppressed_rows)} nhóm có số đếm dưới ngưỡng tối thiểu {formatNumber(currentQuery.cell_suppression_floor)}.
+            </div>
+          )}
+
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <EChartBox
               title={currentQuery?.purpose ?? 'Kết quả Spark SQL'}
@@ -418,6 +433,11 @@ export function SparkSqlPage() {
               option={timingsOption}
             />
           </div>
+          {bundle?.artifact_id && (
+            <p className="m-0 text-xs text-[var(--text-muted)]">
+              Run Q1–Q7 chỉ ghi nhận thời gian Spark collect. Artifact không có số đo riêng cho đọc MongoDB hoặc ghi MongoDB; các trường đó được để trống.
+            </p>
+          )}
 
           {currentQuery && currentQuery.rows.length > 0 && (() => {
             const visibleCols = Object.keys(currentQuery.rows[0]).filter(

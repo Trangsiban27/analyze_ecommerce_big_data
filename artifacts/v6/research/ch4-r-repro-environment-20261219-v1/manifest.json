@@ -1,0 +1,19 @@
+{
+  "artifact_id": "v6-ch4-repro-environment-v1",
+  "files_sha256": {
+    "environment.json": "fbff537b365789be158a427084b78073f8e667d90168b0072d9f06849a1c79c8",
+    "python-packages.txt": "dc9f7bcddacf57e80363b8267c7f9b7b5b6c5789505eccb5408833ee47aaec9e",
+    "sessionInfo.txt": "78fa0e886cc261f9d8dd6f5c7b5075562a5fbf9fc0ef6f03deaaf4f439143db9"
+  },
+  "generated_at_utc": "2026-12-19T07:11:42+00:00",
+  "normalization_note": "Trailing whitespace removed from captured sessionInfo text; substantive environment content unchanged.",
+  "source_code_sha256": {
+    "03_r_analysis/model_comparison.R": "3b4daab9d2eea552f19c72a1ce0d957e64b0a6283970ef60360eef282306731e",
+    "03_r_analysis/v6_chapter4_analysis.R": "22cb19eda4723b9d5f6ae81bccc224560ef5b712ed46f8b460946a784632ac42",
+    "03_r_analysis/v6_selection_audit.R": "be079a138cb920cd1aeddf1093a58d78c015bafc485b9b3f2ad265a352757426",
+    "04_ml/run_v6_chapter4_r.py": "0b72b8bcf490f25a607c9cec38222ceafc053d2a27bd9ff5aba0fe87fa4d3864",
+    "04_ml/run_v6_e14.py": "626e621995d9ed5233fd5d84504aaedf91e34fa2c5bcc75c138df4fd45c5140b",
+    "04_ml/v6_retrospective_metrics.py": "d6f642037e0d1a41cce869f441e0d80d858ce92da810497c52a2fc8acfb6972d"
+  },
+  "status": "CAPTURED_AND_SOURCE_HASH_VERIFIED"
+}

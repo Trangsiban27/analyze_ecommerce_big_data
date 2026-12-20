@@ -1,0 +1,10 @@
+{
+  "artifact_id": "v6-ch2-active-repair-generation-audit-v4",
+  "status": "PASS_CURRENT_GENERATION",
+  "read_only": true,
+  "runner": "04_ml/run_v6_ch2_active_repair_generation_audit.py",
+  "runner_sha256": "0a966c48673fb95ab1df4a3e17122c4c6b4ccab125855a0aef2a1aad174ac297",
+  "repair_code_sha256": "a3ec2bc6da404b6b40fd16aba315ec948a4876e8316193621feda3ca9ea92b52",
+  "audit_sha256": "0ca4ae01d26bdb9104982661c8405a62e608a29e8f02f37bbe908a1237f25628",
+  "report_sha256": "1b58f71e65108f8b446b821d54f014aca289c29f3ee5c1f430e1843e00e71d82"
+}

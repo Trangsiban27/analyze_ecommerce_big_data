@@ -153,6 +153,9 @@ export const apiClient = {
       `/orders/${encodeURIComponent(orderId)}${buildQueryString({ source })}`,
     ),
 
+  orderDetailByReference: (detailRef: string) =>
+    fetchJson<OrderDetailResponse>(`/orders/by-reference/${encodeURIComponent(detailRef)}`),
+
   sellers: (params: Record<string, unknown>) =>
     fetchJson<SellersListResponse>(`/sellers${buildQueryString(params)}`),
 
@@ -174,10 +177,12 @@ export const apiClient = {
   v6Research: () => fetchJson<V6ResearchResponse>('/research/v6'),
   experiments: () => fetchJson<ArtifactStatusResponse>('/experiments'),
   week7Experiments: () => fetchJson<ArtifactStatusResponse>('/experiments/week7'),
+  e3Retrospective: () => fetchJson<ArtifactStatusResponse>('/experiments/e3-retrospective'),
   pipelineBenchmarks: () => fetchJson<ArtifactStatusResponse>('/benchmarks/pipeline'),
   apiCacheBenchmarks: () => fetchJson<ArtifactStatusResponse>('/benchmarks/api-cache'),
   xaiGlobal: () => fetchJson<ArtifactStatusResponse>('/xai/global'),
   xaiValidation: () => fetchJson<ArtifactStatusResponse>('/xai/validation'),
+  xaiSeedStability: () => fetchJson<ArtifactStatusResponse>('/xai/seed-stability'),
   explainOrder: (orderId: string) =>
     fetchJson<ArtifactStatusResponse>(`/explain/${encodeURIComponent(orderId)}`),
   mapreduceResults: () => fetchJson<ArtifactStatusResponse>('/mapreduce/results'),

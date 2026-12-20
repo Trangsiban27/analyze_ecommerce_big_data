@@ -1,0 +1,14 @@
+{
+  "artifact_id": "v6-ch2-t36-risk-attempt-history-runtime-v1",
+  "run_id": "8b8c4354-bed8-4f34-a611-bb499e246070",
+  "result": "PASS",
+  "project": "olist-mvp-acceptance-order-webhook-20261218",
+  "shared_commerce_db_accessed": false,
+  "runner": "scripts/run_v6_ch2_t36_runtime_acceptance.py",
+  "runner_sha256": "108d17a0ffb68145f99bf6d5374d7c4abd427aa0e03ec09957432d73f044c8cc",
+  "source_sha256": {
+    "services/order/risk.py": "517e77cc20ce16f16e6c47b0516779e66149d4025d17f2750b3b74147cf76c7b",
+    "services/order/main.py": "103fe9948090df9524d12cb87033686419bb12ad155d7ff0612323dc321b46f5"
+  },
+  "artifact_sha256": "8f52a67aa912ffdbe3f1081c865f128a25e31efa8f11ce3dc952407ea806a011"
+}

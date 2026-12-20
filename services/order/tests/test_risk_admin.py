@@ -65,6 +65,7 @@ class FakeAssessments:
         self.count_queries = []
         self.find_queries = []
         self.find_one_queries = []
+        self.find_one_sorts = []
         self.cursors = []
 
     @staticmethod
@@ -81,9 +82,14 @@ class FakeAssessments:
         self.cursors.append(cursor)
         return cursor
 
-    def find_one(self, query, _projection=None):
+    def find_one(self, query, _projection=None, sort=None):
         self.find_one_queries.append(deepcopy(query))
-        return next((deepcopy(row) for row in self.rows if self.matches(row, query)), None)
+        self.find_one_sorts.append(deepcopy(sort))
+        matches = [row for row in self.rows if self.matches(row, query)]
+        if sort:
+            for key, direction in reversed(sort):
+                matches.sort(key=lambda row: row.get(key) or 0, reverse=direction < 0)
+        return deepcopy(matches[0]) if matches else None
 
 
 class FakeOrders:
@@ -175,6 +181,29 @@ def test_admin_risk_status_filter_uses_commerce_denominator(monkeypatch):
     assert db.risk_assessments.find_queries == [{"source_system": "commerce_demo", "status": "UNAVAILABLE"}]
 
 
+def test_admin_risk_history_paginates_attempts_not_orders(monkeypatch):
+    first = assessment(C1, "commerce_demo", None, "UNAVAILABLE")
+    first.update({"_id": "event-1:1", "attempt_id": "event-1:1", "event_id": "event-1", "attempt_count": 1})
+    second = assessment(C1, "commerce_demo", 0.27)
+    second.update({"_id": "event-1:2", "attempt_id": "event-1:2", "event_id": "event-1", "attempt_count": 2})
+    db = FakeDatabase([first, second])
+    install_database(monkeypatch, db)
+    order_service.app.dependency_overrides[commerce.principal] = lambda: {"sub": "admin", "role": "ADMIN"}
+    try:
+        client = TestClient(order_service.app)
+        page_one = client.get("/api/admin/risk-assessments?page=1&limit=1")
+        page_two = client.get("/api/admin/risk-assessments?page=2&limit=1")
+    finally:
+        order_service.app.dependency_overrides.pop(commerce.principal, None)
+
+    assert page_one.status_code == page_two.status_code == 200
+    assert page_one.json()["total_matching"] == page_two.json()["total_matching"] == 2
+    assert {page_one.json()["items"][0]["attempt_id"], page_two.json()["items"][0]["attempt_id"]} == {
+        "event-1:1", "event-1:2",
+    }
+    assert [page_one.json()["items"][0]["order_id"], page_two.json()["items"][0]["order_id"]] == [C1, C1]
+
+
 def test_order_risk_detail_never_returns_foreign_source_assessment(monkeypatch):
     db = FakeDatabase(
         [assessment(C1, "olist_research", 0.97)],
@@ -193,7 +222,7 @@ def test_order_risk_detail_never_returns_foreign_source_assessment(monkeypatch):
     assert body["source_system"] == "commerce_demo"
     assert body["status"] == "NOT_APPLICABLE"
     assert body["model_id"] is None and body["shap_contributions"] is None
-    assert db.risk_assessments.find_one_queries == [{"_id": C1, "source_system": "commerce_demo"}]
+    assert db.risk_assessments.find_one_queries == [{"order_id": C1, "source_system": "commerce_demo"}]
 
     db.risk_assessments.rows[0]["source_system"] = "commerce_demo"
     db.risk_assessments.rows[0]["model_id"] = "model-commerce_demo"
@@ -207,7 +236,32 @@ def test_order_risk_detail_never_returns_foreign_source_assessment(monkeypatch):
     assert commerce_body["status"] == "EXPERIMENTAL"
     assert commerce_body["model_id"] == "model-commerce_demo"
     assert commerce_body["shap_contributions"][0]["feature"] == "item_count"
-    assert db.risk_assessments.find_one_queries[-1] == {"_id": C1, "source_system": "commerce_demo"}
+    assert db.risk_assessments.find_one_queries[-1] == {"order_id": C1, "source_system": "commerce_demo"}
+    assert db.risk_assessments.find_one_sorts[-1] == [
+        ("attempt_count", -1), ("assessed_at", -1), ("_id", -1),
+    ]
+
+
+def test_order_risk_detail_returns_latest_attempt_while_retaining_attempt_rows(monkeypatch):
+    first = assessment(C1, "commerce_demo", None, "UNAVAILABLE")
+    first.update({"_id": "event-1:1", "attempt_id": "event-1:1", "event_id": "event-1", "attempt_count": 1})
+    latest = assessment(C1, "commerce_demo", 0.27)
+    latest.update({"_id": "event-1:2", "attempt_id": "event-1:2", "event_id": "event-1", "attempt_count": 2})
+    db = FakeDatabase(
+        [first, latest],
+        [{"_id": C1, "placed_at": NOW, "status": "CONFIRMED"}],
+    )
+    install_database(monkeypatch, db)
+    order_service.app.dependency_overrides[commerce.principal] = lambda: {"sub": "admin", "role": "ADMIN"}
+    try:
+        response = TestClient(order_service.app).get(f"/api/admin/orders/{C1}/risk")
+    finally:
+        order_service.app.dependency_overrides.pop(commerce.principal, None)
+
+    assert response.status_code == 200
+    assert response.json()["attempt_id"] == "event-1:2"
+    assert response.json()["attempt_count"] == 2
+    assert len(db.risk_assessments.rows) == 2
 
 
 def test_admin_risk_endpoints_reject_anonymous_and_customer_roles(monkeypatch):

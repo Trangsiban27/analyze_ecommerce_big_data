@@ -1,0 +1,44 @@
+{
+  "test_id": "T36-risk-attempt-history-runtime",
+  "run_id": "8b8c4354-bed8-4f34-a611-bb499e246070",
+  "project": "olist-mvp-acceptance-order-webhook-20261218",
+  "gateway_origin": "http://127.0.0.1:8091",
+  "started_at": "2026-12-18T03:45:12.488092+00:00",
+  "result": "PASS",
+  "shared_commerce_db_accessed": false,
+  "checks": [
+    {
+      "name": "checkout_committed_while_scorer_stopped",
+      "result": "PASS",
+      "order_id": "5490cdfe-bd52-48af-9008-b93333f14480",
+      "product_id": "d04857e7b4b708ee8b8b9921163edba3"
+    },
+    {
+      "name": "mongo_persists_three_immutable_attempt_rows_and_terminal_event",
+      "result": "PASS",
+      "attempt_ids": [
+        "b676b482-984e-424e-a865-bda5107eb416:1",
+        "b676b482-984e-424e-a865-bda5107eb416:2",
+        "b676b482-984e-424e-a865-bda5107eb416:3"
+      ],
+      "attempt_statuses": [
+        "UNAVAILABLE",
+        "UNAVAILABLE",
+        "UNAVAILABLE"
+      ],
+      "attempts_persisted": 3,
+      "outbox_attempt_count": 3,
+      "terminal": true,
+      "scores_and_shap_absent": true
+    },
+    {
+      "name": "admin_detail_latest_and_history_lists_each_attempt",
+      "result": "PASS",
+      "latest_attempt_count": 3,
+      "history_rows_for_order": 3,
+      "total_unavailable_attempt_rows": 3
+    }
+  ],
+  "scorer_restored": true,
+  "completed_at": "2026-12-18T03:45:23.015056+00:00"
+}

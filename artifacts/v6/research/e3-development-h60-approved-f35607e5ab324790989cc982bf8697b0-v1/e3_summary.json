@@ -1,0 +1,116 @@
+{
+  "experiment": "E3",
+  "status": "DEVELOPMENT_ONLY",
+  "H_primary_days": 60,
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "test_labels_read": false,
+  "test_ids_used_for_features_or_scoring": false,
+  "test_metrics_computed": false,
+  "scope": "train and val_tune only; feature generation, candidate selection, and reported metric exclude val_calibrate and test",
+  "selection_metric": "average_precision",
+  "feature_groups": {
+    "calendar": [
+      "purchase_month",
+      "purchase_weekday"
+    ],
+    "geography": [
+      "customer_state",
+      "customer_zip_prefix",
+      "seller_state",
+      "seller_zip_prefix",
+      "max_distance_km",
+      "same_state_flag"
+    ],
+    "basket_composition": [
+      "item_count",
+      "seller_count"
+    ],
+    "transaction_value": [
+      "total_price",
+      "total_freight"
+    ],
+    "product_catalog": [
+      "most_expensive_item_category",
+      "product_weight_g",
+      "product_volume_cm3",
+      "product_photos_qty"
+    ]
+  },
+  "n_by_split": {
+    "train": {
+      "n_orders": 14096,
+      "n_positive": 1563
+    },
+    "val_tune": {
+      "n_orders": 8613,
+      "n_positive": 907
+    }
+  },
+  "a_core_g1_score_reproduction": {
+    "rows": 8613,
+    "max_abs_raw_score_difference": 0.0
+  },
+  "shap": {
+    "model_variant": "a_extended",
+    "model_candidate_id": 1,
+    "value_space": "raw_margin_log_odds",
+    "additivity_max_abs_residual": 3.5762786865234375e-07,
+    "n_val_tune_rows": 8613,
+    "grouped_shap_vs_delta_ap_spearman_rho": -0.19999999999999998,
+    "correlation_scope": "five groups; descriptive only"
+  },
+  "feature_audit": {
+    "n_orders": 22709,
+    "n_item_rows": 25861,
+    "n_items_without_product_match": 0,
+    "n_items_without_seller_match": 0,
+    "n_orders_without_items": 0,
+    "feature_missing_counts": {
+      "est_days": 0,
+      "product_weight_g": 13,
+      "product_volume_cm3": 13,
+      "product_photos_qty": 414,
+      "max_distance_km": 115,
+      "same_state_flag": 0,
+      "most_expensive_item_category": 414,
+      "seller_state": 0,
+      "seller_zip_prefix": 0
+    },
+    "catalog_location_policy": "static_snapshot_assumption; no catalog/seller/geolocation event-time history",
+    "geo_aggregation": {
+      "source_rows": 1000163,
+      "rows_with_missing_or_invalid_zip_or_coordinates": 31,
+      "valid_in_bounds_rows": 1000132,
+      "exact_duplicate_rows_removed_for_sensitivity": 261827,
+      "raw_median_zip_count": 19011,
+      "dedup_median_zip_count": 19011,
+      "zip_count_with_both_estimators": 19011,
+      "zip_count_with_shift_over_0_1km": 4239,
+      "median_centroid_shift_km": 0.033115557343390625,
+      "p95_centroid_shift_km": 0.34693156473679443,
+      "primary_feature_estimator": "coordinate-wise median of all in-bounds raw ZIP rows; repeated source rows retained"
+    }
+  },
+  "geo_sensitivity_summary": {
+    "rows_with_missing_or_invalid_zip_or_coordinates": 31,
+    "valid_in_bounds_rows": 1000132,
+    "exact_duplicate_rows_removed_for_sensitivity": 261827,
+    "raw_median_zip_count": 19011,
+    "dedup_median_zip_count": 19011,
+    "zip_count_with_both_estimators": 19011,
+    "zip_count_with_shift_over_0_1km": 4239,
+    "median_centroid_shift_km": 0.033115557343390625,
+    "p95_centroid_shift_km": 0.34693156473679443,
+    "primary_feature_estimator": "coordinate-wise median of all in-bounds raw ZIP rows; repeated source rows retained"
+  },
+  "interpretation": "Development-only and selection-optimistic; no test or independent performance claim."
+}

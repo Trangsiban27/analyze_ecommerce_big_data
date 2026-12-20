@@ -1,0 +1,68 @@
+{
+  "run_id": "e4-development-leakage-20261218-v1",
+  "evidence_type": "CONTROLLED_DEVELOPMENT_ONLY",
+  "status": "PASS_DEVELOPMENT_ONLY_LEAKAGE_DEMONSTRATION",
+  "scope": "DEVELOPMENT_ONLY",
+  "protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "test_metrics_computed": false,
+  "fit_splits": ["train"],
+  "reported_split": "val_tune",
+  "n_train": 14096,
+  "n_val_tune": 8613,
+  "n_val_tune_positive": 907,
+  "metric_rows": [
+    {
+      "variant_id": "A_core_baseline",
+      "extra_feature": null,
+      "n_validation": 8613,
+      "n_validation_positive": 907,
+      "validation_prevalence": 0.10530593289213978,
+      "ap_low": 0.18665609298116434,
+      "roc_auc": 0.5920487221830038,
+      "brier": 0.09197234218522761,
+      "delta_ap_vs_a_core": 0.0,
+      "feature_contract_rejected_extra": null
+    },
+    {
+      "variant_id": "A_core_plus_post_event_comment_length",
+      "extra_feature": "review_comment_length",
+      "n_validation": 8613,
+      "n_validation_positive": 907,
+      "validation_prevalence": 0.10530593289213978,
+      "ap_low": 0.3684302543441145,
+      "roc_auc": 0.7816946859947618,
+      "brier": 0.07985630169776504,
+      "delta_ap_vs_a_core": 0.1817741613629502,
+      "feature_contract_rejected_extra": true
+    },
+    {
+      "variant_id": "A_core_plus_direct_target_positive_control",
+      "extra_feature": "review_score",
+      "n_validation": 8613,
+      "n_validation_positive": 907,
+      "validation_prevalence": 0.10530593289213978,
+      "ap_low": 1.0,
+      "roc_auc": 0.9999999999999999,
+      "brier": 0.000033522129587047025,
+      "delta_ap_vs_a_core": 0.8133439070188356,
+      "feature_contract_rejected_extra": true
+    }
+  ],
+  "feature_contract_rejections": {
+    "review_comment_length": true,
+    "review_score": true
+  },
+  "payment_timestamp_present": false,
+  "payment_availability_at_placement": "UNKNOWN; payment CSV contains no event timestamp",
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "manifest": "e4_manifest.json",
+  "report": "report.md"
+}

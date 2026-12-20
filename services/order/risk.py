@@ -62,9 +62,11 @@ class ScoreResult(BaseModel):
 
 
 class RiskAssessment(BaseModel):
+    attempt_id: str | None = None
     order_id: str
     source_system: Literal["commerce_demo"] = COMMERCE_SOURCE
     status: Literal["PENDING", "NOT_APPLICABLE", "EXPERIMENTAL", "UNAVAILABLE"]
+    decision_status: Literal["PENDING", "NOT_APPLICABLE", "EXPERIMENTAL", "UNAVAILABLE"] | None = None
     event_id: str | None = None
     input_kind: Literal["COMMERCE_DEMO", "SIMULATED_INPUT", "UNKNOWN"] = "UNKNOWN"
     as_of: datetime | None = None
@@ -157,11 +159,31 @@ def input_kind_expression(field: str) -> dict:
     return {"$cond": [{"$in": [value, ["COMMERCE_DEMO", "SIMULATED_INPUT"]]}, value, "UNKNOWN"]}
 
 
+def latest_attempt_per_order_pipeline(match: dict) -> list[dict]:
+    """Select each order's current assessment while retaining older attempt rows."""
+    return [
+        {"$match": match},
+        {"$sort": {"order_id": 1, "attempt_count": -1, "assessed_at": -1, "_id": -1}},
+        {"$group": {"_id": "$order_id", "assessment": {"$first": "$$ROOT"}}},
+        {"$replaceRoot": {"newRoot": "$assessment"}},
+    ]
+
+
 def initialize(db):
     db.outbox_events.create_index([("event_type", 1), ("risk_done_at", 1), ("risk_next_at", 1), ("occurred_at", 1)])
     db.risk_assessments.create_index([("calibrated_score", -1), ("_id", 1)], name="risk_score_order")
     db.risk_assessments.create_index([("status", 1), ("calibrated_score", -1), ("_id", 1)],
                                      name="risk_status_score_order")
+    db.risk_assessments.create_index(
+        [("order_id", 1), ("event_id", 1), ("attempt_count", 1)],
+        unique=True,
+        name="risk_attempt_unique",
+        partialFilterExpression={"attempt_id": {"$exists": True}},
+    )
+    db.risk_assessments.create_index(
+        [("order_id", 1), ("attempt_count", -1), ("assessed_at", -1), ("_id", -1)],
+        name="risk_order_latest_attempt",
+    )
 
 
 def parse_as_of(payload: dict) -> datetime | None:
@@ -211,9 +233,21 @@ def save_result(db, event, assessment, next_attempt):
                                            session=session).matched_count:
             return
         order_id = event["order_id"]
-        existing = db.risk_assessments.find_one({"_id": order_id}, {"event_id": 1, "next_retry_at": 1}, session=session)
-        if existing is None or (existing["event_id"] == event["event_id"] and existing.get("next_retry_at")):
-            db.risk_assessments.update_one({"_id": order_id}, {"$set": assessment}, upsert=True, session=session)
+        latest = db.risk_assessments.find_one(
+            {"order_id": order_id, "source_system": COMMERCE_SOURCE},
+            {"event_id": 1, "next_retry_at": 1, "attempt_count": 1},
+            sort=[("attempt_count", -1), ("assessed_at", -1), ("_id", -1)],
+            session=session,
+        )
+        if latest is None or (latest["event_id"] == event["event_id"] and latest.get("next_retry_at")):
+            # The attempt id is stable for this outbox event + retry ordinal. Keep
+            # the record immutable while making transaction retries idempotent.
+            db.risk_assessments.update_one(
+                {"_id": assessment["attempt_id"]},
+                {"$setOnInsert": assessment},
+                upsert=True,
+                session=session,
+            )
 
     with mongo().start_session() as session:
         session.with_transaction(write)
@@ -231,7 +265,11 @@ def work_one():
     )
     if event is None:
         return False
-    existing = db.risk_assessments.find_one({"_id": event["order_id"]}, {"event_id": 1, "next_retry_at": 1})
+    existing = db.risk_assessments.find_one(
+        {"order_id": event["order_id"], "source_system": COMMERCE_SOURCE},
+        {"event_id": 1, "next_retry_at": 1, "attempt_count": 1},
+        sort=[("attempt_count", -1), ("assessed_at", -1), ("_id", -1)],
+    )
     if existing and (existing["event_id"] != event["event_id"] or existing.get("next_retry_at") is None):
         db.outbox_events.update_one({"_id": event["_id"], "risk_token": event["risk_token"]},
                                    {"$set": {"risk_next_at": None, "risk_done_at": now()}, "$unset": {"risk_token": ""}})
@@ -243,14 +281,19 @@ def work_one():
                     else None)
     payload = event["payload"] if isinstance(event.get("payload"), dict) else {}
     feature_version = payload.get("snapshot_version")
+    attempt_id = f"{event['event_id']}:{attempts}"
     record = RiskAssessment(
+        attempt_id=attempt_id,
         order_id=event["order_id"], event_id=event["event_id"], as_of=parse_as_of(payload),
         assessed_at=now(), attempt_count=attempts, next_retry_at=next_attempt,
         feature_version=feature_version if isinstance(feature_version, str) else None,
         input_kind=normalize_input_kind(payload.get("input_kind")),
+        decision_status=result.status,
         **result.model_dump(exclude={"feature_version"}),
     )
-    save_result(db, event, record.model_dump(), next_attempt)
+    record_document = record.model_dump()
+    record_document["_id"] = attempt_id
+    save_result(db, event, record_document, next_attempt)
     return True
 
 
@@ -266,7 +309,7 @@ def commerce_monitoring(request: Request):
     placed_orders = orders.count_documents(placed_filter)
 
     risk_facets = next(assessments.aggregate([
-        {"$match": {"source_system": COMMERCE_SOURCE}},
+        *latest_attempt_per_order_pipeline({"source_system": COMMERCE_SOURCE}),
         {"$facet": {
             "statuses": [{"$group": {"_id": "$status", "count": {"$sum": 1}}}],
             "input_kinds": [{"$group": {"_id": input_kind_expression("$input_kind"), "count": {"$sum": 1}}}],
@@ -373,9 +416,11 @@ def commerce_monitoring(request: Request):
         "placed_input_kind_counts": counts(placed_input_rows),
         "risk_status_counts": counts(risk_facets.get("statuses", [])),
         "risk_input_kind_counts": counts(risk_facets.get("input_kinds", [])),
-        "experimental_by_input_kind_counts": grouped_counts(
-            assessments, {"source_system": COMMERCE_SOURCE, "status": "EXPERIMENTAL"},
-            input_kind_expression("$input_kind")),
+        "experimental_by_input_kind_counts": counts(assessments.aggregate([
+            *latest_attempt_per_order_pipeline({"source_system": COMMERCE_SOURCE}),
+            {"$match": {"status": "EXPERIMENTAL"}},
+            {"$group": {"_id": input_kind_expression("$input_kind"), "count": {"$sum": 1}}},
+        ])),
         "risk_evidence_counts": counts(risk_facets.get("evidence", [])),
         "scoring_bundle_status": scoring_bundle_status,
         "scoring_bundle_model_id": scoring_bundle_model_id,
@@ -423,7 +468,10 @@ def order_risk(order_id: UUID):
     order = db.orders.find_one({"_id": key}, {"placed_at": 1, "status": 1})
     if not order:
         raise ApiError(404, "NOT_FOUND", "Không tìm thấy đơn hàng.")
-    if assessment := db.risk_assessments.find_one({"_id": key, "source_system": COMMERCE_SOURCE}):
+    if assessment := db.risk_assessments.find_one(
+        {"order_id": key, "source_system": COMMERCE_SOURCE},
+        sort=[("attempt_count", -1), ("assessed_at", -1), ("_id", -1)],
+    ):
         return assessment
     pending = order.get("placed_at") is not None or order["status"] == "PENDING_RESERVATION"
     return {"order_id": key, "status": "PENDING" if pending else "NOT_APPLICABLE", "as_of": order.get("placed_at")}

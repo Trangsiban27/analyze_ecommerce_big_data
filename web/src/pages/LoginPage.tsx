@@ -48,8 +48,8 @@ function resolveSafeRedirect(
   const isAdmin = user.role === 'ADMIN' || user.roles?.includes('ADMIN') === true
   const isResearcher = user.role === 'RESEARCHER' || user.roles?.includes('RESEARCHER') === true
   const researcherHome = COMMERCE
-    ? '/admin/research/analytics/ml-r'
-    : '/research/analytics/ml-r'
+    ? '/admin/research/dashboard'
+    : '/research/dashboard'
 
   if (COMMERCE) {
     const home = portal === 'admin'
@@ -513,7 +513,7 @@ export function LoginPage() {
                 to={session.user.role === 'ADMIN' || session.user.roles?.includes('ADMIN')
                   ? (COMMERCE ? '/admin/' : '/')
                   : session.user.role === 'RESEARCHER' || session.user.roles?.includes('RESEARCHER')
-                    ? (COMMERCE ? '/admin/research/analytics/ml-r' : '/research/analytics/ml-r')
+                    ? (COMMERCE ? '/admin/research/dashboard' : '/research/dashboard')
                     : shopHref}
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] no-underline hover:opacity-90"
               >

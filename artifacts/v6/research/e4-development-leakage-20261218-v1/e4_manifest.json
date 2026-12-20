@@ -1,0 +1,68 @@
+{
+  "run_id": "e4-development-leakage-20261218-v1",
+  "status": "PASS_DEVELOPMENT_ONLY_LEAKAGE_DEMONSTRATION",
+  "scope": "DEVELOPMENT_ONLY",
+  "protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "test_metrics_computed": false,
+  "fit_splits": [
+    "train"
+  ],
+  "reported_split": "val_tune",
+  "test_split_loaded_for_fit_or_metrics": false,
+  "validation_and_fit_n": {
+    "train": 14096,
+    "val_tune": 8613
+  },
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "feature_contract_rejections": {
+    "review_comment_length": true,
+    "review_score": true
+  },
+  "direct_target_positive_control_is_exact": true,
+  "payment_timestamp_present": false,
+  "payment_source_columns": [
+    "order_id",
+    "payment_sequential",
+    "payment_type",
+    "payment_installments",
+    "payment_value"
+  ],
+  "order_timestamp_columns": [
+    "order_purchase_timestamp",
+    "order_approved_at"
+  ],
+  "payment_availability_at_placement": "UNKNOWN; payment CSV contains no event timestamp",
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "g0_protocol_sha256": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "code_sha256": {
+    "runner": "2170dcc3aeb5798366b78ea17104664dc703eda34ecec2dee0a1931a1d8e0e80",
+    "feature_contract": "e7019145e6e4e9ad7e999be86165d93ae00c7160e5287d6f0b1bd8486635d882",
+    "feature_transform": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+    "development_protocol": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9"
+  },
+  "outputs_sha256": {
+    "e4_development_metrics.csv": "dc41380df532a3a98aed72ddd3f8fb68e916b6370e8108f4f620d7d84126b5f2",
+    "feature_availability.csv": "2a0b1123cb93f4e14467fec628d4ec3cc8683c06e2704e51e6445d88f69228a6",
+    "report.md": "d6926c3129f69fec1748211bfe5dde3d734a61f316be0fda1151a834d3b84bfa",
+    "acceptance.json": "024328634dff00320353a51ca6e334a3f6456e2bb66257e4106d8c4f946bd29f"
+  }
+}

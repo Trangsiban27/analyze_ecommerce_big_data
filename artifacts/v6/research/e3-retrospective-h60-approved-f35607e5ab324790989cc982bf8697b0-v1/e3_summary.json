@@ -1,0 +1,105 @@
+{
+  "experiment": "E3_V6_RETROSPECTIVE",
+  "status": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "analysis_lock_status": "locked_for_retrospective",
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "H_primary_days": 60,
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "test_cohort": {
+    "n_orders": 13558,
+    "n_positive": 1377,
+    "n_negative": 12181,
+    "prevalence": 0.10156365245611447,
+    "scenario": "primary S_A"
+  },
+  "candidate_selection": "val_tune AP only; test metrics not used for model or group selection",
+  "e1_a_core_score_reproduction": {
+    "rows": 13558,
+    "max_abs_raw_score_difference": 0.0
+  },
+  "bootstrap": {
+    "unit": "connected customer_unique_id/review_id_selected component",
+    "samples_requested": 1000,
+    "seed": 42,
+    "n_clusters": 13418
+  },
+  "shap_test_delta_ap_spearman_rho": 0.0,
+  "shap_alignment_scope": "five feature groups; SHAP from val_tune development artifact",
+  "feature_audit": {
+    "n_orders": 36267,
+    "n_item_rows": 41466,
+    "n_items_without_product_match": 0,
+    "n_items_without_seller_match": 0,
+    "n_orders_without_items": 0,
+    "feature_missing_counts": {
+      "est_days": 0,
+      "product_weight_g": 13,
+      "product_volume_cm3": 13,
+      "product_photos_qty": 471,
+      "max_distance_km": 176,
+      "same_state_flag": 0,
+      "most_expensive_item_category": 471,
+      "seller_state": 0,
+      "seller_zip_prefix": 0
+    },
+    "catalog_location_policy": "static_snapshot_assumption; no catalog/seller/geolocation event-time history",
+    "geo_aggregation": {
+      "source_rows": 1000163,
+      "rows_with_missing_or_invalid_zip_or_coordinates": 31,
+      "valid_in_bounds_rows": 1000132,
+      "exact_duplicate_rows_removed_for_sensitivity": 261827,
+      "raw_median_zip_count": 19011,
+      "dedup_median_zip_count": 19011,
+      "zip_count_with_both_estimators": 19011,
+      "zip_count_with_shift_over_0_1km": 4239,
+      "median_centroid_shift_km": 0.033115557343390625,
+      "p95_centroid_shift_km": 0.34693156473679443,
+      "primary_feature_estimator": "coordinate-wise median of all in-bounds raw ZIP rows; repeated source rows retained"
+    }
+  },
+  "core_audit": {
+    "development_orders": 36267,
+    "development_item_rows": 41466,
+    "development_payment_rows": 38088,
+    "distinct_development_orders_with_items": 36267,
+    "distinct_development_orders_with_payments": 36266,
+    "development_orders_without_items": 0,
+    "development_orders_without_payments": 1,
+    "development_orders_without_customer_match": 0,
+    "development_item_rows_without_product_match": 0,
+    "development_item_rows_without_seller_match": 0,
+    "source_item_rows_without_order": 0,
+    "source_payment_rows_without_order": 0,
+    "development_source_totals_minor": {
+      "total_price_minor": 516019442,
+      "total_freight_minor": 82902501,
+      "payment_total_minor": 599020878
+    },
+    "development_joined_totals_minor": {
+      "total_price_minor": 516019442,
+      "total_freight_minor": 82902501,
+      "payment_total_minor": 599020878
+    },
+    "feature_missing_counts": {
+      "purchase_month": 0,
+      "purchase_weekday": 0,
+      "customer_state": 0,
+      "customer_zip_prefix": 0,
+      "item_count": 0,
+      "seller_count": 0,
+      "total_price": 0,
+      "total_freight": 0,
+      "est_days": 0
+    },
+    "orders_with_complete_draft_core": 36267
+  },
+  "warning": "Test has been partially exposed; CIs do not restore independence."
+}

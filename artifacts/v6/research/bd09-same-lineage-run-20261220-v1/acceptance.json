@@ -1,0 +1,100 @@
+{
+  "run_date": "2026-12-20",
+  "status": "PASS_SAME_LINEAGE_TECHNICAL_DEMONSTRATION",
+  "scope": "MongoDB + PySpark repair/features/read models + retrospective R/ML + authenticated API data acceptance",
+  "source_lineage": {
+    "source_run_id": "ca33f828ff3540c19b26aa22150a56ef",
+    "source_data_version": "1",
+    "source_manifest_sha256": "a03b0cd7895e2d928bb5602615c3f056eb597f1c9d0a0238c51bb7d752b3d1b5",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED",
+    "code_commit": "ce63c7f"
+  },
+  "source_snapshot": {
+    "csv_file_count": 9,
+    "e8_source_hashes_match_mongo_manifest": true,
+    "input_source": "checked-in dataset/ CSV files with exact hash match to the approved Mongo source manifest"
+  },
+  "admin_audit": {
+    "raw_source_approval_id": "b9e9313a2db446d19cdc375cee96871d",
+    "repaired_source_approval_id": "7047c6235f4246a3beee519e4450ae61",
+    "repaired_source_approval_stage": "REPAIRED",
+    "repair_run_id": "599820c54450430f9cf79860f95a361d"
+  },
+  "spark_repair": {
+    "status": "PASS",
+    "repair_code_sha256": "a3ec2bc6da404b6b40fd16aba315ec948a4876e8316193621feda3ca9ea92b52",
+    "counts": {
+      "clean_orders": 99441,
+      "clean_products": 32951,
+      "clean_sellers": 3095,
+      "clean_geo_zip": 19011,
+      "clean_geo_city": 6343,
+      "repair_log": 16
+    }
+  },
+  "features": {
+    "status": "PASS",
+    "feature_run_id": "53e11c2b7b8b4d2fb4a3f3ea8807a43d",
+    "collection": "order_features_clean_orders",
+    "row_count": 96478,
+    "feature_code_sha256": "955ac81e8b381ec86e96bf449ff0deca8b46e83a0437bc2211d292e1a4c55089",
+    "parquet_sha256": "bc7f058606aa93b8765cae4c0671d52aceddf41f63e2dad29ec325d8a88e9afa"
+  },
+  "precompute": {
+    "status": "PASS",
+    "precompute_run_id": "85a99376df1645a18b33aab6616b0c60",
+    "repair_run_id": "599820c54450430f9cf79860f95a361d",
+    "feature_run_id": "53e11c2b7b8b4d2fb4a3f3ea8807a43d",
+    "precompute_code_sha256": "3935d3b46662039260a252c3c19b432c54511d92d06d741124f27b0ed15258b3",
+    "output_collection_counts": {
+      "orders_view": 96478,
+      "route_matrix": 410,
+      "agg_sellers": 2970,
+      "geo_grid": 1264
+    }
+  },
+  "research": {
+    "e1_status": "MEASURED_RETROSPECTIVE",
+    "e1_e8_same_source_lineage": true,
+    "e8_csv_hashes_match_source_manifest": true,
+    "protocol_sha256": "a5ad0f45aad2e4dd02d75fbfad650dac8eda8aa04c59c0837488e196368d0361",
+    "formal_protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "primary_counts": {
+      "n_candidate": 25844,
+      "n_matured": 13868,
+      "n_labeled": 13558,
+      "n_positive": 1377
+    }
+  },
+  "api_acceptance": {
+    "research_v6": {
+      "http_status": 200,
+      "available": true,
+      "item_count": 1,
+      "input_hashes_verified": true,
+      "source_stage_status": "REPAIRED"
+    },
+    "stats_overview": {
+      "http_status": 200,
+      "source": "orders_view",
+      "source_generation": "olist-approved:ca33f828ff3540c19b26aa22150a56ef:1:a03b0cd7895e2d928bb5602615c3f056eb597f1c9d0a0238c51bb7d752b3d1b5:53e11c2b7b8b4d2fb4a3f3ea8807a43d:85a99376df1645a18b33aab6616b0c60",
+      "order_count": 99441,
+      "delivered_count": 96478,
+      "revenue_brl": 16008872.12
+    },
+    "stats_timeseries": {
+      "http_status": 200,
+      "source_generation_matches_overview": true
+    }
+  },
+  "architecture_note": "The research A_core branch derives checkout-time features from the exact raw snapshot and does not consume post-purchase clean feature columns. All branches share the approved source run/version/digest; no claim is made that Spark clean features directly train E1.",
+  "limitations": [
+    "no isolated-staging browser screenshot; only authenticated API data acceptance was recorded",
+    "retrospective static historical dataset; no independent validation or prospective 60-day quality estimate",
+    "protocol draft and test partially exposed",
+    "no multi-node scale-out claim"
+  ]
+}

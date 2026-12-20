@@ -1,0 +1,67 @@
+{
+  "experiment": "E11_SHAP_SEED_STABILITY",
+  "generated_at_utc": "2026-12-18T10:41:36.684482+00:00",
+  "status": "DEVELOPMENT_ONLY",
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "input_sha256": {
+    "artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3/protocol_manifest.json": "254eabb8554c4be0c5ecc75085e3fdffe582f801f4d485f1b1ef67737ac5b1ac",
+    "artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3/development_membership.parquet": "3f87e8c1c7711e1bd58f53fd987bc5685a2c4d570aec2135bbaaf839faaeaa57",
+    "artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3/development_a_core.parquet": "25f250f83e06413e2c72665bc858b6852f02688abd9b6120aa15c5978ecf0182",
+    "artifacts/v6/research/g0-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v3/development_labels.parquet": "eaafa577ba5953df62df06dfbcca36912d3234103af323a5182304fa1ddb5510",
+    "artifacts/v6/research/g1-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v4/protocol_manifest.json": "890ec436130517e0b77354633537949d542e5619440a7612f24fb11bcf3ed917",
+    "artifacts/v6/research/g1-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v4/development_trials.json": "3c1c7bc6dd4f35aa1310c047855e940bec015b79f02251a1473e08307b531c5b",
+    "artifacts/v6/research/e3-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/e3_summary.json": "bd3fbbc5d1f76c0af39980ce548ad3ee9be401629349dd788d8ccbd009de07d7",
+    "artifacts/v6/research/e3-development-h60-approved-f35607e5ab324790989cc982bf8697b0-v1/e3_group_metrics.csv": "5ea0bf75e41b0b08bd7a2a721c1069d8371cb7dfc25496bc177a217ff49f9e06",
+    "dataset/olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "dataset/olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "dataset/olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "dataset/olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "dataset/olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "dataset/olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "dataset/olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "dataset/olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "dataset/product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "code_sha256": {
+    "04_ml/run_v6_e11_shap_stability.py": "9e5b677361bcf7260971e493797d7be2f61b707059ff31a5d67b7bde026a0c07",
+    "04_ml/run_v6_e3_development.py": "86d8aada33f9e2af1f04e8e0e38dbf9ecdf4515abd6b26268d9792000d849671",
+    "04_ml/run_v6_e14.py": "626e621995d9ed5233fd5d84504aaedf91e34fa2c5bcc75c138df4fd45c5140b",
+    "04_ml/run_v6_development.py": "32f51601e8c23ade47413b618bf026fb0800db28d6ebf52cc319a37fc675512e",
+    "04_ml/v6_development_protocol.py": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9",
+    "04_ml/v6_core_data.py": "d3d23a076b4bb25d4ef6d8089c6125366ec142913912d4cc2fa393902314c24d",
+    "04_ml/audit_v6.py": "4003bbf2ccf7ee914cb85a9832b13609b1c3d96903fd31589ebc359ab4c0bd8a",
+    "04_ml/preflight_v6.py": "7031a2d725c9fb44754a2b43da877e51a76e9cf592bccad0faf2835b7ae24db1",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119"
+  },
+  "environment": {
+    "python": "3.14.5",
+    "numpy": "2.5.4",
+    "pandas": "3.1.1",
+    "scipy": "1.18.1",
+    "xgboost": "3.4.1"
+  },
+  "cohort_scope": {
+    "splits": [
+      "train",
+      "val_tune"
+    ],
+    "n_seeds": 20,
+    "test_labels_read": false,
+    "test_metrics_computed": false
+  },
+  "outputs_sha256": {
+    "e11_seed_results.csv": "718c6478f00b98719cf70bda4f80783d0d4940bcc9a6247363412da6dd07a0ec",
+    "e11_group_importance_stability.csv": "1213c5ebfc86253b463f9aa43e0bedd8be1edc017948c5e56f502b9e7abd036e",
+    "e11_pairwise_rank_correlations.csv": "612e2657960de5f3dd0bba7427495c7a2d2c3338a6f299514e1a1945b32049ba",
+    "e11_seed_group_shap.csv": "e6186aa45099bc1ffe5d188b8be58d0b8c18e4f3920676e4857431b32deb4a19",
+    "e11_summary.json": "8d18311b8ba73a022047375f8a0e764ccc59397d1cb0e204be943eb093a581f6",
+    "report.md": "521f78718ec7bbf74a0c4a62099edea51e90ae910f25bbe0386d072e46082eef"
+  }
+}

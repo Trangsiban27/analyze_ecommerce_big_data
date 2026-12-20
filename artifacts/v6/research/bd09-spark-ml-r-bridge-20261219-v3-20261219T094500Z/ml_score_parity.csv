@@ -1,0 +1,2 @@
+scenario,model,model_id,evaluation_run_id,bundle_sha256,raw_score_max_absolute_difference,calibrated_score_max_absolute_difference,rows_compared,tolerance_rtol,tolerance_atol,passed
+primary,xgboost,v6_a_core_dev_890ec4361305,v6-e1-retrospective-h60-r1,97a647297de5d8ce7962e2ad816df3054c180f57a849c25874d0a91b9cf8ff02,0.0,0.0,13558,1e-09,1e-10,True

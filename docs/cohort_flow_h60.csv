@@ -1,0 +1,11 @@
+stage,category,n,denominator,share,meaning
+candidate_test,all_candidates,25844,25844,1.000000,Temporal test candidate orders
+not_matured,RIGHT_CENSORED,11976,25844,0.463396,Follow-up horizon was not mature at the evaluation cutoff
+matured,all_matured,13868,25844,0.536604,Orders with a mature H=60 observation window
+matured_exclusion,DELIVERY_UNOBSERVED_AT_EVAL,214,13868,0.015431,Delivery was not observable at the evaluation cutoff; not classified as no review
+matured_exclusion,DELIVERED_AFTER_H,11,13868,0.000793,Delivery evidence is after the H=60 window
+matured_exclusion,MISSING_REVIEW_IN_H,85,13868,0.006129,No valid review label observed within H after the other selection checks
+matured_exclusion,all_excluded_from_S_A,310,13868,0.022354,Sum of the three mutually exclusive exclusion categories above
+labeled,S_A,13558,13868,0.977646,Matured orders delivered and with a valid review in H
+positive_label,review_1_or_2_stars,1377,13558,0.101564,Positive low-rating labels in S_A
+negative_label,review_3_to_5_stars,12181,13558,0.898436,Negative labels in S_A

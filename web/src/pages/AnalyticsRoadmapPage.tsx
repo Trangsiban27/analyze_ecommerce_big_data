@@ -4,6 +4,8 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { EChartBox } from '../components/EChartBox'
+import { E3RetrospectivePanel } from '../components/E3RetrospectivePanel'
+import { E11SeedStabilityPanel } from '../components/E11SeedStabilityPanel'
 import { MapReduceTab } from '../components/MapReduceTab'
 import { PredictionDemoWorkbench } from '../components/PredictionDemoWorkbench'
 import { SystemBenchmarksTab } from '../components/SystemBenchmarksTab'
@@ -105,6 +107,11 @@ export function AnalyticsRoadmapPage() {
     queryFn: apiClient.week7Experiments,
     enabled: activeSection === 'validation',
   })
+  const e3RetrospectiveQuery = useQuery({
+    queryKey: ['e3-retrospective-v6'],
+    queryFn: apiClient.e3Retrospective,
+    enabled: activeSection === 'validation',
+  })
   const xaiQuery = useQuery({
     queryKey: ['xai-global'],
     queryFn: apiClient.xaiGlobal,
@@ -113,6 +120,11 @@ export function AnalyticsRoadmapPage() {
   const xaiValQuery = useQuery({
     queryKey: ['xai-validation'],
     queryFn: apiClient.xaiValidation,
+    enabled: activeSection === 'xai',
+  })
+  const xaiSeedStabilityQuery = useQuery({
+    queryKey: ['xai-seed-stability-v6'],
+    queryFn: apiClient.xaiSeedStability,
     enabled: activeSection === 'xai',
   })
   const mrQuery = useQuery({
@@ -437,10 +449,18 @@ export function AnalyticsRoadmapPage() {
         </div>
       )}
 
-      {activeSection === 'validation' && <Week7ExperimentsTab week7Data={week7Query.data} />}
+      {activeSection === 'validation' && (
+        <div className="space-y-6">
+          <E3RetrospectivePanel data={e3RetrospectiveQuery.data} />
+          {week7Query.data?.available && <Week7ExperimentsTab week7Data={week7Query.data} />}
+        </div>
+      )}
 
       {activeSection === 'xai' && (
-        <XaiGlobalTab xaiData={xaiQuery.data} validationData={xaiValQuery.data} />
+        <div className="space-y-6">
+          <XaiGlobalTab xaiData={xaiQuery.data} validationData={xaiValQuery.data} />
+          <E11SeedStabilityPanel data={xaiSeedStabilityQuery.data} />
+        </div>
       )}
 
       {activeSection === 'mapreduce' && <MapReduceTab mrData={mrQuery.data} />}

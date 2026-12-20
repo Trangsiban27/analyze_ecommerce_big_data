@@ -1,7 +1,9 @@
 """Score frozen A_core models; reconstruct baselines only from their recorded development recipes."""
 
 import json
+import os
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -18,6 +20,10 @@ EVAL_SPLITS = ("val_tune", "val_calibrate")
 
 
 def spark_scores(frames, matrix, test_frame, test_matrix, settings):
+    spark_image = os.environ.get("V6_SPARK_GBT_DOCKER_IMAGE")
+    if spark_image:
+        return spark_scores_in_container(frames, matrix, test_frame, test_matrix, settings, spark_image)
+
     from pyspark.ml.classification import GBTClassifier
     from pyspark.ml.functions import array_to_vector, vector_to_array
     from pyspark.sql import SparkSession, functions as F
@@ -50,6 +56,56 @@ def spark_scores(frames, matrix, test_frame, test_matrix, settings):
             return scores
     finally:
         spark.stop()
+
+
+def spark_scores_in_container(frames, matrix, test_frame, test_matrix, settings, image: str):
+    """Replay Spark GBT in the same pinned container runtime used by development."""
+    root = Path(__file__).resolve().parents[1]
+    worker = root / "04_ml/v6_spark_gbt_retro_worker.py"
+    with TemporaryDirectory(prefix="olist-v6-retrospective-gbt-", dir="/private/tmp") as directory:
+        io_dir = Path(directory)
+        input_path = io_dir / "development.jsonl"
+        output_path = io_dir / "scores.json"
+        with input_path.open("w", encoding="utf-8") as stream:
+            for split, frame in frames.items():
+                for order_id, label, vector in zip(
+                    frame["order_id"].astype(str), frame["label_main"], matrix[split], strict=True,
+                ):
+                    stream.write(json.dumps({
+                        "order_id": order_id,
+                        "split": split,
+                        "label_main": int(label),
+                        "vector": vector.astype(float).tolist(),
+                    }, separators=(",", ":"), allow_nan=False) + "\n")
+            for order_id, vector in zip(test_frame["order_id"].astype(str), test_matrix, strict=True):
+                stream.write(json.dumps({
+                    "order_id": order_id,
+                    "split": "test",
+                    "vector": vector.astype(float).tolist(),
+                }, separators=(",", ":"), allow_nan=False) + "\n")
+        command = [
+            "docker", "run", "--network", "none", "--rm",
+            "-e", "SPARK_LOCAL_HOSTNAME=localhost", "-e", "SPARK_LOCAL_IP=127.0.0.1",
+            "-v", f"{root}:/workspace:ro", "-v", f"{io_dir}:/io",
+            "-w", "/workspace/04_ml", "--entrypoint", "python", image,
+            "/workspace/04_ml/v6_spark_gbt_retro_worker.py",
+            "--input", "/io/development.jsonl", "--output", "/io/scores.json",
+            "--max-iter", str(settings["maxIter"]), "--max-depth", str(settings["maxDepth"]),
+            "--seed", str(settings["seed"]),
+        ]
+        subprocess.run(command, check=True, text=True)
+        result = json.loads(output_path.read_text(encoding="utf-8"))
+        if result.get("spark_version") != settings.get("spark_version"):
+            raise ValueError("Spark container version differs from the development run.")
+        scores_by_order = result.get("scores_by_order", {})
+        scores = {
+            split: frame["order_id"].astype(str).map(scores_by_order.get(split, {})).to_numpy(dtype=float)
+            for split, frame in frames.items() if split in EVAL_SPLITS
+        }
+        scores["test"] = test_frame["order_id"].astype(str).map(scores_by_order.get("test", {})).to_numpy(dtype=float)
+        if any(not np.isfinite(values).all() for values in scores.values()):
+            raise ValueError("Container Spark GBT returned missing or non-finite predictions.")
+        return scores
 
 
 def forecast(artifact, development, test_features, predictors):

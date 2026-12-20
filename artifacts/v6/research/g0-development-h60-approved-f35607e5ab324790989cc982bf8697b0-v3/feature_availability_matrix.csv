@@ -1,0 +1,10 @@
+feature,source_file,source_field,transform,evidence,draft_role,available_as_of_assumption
+purchase_month,olist_orders_dataset.csv,order_purchase_timestamp,"Local calendar month, 1–12",purchase_timestamp,A_core,Snapshot represents the value at purchase; source has no change log
+purchase_weekday,olist_orders_dataset.csv,order_purchase_timestamp,"Local weekday, Monday=0",purchase_timestamp,A_core,Snapshot represents the value at purchase; source has no change log
+customer_state,olist_customers_dataset.csv,customer_state,Order customer_id → state,order_customer_snapshot,A_core,Snapshot represents the value at purchase; source has no change log
+customer_zip_prefix,olist_customers_dataset.csv,customer_zip_code_prefix,Order customer_id → 5-digit prefix,order_customer_snapshot,A_core,Snapshot represents the value at purchase; source has no change log
+item_count,olist_order_items_dataset.csv,order_item_id,Count unique item rows per order,order_item_snapshot,A_core,Snapshot represents the value at purchase; source has no change log
+seller_count,olist_order_items_dataset.csv,seller_id,Count distinct seller IDs on item rows,order_item_snapshot,A_core,Snapshot represents the value at purchase; source has no change log
+total_price,olist_order_items_dataset.csv,price,"Sum item price in integer centavos, convert to BRL",order_item_snapshot,A_core,Snapshot represents the value at purchase; source has no change log
+total_freight,olist_order_items_dataset.csv,freight_value,"Sum freight in integer centavos, convert to BRL",order_item_snapshot,A_core,Snapshot represents the value at purchase; source has no change log
+est_days,olist_orders_dataset.csv,order_estimated_delivery_date,Positive estimated delivery timestamp minus purchase timestamp in days,estimate_as_of_unverified,sensitivity_only,Snapshot represents the value at purchase; source has no change log

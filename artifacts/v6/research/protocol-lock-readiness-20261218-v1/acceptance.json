@@ -1,0 +1,123 @@
+{
+  "artifact_id": "v6-protocol-lock-readiness-20261218-v1",
+  "status": "READY_FOR_OWNER_REVIEW_NOT_LOCKED",
+  "protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "test_metrics_already_computed": true,
+  "test_labels_read_by_this_audit": false,
+  "retrospective_only": true,
+  "source_lineages_match": true,
+  "g0_protocol_hash_bindings_match": true,
+  "cutoff_binding_matches": true,
+  "evidence_derived_fields": {
+    "calibration_policy": {
+      "candidate": "Platt on val_calibrate; identity on constant scores or degenerate fit",
+      "source": "E1 evaluation_protocol.json",
+      "status": "EVIDENCED_RETROSPECTIVE"
+    },
+    "decision_threshold_rule": {
+      "candidate": "Score of the order at the 5% boundary on val_calibrate",
+      "source": "E1 evaluation_protocol.json",
+      "status": "EVIDENCED_RETROSPECTIVE"
+    },
+    "feature_contract_hash": {
+      "candidate": "657d9a6b81bd5bffa3edef0912fecd53183c44d3ae63d82e9cc3b900cf428e02",
+      "matches_g0_manifest": true,
+      "source": "G0 feature_contract.json + protocol_manifest.json",
+      "status": "EVIDENCED"
+    },
+    "split_manifest_hash": {
+      "candidate": "bd5bbb8150c13337494707055545ab646c65be8ff772a8f3783152f73fe79c4f",
+      "matches_g0_manifest": true,
+      "source": "G0 split_manifest.json + protocol_manifest.json",
+      "status": "EVIDENCED"
+    },
+    "hyperparameter_budget": {
+      "candidate": {
+        "logistic_weights": [
+          null,
+          "balanced"
+        ],
+        "rf_depths": [
+          8,
+          12
+        ],
+        "xgb_depths": [
+          3,
+          5
+        ],
+        "xgb_weight_modes": [
+          "unit",
+          "negative_to_positive_train"
+        ],
+        "xgb_rounds": 500,
+        "xgb_early_stopping_rounds": 30,
+        "spark_gbt": {
+          "maxIter": 40,
+          "maxDepth": 3,
+          "seed": 42
+        }
+      },
+      "source": "G1 protocol_manifest.json",
+      "status": "EVIDENCED_FOR_DEVELOPMENT_RUN"
+    },
+    "seed": {
+      "candidate": 42,
+      "bootstrap_seed": 42,
+      "source": "G1 protocol_manifest.json; E1 bootstrap metadata",
+      "status": "EVIDENCED"
+    },
+    "selection_metric": {
+      "candidate": "AP_low on val_tune; first configuration wins exact ties",
+      "source": "G1 protocol_manifest.json",
+      "status": "EVIDENCED_FOR_DEVELOPMENT_RUN"
+    },
+    "topK_primary": {
+      "candidate": 0.05,
+      "supported_by_e1": true,
+      "source": "G0 protocol_manifest.json + E1 evaluation_protocol.json",
+      "status": "EVIDENCED"
+    }
+  },
+  "owner_decisions_and_signoff": {
+    "t_observation_end": {
+      "candidate": "2018-09-02T23:59:59",
+      "status": "PROXY_NEEDS_OWNER_ACCEPTANCE",
+      "reason": "Coverage-rule cutoff; source snapshot completion is not verified."
+    },
+    "timezone_policy": {
+      "candidate": "preserve_source_calendar_naive",
+      "status": "ASSUMPTION_NEEDS_OWNER_ACCEPTANCE",
+      "reason": "Olist timestamp source timezone and snapshot completion are unverified. The separate E19 America/Sao_Paulo monthly-cohort decision does not attest raw event timezone."
+    },
+    "approved_by": {
+      "candidate": null,
+      "status": "OWNER_SIGNOFF_REQUIRED"
+    },
+    "approved_at": {
+      "candidate": null,
+      "status": "OWNER_SIGNOFF_REQUIRED"
+    }
+  },
+  "legacy_t26_blocker_count": 12,
+  "legacy_t26_blockers": [
+    "unresolved:approved_at",
+    "unresolved:approved_by",
+    "unresolved:calibration_policy",
+    "unresolved:decision_threshold_rule",
+    "unresolved:feature_contract_hash",
+    "unresolved:hyperparameter_budget",
+    "unresolved:seed",
+    "unresolved:selection_metric",
+    "unresolved:split_manifest_hash",
+    "unresolved:t_observation_end",
+    "unresolved:timezone_policy",
+    "unresolved:topK_primary"
+  ],
+  "limits": [
+    "This audit only reconciles metadata and hashes; it does not alter or lock the protocol.",
+    "Because test metrics already exist and exposure is partially_exposed, any current sign-off is retrospective documentation, not preregistration or independent validation.",
+    "T41 remains BLOCKED_REFERENCE; no source-owner timezone attestation was inferred.",
+    "E19 America/Sao_Paulo is a cohort grouping convention and does not prove timezone semantics in the source CSV timestamps."
+  ]
+}
