@@ -1844,6 +1844,8 @@ Bảng dưới đây phân biệt hình đã render với dữ liệu đã có n
 
 ![Hình 7.11 — E1 cohort flow](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_11_e1_test_cohort_flow.png)
 
+Trong 25.844 đơn ứng viên của temporal test, 13.868 đơn đã matured tại cutoff; 11.976 đơn còn `RIGHT_CENSORED`. Trong nhóm matured, 13.558 đơn vào S_A và có nhãn (1.377 review 1–2 sao; 12.181 review 3–5 sao). 310 đơn còn lại được tách thành 214 trường hợp chưa quan sát được delivery tại cutoff (`DELIVERY_UNOBSERVED_AT_EVAL`), 11 đơn giao sau H (`DELIVERED_AFTER_H`) và 85 trường hợp thiếu review hợp lệ trong H (`MISSING_REVIEW_IN_H`). Vì vậy không được quy toàn bộ 310 trường hợp cho thiếu review. Tỷ lệ matured vào S_A là 97,76%; định nghĩa và mẫu số được lưu tại [cohort_flow_h60.csv](../docs/cohort_flow_h60.csv). Đây là cohort hồi cứu với test `partially_exposed`, không phải theo dõi online.
+
 **Hình 7.12.** Hai nhánh lineage đo được: evaluation G0/G1 và active Chapter 2 repair/feature; score parity không đồng nghĩa E1 được fit trên feature generation hiện hành.
 
 ![Hình 7.12 — Evaluation and active data lineage](../artifacts/v6/research/chapter-7-figures-20261218-v1/fig7_12_evaluation_and_active_data_lineage.png)

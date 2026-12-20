@@ -4,6 +4,7 @@
 **Phiên bản tổng hợp:** V6
 **Ngày cập nhật:** 20/12/2026
 **Phạm vi báo cáo:** hệ thống Commerce MVP, pipeline dữ liệu Big Data, nghiên cứu hồi cứu, kết quả đánh giá, bằng chứng nghiệm thu và giới hạn hiện tại.
+**Trạng thái nghiên cứu:** `RETROSPECTIVE` · test=`partially_exposed` · protocol=`draft`.
 
 ## 1. Tóm tắt điều hành
 
@@ -12,7 +13,7 @@
 Kết quả đạt được gồm hai nhóm cần phân biệt:
 
 1. **MVP kỹ thuật Commerce:** 13/13 nhóm chức năng được đánh dấu `VERIFIED` theo tiêu chí runtime/API đã chốt. Các luồng chính gồm mua hàng sandbox, quản trị danh mục, giao nhận, review, RBAC, giám sát rủi ro và Research workspace.
-2. **Nghiên cứu V6:** đã có cohort, pipeline, mô hình, phân tích thống kê, benchmark Big Data, so sánh baseline/văn liệu và bộ artifact truy vết. Ước lượng hoàn thành đề cương là **94% (khoảng 92–96%)**, theo trọng số nội bộ, không phải điểm số hay metric nghiệm thu. Nghiên cứu **chưa sẵn sàng cho đánh giá cuối cùng độc lập**: protocol còn `draft`, test `partially_exposed`, chưa có đánh giá online đủ điều kiện và một số thí nghiệm vẫn mở.
+2. **Nghiên cứu V6:** đã có cohort, pipeline, mô hình, phân tích thống kê, benchmark Big Data, so sánh baseline/văn liệu và bộ artifact truy vết. Ước lượng tiến độ nội bộ được để ở phụ lục và tracker, không dùng như điểm chất lượng khoa học. Nghiên cứu **chưa sẵn sàng cho đánh giá cuối cùng độc lập**: protocol còn `draft`, test `partially_exposed`, chưa có đánh giá online đủ điều kiện và một số thí nghiệm vẫn mở.
 
 Kết quả hồi cứu không chứng minh hệ thống dự báo online đã đạt chất lượng vận hành. Trên test hiện tại, Random Forest có AP cao nhất trong bốn mô hình, còn chênh lệch XGBoost–Logistic không có ý nghĩa rõ theo paired cluster bootstrap. Vì vậy báo cáo không kết luận XGBoost là mô hình thắng.
 
@@ -70,8 +71,23 @@ Các phép nối bảng chi tiết được thiết kế theo hướng tổng h�
 - **Cohort chính:** 25.844 đơn ứng viên; 13.868 đơn trưởng thành; 13.558 đơn có nhãn; 1.377 positive và 12.181 negative.
 - **Tỷ lệ positive:** khoảng 10,156%.
 - **Chia dữ liệu:** temporal split theo protocol/artifact. Test đã được xem trong các phân tích hồi cứu, nên trạng thái independence là `partially_exposed`.
+- **Coverage:** 13.868/25.844 = 53,66% ứng viên trưởng thành; 13.558/25.844 = 52,46% ứng viên vào S_A; 13.558/13.868 = 97,76% đơn matured có nhãn S_A.
 
 Snapshot là dữ liệu lịch sử cố định, không có stream đơn hàng mới để chờ theo dõi 60 ngày. Vì vậy H=60 ở đây là horizon hồi cứu, không phải bằng chứng đánh giá online hoặc prospective.
+Đơn trưởng thành nhưng không có review hợp lệ trong H không được tự gán nhãn tốt; nhãn để null/không vào S_A. Các số liệu cohort bên dưới chỉ áp dụng cho đơn được giao và có review hợp lệ trong H.
+
+| Flow test E1 | Số đơn | Tỷ lệ / mẫu số | Diễn giải |
+|---|---:|---:|---|
+| Ứng viên temporal test | 25.844 | 100% | Candidate orders trước điều kiện maturity/selection. |
+| Chưa matured tại cutoff | 11.976 | 46,34% ứng viên | `RIGHT_CENSORED`; chưa có đủ cửa sổ H=60. |
+| Đã matured | 13.868 | 53,66% ứng viên | Nhóm có đủ thời gian quan sát H. |
+| Delivery chưa quan sát được tại cutoff | 214 | 1,54% matured | `DELIVERY_UNOBSERVED_AT_EVAL`; không đồng nhất với thiếu review. |
+| Giao sau H | 11 | 0,08% matured | `DELIVERED_AFTER_H`, không thỏa điều kiện giao trong horizon. |
+| Thiếu review hợp lệ trong H | 85 | 0,61% matured | `MISSING_REVIEW_IN_H`. |
+| Tổng loại khỏi S_A trong matured | 310 | 2,24% matured | 214 + 11 + 85; không gán toàn bộ là thiếu review. |
+| Vào S_A và có nhãn | 13.558 | 97,76% matured | 1.377 positive, 12.181 negative. |
+
+Các nhóm selection loại trừ và nhãn không chồng lắp theo cohort coverage. Bảng có thể nạp lại nằm ở [cohort_flow_h60.csv](cohort_flow_h60.csv); nguồn là [E1 cohort coverage](../artifacts/v6/research/e1-retrospective-h60-repaired-ca33f828ff3540c19b26aa22150a56ef-v1/results/cohort_coverage.csv).
 
 ### 3.3 Nguồn, lineage và giới hạn timestamp
 
@@ -138,32 +154,45 @@ MVP có 13 nhóm chức năng được nghiệm thu ở phạm vi runtime/API đ
 
 ### 6.1 E1: baseline và mô hình
 
-Metric dưới đây thuộc E1 hồi cứu H=60 trên cohort n=13.558. Brier trong bảng là Brier sau calibration; constant baseline được fit bằng prevalence trên train rồi chấm trên test.
+Metric dưới đây thuộc E1 hồi cứu H=60 trên cohort n=13.558, source run `ca33f828ff3540c19b26aa22150a56ef`, protocol SHA `a5ad0f45…368d0361`. **Trạng thái:** `RETROSPECTIVE`, protocol `draft`, test `partially_exposed`. Brier raw và calibrated được tách riêng; constant probability được fit từ prevalence train, không dùng test để fit. Model IDs, split và metric đầy đủ nằm trong [bảng CSV](baseline_comparison_final.csv) và [báo cáo baseline A01/A02](Baseline_Comparison_V6_Final.md).
 
-| Mô hình | Average Precision (AP) | ROC-AUC | Brier sau calibration |
-|---|---:|---:|---:|
-| Constant train-prevalence baseline | 0,10156 | 0,50000 | 0,09134 |
-| Logistic Regression | 0,17248 | 0,58510 | 0,09531 |
-| Random Forest | **0,18263** | **0,59386** | 0,09454 |
-| Spark GBT | 0,17148 | 0,58673 | 0,09348 |
-| XGBoost | 0,18037 | 0,58778 | **0,09335** |
+| Mô hình | AP | ROC-AUC | Precision@5% | Recall@5% | Brier raw | Brier calibrated | F1 threshold khóa |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Constant train prior | 0,10156 | 0,50000 | N/A* | N/A* | 0,09134 | 0,09134 | 0,18440** |
+| Logistic Regression | 0,17248 | 0,58510 | 0,26549 | 0,13072 | 0,24838 | 0,09531 | 0,18526 |
+| Random Forest | **0,18263** | **0,59386** | **0,28614** | **0,14089** | 0,23399 | 0,09454 | **0,22888** |
+| Spark GBT | 0,17148 | 0,58673 | **0,28614** | **0,14089** | **0,08931** | 0,09348 | 0,19668 |
+| XGBoost | 0,18037 | 0,58778 | 0,27581 | 0,13580 | 0,24071 | **0,09335** | 0,21956 |
 
-Random Forest có AP/ROC-AUC điểm cao nhất trong bốn model; XGBoost có Brier hiệu chỉnh thấp nhất trong bốn model. Constant baseline có Brier test 0,09134, thấp hơn các Brier sau calibration trong lần chạy này. Vì vậy không có cơ sở để tuyên bố XGBoost tốt nhất trên mọi metric.
+`*` Constant cho cùng một score trên mọi đơn, nên không tạo thứ hạng top 5% có ý nghĩa. Không đưa precision/recall do chúng sẽ phụ thuộc vào cách phá ties. `**` Thresholded F1 được giữ để minh bạch về đầu ra E1; constant không phải model xếp hạng rủi ro.
 
-Paired cluster bootstrap 1.000 lần, 13.418 customer/review clusters cho chênh lệch **XGBoost − Logistic AP = +0,007893**, CI 95% `[-0,002858; +0,018314]`. CI chứa 0, nên bằng chứng chưa cho thấy khác biệt chắc chắn. Kết quả là hồi cứu; test `partially_exposed`.
+Random Forest có AP và ROC-AUC điểm cao nhất trong bốn model; XGBoost có calibrated Brier thấp nhất trong bốn model. Tuy nhiên constant train-prior baseline có Brier test 0,09134, thấp hơn Brier calibrated của cả bốn model. Không có cơ sở để tuyên bố XGBoost tốt nhất trên mọi metric hoặc calibration tốt hơn constant.
+
+Các paired cluster bootstrap dùng cùng 13.558 order/label và 13.418 customer/review clusters, 1.000 draws, seed 42. Kết quả chi tiết: [E1/XGBoost−Logistic](../artifacts/v6/research/e1-retrospective-h60-repaired-ca33f828ff3540c19b26aa22150a56ef-v1/results/paired_cluster_bootstrap.csv) và [XGBoost so với ba model baseline](../artifacts/v6/research/baseline-comparison-repaired-ca33-20261220-v1/pairwise_cluster_bootstrap.csv).
+
+| Chênh AP | Δ (XGBoost − baseline) | CI 95% | Kết luận trong lần chạy hồi cứu |
+|---|---:|---:|---|
+| Logistic Regression | +0,007893 | [−0,002858; +0,018314] | Chứa 0; chưa đủ bằng chứng XGBoost vượt Logistic. |
+| Random Forest | −0,002251 | [−0,008565; +0,004362] | Chứa 0; điểm AP cao hơn ở RF, chênh lệch chưa xác nhận. |
+| Spark GBT | +0,008896 | [+0,000920; +0,016883] | CI nằm trên 0 trong phép so sánh hồi cứu này; cần giữ caveat exposure/protocol. |
+| Constant train prior | +0,078810 | Không ước lượng | Mốc AP bằng prevalence; không xếp hạng đơn nên không có paired ranking CI. |
+
+Các CI AP pairwise chưa hiệu chỉnh multiple comparisons. CI trên Spark GBT là kết quả hồi cứu có điều kiện theo model/cohort; không dùng làm tuyên bố confirmatory vì protocol `draft` và test `partially_exposed`.
 
 ### 6.2 Các thí nghiệm liên quan
+
+E2, H2, E3, E5, E14, E15 và kết quả R ở §6.3 trỏ tới các artifact của source run `f35607e5ab324790989cc982bf8697b0`, khác ID/digest với run E1/BD-09 `ca33…` ở §6.1/§8. Hai source generation có cùng hash của chín CSV, nhưng kết quả ở đây vẫn được gắn theo lineage riêng; không mô tả như một run ID duy nhất.
 
 | Thí nghiệm | Kết quả quan sát | Cách diễn giải |
 |---|---|---|
 | E2: repair/feature tiers | AP raw và R1 đều 0,1817; R1+R2 0,1804; ΔAP −0,0013, CI `[-0,0048; 0,0021]`. Brier cải thiện 0,0012 nhưng F1 giảm 0,0112, CI `[-0,0235; -0,0002]`. | Không kết luận repair luôn làm mô hình tốt hơn; xem [E2 report](../artifacts/v6/research/e2-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v2/report.md). |
 | H2 development | A_core AP 0,1663; thêm delivery_days 0,1830; Δ +0,0168, cluster CI `[0,0039; 0,0295]` tại `val_tune`. | Chỉ là development feasibility; H2 chưa adjudicate trên test. |
 | E3 basket ablation | Bỏ basket composition làm AP giảm 0,0506, CI `[-0,0650; -0,0393]`. | Kết quả hồi cứu/ablation, không phải tác động nhân quả. |
-| E5 random vs temporal split | Random XGB AP 0,2517; temporal 0,1804; nhãn test temporal overlap 70,39% với random train. | Giải thích vì sao random split lạc quan hơn; không dùng random result làm ước lượng triển khai. |
+| E5 random vs temporal split | Random XGB AP 0,2517; temporal 0,1804; random train có 9.543 nhãn thuộc temporal test, bằng 70,39% nhãn S_A của temporal test. Hai cohort, maturity và quy mô train khác nhau. | Chỉ là chênh lệch mô tả; không quy toàn bộ cho temporal decay và không dùng random result làm ước lượng triển khai. |
 | E14 feature tier | A_core 0,1804; A_extended 0,1864; Δ 0,0060, CI `[-0,0022; 0,0152]`. | CI chứa 0; A_extended còn dựa trên giả định snapshot tĩnh. |
 | E15 horizon/label | H=60 được chọn theo coverage rule trên development; H=30 không đạt coverage, H=90 thiếu positive ở val_tune. First-vs-last review đổi 2/13.558 nhãn, ΔAP −0,0008, CI `[-0,0026; 0]`. | Lựa chọn hồi cứu có quy tắc; không biến thành theo dõi online. |
 
-**Tình trạng giả thuyết:** H1 không được xác nhận bằng chênh lệch AP có CI không chứa 0. H2 chỉ có kết quả development, chưa adjudicate. Các giả thuyết còn lại cần đọc theo status matrix của Chương 7/8; “chưa đủ điều kiện” không đồng nghĩa “đã bác bỏ”.
+**Tình trạng giả thuyết:** H1 chưa được xác nhận vì CI 95% của chênh lệch AP XGBoost−Logistic `[-0,002858; +0,018314]` **chứa 0**; hiện chưa đủ bằng chứng kết luận XGBoost vượt Logistic. H2 chỉ có kết quả development, chưa adjudicate. Các giả thuyết còn lại cần đọc theo status matrix của Chương 7/8; “chưa đủ điều kiện” không đồng nghĩa “đã bác bỏ”.
 
 ### 6.3 Phân tích thống kê R
 
@@ -177,9 +206,29 @@ R pipeline có thống kê mô tả, Spearman, Mann–Whitney, Kruskal–Wallis/
 
 Đây là liên hệ quan sát, không phải quan hệ nhân quả. Chọn lọc vào S_A và giới hạn dữ liệu snapshot ảnh hưởng khả năng khái quát.
 
+### 6.4 Published results vs V6
+
+P1 là nghiên cứu gần nhất về nhiệm vụ vì dùng Olist, ngưỡng review thấp và có feature tier at-order. P2 dùng cùng cách gộp điểm 1–2 sao so với 3–5 sao nhưng giữ `order_status`/thông tin transaction-stage và dùng random split. Nguồn phương pháp/kết quả được đối chiếu tại [evidence matrix P1/P2/V6](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md); liên kết dưới đây trỏ trực tiếp tới publisher.
+
+| Nghiên cứu/model | Target và thời điểm dự báo | Quần thể/split | Kết quả được paper/V6 báo cáo | Mức so sánh |
+|---|---|---|---|---|
+| P1 — Madane & Azeroual (2026), *Value, Risk, and Recoverability: An Interpretable Order-Level Prioritization Framework for Service Recovery in E-Commerce*, RF at-order; DOI `10.3390/digital6030057` | Olist review ≤2; feature tại thời điểm đặt đơn | Temporal test 24.771 đơn; prevalence 10,0% | ROC-AUC 0,611; PR-AUC 0,181; Brier 0,087. [P1 publisher, Table 5](https://www.mdpi.com/2673-6470/6/3/57) | **Partially comparable:** cùng dataset/task gần và at-order framing; cohort/maturity/split khác, PR-AUC không mặc định bằng V6 AP. |
+| P1 — cùng bài trên, calibrated Gradient Boosting at-order | Cùng target, chỉ dùng order-time tier | Cùng P1 temporal test | ROC-AUC 0,609; PR-AUC 0,178; Brier 0,084. [P1 publisher, Table 5](https://www.mdpi.com/2673-6470/6/3/57) | **Partially comparable:** thuật toán/calibration không trùng Spark GBT của V6; không so hạng trực tiếp. |
+| P2 — Orman (2026), *Hybrid deep learning for e-commerce customer satisfaction classification*, GRU-LSTM dissatisfied class; DOI `10.1016/j.array.2026.101153` | Review 1–2 vs 3–5; retrospective transaction-stage, giữ `order_status`; paper không nêu clock-level as-of timestamp | 108.449 observations; stratified random 80:20, test 21.690; SMOTE chỉ train; prevalence lớp dissatisfied 0,1539 | ROC-AUC 0,5625; PR-AUC/AP 0,2308; precision 0,7603; recall 0,1435; F1 0,2414. [P2 publisher full text, Tables 10/13](https://www.sciencedirect.com/science/article/pii/S2590005626004765) | **Not directly comparable:** population/split/feature timing khác; threshold recall/F1 cũng không phải V6 Recall@5%. Không gọi P2 là early-warning. |
+| V6 — Random Forest | Review 1–2 vs 3–5; A_core intended at checkout, H=60 | S_A 13.558 đơn; temporal test; prevalence 10,156%; partially exposed | AP 0,18263; ROC-AUC 0,59386; Brier calibrated 0,09454 | **Partially comparable** với P1 at-order; metric naming, cohort và exposure khác. |
+| V6 — XGBoost | Cùng target/cohort/A_core temporal design | Cùng E1 test với RF | AP 0,18037; ROC-AUC 0,58778; Brier calibrated 0,09335 | Không dùng làm đối chứng head-to-head với các con số P1/P2 do protocol khác; so sánh nội bộ với baseline ở §6.1. |
+
+**Thảo luận.** Điểm at-order có thể bị giới hạn vì chưa quan sát kết quả giao hàng, độ trễ thực tế và phản hồi review tương lai. P1 thể hiện khác biệt giữa order-time tier và in-fulfillment tier; các biến ở tier sau có thể mang tín hiệu mạnh hơn nhưng không được đưa vào dự báo checkout. P2 giữ `order_status` và định nghĩa bài toán là phân loại transaction-stage hồi cứu; paper không xác định giờ cutoff cụ thể, nên không suy ra đây là dự báo trước giao hàng.
+
+V6 khác P1/P2 ở rule S_A/H=60, label maturity, feature-as-of, kích thước cohort, temporal split, test exposure và cách dùng metric. AP/PR-AUC đều liên hệ precision-recall nhưng không khẳng định trùng định nghĩa/interpolation. Do đó bảng này là đối chiếu kết quả công bố có caveat, không xếp hạng mô hình giữa các paper.
+
+Đóng góp phù hợp của đồ án môn học là tích hợp MongoDB–PySpark–R và Commerce prototype, kiểm tra cardinality/lineage, làm rõ availability của feature/label, so sánh baseline trên cùng cohort, và trình bày bất định/giới hạn. Đề tài không tuyên bố là nghiên cứu đầu tiên về Olist low-rating hay thuật toán XGBoost mới.
+
 ## 7. Kết quả Big Data và benchmark
 
 ### 7.1 Tính đúng đắn xử lý
+
+Các Q1–Q7/E10/E12 run được dẫn ở mục này thuộc lineage benchmark/query `f356…`; BD-09 `ca33…` là nghiệm thu riêng cho repair, feature/read model và API. Hai phần dùng cùng snapshot hashes nhưng không được nhập thành một run.
 
 - Q1–Q7 được chạy bằng PySpark và đối soát với pandas; acceptance trước ghi nhận **18/18 checks**.
 - J1–J4 được đo trên bốn engine; parity ở scale ×1. Các bản ×2/×5 phục vụ timing/kiểm tra hành vi, không phải dữ liệu thực tăng trưởng.
@@ -217,21 +266,9 @@ BD-09 ghi nhận technical run cùng source lineage qua MongoDB, Spark, E1/E8 v�
 
 **Ranh giới dataflow:** Spark repair→features→read models cấp dữ liệu cho stats APIs. Snapshot CSV đã đăng ký cấp dữ liệu cho G0/G1/E1/E8 và Research API; A_core checkout không dùng feature hậu mua hàng. Đây là cùng source root/lineage, không phải khẳng định E1 được huấn luyện trực tiếp từ clean feature collection. Không có screenshot browser cho staging run cô lập này; bằng chứng acceptance của phase là API/runtime.
 
-## 9. Tiến độ đề cương và deliverable
+## 9. Trạng thái mở của nghiên cứu
 
-| Chương | Mức hoàn thành hiện ghi nhận | Phạm vi và ghi chú |
-|---|---:|---|
-| 1. Mở đầu | 85–90% | Nội dung trọng tâm có; còn rà soát biên tập/chuẩn hóa cuối. |
-| 2. Cơ sở dữ liệu và chất lượng | 100% kỹ thuật | Crosswalk 18/18 gate; Mongo/raw/repair/read models có evidence. |
-| 3. Big Data/PySpark | 100% phạm vi kỹ thuật | Q1–Q7, J1–J4, parity/benchmark; chạy local một host. |
-| 4. Phương pháp nghiên cứu | 100% pipeline/artifact | Cohort, nhãn, split, leakage policy và giao thức được tài liệu hóa; protocol còn draft. |
-| 5. Mô hình và đánh giá | 100% phạm vi MVP kỹ thuật | Có model/baseline/metrics; không có nghĩa chất lượng online hay independent validation đã đạt. |
-| 6. Phân tích R | 100% phạm vi hồi cứu/tài liệu | Có kiểm định, effect size, CI và caveat; chưa có diễn giải nhân quả. |
-| 7. Kết quả/thảo luận | 100% tài liệu hóa evidence | Có hình, bảng, status matrix và so sánh; một số thí nghiệm còn NOT_RUN/conditional. |
-| 8. Kết luận/giới hạn | 100% kết luận có điều kiện | RQ/H được đối chiếu với kết quả và giới hạn; không phải tuyên bố research-ready. |
-| **Toàn đề cương** | **~94% (92–96%)** | Ước lượng có trọng số trong tracker, không phải điểm nghiệm thu. |
-
-**Các trạng thái mở cần giữ rõ:** `protocol=draft`; `test=partially_exposed`; E19 `NOT_EVALUABLE_YET`; T41 `BLOCKED_REFERENCE`; E1 B_core/S_B P1 `NOT_RUN`; H2 chưa adjudicate trên test; RW-06/RW-07 còn là P1 mở. Kết luận nghiên cứu `NOT_READY_FOR_FINAL_EVALUATION`.
+Protocol còn `draft`; test `partially_exposed`; E19 `NOT_EVALUABLE_YET`; T41 `BLOCKED_REFERENCE`; E1 B_core/S_B P1 `NOT_RUN`; H2 chưa adjudicate trên test. RW-06/RW-07 là P1 nâng cao còn mở. Kết luận nghiên cứu là `NOT_READY_FOR_FINAL_EVALUATION`. Ước lượng tiến độ nội bộ được để riêng ở **Phụ lục A** và tracker [V6 progress](../spec/V6_Tien_Do_2026-12-18.md), không dùng thay cho đánh giá chất lượng khoa học.
 
 ## 10. Hạn chế và ranh giới kết luận
 
@@ -242,7 +279,7 @@ BD-09 ghi nhận technical run cùng source lineage qua MongoDB, Spark, E1/E8 v�
 5. **Causal inference:** kết quả R và feature ablation là liên hệ/so sánh quan sát, không xác định tác động nhân quả.
 6. **Benchmark:** Spark/MapReduce chạy local một host; không tuyên bố hiệu năng cụm hoặc khả năng scale-out.
 7. **AI integration:** fail-open/fixture chứng minh tính bền vững kỹ thuật của luồng Commerce, không chứng minh chất lượng dự báo.
-8. **Nghiệm thu UI Research:** API/runtime được chấp nhận; dashboard trên isolated staging chưa có screenshot acceptance riêng.
+8. **Nghiệm thu UI Research:** API/runtime L2 được chấp nhận; dashboard trên isolated staging chưa có screenshot acceptance cho chính run `ca33…`.
 9. **Nghiên cứu liên quan:** P1/P2 đã được đối chiếu trong phạm vi nguồn; RW-06/RW-07 vẫn là cải thiện nâng cao còn mở.
 
 ## 11. Kết luận
@@ -257,6 +294,12 @@ Kết luận chuyên môn cần giữ ở mức thận trọng: các mô hình c
 - [Tracker tiến độ toàn đề cương](../spec/V6_Tien_Do_2026-12-18.md)
 - [Checklist cải thiện và trạng thái thực hiện](Checklist_Cai_Thien_Do_An_BigData_Olist_V6.md)
 - [Đặc tả nghiệm thu Commerce MVP](../spec/Commerce_MVP_V6_Chot_2026-12-17.md)
+- [Bảng baseline cuối cùng A01](Baseline_Comparison_V6_Final.md) · [CSV cùng cohort](baseline_comparison_final.csv)
+- [Ma trận nghiệm thu Big Data A04](BigData_Acceptance_Matrix_V6.md)
+- [Lineage và feature availability A05](source_lineage_and_feature_availability_V6.md)
+- [Hướng dẫn tái lập demo A08](Reproduce_Demo_V6.md)
+- [Cohort flow H=60](cohort_flow_h60.csv)
+- [Paired cluster-bootstrap XGB vs baselines](../artifacts/v6/research/baseline-comparison-repaired-ca33-20261220-v1/report.md)
 - [Báo cáo BD-09 same-lineage acceptance](../artifacts/v6/research/bd09-same-lineage-run-20261220-v1/report.md)
 - [E1 retrospective H=60 cho source run ca33: metrics](../artifacts/v6/research/e1-retrospective-h60-repaired-ca33f828ff3540c19b26aa22150a56ef-v1/results/test_metrics.csv)
 - [Baseline comparison](../artifacts/v6/research/baseline-comparison-v6/report.md)
@@ -265,6 +308,23 @@ Kết luận chuyên môn cần giữ ở mức thận trọng: các mô hình c
 - [Benchmark summary E10/E12](../artifacts/v6/research/bigdata-benchmark-summary-20261219-v2/report.md)
 - [Related-work evidence matrix](../artifacts/v6/research/e6-literature-crosswalk-v2/related_work_evidence_matrix.md)
 - [MVP browser/API and role acceptance](../artifacts/v6/research/g2-admin-research-rbac-browser-check-20261218-v2/report.md)
+
+## Phụ lục A. Tiến độ nội bộ (không phải kết quả khoa học)
+
+Tracker ước tính toàn đề cương khoảng **94% (khoảng 92–96%)** theo trọng số nội bộ; không có công thức phần trăm do đề cương quy định và đây không phải điểm nghiệm thu.
+
+| Chương | Mức tracker ghi nhận | Phạm vi |
+|---|---:|---|
+| 1. Mở đầu | 85–90% | Còn rà soát biên tập/chuẩn hóa cuối. |
+| 2. Cơ sở dữ liệu và chất lượng | 100% | Kỹ thuật/crosswalk theo phạm vi đã ghi. |
+| 3. Big Data/PySpark | 100% | Q1–Q7, J1–J4 và benchmark local. |
+| 4. Phương pháp nghiên cứu | 100% | Pipeline/artifact; protocol vẫn draft. |
+| 5. Mô hình và đánh giá | 100% | Phạm vi MVP kỹ thuật; không phải xác nhận online/độc lập. |
+| 6. Phân tích R | 100% | Phạm vi hồi cứu/tài liệu hóa. |
+| 7. Kết quả và thảo luận | 100% | Tài liệu hóa evidence; một số thí nghiệm conditional/NOT_RUN. |
+| 8. Kết luận và giới hạn | 100% | Kết luận có điều kiện; không có nghĩa research-ready. |
+
+Xem [tracker chi tiết](../spec/V6_Tien_Do_2026-12-18.md). Không cộng tiến độ Commerce MVP như một phần trăm khoa học hoặc điểm số của toàn đề tài.
 
 ---
 
