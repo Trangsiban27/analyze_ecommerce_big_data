@@ -1,0 +1,153 @@
+{
+  "protocol_version": "V6.0",
+  "scope": "DEVELOPMENT_ONLY",
+  "protocol_lock_status": "draft",
+  "H_primary_days": 60,
+  "horizon_selection_rule": {
+    "choose": "shortest passing candidate",
+    "min_labeled_share_of_matured": 0.9,
+    "min_positive_per_development_split": 500,
+    "requires_both_classes": true
+  },
+  "horizon_evidence": [
+    {
+      "horizon_days": 30,
+      "eligible": false,
+      "min_n_positive_on_development": 1552,
+      "min_labeled_share_of_matured": 0.8425122595247077
+    },
+    {
+      "horizon_days": 60,
+      "eligible": true,
+      "min_n_positive_on_development": 907,
+      "min_labeled_share_of_matured": 0.9317821258593337
+    },
+    {
+      "horizon_days": 90,
+      "eligible": false,
+      "min_n_positive_on_development": 448,
+      "min_labeled_share_of_matured": 0.9310229365477984
+    }
+  ],
+  "boundaries_b0_to_b4": [
+    "2016-09-01T00:00:00",
+    "2017-09-01T00:00:00",
+    "2018-01-01T00:00:00",
+    "2018-05-01T00:00:00",
+    "2018-09-01T00:00:00"
+  ],
+  "t_observation_end": null,
+  "timestamp_coverage": {
+    "timestamp_policy": "preserve_source_calendar_naive",
+    "assumption": "Elapsed time and weekday/month use the CSV clock; assume a shared clock across tables.",
+    "source_timezone_verified": false,
+    "source_snapshot_completion_verified": false,
+    "references": {
+      "publisher_dataset": "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce",
+      "field_dictionary": "https://github.com/aduverger/olist/blob/master/data/README.md#olist_orders_dataset"
+    },
+    "coverage_proxy_rule": "End of the week before either delivery or review-answer counts first fall below half of their median in the four full weeks starting 2018-07-30.",
+    "proposed_observation_end": "2018-09-02T23:59:59",
+    "first_sparse_week_start": "2018-09-03",
+    "reference_median_counts": {
+      "deliveries": 1861.0,
+      "review_answers": 1929.5
+    },
+    "max_source_timestamps": {
+      "purchases": "2018-10-17T17:30:18",
+      "deliveries": "2018-10-17T13:22:46",
+      "review_answers": "2018-10-29T12:27:35"
+    },
+    "candidate_test_order_hash": "f1c8bd985f776a4121521265f368aab76cd5123ed85dd373a426830891272e67",
+    "n_candidate_test_orders": 25844,
+    "n_time_eligible_at_proposed_end": 13868,
+    "test_label_columns_read": false
+  },
+  "test_independence_status": "partially_exposed",
+  "test_metrics_computed": false,
+  "ref_g0_protocol_sha256": "47db0768d34be88afff5ca37f90a7e783c836cd9f415736bc3511cb4cda90916",
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "g0_feature_contract_sha256": "657d9a6b81bd5bffa3edef0912fecd53183c44d3ae63d82e9cc3b900cf428e02",
+  "g0_split_manifest_sha256": "b29fd6ad13fee50240b454b1bfbd36ad4e3459dbfa7c777afa6c99e859a9483c",
+  "g0_test_exposure_sha256": "ff0696b6ea1a209d6a1400eff9613b0379d18a914c683bf2e273c084a54473bf",
+  "predictors": [
+    "purchase_month",
+    "purchase_weekday",
+    "customer_state",
+    "customer_zip_prefix",
+    "item_count",
+    "seller_count",
+    "total_price",
+    "total_freight"
+  ],
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "cohort_order_ids_sha256": {
+    "train": "9162aa9de32a308625e528ae9b9d2a4a350e57acc8b7c0b3857fa4d292949a63",
+    "val_calibrate": "ce1139d7c7155b646530a1e258ceb3dffe1814eac7633c0e076a94bfec09b87a",
+    "val_tune": "151f1da64c422b3d095f17019f79687e4919d8136112cd534f4d4bdd587dbcea"
+  },
+  "source_lineage": {
+    "source_run_id": "ca33f828ff3540c19b26aa22150a56ef",
+    "source_data_version": "1",
+    "source_manifest_sha256": "a03b0cd7895e2d928bb5602615c3f056eb597f1c9d0a0238c51bb7d752b3d1b3",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "RAW_READY",
+    "source_approval_status": "APPROVED"
+  },
+  "model_selection": "AP_low on val_tune; first configuration wins exact ties",
+  "training_budget": {
+    "logistic_weights": [
+      null,
+      "balanced"
+    ],
+    "rf_depths": [
+      8,
+      12
+    ],
+    "xgb_depths": [
+      3,
+      5
+    ],
+    "xgb_weight_modes": [
+      "unit",
+      "negative_to_positive_train"
+    ],
+    "xgb_rounds": 500,
+    "xgb_early_stopping_rounds": 30,
+    "spark_gbt": {
+      "maxIter": 40,
+      "maxDepth": 3,
+      "seed": 42
+    }
+  },
+  "fit_preprocessing_on": "train only; numeric median and ZIP levels with at least 25 train orders",
+  "calibration_policy": "Platt on val_calibrate; identity on constant scores or degenerate fit",
+  "threshold_rule": "Score of the order at the 5% boundary on val_calibrate",
+  "ranking_policy": "ceil(5% × n_labeled), score descending then order_id ascending",
+  "seed": 42,
+  "environment": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.1",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.4.1",
+    "pyspark": "3.5.9"
+  },
+  "spark_gbt_runtime_image": "olist-ch2-spark-runner:local",
+  "code_sha256": {
+    "04_ml/run_v6_development.py": "32f51601e8c23ade47413b618bf026fb0800db28d6ebf52cc319a37fc675512e",
+    "04_ml/v6_development_protocol.py": "50b12a62d87d1f113f90a3496fc79191e481db25505d842018c6b2e19617c3f9",
+    "features/transform.py": "9bb685c4546adc72db15fbfe7f6a1b98dfc483c47a7ba7feb328f7466a146119",
+    "features/calibration.py": "bab874a44a1548d978ea61a30fed72d98d256a564a9f3ea31db1d985c94c0551",
+    "04_ml/v6_spark_gbt_worker.py": "520d9623e6875bc20a43fe28849d3f285be5993afe6bf02a7f594205f48572a2"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "run_date": "2026-12-20",
+  "scope": "fresh_lineage_e1_e8_research_api_replay",
+  "overall_bd09_status": "PARTIAL",
+  "source_lineage": {
+    "source_run_id": "ca33f828ff3540c19b26aa22150a56ef",
+    "source_data_version": "1",
+    "source_manifest_sha256": "a03b0cd7895e2d928bb5602615c3f056eb597f1c9d0a0238c51bb7d752b3d1b5",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "RAW_READY",
+    "source_approval_status": "APPROVED"
+  },
+  "e1": {
+    "status": "PASS",
+    "evaluation_status": "MEASURED_RETROSPECTIVE",
+    "protocol_sha256": "7464c068e5348033c3814a71f32ad8803bc3a72ce8c335279ceaba5d62641f7f",
+    "formal_protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "primary_counts": {
+      "n_candidate": 25844,
+      "n_matured": 13868,
+      "n_labeled": 13558,
+      "n_positive": 1377
+    },
+    "model_count": 5,
+    "development_scores_reproduced": true
+  },
+  "e8": {
+    "status": "PASS",
+    "same_protocol_sha256": "7464c068e5348033c3814a71f32ad8803bc3a72ce8c335279ceaba5d62641f7f",
+    "same_source_lineage": true,
+    "test_independence_status": "partially_exposed",
+    "missing_r_artifacts": []
+  },
+  "research_api": {
+    "method": "GET",
+    "path": "/research/v6",
+    "auth_roles": ["ADMIN", "RESEARCHER"],
+    "http_status": 200,
+    "available": true,
+    "item_count": 1,
+    "input_hashes_verified": true,
+    "same_source_lineage": true,
+    "same_protocol_sha256": true,
+    "target": "isolated staging API on loopback"
+  },
+  "spark_repair_feature_bridge": {
+    "status": "NOT_PASSED",
+    "source_stage_status": "RAW_READY",
+    "attempt_count": 4,
+    "latest_failure": "Container Spark Java gateway exited during annotate_geography_match.collect; root cause unresolved.",
+    "post_failure_state": {
+      "registry_status": "READY",
+      "repair_run_id": null,
+      "writer_lock": false,
+      "clean_collection_counts": {
+        "clean_orders": 0,
+        "clean_products": 0,
+        "clean_sellers": 0,
+        "clean_geo_zip": 0,
+        "clean_geo_city": 0
+      },
+      "repair_log_count": 0
+    },
+    "reason": "Four repair attempts failed before clean outputs were published; E1/E8 consumed the fixed CSV snapshot and do not prove Mongo-derived Spark features fed Research."
+  },
+  "claims_excluded": [
+    "independent test validation",
+    "prospective 60-day evaluation",
+    "causal interpretation",
+    "multi-host scale-out",
+    "complete MongoDB-to-Spark-to-R/ML-to-dashboard integration"
+  ]
+}
