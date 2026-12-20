@@ -349,7 +349,8 @@ def categories(response: Response):
 
 def listing_page(response: Response, category_id: str, seller_id: str, q: str, sort: str,
                  limit: int, cursor: str, admin_view: bool, price_band: PriceBand | None = None,
-                 page_number: int | None = None):
+                 page_number: int | None = None, visible: bool | None = None,
+                 stock_status: Literal["in_stock", "out_of_stock"] | None = None):
     offset = page_offset(page_number, limit, cursor)
     name = normalized(q)
     if sort.startswith("price") and not category_id and not name:
@@ -358,14 +359,22 @@ def listing_page(response: Response, category_id: str, seller_id: str, q: str, s
     if not name and sort.startswith("price"):
         fields = PRICE if sort == "price_asc" else [(key, -direction) for key, direction in PRICE]
     field, direction = fields[0]
-    query = [category_id, seller_id, name, fields, limit, admin_view]
+    query = [category_id, seller_id, name, fields, limit, admin_view,
+             visible if admin_view else None, stock_status if admin_view else None]
     filters = {} if admin_view else {"visible": True}
     if category_id:
         filters["category_id"] = category_id
     if seller_id:
         filters["seller_id"] = seller_id
+    if admin_view and visible is not None:
+        filters["visible"] = visible
     if name:
-        filters["name_normalized"] = {"$regex": "^" + re.escape(name)}
+        pattern = "^" + re.escape(name)
+        filters["$or"] = [
+            {"name_normalized": {"$regex": pattern}},
+            {"_id": {"$regex": pattern}},
+            {"seller_id": {"$regex": pattern}},
+        ]
     if price_band:
         if not category_id or q:
             raise ApiError(400, "VALIDATION_ERROR", "Hãy chọn danh mục và bỏ từ khóa để lọc theo khoảng giá.")
@@ -389,16 +398,43 @@ def listing_page(response: Response, category_id: str, seller_id: str, q: str, s
             expected_revision = int(data["revision"])
             position = tagged(json_bytes([data["last"], data["sku"]]).decode())
             op = "$gt" if direction == 1 else "$lt"
-            filters["$or"] = [{field: {op: last}}, {field: last, "_id": {op: data["sku"]}}]
+            filters.setdefault("$and", []).append({"$or": [
+                {field: {op: last}}, {field: last, "_id": {op: data["sku"]}},
+            ]})
         except (KeyError, TypeError, ValueError) as exc:
             raise ApiError(400, "INVALID_CURSOR", "Con trỏ phân trang không hợp lệ.") from exc
 
     def load(db, session, current):
         listings = db.catalog_listings
-        total = listings.count_documents(filters, session=session) if page_number is not None else None
-        docs = []
-        if total is None or offset < total:
-            docs = list(listings.find(filters, session=session).sort(fields).skip(offset).limit(limit + 1))
+        if admin_view and stock_status is not None:
+            stock_match = {"_available_for_filter": {"$gt": 0} if stock_status == "in_stock" else {"$lte": 0}}
+            stock_pipeline = [
+                {"$match": filters},
+                {"$lookup": {
+                    "from": "inventory", "localField": "_id", "foreignField": "_id", "as": "_stock_for_filter",
+                }},
+                {"$set": {"_available_for_filter": {"$subtract": [
+                    {"$ifNull": [{"$arrayElemAt": ["$_stock_for_filter.on_hand", 0]}, 0]},
+                    {"$ifNull": [{"$arrayElemAt": ["$_stock_for_filter.reserved", 0]}, 0]},
+                ]}}},
+                {"$match": stock_match},
+            ]
+            count = list(listings.aggregate([*stock_pipeline, {"$count": "total"}], session=session))
+            total = int(count[0]["total"]) if count else 0
+            docs = []
+            if page_number is None or offset < total:
+                docs = list(listings.aggregate([
+                    *stock_pipeline,
+                    {"$sort": dict(fields)},
+                    {"$skip": offset},
+                    {"$limit": limit + 1},
+                    {"$project": {"_stock_for_filter": 0, "_available_for_filter": 0}},
+                ], session=session))
+        else:
+            total = listings.count_documents(filters, session=session) if page_number is not None else None
+            docs = []
+            if total is None or offset < total:
+                docs = list(listings.find(filters, session=session).sort(fields).skip(offset).limit(limit + 1))
         more = len(docs) > limit
         batch = docs[:limit]
         next_cursor = None
@@ -461,8 +497,10 @@ def products(response: Response, category_id: TextFilter = "", seller_id: TextFi
                        Depends(require_permission("inventory.manage"))])
 def admin_products(response: Response, category_id: TextFilter = "", seller_id: TextFilter = "",
                    q: TextFilter = "", sort: Sort = "newest", limit: Limit = 24, cursor: Cursor = "",
-                   page: PageNumber = None):
-    return listing_page(response, category_id, seller_id, q, sort, limit, cursor, True, page_number=page)
+                   page: PageNumber = None, visible: bool | None = None,
+                   stock_status: Literal["in_stock", "out_of_stock"] | None = None):
+    return listing_page(response, category_id, seller_id, q, sort, limit, cursor, True,
+                        page_number=page, visible=visible, stock_status=stock_status)
 
 
 Sku = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,100}$")]

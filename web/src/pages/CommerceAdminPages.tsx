@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CalendarClock, CreditCard, MapPin, Package, ReceiptText } from 'lucide-react'
+import { ArrowLeft, CalendarClock, CreditCard, MapPin, Package, Plus, ReceiptText, RotateCcw, Search } from 'lucide-react'
 import { ApiRequestError } from '../api/client'
 import { commerceApi, type AdminListing, type CommerceCatalogAudit, type CommerceRisk } from '../api/commerce'
 import { CommerceError, LoadingList, PageControls } from '../components/CommerceList'
@@ -65,13 +65,35 @@ const commerceDriftStatusLabels: Record<string, string> = {
   PROVENANCE_NOT_APPROVED: 'Chưa duyệt nguồn dữ liệu',
 }
 
+type CatalogFilters = {
+  query: string
+  categoryId: string
+  visibility: 'all' | 'visible' | 'hidden'
+  stock: 'all' | 'in_stock' | 'out_of_stock'
+}
+
 export function CommerceProductsPage() {
-  const pagination = usePagination()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [searchInput, setSearchInput] = useState('')
+  const [filters, setFilters] = useState<CatalogFilters>({ query: '', categoryId: '', visibility: 'all', stock: 'all' })
+  const filterScope = `${filters.query}\u0000${filters.categoryId}\u0000${filters.visibility}\u0000${filters.stock}`
+  const pagination = usePagination(filterScope)
   const { page, limit } = pagination
   const client = useQueryClient()
+  const categories = useQuery({
+    queryKey: ['commerce-catalog-categories'],
+    queryFn: commerceApi.categories,
+    staleTime: 5 * 60_000,
+  })
+  const visibleFilter = filters.visibility === 'all' ? undefined : filters.visibility === 'visible' ? 'true' : 'false'
   const result = useQuery({
-    queryKey: ['commerce-products', page, limit],
-    queryFn: () => commerceApi.adminProducts(page, limit),
+    queryKey: ['commerce-products', page, limit, filters.query, filters.categoryId, filters.visibility, filters.stock],
+    queryFn: () => commerceApi.adminProducts(page, limit, {
+      q: filters.query,
+      category_id: filters.categoryId,
+      visible: visibleFilter,
+      stock_status: filters.stock === 'all' ? undefined : filters.stock,
+    }),
     placeholderData: keepPreviousData,
   })
   const items = result.data?.items ?? []
@@ -81,53 +103,178 @@ export function CommerceProductsPage() {
       client.invalidateQueries({ queryKey: ['commerce-product-audit'] }),
     ])
   }
+  const applySearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setFilters((current) => ({ ...current, query: searchInput.trim() }))
+  }
+  const resetFilters = () => {
+    setSearchInput('')
+    setFilters({ query: '', categoryId: '', visibility: 'all', stock: 'all' })
+  }
+  const total = result.data?.total_matching ?? null
+  const firstRow = total == null || items.length === 0 ? 0 : (page - 1) * limit + 1
+  const lastRow = total == null ? items.length : Math.min(page * limit, total)
+
   return (
-    <section className="space-y-4">
-      <h1 className="m-0 text-2xl font-bold">Sản phẩm và tồn kho</h1>
-      <CreateProductForm onSuccess={refreshCatalog} />
-      {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
-        : items.length === 0 ? <p>Chưa có sản phẩm trong danh mục.</p> :
-          <AdminTable title="Danh sách sản phẩm và tồn kho" busy={result.isFetching}
-                      fields={['Sản phẩm', 'SKU', 'Danh mục', 'Người bán', 'Giá', 'Trạng thái', 'Tồn / giữ / khả dụng', 'Quản lý']}>
-            {items.map((item, index) => <tr key={item.sku}>
-              <th scope="row" className="sticky left-0 min-w-52 bg-[var(--bg-surface)] px-4 py-3">
-                <div>{item.name}</div>
-                {items.findIndex((candidate) => candidate.product_id === item.product_id) === index &&
-                  <>
-                    <ProductRenameForm item={item} onSuccess={refreshCatalog} />
-                    <CatalogAuditPanel productId={item.product_id} />
-                  </>}
-              </th>
-              <td className="px-4 py-3 font-mono text-xs">{item.sku}</td>
-              <td className="px-4 py-3">{item.category_name}</td>
-              <td className="px-4 py-3 font-mono text-xs">{item.seller_id}</td>
-              <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatBRLMinor(item.price_minor)}</td>
-              <td className="px-4 py-3">{item.visible ? 'Đang bán' : 'Đã ẩn'}</td>
-              <td className="px-4 py-3 tabular-nums">{item.on_hand} / {item.reserved} / {item.available}</td>
-              <td className="min-w-80 space-y-3 px-4 py-3">
-                <OfferEditForm key={`${item.sku}-${item.price_version}-${item.visible}`} item={item}
-                               onSuccess={refreshCatalog} />
-                <InventoryAdjustmentForm item={item} onSuccess={async () => {
-                  await Promise.all([
-                    client.invalidateQueries({ queryKey: ['commerce-products'] }),
-                    client.invalidateQueries({ queryKey: ['commerce-inventory-audit', item.sku] }),
-                  ])
-                }} />
-              </td>
-            </tr>)}
-          </AdminTable>}
-      <PageControls pagination={pagination} total={result.data?.total_matching} />
+    <section className="space-y-5">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+        <span>Quản trị</span><span aria-hidden="true">/</span><span className="font-semibold text-[var(--text-secondary)]">Danh mục sản phẩm</span>
+      </nav>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="m-0 text-2xl font-bold tracking-tight">Sản phẩm và tồn kho</h1>
+          <p className="mb-0 mt-1.5 text-sm text-[var(--text-muted)]">
+            Tìm listing, kiểm tra hàng khả dụng và cập nhật giá tại cùng một nơi.
+          </p>
+        </div>
+        <Button type="button" onClick={() => setCreateOpen((open) => !open)} aria-expanded={createOpen}>
+          <Plus className="size-4" aria-hidden="true" /> {createOpen ? 'Đóng biểu mẫu' : 'Tạo sản phẩm'}
+        </Button>
+      </div>
+      {createOpen && <CreateProductForm onSuccess={refreshCatalog} />}
+
+      <form onSubmit={applySearch} className="grid gap-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 shadow-sm md:grid-cols-2 xl:grid-cols-[minmax(220px,1.35fr)_minmax(140px,.8fr)_minmax(140px,.8fr)_minmax(130px,.75fr)_auto_auto]">
+        <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+          Tìm kiếm
+          <span className="relative block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+            <Input value={searchInput} onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Tên sản phẩm, SKU hoặc người bán" className="h-10 pl-9" aria-label="Tìm tên sản phẩm, SKU hoặc người bán" />
+          </span>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+          Danh mục
+          <select className="sh-input h-10" value={filters.categoryId}
+            onChange={(event) => setFilters((current) => ({ ...current, categoryId: event.target.value }))}>
+            <option value="">Tất cả danh mục</option>
+            {(categories.data ?? []).map((category) => <option key={category.category_id} value={category.category_id}>{category.name}</option>)}
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+          Trạng thái listing
+          <select className="sh-input h-10" value={filters.visibility}
+            onChange={(event) => setFilters((current) => ({ ...current, visibility: event.target.value as CatalogFilters['visibility'] }))}>
+            <option value="all">Tất cả trạng thái</option>
+            <option value="visible">Đang bán</option>
+            <option value="hidden">Đã ẩn</option>
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+          Tình trạng kho
+          <select className="sh-input h-10" value={filters.stock}
+            onChange={(event) => setFilters((current) => ({ ...current, stock: event.target.value as CatalogFilters['stock'] }))}>
+            <option value="all">Tất cả tồn kho</option>
+            <option value="in_stock">Còn hàng</option>
+            <option value="out_of_stock">Hết hàng</option>
+          </select>
+        </label>
+        <Button type="submit" variant="outline" className="self-end">
+          <Search className="size-4" aria-hidden="true" /> Tìm kiếm
+        </Button>
+        <Button type="button" variant="ghost" className="self-end" onClick={resetFilters}>
+          <RotateCcw className="size-4" aria-hidden="true" /> Đặt lại
+        </Button>
+      </form>
+
+      {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} /> : (
+        <section aria-labelledby="catalog-list-title" aria-busy={result.isFetching}
+          className="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-color)] px-4 py-3">
+            <div>
+              <h2 id="catalog-list-title" className="m-0 text-base font-bold">Danh sách listing</h2>
+              <p className="m-0 mt-0.5 text-xs text-[var(--text-muted)]">Thông tin sản phẩm, giá bán và tồn kho theo SKU</p>
+            </div>
+            <p aria-live="polite" className="m-0 text-xs text-[var(--text-muted)]">
+              {total == null ? `${items.length} listing` : `${total.toLocaleString('vi-VN')} listing`}
+            </p>
+          </div>
+          {items.length === 0 ? (
+            <div className="grid min-h-44 place-items-center p-6 text-center">
+              <div>
+                <p className="m-0 font-semibold">Không tìm thấy sản phẩm phù hợp</p>
+                <p className="mb-3 mt-1 text-sm text-[var(--text-muted)]">Thử đổi từ khóa hoặc bộ lọc danh mục/trạng thái.</p>
+                <Button type="button" variant="outline" size="sm" onClick={resetFilters}>Xóa bộ lọc</Button>
+              </div>
+            </div>
+          ) : (
+            <div tabIndex={0} role="region" aria-label="Bảng sản phẩm và tồn kho" className="overflow-x-auto">
+              <table className="w-full min-w-[1040px] border-separate border-spacing-0 text-left text-sm">
+                <caption className="visually-hidden">Danh sách sản phẩm, listing, giá và tồn kho</caption>
+                <thead className="bg-[var(--bg-subtle)] text-xs text-[var(--text-muted)]">
+                  <tr>
+                    {['Sản phẩm', 'SKU', 'Danh mục', 'Người bán', 'Giá', 'Listing', 'Tồn kho', 'Thao tác'].map((heading) => (
+                      <th key={heading} scope="col" className="whitespace-nowrap border-b border-[var(--border-color)] px-3 py-3 font-semibold uppercase tracking-wide first:pl-4 last:pr-4">{heading}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item, index) => {
+                    const firstProductListing = items.findIndex((candidate) => candidate.product_id === item.product_id) === index
+                    const stockTone = item.available === 0 ? 'warning' : 'success'
+                    const stockLabel = item.available === 0 ? 'Hết hàng' : `${item.available} khả dụng`
+                    return (
+                      <tr key={item.sku} className="align-middle hover:bg-[var(--bg-subtle)]/60">
+                        <td className="min-w-52 border-b border-[var(--border-color)] px-3 py-3 first:pl-4">
+                          <p title={item.name} className="m-0 max-w-56 truncate font-semibold text-[var(--text-primary)]">{item.name}</p>
+                          {firstProductListing && <div className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0">
+                            <ProductRenameForm item={item} onSuccess={refreshCatalog} />
+                            <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                            <CatalogAuditPanel productId={item.product_id} />
+                          </div>}
+                        </td>
+                        <td className="border-b border-[var(--border-color)] px-3 py-3">
+                          <span title={item.sku} className="block max-w-36 truncate font-mono text-[11px] text-[var(--text-muted)]">{item.sku}</span>
+                        </td>
+                        <td className="border-b border-[var(--border-color)] px-3 py-3">
+                          <span title={item.category_name} className="block max-w-36 truncate">{item.category_name}</span>
+                        </td>
+                        <td className="border-b border-[var(--border-color)] px-3 py-3">
+                          <span title={item.seller_id} className="block max-w-32 truncate font-mono text-[11px] text-[var(--text-muted)]">{item.seller_id}</span>
+                        </td>
+                        <td className="whitespace-nowrap border-b border-[var(--border-color)] px-3 py-3 font-semibold tabular-nums">{formatBRLMinor(item.price_minor)}</td>
+                        <td className="border-b border-[var(--border-color)] px-3 py-3">
+                          <Badge tone={item.visible ? 'success' : 'neutral'}>{item.visible ? 'Đang bán' : 'Đã ẩn'}</Badge>
+                        </td>
+                        <td className="min-w-36 border-b border-[var(--border-color)] px-3 py-3">
+                          <div className="whitespace-nowrap text-xs text-[var(--text-secondary)]">Kho <strong>{item.on_hand}</strong><span className="mx-1 text-[var(--text-muted)]">·</span>Giữ <strong>{item.reserved}</strong></div>
+                          <div className="mt-1"><Badge tone={stockTone}>{stockLabel}</Badge></div>
+                        </td>
+                        <td className="min-w-44 border-b border-[var(--border-color)] px-3 py-3 last:pr-4">
+                          <div className="grid gap-2">
+                            <OfferEditForm key={`${item.sku}-${item.price_version}-${item.visible}`} item={item} onSuccess={refreshCatalog} />
+                            <InventoryAdjustmentForm item={item} onSuccess={async () => {
+                              await Promise.all([
+                                client.invalidateQueries({ queryKey: ['commerce-products'] }),
+                                client.invalidateQueries({ queryKey: ['commerce-inventory-audit', item.sku] }),
+                              ])
+                            }} />
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {items.length > 0 && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-color)] px-4 py-3">
+            <p className="m-0 text-xs text-[var(--text-muted)]">
+              {total == null ? `Đang hiển thị ${items.length} listing` : `Đang hiển thị ${firstRow.toLocaleString('vi-VN')}–${lastRow.toLocaleString('vi-VN')} trên ${total.toLocaleString('vi-VN')} listing`}
+            </p>
+            <PageControls pagination={pagination} total={total} />
+          </footer>}
+        </section>
+      )}
     </section>
   )
 }
 
 function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
-  const [open, setOpen] = useState(false)
   const client = useQueryClient()
   const options = useQuery({
     queryKey: ['commerce-admin-product-options'],
     queryFn: commerceApi.adminProductOptions,
-    enabled: open,
+    staleTime: 5 * 60_000,
   })
   const create = useMutation({
     mutationFn: commerceApi.createAdminProduct,
@@ -138,18 +285,11 @@ function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
   })
   return (
     <Card className="space-y-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 text-lg font-bold">Thêm sản phẩm và listing</h2>
-        <Button type="button" variant="outline" size="sm" aria-expanded={open} disabled={create.isPending}
-                onClick={() => {
-                  const next = !open
-                  if (next) create.reset()
-                  setOpen(next)
-                }}>
-          {open ? 'Đóng biểu mẫu' : 'Tạo sản phẩm'}
-        </Button>
+      <div>
+        <h2 className="m-0 text-base font-bold">Thông tin sản phẩm mới</h2>
+        <p className="mb-0 mt-1 text-xs text-[var(--text-muted)]">Các thay đổi listing và tồn kho sẽ được ghi audit.</p>
       </div>
-      {open && (options.isPending ? <LoadingList /> : options.isError
+      {options.isPending ? <LoadingList /> : options.isError
         ? <CommerceError error={options.error} retry={() => options.refetch()} />
         : <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onSubmit={(event) => {
           event.preventDefault()
@@ -196,7 +336,7 @@ function CreateProductForm({ onSuccess }: { onSuccess: () => void }) {
           <div className="sm:col-span-2 xl:col-span-3">
             <Button type="submit" disabled={create.isSuccess} isLoading={create.isPending}>Tạo sản phẩm</Button>
           </div>
-        </form>)}
+        </form>}
     </Card>
   )
 }
@@ -217,8 +357,8 @@ function ProductRenameForm({ item, onSuccess }: { item: AdminListing; onSuccess:
     },
   })
   return (
-    <div className="mt-1">
-      <Button type="button" variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+    <div>
+      <Button type="button" variant="ghost" size="sm" className="min-block-size-0 px-0 py-0 text-[11px] text-[var(--accent)]" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         {open ? 'Hủy sửa tên' : 'Sửa tên sản phẩm'}
       </Button>
       {open && <form className="mt-2 grid gap-2" onSubmit={(event) => {
@@ -245,9 +385,9 @@ function CatalogAuditPanel({ productId }: { productId: string }) {
     enabled: open,
   })
   return (
-    <div className="mt-1">
+    <div>
       <Button type="button" variant="ghost" size="sm" aria-expanded={open} aria-controls={open ? panelId : undefined}
-              onClick={() => setOpen((value) => !value)}>
+              className="min-block-size-0 px-0 py-0 text-[11px] text-[var(--accent)]" onClick={() => setOpen((value) => !value)}>
         {open ? 'Ẩn lịch sử thay đổi' : 'Xem lịch sử thay đổi'}
       </Button>
       {open && <div id={panelId} className="mt-2 max-w-96">
@@ -312,8 +452,8 @@ function OfferEditForm({ item, onSuccess }: { item: AdminListing; onSuccess: () 
     },
   })
   return (
-    <details>
-      <summary className="cursor-pointer text-sm font-semibold text-[var(--accent)]">Sửa giá / trạng thái bán</summary>
+    <details className="rounded-md border border-[var(--border-color)] px-2 py-1.5">
+      <summary className="cursor-pointer text-xs font-semibold text-[var(--accent)]">Sửa giá / trạng thái bán</summary>
       <form className="mt-2 grid gap-2" onSubmit={(event) => {
         event.preventDefault()
         const values = new FormData(event.currentTarget)
@@ -356,7 +496,9 @@ function InventoryAdjustmentForm({ item, onSuccess }: { item: AdminListing; onSu
   const noAdjustmentAvailable = minDelta === 0 && maxDelta === 0
   const defaultDelta = maxDelta >= 1 ? 1 : -1
   return (
-    <div className="min-w-64 space-y-2">
+    <details className="rounded-md border border-[var(--border-color)] px-2 py-1.5">
+      <summary className="cursor-pointer text-xs font-semibold text-[var(--accent)]">Điều chỉnh tồn kho</summary>
+      <div className="mt-2 min-w-64 space-y-2">
       <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
         event.preventDefault()
         const form = event.currentTarget
@@ -377,7 +519,8 @@ function InventoryAdjustmentForm({ item, onSuccess }: { item: AdminListing; onSu
       {adjustment.isError && <CommerceError error={adjustment.error} />}
       {adjustment.isSuccess && <p role="status" className="m-0 text-xs text-[var(--success)]">Đã điều chỉnh tồn kho.</p>}
       <InventoryAuditPanel sku={item.sku} />
-    </div>
+      </div>
+    </details>
   )
 }
 
