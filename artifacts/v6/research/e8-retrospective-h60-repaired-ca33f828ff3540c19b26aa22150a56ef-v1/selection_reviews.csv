@@ -1,0 +1,11 @@
+"scenario","dataset_slice","H_days","split_version","label_policy_version","observation_end","created_on","stars","n_all","n_matured","n_S_A","n_orders"
+"cutoff_minus_7_days","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-08-26T23:59:59","2026-12-20",1,25844,12499,12219,944
+"cutoff_minus_7_days","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-08-26T23:59:59","2026-12-20",2,25844,12499,12219,323
+"cutoff_minus_7_days","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-08-26T23:59:59","2026-12-20",3,25844,12499,12219,910
+"cutoff_minus_7_days","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-08-26T23:59:59","2026-12-20",4,25844,12499,12219,2342
+"cutoff_minus_7_days","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-08-26T23:59:59","2026-12-20",5,25844,12499,12219,7700
+"primary","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-09-02T23:59:59","2026-12-20",1,25844,13868,13558,1028
+"primary","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-09-02T23:59:59","2026-12-20",2,25844,13868,13558,349
+"primary","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-09-02T23:59:59","2026-12-20",3,25844,13868,13558,995
+"primary","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-09-02T23:59:59","2026-12-20",4,25844,13868,13558,2598
+"primary","test",60,"v6-e1-retrospective-h60-r1","FIRST_VALID_REVIEW_ANSWER","2018-09-02T23:59:59","2026-12-20",5,25844,13868,13558,8588
