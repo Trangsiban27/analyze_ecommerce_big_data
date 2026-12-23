@@ -1,0 +1,110 @@
+{
+  "artifact_id": "v6-ch2-crosswalk-20261218-v4",
+  "status": "PARTIAL",
+  "completion_estimate_percent": 98,
+  "checks": {
+    "mongo_spark_full_snapshot_join": true,
+    "current_r1_transform_full_snapshot": true,
+    "active_r1_generation_matches_workspace": false,
+    "labels_splits_publication_and_api_read": true,
+    "commerce_rbac_boundary": true,
+    "t33_webhook_replay": true,
+    "t36_risk_attempt_history_runtime": true,
+    "risk_index_explain_for_observed_workloads": true,
+    "t30_t35_runtime": true,
+    "t42_runtime_report_exists": true,
+    "retrospective_protocol_formal_lock": false
+  },
+  "sections": [
+    {
+      "section": "2.1",
+      "requirement": "Danh mục nguồn Olist",
+      "status": "PASS",
+      "summary": "9 nguồn và row counts được xác minh theo manifest; raw snapshot giữ lineage.",
+      "evidence": "E9 v3 source inventory; Mongo→Spark v4"
+    },
+    {
+      "section": "2.2",
+      "requirement": "Collection và versioned dataset",
+      "status": "PARTIAL",
+      "summary": "Raw, versioned labels/splits và COMPLETE marker được publish/read; clean R1 transform mới chưa là active generation.",
+      "evidence": "snapshot publication/read PASS; active repair-generation audit PROMOTION_PENDING"
+    },
+    {
+      "section": "2.3",
+      "requirement": "Document keys và indexes",
+      "status": "PASS_FOR_OBSERVED_WORKLOADS",
+      "summary": "Raw/clean keys duy nhất; workload explain đo được cho Commerce orders, risk history và latest attempt; tiny collections giới hạn kết luận deep page.",
+      "evidence": "R1 transform audit; Commerce explain v1; risk explain v1"
+    },
+    {
+      "section": "2.4",
+      "requirement": "Label, review canonical, cohort H",
+      "status": "PASS_RETROSPECTIVE",
+      "summary": "Canonical first-valid review, cohort H=60, split membership và label coverage khớp E1/G0; kết quả hồi cứu, protocol vẫn draft/test partially exposed.",
+      "evidence": "E9 v3; E1/G0 lineage"
+    },
+    {
+      "section": "2.5",
+      "requirement": "JOIN/cardinality/conservation",
+      "status": "PASS",
+      "summary": "Ba nhánh child được aggregate riêng trước LEFT JOIN; 99,441 đơn giữ nguyên, tổng price/freight/payment khớp chính xác; empty-array zero-fill được đo trực tiếp.",
+      "evidence": "Mongo→Spark full-snapshot audit v4; T25 fixtures"
+    },
+    {
+      "section": "2.6",
+      "requirement": "R1 deterministic repair",
+      "status": "PARTIAL_NOT_PROMOTED",
+      "summary": "Current rules pass full-snapshot transform and repeatability checks; active approved clean collections use prior code/hash and 99,433 orders versus 99,441 in current transform.",
+      "evidence": "R1 full-snapshot audit v2; active-generation audit"
+    },
+    {
+      "section": "2.7",
+      "requirement": "Data quality report",
+      "status": "PASS_WITH_ACTIVE_GENERATION_LIMIT",
+      "summary": "Consolidated E9 v3 includes source quality, label coverage, full Mongo→Spark join, current R1 crosswalk/geography, lineage and declared limits.",
+      "evidence": "E9 reconciled v3; machine-readable report and check table"
+    },
+    {
+      "section": "2.8",
+      "requirement": "Commerce namespace and risk records",
+      "status": "PASS_FOR_TESTED_SCOPE",
+      "summary": "Commerce/Olist database boundaries and grants pass; each risk retry is a separate immutable record; order detail returns latest and Admin history includes each attempt.",
+      "evidence": "RBAC boundary v2; T36 runtime; risk query explain"
+    },
+    {
+      "section": "2.9",
+      "requirement": "Commerce lifecycle invariants",
+      "status": "PASS_FOR_CAPTURED_SCENARIOS",
+      "summary": "Checkout race/idempotency, server-priced totals, signed webhook replay, status workflow, review retry, and fail-open retry scenarios pass isolated runtime checks.",
+      "evidence": "T30–T35 40/40; T33 10/10; T36 3/3 runtime; T42 report"
+    }
+  ],
+  "remaining_actions": [
+    "run the archive-safe R1 generation refresh and create an Admin-reviewable candidate",
+    "approve the candidate with repair run/hash/counts bound to the audit record",
+    "refresh clean feature, precompute, labels/splits lineage after approval"
+  ],
+  "study_limits": {
+    "formal_protocol_lock_status": "draft",
+    "test_independence_status": "partially_exposed",
+    "source_timezone_attestation": "BLOCKED_REFERENCE",
+    "agreed_cohort_timezone": "America/Sao_Paulo",
+    "e19": "NOT_EVALUABLE_YET; not a Chapter 2 implementation PASS"
+  },
+  "evidence_sha256": {
+    "e9_report_sha256": "787658c164421b404d5616305ece19d9bbf828db0c0f2309f5ca492dbf5eed22",
+    "e9_manifest_sha256": "489b0d01154d9ce13444311f4b63b213c2e18c8986f463caeec0727e081129fd",
+    "r1_audit_sha256": "5585e3e7bc755fe87b9fd18f87934dc0108fce6dcbfdb54a852590348d734f48",
+    "mongo_spark_audit_sha256": "a7d542efdd297ad540d51d39db9e51a528f8f31acaebc30b1efea8bffc15cf68",
+    "active_generation_audit_sha256": "8ccfb5ad9aced28113bec98401d4058c860ab625687f3ffe1cfc63dad4667db0",
+    "snapshot_publication_sha256": "922defbd53a32cb5516e8f5ee3f801ef8e277e667c9173564fd9fabf327c1692",
+    "snapshot_read_acceptance_sha256": "9138010abd0ffde7e94de8b4d3c2ed87d5a7784953f5dc8ca09815767273a44b",
+    "commerce_boundary_sha256": "e5fc93feb385afea80c02733cb3ff5dd895a0d106596e84ca2ef220eaa48f15e",
+    "t33_runtime_sha256": "3baecad651559bd8e7c286941e218cd421a386c327e9e38d35a12ecdf700f24d",
+    "t36_runtime_sha256": "8f52a67aa912ffdbe3f1081c865f128a25e31efa8f11ce3dc952407ea806a011",
+    "risk_explain_sha256": "8b4927cea969853e45a63077a737f4a5658ca8c31547d120807481fa32c51718",
+    "t30_t35_runtime_sha256": "b23808652e53d1573240549a17a6cb9a6be88773e7e54c31c0f7bed7d4a076b2",
+    "t42_runtime_sha256": "74aa35740baa060972e9b6a1fa300c049beba2a7153be9736705faa93f7a8819"
+  }
+}

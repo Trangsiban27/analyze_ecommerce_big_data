@@ -1,0 +1,46 @@
+{
+  "customer_match_tiers": {
+    "CITY_STATE_FALLBACK": 401,
+    "UNRESOLVED": 58,
+    "ZIP_EXACT": 98962,
+    "ZIP_METADATA_CONFLICT_UNRESOLVED": 20
+  },
+  "seller_match_tiers": {
+    "CITY_STATE_FALLBACK": 45,
+    "ZIP_EXACT": 2954,
+    "ZIP_METADATA_CONFLICT_UNRESOLVED": 96
+  },
+  "missing_zip_fallback_summary": {
+    "orders_city_fallback": 221,
+    "orders_missing": 279,
+    "orders_state_only_candidate_unapplied": 58,
+    "sellers_city_fallback": 7,
+    "sellers_missing": 7,
+    "sellers_state_only_candidate_unapplied": 0,
+    "total_missing": 286
+  },
+  "output_unique_key_checks": {
+    "clean_geo_zip.zip_code_prefix": {
+      "distinct": 19011,
+      "nulls": 0,
+      "rows": 19011
+    },
+    "clean_geo_city._id": {
+      "distinct": 6343,
+      "nulls": 0,
+      "rows": 6343
+    }
+  },
+  "normalization_counts": {
+    "customer_city_changed": 0,
+    "geolocation_city_rows_changed": 63442,
+    "seller_city_changed": 6,
+    "zip_mode_city_changed": 193
+  },
+  "comparison_policy": {
+    "latitude_longitude_estimator": "coordinate-wise median",
+    "robust_dispersion": "median absolute deviation; 3.5 * 1.4826 * MAD outlier threshold",
+    "exact_duplicate_sensitivity": "raw and exact-deduplicated coordinate profiles retained",
+    "state_only_fallback": "not applied"
+  }
+}

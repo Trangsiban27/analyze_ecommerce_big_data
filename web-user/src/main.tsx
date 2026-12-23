@@ -1,14 +1,18 @@
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeft,
   ArrowRight,
+  Copy,
   Image as ImageIcon,
   LogIn,
   LogOut,
   Moon,
+  Package,
   Search,
+  Share2,
+  ShieldCheck,
   ShoppingBag,
   Sun,
+  Truck,
   X,
 } from 'lucide-react'
 import { StrictMode, useEffect, useId, useMemo, useState } from 'react'
@@ -655,116 +659,620 @@ function CatalogResults({
   )
 }
 
+const BRAZIL_STATES: Record<string, string> = {
+  AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia',
+  CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás',
+  MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais',
+  PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí',
+  RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul',
+  RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo',
+  SE: 'Sergipe', TO: 'Tocantins',
+}
+
+function shortId(value: string, head = 6, tail = 4): string {
+  if (value.length <= head + tail + 2) return value
+  return `${value.slice(0, head)}…${value.slice(-tail)}`
+}
+
+function categoryMonogram(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  if (words.length >= 2) return `${words[0][0] ?? ''}${words[1][0] ?? ''}`.toUpperCase()
+  return name.trim().slice(0, 2).toUpperCase() || 'SP'
+}
+
+type PdpTab = 'specs' | 'shipping' | 'reviews'
+
 function ProductPage() {
   const { productId = '' } = useParams()
   const [params] = useSearchParams()
   const requestedSku = params.get('sku')
   const [sku, setSku] = useState(requestedSku)
-  useEffect(() => setSku(requestedSku), [productId, requestedSku])
-  const result = useQuery({ queryKey: ['product', productId], queryFn: () => commerceApi.detail(productId) })
-  const session = useSession()
-  const canShop = hasRole(session.data?.user, 'USER')
-  const sessionNeedsLogin = session.error instanceof ApiRequestError && session.error.status === 401
+  const [qty, setQty] = useState(1)
+  const [activeTab, setActiveTab] = useState<PdpTab>('specs')
+  const [toast, setToast] = useState<string | null>(null)
+  const navigate = useNavigate()
   const location = useLocation()
   const query = useQueryClient()
+
+  const [prevKey, setPrevKey] = useState(`${productId}:${requestedSku ?? ''}`)
+  if (`${productId}:${requestedSku ?? ''}` !== prevKey) {
+    setPrevKey(`${productId}:${requestedSku ?? ''}`)
+    setSku(requestedSku)
+    setQty(1)
+  }
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 2600)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const result = useQuery({
+    queryKey: ['product', productId],
+    queryFn: () => commerceApi.detail(productId),
+  })
+  const session = useSession()
+  const canShop = hasRole(session.data?.user, 'USER')
+  const isAdmin = hasRole(session.data?.user, 'ADMIN')
+  const sessionNeedsLogin = session.error instanceof ApiRequestError && session.error.status === 401
+
+  const activeOffer = result.data?.offers.find(
+    (offer) => offer.sku === (sku ?? result.data?.offers[0]?.sku),
+  ) ?? result.data?.offers[0]
+
+  const categoryId = activeOffer?.category_id ?? ''
+  const relatedQuery = useQuery({
+    queryKey: ['related-products', categoryId],
+    queryFn: () => commerceApi.list({ category_id: categoryId, limit: 5 }),
+    enabled: Boolean(categoryId),
+    staleTime: 60_000,
+  })
+  const relatedItems = useMemo(
+    () => (relatedQuery.data?.items ?? []).filter((item) => item.product_id !== productId).slice(0, 4),
+    [relatedQuery.data?.items, productId],
+  )
+
+  const clampedQty = activeOffer
+    ? Math.max(1, Math.min(qty, Math.max(1, activeOffer.available)))
+    : 1
+
   const add = useMutation({
-    mutationFn: async (selectedSku: string) => {
+    mutationFn: async ({ selectedSku, count }: { selectedSku: string; count: number; goCart?: boolean }) => {
       const cart = await commerceApi.cart()
-      const quantity = cart.items.find((item) => item.sku === selectedSku)?.qty ?? 0
-      return commerceApi.saveCartItem(selectedSku, quantity + 1)
+      const current = cart.items.find((item) => item.sku === selectedSku)?.qty ?? 0
+      const maxAllowed = activeOffer?.available ?? current + count
+      const nextQty = Math.min(maxAllowed, current + count)
+      return commerceApi.saveCartItem(selectedSku, nextQty)
     },
-    onSuccess: () => void query.invalidateQueries({ queryKey: ['commerce-cart'] }),
+    onSuccess: (_data, vars) => {
+      void query.invalidateQueries({ queryKey: ['commerce-cart'] })
+      if (vars.goCart) {
+        navigate('/cart')
+      } else {
+        setToast(`Đã thêm ${vars.count} sản phẩm vào giỏ hàng.`)
+      }
+    },
   })
 
-  const activeOffer = result.data?.offers.find((offer) => offer.sku === (sku ?? result.data?.offers[0]?.sku))
-    ?? result.data?.offers[0]
+  const copyText = (text: string, message: string) => {
+    void navigator.clipboard?.writeText(text)
+    setToast(message)
+  }
+
+  const handleSelectOffer = (nextSku: string) => {
+    setSku(nextSku)
+    setQty(1)
+  }
 
   return (
-    <main className="space-y-6">
-      <Link
-        to="/"
-        className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] no-underline hover:border-[var(--accent)] hover:text-[var(--accent)] min-h-[38px]"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        <span>Quay lại danh sách sản phẩm</span>
-      </Link>
+    <main className="flex flex-col gap-5">
+      {result.isPending ? (
+        <LoadingList />
+      ) : result.isError ? (
+        <CommerceError error={result.error} retry={() => result.refetch()} />
+      ) : (
+        <>
+          {/* Breadcrumb */}
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <ol className="m-0 flex flex-wrap items-center gap-1.5 list-none p-0">
+              <li>
+                <Link to="/" className="text-[var(--text-muted)] no-underline hover:underline">
+                  Trang chủ
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li>
+                <Link
+                  to={categoryId ? `/?category_id=${encodeURIComponent(categoryId)}` : '/'}
+                  className="text-[var(--text-muted)] no-underline hover:underline"
+                >
+                  {result.data.category_name}
+                </Link>
+              </li>
+              <li aria-hidden="true">/</li>
+              <li className="font-semibold text-[var(--text-primary)]">{result.data.name}</li>
+            </ol>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-block-size-[2rem] px-2.5 text-xs"
+              onClick={() => copyText(window.location.href, 'Đã sao chép liên kết sản phẩm.')}
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Chia sẻ liên kết</span>
+            </Button>
+          </nav>
 
-      {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} /> : (
-        <section className="grid gap-6 lg:gap-10 md:grid-cols-12 items-start">
-          <div className="md:col-span-6 space-y-3">
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-surface)]">
-              <ProductImagePlaceholder
-                large
-                categoryName={result.data.category_name}
-                sku={activeOffer?.sku}
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-2.5 text-xs">
-              <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-center font-semibold text-[var(--text-muted)]">
-                Giá BRL minh bạch
-              </div>
-              <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-center font-semibold text-[var(--text-muted)]">
-                Tồn kho thực tế
-              </div>
-              <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-center font-semibold text-[var(--text-muted)]">
-                Nhiều nhà bán
-              </div>
-            </div>
-          </div>
-
-          <div className="md:col-span-6 space-y-5">
-            <div className="space-y-2">
-              <span className="inline-flex items-center rounded-full border border-[var(--border-color)] bg-[var(--warm-surface)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
-                {result.data.category_name}
-              </span>
-              <h1 className="m-0 text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                {result.data.name}
-              </h1>
-              <p className="m-0 font-mono text-xs text-[var(--text-muted)]">
-                Mã sản phẩm: {result.data.product_id}
-              </p>
-            </div>
-
-            <fieldset className="m-0 grid gap-2.5 border-0 p-0">
-              <legend className="mb-2 text-sm font-bold text-[var(--text-primary)]">Chọn nhà bán &amp; mức giá</legend>
-              {result.data.offers.map((offer) => (
-                <Offer
-                  key={offer.sku}
-                  item={offer}
-                  active={activeOffer?.sku === offer.sku}
-                  choose={setSku}
-                />
-              ))}
-            </fieldset>
-
-            {activeOffer && (
-              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs text-[var(--text-muted)]">Giá lựa chọn hiện tại</div>
-                  <div className="text-2xl font-extrabold text-[var(--accent)] tabular-nums">
-                    {formatBRLMinor(activeOffer.price_minor)}
+          {/* Main 12-column image-free layout */}
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left column (7-8 cols): identity + facts + seller offers + trust */}
+            <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+              <div className="surface-card p-5 flex flex-col gap-4">
+                <div className="flex items-start gap-3.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--accent)]/30 bg-[var(--warm-surface)] text-base font-extrabold text-[var(--accent)]"
+                  >
+                    {categoryMonogram(result.data.category_name)}
+                  </span>
+                  <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="accent">{result.data.category_name}</Badge>
+                      {activeOffer ? (
+                        activeOffer.available <= 0 ? (
+                          <Badge tone="warning">Hết hàng</Badge>
+                        ) : (
+                          <Badge tone={activeOffer.available <= 2 ? 'warning' : 'success'}>
+                            Còn {activeOffer.available} sản phẩm
+                          </Badge>
+                        )
+                      ) : null}
+                    </div>
+                    <h1 className="m-0 text-2xl sm:text-[1.75rem] font-extrabold tracking-tight leading-snug text-[var(--text-primary)]">
+                      {result.data.name}
+                    </h1>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                      <span>Mã SP:</span>
+                      <button
+                        type="button"
+                        className="sh-chip-copy"
+                        title={result.data.product_id}
+                        onClick={() => copyText(result.data.product_id, 'Đã sao chép mã sản phẩm.')}
+                      >
+                        <span>{shortId(result.data.product_id, 6, 4)}</span>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                      <span aria-hidden="true">·</span>
+                      <span>Chưa có đánh giá công khai</span>
+                    </div>
                   </div>
                 </div>
-                <span className="text-xs font-mono text-[var(--text-muted)]">
-                  SKU: {activeOffer.sku}
-                </span>
-                {canShop ? (
-                  <Button type="button" disabled={!activeOffer.available} isLoading={add.isPending}
-                          onClick={() => add.mutate(activeOffer.sku)}>Thêm vào giỏ</Button>
-                ) : session.data?.user ? (
-                  <span className="text-sm text-[var(--text-muted)]">Tài khoản hiện tại chưa có quyền mua hàng.</span>
-                ) : session.error && !sessionNeedsLogin ? (
-                  <CommerceError error={session.error} retry={() => session.refetch()} />
-                ) : !session.isPending && (
-                  <a className="sh-btn sh-btn-primary" href={commerceLoginUrl('shop', '/shop' + location.pathname + location.search)}>Đăng nhập để mua</a>
-                )}
-                {add.isSuccess && <Link to="/cart" className="text-sm font-semibold">Đã thêm · Xem giỏ hàng</Link>}
-                {add.isError && <CommerceError error={add.error} />}
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <div className="sh-fact-tile">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">Danh mục</span>
+                    <strong className="text-sm">{result.data.category_name}</strong>
+                  </div>
+                  <div className="sh-fact-tile">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">Khu vực gửi hàng</span>
+                    <strong className="text-sm">
+                      {activeOffer ? `Bang ${activeOffer.seller_state}` : '—'}
+                    </strong>
+                  </div>
+                  <div className="sh-fact-tile">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">Tồn khả dụng</span>
+                    <strong
+                      className={`text-sm tabular-nums ${
+                        activeOffer && activeOffer.available > 0 ? 'text-[var(--success)]' : 'text-[var(--warning)]'
+                      }`}
+                    >
+                      {activeOffer ? `${activeOffer.available} sản phẩm` : '—'}
+                    </strong>
+                  </div>
+                  <div className="sh-fact-tile">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">Số nhà bán</span>
+                    <strong className="text-sm tabular-nums">{result.data.offers.length} lựa chọn</strong>
+                  </div>
+                  <div className="sh-fact-tile">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">Tiền tệ</span>
+                    <strong className="text-sm">BRL (Real Brazil)</strong>
+                  </div>
+                  <div className="sh-fact-tile">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">Phí vận chuyển</span>
+                    <strong className="text-sm">Tính khi báo giá</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="surface-card p-5 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-col gap-0.5">
+                    <h2 className="m-0 text-sm font-bold">Nhà bán &amp; mức giá</h2>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      Chọn nhà bán phù hợp về khu vực gửi hàng, tồn kho và giá bán
+                    </span>
+                  </div>
+                  <Badge tone="neutral">{result.data.offers.length} nhà bán</Badge>
+                </div>
+
+                <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
+                  <legend className="visually-hidden">Chọn nhà bán và mức giá</legend>
+                  {result.data.offers.map((offer) => (
+                    <Offer
+                      key={offer.sku}
+                      item={offer}
+                      active={activeOffer?.sku === offer.sku}
+                      choose={handleSelectOffer}
+                    />
+                  ))}
+                </fieldset>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="surface-card p-3 flex items-center gap-2.5 text-xs">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--success-bg)] text-[var(--success)]">
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="flex flex-col">
+                    <strong className="leading-tight">Giá BRL minh bạch</strong>
+                    <span className="text-[11px] text-[var(--text-muted)]">Chốt giá khi báo giá</span>
+                  </div>
+                </div>
+                <div className="surface-card p-3 flex items-center gap-2.5 text-xs">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                    <Package className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="flex flex-col">
+                    <strong className="leading-tight">Tồn kho thực tế</strong>
+                    <span className="text-[11px] text-[var(--text-muted)]">Giữ chỗ tự động khi đặt</span>
+                  </div>
+                </div>
+                <div className="surface-card p-3 flex items-center gap-2.5 text-xs">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--warning-bg)] text-[var(--warning)]">
+                    <Truck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="flex flex-col">
+                    <strong className="leading-tight">Theo dõi vận đơn</strong>
+                    <span className="text-[11px] text-[var(--text-muted)]">Cập nhật từng bước giao</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right column (4-5 cols): Sticky Purchase Card */}
+            {activeOffer ? (
+              <aside className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-[84px]">
+                <div className="surface-card p-5 flex flex-col gap-4">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                      Giá lựa chọn hiện tại
+                    </span>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-3xl font-extrabold tabular-nums tracking-tight text-[var(--accent)]">
+                        {formatBRLMinor(activeOffer.price_minor)}
+                      </span>
+                      <Badge tone={activeOffer.available <= 0 ? 'warning' : 'success'}>
+                        {activeOffer.available <= 0 ? 'Hết hàng' : `Còn ${activeOffer.available}`}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <dl className="m-0 rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-3 flex flex-col gap-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[var(--text-muted)]">Nhà bán</dt>
+                      <dd className="m-0 font-semibold font-mono">
+                        {shortId(activeOffer.seller_id, 4, 4)} ({activeOffer.seller_state})
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[var(--text-muted)]">SKU</dt>
+                      <dd className="m-0">
+                        <button
+                          type="button"
+                          className="sh-chip-copy py-0.5 px-1.5 text-[11px]"
+                          title={activeOffer.sku}
+                          onClick={() => copyText(activeOffer.sku, 'Đã sao chép SKU.')}
+                        >
+                          {shortId(activeOffer.sku, 6, 4)}
+                        </button>
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[var(--text-muted)]">Giao hàng</dt>
+                      <dd className="m-0">Tính phí tại Checkout</dd>
+                    </div>
+                  </dl>
+
+                  <div className="border-t border-[var(--border-color)] pt-3 flex flex-col gap-3">
+                    {canShop ? (
+                      <>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-[var(--text-muted)]">Số lượng</span>
+                            <div className="sh-qty-box" role="group" aria-label="Chọn số lượng">
+                              <button
+                                type="button"
+                                className="sh-qty-btn"
+                                disabled={clampedQty <= 1 || activeOffer.available <= 0}
+                                aria-label="Giảm số lượng"
+                                onClick={() => setQty((prev) => Math.max(1, prev - 1))}
+                              >
+                                −
+                              </button>
+                              <span className="sh-qty-val">{activeOffer.available <= 0 ? 0 : clampedQty}</span>
+                              <button
+                                type="button"
+                                className="sh-qty-btn"
+                                disabled={clampedQty >= activeOffer.available || activeOffer.available <= 0}
+                                aria-label="Tăng số lượng"
+                                onClick={() => setQty((prev) => Math.min(activeOffer.available, prev + 1))}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[11px] text-[var(--text-muted)]">Tạm tính</div>
+                            <div className="text-sm font-extrabold tabular-nums">
+                              {formatBRLMinor(activeOffer.price_minor * (activeOffer.available <= 0 ? 0 : clampedQty))}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          <Button
+                            type="button"
+                            className="w-full"
+                            disabled={activeOffer.available <= 0}
+                            isLoading={add.isPending && Boolean(add.variables?.goCart)}
+                            onClick={() => add.mutate({ selectedSku: activeOffer.sku, count: clampedQty, goCart: true })}
+                          >
+                            Mua ngay
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full"
+                            disabled={activeOffer.available <= 0}
+                            isLoading={add.isPending && !add.variables?.goCart}
+                            onClick={() => add.mutate({ selectedSku: activeOffer.sku, count: clampedQty, goCart: false })}
+                          >
+                            Thêm vào giỏ hàng
+                          </Button>
+                        </div>
+
+                        {add.isSuccess && !add.variables?.goCart ? (
+                          <Link to="/cart" className="text-center text-xs font-semibold text-[var(--accent)] no-underline hover:underline">
+                            Đã thêm · Xem giỏ hàng →
+                          </Link>
+                        ) : null}
+                        {add.isError ? <CommerceError error={add.error} /> : null}
+                      </>
+                    ) : session.data?.user ? (
+                      <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 flex flex-col gap-2.5 text-xs text-sky-800 dark:text-sky-200">
+                        <p className="m-0">
+                          <strong>Đang xem với tài khoản {isAdmin ? 'Quản trị (ADMIN)' : 'nội bộ'}.</strong> Tài khoản này không tạo đơn trực tiếp trên storefront.
+                        </p>
+                        <div className="flex flex-col gap-1.5">
+                          {isAdmin ? (
+                            <a
+                              href={`/admin/catalog?q=${encodeURIComponent(activeOffer.sku)}`}
+                              className="sh-btn sh-btn-primary min-block-size-[2.1rem] w-full text-xs no-underline"
+                            >
+                              Sửa trong Admin Catalog
+                            </a>
+                          ) : null}
+                          <a
+                            href={commerceLoginUrl('shop', '/shop' + location.pathname + location.search)}
+                            className="sh-btn sh-btn-outline min-block-size-[2.1rem] w-full text-xs no-underline"
+                          >
+                            Chuyển sang tài khoản mua
+                          </a>
+                        </div>
+                      </div>
+                    ) : session.error && !sessionNeedsLogin ? (
+                      <CommerceError error={session.error} retry={() => session.refetch()} />
+                    ) : !session.isPending ? (
+                      <div className="flex flex-col gap-2">
+                        <a
+                          className="sh-btn sh-btn-primary w-full no-underline"
+                          href={commerceLoginUrl('shop', '/shop' + location.pathname + location.search)}
+                        >
+                          Đăng nhập để mua hàng
+                        </a>
+                        <p className="m-0 text-center text-[11px] text-[var(--text-muted)]">
+                          Đăng nhập tài khoản khách hàng để thêm vào giỏ và tính phí giao hàng theo địa chỉ.
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </aside>
+            ) : null}
+          </section>
+
+          {/* Below-the-fold Tabbed Details */}
+          <section className="surface-card overflow-hidden p-0">
+            <div role="tablist" aria-label="Thông tin chi tiết sản phẩm" className="sc-status-tablist border-b border-[var(--border-color)]">
+              {([
+                ['specs', 'Thông số & mã định danh'],
+                ['shipping', 'Vận chuyển & chính sách'],
+                ['reviews', 'Đánh giá khách hàng'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === key}
+                  className="sc-status-tab"
+                  onClick={() => setActiveTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === 'specs' && (
+              <div className="p-5">
+                <div className="overflow-hidden rounded-xl border border-[var(--border-color)]">
+                  <table className="sh-spec-table">
+                    <tbody>
+                      <tr>
+                        <th scope="row">Danh mục</th>
+                        <td>{result.data.category_name}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Mã sản phẩm (product_id)</th>
+                        <td className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs break-all">{result.data.product_id}</span>
+                          <button
+                            type="button"
+                            className="sh-chip-copy"
+                            onClick={() => copyText(result.data.product_id, 'Đã sao chép mã sản phẩm.')}
+                          >
+                            Sao chép
+                          </button>
+                        </td>
+                      </tr>
+                      {activeOffer ? (
+                        <>
+                          <tr>
+                            <th scope="row">SKU đang chọn</th>
+                            <td className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs break-all">{activeOffer.sku}</span>
+                              <button
+                                type="button"
+                                className="sh-chip-copy"
+                                onClick={() => copyText(activeOffer.sku, 'Đã sao chép SKU.')}
+                              >
+                                Sao chép
+                              </button>
+                            </td>
+                          </tr>
+                          <tr>
+                            <th scope="row">Nhà bán (seller_id)</th>
+                            <td className="font-mono text-xs break-all">{activeOffer.seller_id}</td>
+                          </tr>
+                          <tr>
+                            <th scope="row">Khu vực gửi hàng</th>
+                            <td>
+                              Bang {activeOffer.seller_state}
+                              {BRAZIL_STATES[activeOffer.seller_state] ? ` (${BRAZIL_STATES[activeOffer.seller_state]})` : ''}
+                            </td>
+                          </tr>
+                          <tr>
+                            <th scope="row">Tồn khả dụng</th>
+                            <td className={`font-semibold tabular-nums ${activeOffer.available > 0 ? 'text-[var(--success)]' : 'text-[var(--warning)]'}`}>
+                              {activeOffer.available} sản phẩm
+                            </td>
+                          </tr>
+                        </>
+                      ) : null}
+                      <tr>
+                        <th scope="row">Mô tả &amp; kích thước đóng gói</th>
+                        <td className="text-[var(--text-muted)]">
+                          Dataset hiện chưa cung cấp trường mô tả chi tiết, trọng lượng hoặc hình ảnh gốc.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
-          </div>
-        </section>
+
+            {activeTab === 'shipping' && (
+              <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4 flex flex-col gap-1.5">
+                  <strong className="text-sm">Tính phí &amp; dự kiến giao</strong>
+                  <p className="m-0 text-[var(--text-muted)]">
+                    Phí vận chuyển và ngày dự kiến giao được tính theo địa chỉ nhận hàng tại bước báo giá trước khi xác nhận đặt đơn.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4 flex flex-col gap-1.5">
+                  <strong className="text-sm">Giữ tồn &amp; xác nhận đơn</strong>
+                  <p className="m-0 text-[var(--text-muted)]">
+                    Hệ thống giữ chỗ số lượng thực tế ngay khi bạn tạo đơn hàng và cập nhật tự động theo trạng thái thanh toán.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)] p-4 flex flex-col gap-1.5">
+                  <strong className="text-sm">Đánh giá sau khi giao</strong>
+                  <p className="m-0 text-[var(--text-muted)]">
+                    Khách hàng đã nhận hàng có thể gửi đánh giá 1–5★ trực tiếp trong trang chi tiết đơn đã giao.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'reviews' && (
+              <div className="p-5">
+                <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-5 text-center flex flex-col items-center gap-1.5">
+                  <strong className="text-sm">Chưa có đánh giá công khai cho sản phẩm này</strong>
+                  <p className="m-0 max-w-md text-xs text-[var(--text-muted)]">
+                    Không hiển thị điểm sao giả lập. Hiện API đánh giá chỉ gắn với từng đơn đã giao của người mua.
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Related Products (compact text-only cards from real catalog API) */}
+          {relatedItems.length > 0 ? (
+            <section className="flex flex-col gap-3">
+              <div className="flex items-end justify-between gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <h2 className="m-0 text-base font-extrabold tracking-tight">Sản phẩm cùng danh mục</h2>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    Gợi ý cùng ngành hàng {result.data.category_name}
+                  </span>
+                </div>
+                {categoryId ? (
+                  <Link
+                    to={`/?category_id=${encodeURIComponent(categoryId)}`}
+                    className="whitespace-nowrap text-xs font-bold text-[var(--accent)] no-underline hover:underline"
+                  >
+                    Xem thêm →
+                  </Link>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {relatedItems.map((item) => (
+                  <Link
+                    key={item.sku}
+                    to={`/products/${item.product_id}?sku=${encodeURIComponent(item.sku)}`}
+                    className="sh-related-card"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone="neutral" className="px-2 py-0 text-[10px]">
+                        {item.category_name}
+                      </Badge>
+                      <span className="text-[11px] text-[var(--text-muted)]">Bang {item.seller_state}</span>
+                    </div>
+                    <strong className="text-sm leading-snug line-clamp-2">{item.name}</strong>
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-[var(--border-color)] pt-2">
+                      <span className="text-sm font-extrabold tabular-nums text-[var(--accent)]">
+                        {formatBRLMinor(item.price_minor)}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[var(--text-muted)]">Xem →</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </>
       )}
+
+      {toast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] shadow-lg"
+        >
+          {toast}
+        </div>
+      ) : null}
     </main>
   )
 }
@@ -775,7 +1283,7 @@ function Offer({ item, active, choose }: { item: Listing; active: boolean; choos
       className={`flex items-center gap-3 rounded-xl border p-3.5 cursor-pointer transition-colors ${
         active
           ? 'border-[var(--accent)] bg-[var(--warm-surface)]'
-          : 'border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
+          : 'border-[var(--border-color)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
       }`}
     >
       <input
@@ -783,15 +1291,26 @@ function Offer({ item, active, choose }: { item: Listing; active: boolean; choos
         name="offer"
         checked={active}
         onChange={() => choose(item.sku)}
-        className="h-4 w-4 accent-[var(--accent)] cursor-pointer"
+        className="h-4 w-4 accent-[var(--accent)] cursor-pointer shrink-0"
       />
-      <span className="min-w-0 flex-1">
-        <span className="block break-all font-mono text-xs text-[var(--text-muted)]">{item.sku}</span>
-        <span className="mt-0.5 block text-sm font-bold tabular-nums text-[var(--text-primary)]">
-          {item.seller_state} · {formatBRLMinor(item.price_minor)}
+      <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="text-sm">Nhà bán {shortId(item.seller_id, 4, 4)}</strong>
+          <Badge tone="neutral" className="px-1.5 py-0 text-[10px]">Bang {item.seller_state}</Badge>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-[var(--text-muted)]">
+          <span className="font-mono">SKU: {shortId(item.sku, 6, 4)}</span>
+          <span aria-hidden="true">·</span>
+          <span className={item.available > 0 ? 'font-semibold text-[var(--success)]' : 'font-semibold text-[var(--warning)]'}>
+            {item.available > 0 ? `Còn ${item.available} khả dụng` : 'Hết hàng'}
+          </span>
+        </div>
+      </div>
+      <div className="shrink-0 text-right">
+        <span className="text-base font-extrabold tabular-nums text-[var(--text-primary)]">
+          {formatBRLMinor(item.price_minor)}
         </span>
-      </span>
-      {stockLabel(item.available)}
+      </div>
     </label>
   )
 }

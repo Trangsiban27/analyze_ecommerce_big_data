@@ -1,0 +1,8 @@
+step,n_rows_remaining,n_removed_at_step
+raw_review_rows,99224,0
+non_null_order_id,99224,0
+order_id_matched,99224,0
+answer_timestamp_parseable_and_observed,99224,0
+score_in_1_to_5,99224,0
+answer_after_purchase,99161,63
+answer_not_before_invite_when_invite_present,99161,0

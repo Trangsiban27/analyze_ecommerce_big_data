@@ -1,0 +1,16 @@
+{
+  "artifact_id": "v6-ch2-commerce-rbac-boundary-acceptance-v1",
+  "artifact_sha256": {
+    "acceptance.json": "68c2e9eeba98a3c4ac4166a197dc22eeb09f5667863f2e4c5932135a37a6fb43"
+  },
+  "evidence_inputs": {
+    "label_split_publication": "artifacts/v6/research/g0-v6-label-split-mongo-publish-20261218-v1/publication.json",
+    "label_split_publication_sha256": "922defbd53a32cb5516e8f5ee3f801ef8e277e667c9173564fd9fabf327c1692",
+    "t33_webhook_replay_report": "artifacts/v6/commerce/t33-webhook-replay-runs/a9120bc1-33f2-45aa-a977-184404f0ec9b/test_report_v1.json",
+    "t33_webhook_replay_report_sha256": "033b48bf8d6b95577ac978e967f8db786a81962eecea94c1c3725225f53a27ff"
+  },
+  "read_only": true,
+  "runner": "scripts/run_v6_ch2_commerce_rbac_boundary_acceptance.py",
+  "runner_sha256": "6a193b436903ed54fa09da0b8c701a9e284e1355b7c6eb63f1db37c41b41cab9",
+  "status": "PASS"
+}

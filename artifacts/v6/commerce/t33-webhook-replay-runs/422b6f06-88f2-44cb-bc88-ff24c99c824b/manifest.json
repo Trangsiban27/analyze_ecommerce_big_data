@@ -1,0 +1,10 @@
+{
+  "artifact_id": "v6-t33-webhook-runtime-replay-v1",
+  "run_id": "422b6f06-88f2-44cb-bc88-ff24c99c824b",
+  "result": "FAIL",
+  "runner": "scripts/smoke_payment_webhook_order.py",
+  "runner_sha256": "b6093f7ade45d1b5e8b264016d5afae24e889f2f066a0cdf7e20c334fd01998e",
+  "report_sha256": "98e6a467421f56d499dbdd2cb126a65bab78a36f1ee3e4904b2933da7b17878c",
+  "isolated_project": "olist-mvp-acceptance-order-webhook-20261218",
+  "shared_commerce_db_accessed": false
+}

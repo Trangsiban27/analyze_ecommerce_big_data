@@ -1,0 +1,26 @@
+{
+  "artifact_id": "v6-ch2-crosswalk-20261218-v3",
+  "status": "PARTIAL",
+  "generated_at_utc": "2026-12-18T04:10:38.921958+00:00",
+  "runner": "04_ml/reconcile_v6_ch2_crosswalk.py",
+  "runner_sha256": "ff7d141613bc1876f35a62556403025d863f959c3b62afd94fd20e485c4b18b4",
+  "artifact_sha256": {
+    "report.md": "97f8a9dac4d1061e74867b3e491a13b67367b8d78a451266d75e669372ba4fcb",
+    "acceptance.json": "c7b8f30572fddb444ef0cfdefd80e1cd7defcc7235327ade2b7b75b08ed6a1ca"
+  },
+  "evidence_sha256": {
+    "e9_report_sha256": "9b24e43aead04e7f0c23b2f2fe200b11903da66310f430213cee683f8f080e2d",
+    "e9_manifest_sha256": "a4abd6c4d69bc5d6583cc230e2fb4f88f5627cf5d385609a233de7082877bbd1",
+    "r1_audit_sha256": "de187382d5f37426e8424cace8beac8d53af3db75c30aa5ed2cf78973d995391",
+    "mongo_spark_audit_sha256": "a7d542efdd297ad540d51d39db9e51a528f8f31acaebc30b1efea8bffc15cf68",
+    "active_generation_audit_sha256": "53cb53f43608497f4bbf85b713841d636b02d73cbd0d3cdaef344e1094aa8ce0",
+    "snapshot_publication_sha256": "922defbd53a32cb5516e8f5ee3f801ef8e277e667c9173564fd9fabf327c1692",
+    "snapshot_read_acceptance_sha256": "9138010abd0ffde7e94de8b4d3c2ed87d5a7784953f5dc8ca09815767273a44b",
+    "commerce_boundary_sha256": "e5fc93feb385afea80c02733cb3ff5dd895a0d106596e84ca2ef220eaa48f15e",
+    "t33_runtime_sha256": "3baecad651559bd8e7c286941e218cd421a386c327e9e38d35a12ecdf700f24d",
+    "t36_runtime_sha256": "8f52a67aa912ffdbe3f1081c865f128a25e31efa8f11ce3dc952407ea806a011",
+    "risk_explain_sha256": "8b4927cea969853e45a63077a737f4a5658ca8c31547d120807481fa32c51718",
+    "t30_t35_runtime_sha256": "b23808652e53d1573240549a17a6cb9a6be88773e7e54c31c0f7bed7d4a076b2",
+    "t42_runtime_sha256": "74aa35740baa060972e9b6a1fa300c049beba2a7153be9736705faa93f7a8819"
+  }
+}

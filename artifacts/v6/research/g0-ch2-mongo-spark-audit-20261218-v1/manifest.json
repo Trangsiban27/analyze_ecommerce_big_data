@@ -1,0 +1,14 @@
+{
+  "artifact_id": "v6-ch2-mongo-spark-readonly-v1",
+  "artifact_sha256": {
+    "audit.json": "a9fd739e50ee3948fa7a5d41dd485be1a140c8c3f3425ae3bc9d2a263070f553",
+    "report.md": "7b8cb1afbdc88b2bd0450bc8f71f8dbbbcf227a8829abb38775574366fff812b"
+  },
+  "generated_at_utc": "2026-12-18T02:44:45+00:00",
+  "read_only": true,
+  "runner": "04_ml/run_v6_ch2_mongo_spark_audit.py",
+  "runner_sha256": "dabc659e59dbb3e3194e2abd78459fc31370906f7441c699a3c254e020933ca5",
+  "source_lineage": null,
+  "source_manifest_sha256": null,
+  "status": "BLOCKED_OR_FAILED"
+}

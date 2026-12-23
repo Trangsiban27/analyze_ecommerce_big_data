@@ -6,7 +6,11 @@ import { RequireAdmin, RequireResearcher } from './components/RoleGuards'
 import { AuthProvider } from './context/AuthContext'
 import { AnalyticsRoadmapPage } from './pages/AnalyticsRoadmapPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { CommerceCustomersPage, CommerceMonitoringPage, CommerceOrderPage, CommerceOrdersPage, CommerceProductsPage, CommerceRiskPage } from './pages/CommerceAdminPages'
+import { CommerceCustomersPage, CommerceMonitoringPage, CommerceOrderPage, CommerceRiskPage } from './pages/CommerceAdminPages'
+import { AdminDashboardPage } from './pages/AdminDashboardPage'
+import { CommerceProductsPage } from './pages/CommerceCatalogPage'
+import { CommerceOrdersPage } from './pages/CommerceOrdersPage'
+import { CategoriesAdminPage, PromotionsRoadmapPage, ReportsAdminPage, ReviewsRoadmapPage, SellersAdminPage } from './pages/AdminModulesPages'
 import { LoginPage } from './pages/LoginPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { OrdersPage } from './pages/OrdersPage'
@@ -31,9 +35,15 @@ function AdminRoutes() {
     <RequireAdmin>
       <AppShell>
         <Routes>
-          <Route path="/" element={COMMERCE ? <Navigate to="/catalog" replace /> : <DashboardPage />} />
+          <Route path="/" element={COMMERCE ? <Navigate to="/dashboard" replace /> : <DashboardPage />} />
           <Route path="/admin" element={<Navigate to="/" replace />} />
+          {COMMERCE && <Route path="/dashboard" element={<AdminDashboardPage />} />}
           {COMMERCE && <Route path="/catalog" element={<CommerceProductsPage />} />}
+          {COMMERCE && <Route path="/categories" element={<CategoriesAdminPage />} />}
+          {COMMERCE && <Route path="/sellers" element={<SellersAdminPage />} />}
+          {COMMERCE && <Route path="/reports" element={<ReportsAdminPage />} />}
+          {COMMERCE && <Route path="/promotions" element={<PromotionsRoadmapPage />} />}
+          {COMMERCE && <Route path="/reviews" element={<ReviewsRoadmapPage />} />}
           {COMMERCE && <Route path="/customers" element={<CommerceCustomersPage />} />}
           {COMMERCE && <Route path="/commerce-orders" element={<CommerceOrdersPage />} />}
           {COMMERCE && <Route path="/commerce-orders/:orderId" element={<CommerceOrderPage />} />}

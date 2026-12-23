@@ -1,0 +1,27 @@
+{
+  "artifact_id": "v6-ch2-commerce-crosswalk-v1",
+  "database_mutations_by_audit": false,
+  "report_sha256": "5ab930d15a8312bae1c3d3382cd300a6476e53cc3568d4529db4afaa37d23f10",
+  "repository_commit": "619f1d96c5695f86bbbb45dc5739da9abc859a57",
+  "source_artifact_sha256": {
+    "t32": "43d8ad1d45403b368c26aebd2fe8f886a27540c9d51647b6c806a7a7575a4c99",
+    "t33": "ede89a936760b665b93255da89918fb70d3e797926bc07cdd6460fb40802ceab",
+    "t34": "ba66f381744a0ba9fbc339f1c1a05af9c86c1ba3a1b36c3f93debf07f0e92be3",
+    "t35": "b064166341d9e856042e119a54d6ce19d0cdbe46b34694aafbbe769fa527b51b",
+    "t36": "c4504c18feb33c66df05dc7b130e2b30b4a8dd32d483cc47f91153c73902ebc0",
+    "t39": "e7191909b93195cc4685a3d575588fce257fb38fe3690baddc6a324736d7c840",
+    "t40": "dde8f1681affa70a024a01122c72a15892897a89d1fc728e1f099239bdcaadf2",
+    "t42": "74aa35740baa060972e9b6a1fa300c049beba2a7153be9736705faa93f7a8819"
+  },
+  "source_artifacts": {
+    "t32": "artifacts/v6/commerce/g0-t32-concurrency-idempotency-v1/t32_audit.json",
+    "t33": "artifacts/v6/commerce/t33-real-order-webhook-runs/f7d1128c-f3c8-411a-b735-9600aeb8de87/test_report_v1.json",
+    "t34": "artifacts/v6/commerce/g0-t34-order-state-v1/t34_audit.json",
+    "t35": "artifacts/v6/commerce/g0-t35-review-eligibility-v1/t35_audit.json",
+    "t36": "artifacts/v6/commerce/t36-risk-fail-open-runs/e868213a-673c-4824-925e-c0d35abad1ad/test_report_v1.json",
+    "t39": "artifacts/v6/commerce/g0-t39-research-commerce-isolation-v2/manifest.json",
+    "t40": "artifacts/v6/commerce/g0-t40-security-audit-v1/manifest.json",
+    "t42": "artifacts/v6/commerce/t42-isolated-ui-stack-runs/8a93b4db-c8cf-42b1-9b09-3544dc5fdb44/test_report_v6.json"
+  },
+  "status": "PARTIAL"
+}

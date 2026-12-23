@@ -562,8 +562,13 @@ export function CommerceCustomersPage() {
   })
   const items = result.data?.items ?? []
   return (
-    <section className="space-y-4">
-      <h1 className="m-0 text-2xl font-bold">Khách hàng</h1>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="m-0 text-2xl font-bold">Tài khoản &amp; phân quyền</h1>
+        <p className="m-0 text-sm text-[var(--text-muted)]">
+          Quản lý trạng thái tài khoản, cấp hoặc thu hồi role (<code>STAFF</code>, <code>RESEARCHER</code>) và tra cứu lịch sử đổi quyền.
+        </p>
+      </div>
       <label className="block max-w-xs text-sm font-semibold">
         Trạng thái
         <select className="sh-input mt-1" value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -571,8 +576,8 @@ export function CommerceCustomersPage() {
         </select>
       </label>
       {result.isPending ? <LoadingList /> : result.isError ? <CommerceError error={result.error} retry={() => result.refetch()} />
-        : items.length === 0 ? <p>Chưa có khách hàng phù hợp.</p> :
-          <AdminTable title="Danh sách khách hàng" fields={['Khách hàng', 'Email', 'Mã khách hàng', 'Trạng thái', 'Role tài khoản']}>
+        : items.length === 0 ? <p className="m-0">Chưa có tài khoản phù hợp.</p> :
+          <AdminTable title="Danh sách tài khoản" fields={['Tài khoản', 'Email', 'Mã tài khoản', 'Trạng thái', 'Phân quyền']}>
             {items.map((item) => <tr key={item.customer_id}>
               <th scope="row" className="sticky left-0 min-w-40 bg-[var(--bg-surface)] px-4 py-3">{item.name}</th>
               <td className="px-4 py-3">{item.email}</td>

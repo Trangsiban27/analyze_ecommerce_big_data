@@ -1,0 +1,31 @@
+{
+  "development_h60_rows": 73577,
+  "elapsed_seconds": 4.048,
+  "eligible_sa_rows": 49892,
+  "excluded_after_observation_end_count": 20,
+  "excluded_bad_purchase_count": 0,
+  "generated_at_utc": "2026-12-18T03:07:13+00:00",
+  "label_document_count": 99441,
+  "persisted_counts": null,
+  "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "publisher_identity": null,
+  "snapshot_id": "f35607e5ab324790989cc982bf8697b0:1:e7fb235783874f9baaf44c5084c18d6e:08c62034c406",
+  "source_lineage": {
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "source_order_count": 99441,
+  "split_membership_document_count": 125285,
+  "status": "DRY_RUN_PASS",
+  "test_scenario_rows": 51688,
+  "timestamp_policy": {
+    "cohort_timezone": "America/Sao_Paulo",
+    "raw_timestamp_timezone_attestation": "BLOCKED_REFERENCE",
+    "timestamp_storage_policy": "Source CSV timestamps remain naive; no UTC reinterpretation is performed."
+  }
+}
