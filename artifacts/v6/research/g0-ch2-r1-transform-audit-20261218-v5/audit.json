@@ -1,0 +1,327 @@
+{
+  "artifact_id": "v6-ch2-r1-readonly-full-snapshot-transform-audit-v3",
+  "checks": {
+    "all_customer_and_seller_geography_tiers_accounted": true,
+    "approved_registry_stable": true,
+    "mongo_and_spark_source_counts_match": true,
+    "order_rows_preserved": true,
+    "r1_repeat_application_identical": true,
+    "review_arrays_retained": true,
+    "unique_non_null_output_keys": true
+  },
+  "counts": {
+    "clean_geo_city": 6343,
+    "clean_geo_zip": 19011,
+    "clean_orders": 99441,
+    "clean_products": 32951,
+    "clean_sellers": 3095,
+    "repair_log_entries": 16
+  },
+  "customer_geography_match_tiers": {
+    "CITY_STATE_FALLBACK": 401,
+    "UNRESOLVED": 58,
+    "ZIP_EXACT": 98962,
+    "ZIP_METADATA_CONFLICT_UNRESOLVED": 20
+  },
+  "generated_at_utc": "2026-12-18T04:49:23+00:00",
+  "limitations": [
+    "The output frames were not written to MongoDB or promoted to the approved registry.",
+    "The approved clean collections remain the prior generation; this audit does not replace them.",
+    "Olist source timezone attestation remains BLOCKED_REFERENCE; delivery timestamp interpretation is still an assumption."
+  ],
+  "missing_zip_fallback_summary": {
+    "orders_city_fallback": 221,
+    "orders_missing": 279,
+    "orders_state_only_candidate_unapplied": 58,
+    "sellers_city_fallback": 7,
+    "sellers_missing": 7,
+    "sellers_state_only_candidate_unapplied": 0,
+    "total_missing": 286
+  },
+  "mongo_write_attempted": false,
+  "normalization_counts": {
+    "customer_city_changed": 0,
+    "geolocation_city_rows_changed": 63442,
+    "seller_city_changed": 6,
+    "zip_mode_city_changed": 193
+  },
+  "not_a_deployable_generation": true,
+  "order_quality_summary": {
+    "late_brazil_calendar": 6453,
+    "missing_delivery": 8,
+    "multiple_reviews": 547,
+    "payment_mismatch": 249,
+    "shared_review_id": 1412,
+    "timestamp_issue": 1367,
+    "timezone_blocked_rows": 99441
+  },
+  "output_unique_key_checks": {
+    "clean_geo_city._id": {
+      "distinct": 6343,
+      "nulls": 0,
+      "rows": 6343
+    },
+    "clean_geo_zip.zip_code_prefix": {
+      "distinct": 19011,
+      "nulls": 0,
+      "rows": 19011
+    },
+    "clean_orders.order_id": {
+      "distinct": 99441,
+      "nulls": 0,
+      "rows": 99441
+    },
+    "clean_products.product_id": {
+      "distinct": 32951,
+      "nulls": 0,
+      "rows": 32951
+    },
+    "clean_sellers.seller_id": {
+      "distinct": 3095,
+      "nulls": 0,
+      "rows": 3095
+    }
+  },
+  "read_only": true,
+  "registry_snapshot": {
+    "data_version": "1",
+    "raw_collection_counts": {
+      "geo_zip": 19015,
+      "geolocation_raw": 1000163,
+      "orders": 99441,
+      "products": 32951,
+      "sellers": 3095
+    },
+    "registry_approval_status": "APPROVED",
+    "registry_stage_status": "REPAIRED",
+    "registry_status": "READY",
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "writer_lock_present": false
+  },
+  "repair_code_sha256": "a3ec2bc6da404b6b40fd16aba315ec948a4876e8316193621feda3ca9ea92b52",
+  "repeat_application_differences": {
+    "clean_orders": 0,
+    "clean_products": 0,
+    "clean_sellers": 0
+  },
+  "rule_log": [
+    {
+      "_id": "R1.1",
+      "action": "set_flag",
+      "affected": 8,
+      "collection": "clean_orders",
+      "description": "Retain delivered orders missing timestamps.delivered_customer; flag delivered_customer_missing and timestamp_order_issue",
+      "details": "Retained rows and flagged 8 delivered orders without delivered_customer timestamp; original timestamps preserved",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.1",
+      "rule_id": "R1.1",
+      "tier": "R1",
+      "v6_action": "retain_and_flag_missing_delivery_timestamp",
+      "v6_spec_rule": "V6 R1.1"
+    },
+    {
+      "_id": "R1.2",
+      "action": "set_flag",
+      "affected": 0,
+      "collection": "clean_orders",
+      "description": "Retain the original timestamps_original.delivered_customer; null the downstream-safe timestamps.delivered_customer when it precedes purchase and flag the invalid order",
+      "details": "Retained rows and original timestamps; flagged 0 delivery-before-purchase orders and nullified only the downstream-safe timestamp",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.2",
+      "rule_id": "R1.2",
+      "tier": "R1",
+      "v6_action": "retain_and_flag_invalid_delivery_order",
+      "v6_spec_rule": "V6 R1.2"
+    },
+    {
+      "_id": "R1.3",
+      "action": "null_invalid_usable_value_preserve_original",
+      "affected": 0,
+      "collection": "clean_orders",
+      "description": "Retain the original approval timestamp in timestamps_original; null the downstream-safe timestamps.approved field and flag invalid order",
+      "details": "Original event remains in timestamps_original.approved; the invalid value is null only in timestamps.approved and flags.approved_before_purchase is set",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.3",
+      "rule_id": "R1.3",
+      "tier": "R1",
+      "v6_action": "flag_invalid_approval_order_and_preserve_original",
+      "v6_spec_rule": "V6 R1.2"
+    },
+    {
+      "_id": "R1.4",
+      "action": "null_invalid_usable_value_preserve_original",
+      "affected": 1359,
+      "collection": "clean_orders",
+      "description": "Retain the original carrier timestamp in timestamps_original; null the downstream-safe timestamps.delivered_carrier field and flag invalid order",
+      "details": "Original event remains in timestamps_original.delivered_carrier; the invalid value is null only in timestamps.delivered_carrier and flags.carrier_before_approved is set",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.4",
+      "rule_id": "R1.4",
+      "tier": "R1",
+      "v6_action": "flag_invalid_carrier_order_and_preserve_original",
+      "v6_spec_rule": "V6 R1.2"
+    },
+    {
+      "_id": "R1.15",
+      "action": "derive_brazil_calendar_lateness",
+      "affected": 6453,
+      "collection": "clean_orders",
+      "description": "Compare the delivered Brazil calendar date with the preserved expected-delivery source calendar date; do not treat expected midnight as an instant",
+      "details": "Compared 96,470 rows using America/Sao_Paulo; expected delivery was compared as a calendar date, delivery timestamps were interpreted as UTC instants, and source-owner timezone attestation remains BLOCKED_REFERENCE",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.15",
+      "rule_id": "R1.15",
+      "tier": "R1",
+      "v6_action": "compare_brazil_calendar_dates_not_instants",
+      "v6_spec_rule": "V6 R1.11"
+    },
+    {
+      "_id": "R1.5",
+      "action": "preserve_source_array",
+      "affected": 547,
+      "collection": "clean_orders",
+      "description": "Preserve all source reviews and flag orders with multiple reviews; canonical label selection is handled by the separate label pipeline",
+      "details": "Preserved every source review in 547 multi-review orders",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.5",
+      "rule_id": "R1.5",
+      "tier": "R1",
+      "v6_action": "preserve_all_source_reviews",
+      "v6_spec_rule": "V6 R1.3"
+    },
+    {
+      "_id": "R1.6",
+      "action": "set_flag",
+      "affected": 1412,
+      "collection": "clean_orders",
+      "description": "Flag orders sharing a review_id across >1 order (flags.shared_review_id = true)",
+      "details": "Total orders flagged with shared review_id in clean_orders: 1,412 (reviews kept intact)",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.6",
+      "rule_id": "R1.6",
+      "tier": "R1",
+      "v6_action": "flag_shared_review_dependency",
+      "v6_spec_rule": "V6 R1.4"
+    },
+    {
+      "_id": "R1.7",
+      "action": "set_flag",
+      "affected": 249,
+      "collection": "clean_orders",
+      "description": "Flag orders with payment mismatch (>1.0 BRL and >1% relative diff)",
+      "details": "Set flags.payment_mismatch = true without dropping rows",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.7",
+      "rule_id": "R1.7",
+      "tier": "R1",
+      "v6_action": "flag_payment_mismatch_without_rewrite",
+      "v6_spec_rule": "V6 R1.5"
+    },
+    {
+      "_id": "R1.8",
+      "action": "set_flag",
+      "affected": 8,
+      "collection": "clean_orders",
+      "description": "Flag orders with payment_type == 'not_defined' or payment_value == 0",
+      "details": "Set flags.payment_anomaly = true",
+      "executed_at": "2026-12-18T04:45:27.743726+00:00",
+      "implementation_rule": "R1.8",
+      "rule_id": "R1.8",
+      "tier": "R1",
+      "v6_action": "flag_payment_anomaly",
+      "v6_spec_rule": "SUPPLEMENTARY_PAYMENT_QA"
+    },
+    {
+      "_id": "R1.9",
+      "action": "fill_default",
+      "affected": 610,
+      "collection": "clean_products",
+      "description": "Set missing product category to {name_pt: 'unknown', name_en: 'unknown'}",
+      "details": "Populated missing product categories with 'unknown'",
+      "executed_at": "2026-12-18T04:45:32.855163+00:00",
+      "implementation_rule": "R1.9",
+      "rule_id": "R1.9",
+      "tier": "R1",
+      "v6_action": "fill_missing_category_with_unknown",
+      "v6_spec_rule": "V6 R1.6"
+    },
+    {
+      "_id": "R1.10",
+      "action": "fill_translation",
+      "affected": 13,
+      "collection": "clean_products",
+      "description": "Populate missing category translations (pc_gamer, portateis_cozinha_e_preparadores_de_alimentos)",
+      "details": "Applied deterministic English translations for unmapped Portuguese categories",
+      "executed_at": "2026-12-18T04:45:32.855163+00:00",
+      "implementation_rule": "R1.10",
+      "rule_id": "R1.10",
+      "tier": "R1",
+      "v6_action": "apply_fixed_category_translation",
+      "v6_spec_rule": "V6 R1.12"
+    },
+    {
+      "_id": "R1.11",
+      "action": "deduplicate_rows",
+      "affected": 261831,
+      "collection": "clean_geo_zip",
+      "description": "Deduplicate exact duplicate rows in geolocation_raw on (zip_code_prefix, lat, lng, city, state)",
+      "details": "Deduplicated 1,000,163 raw rows -> 738,332 unique rows",
+      "executed_at": "2026-12-18T04:45:33.414998+00:00",
+      "implementation_rule": "R1.11",
+      "rule_id": "R1.11",
+      "tier": "R1",
+      "v6_action": "deduplicate_exact_rows_and_measure_sensitivity",
+      "v6_spec_rule": "V6 R1.9"
+    },
+    {
+      "_id": "R1.12",
+      "action": "drop_out_of_bounds",
+      "affected": 27,
+      "collection": "clean_geo_zip",
+      "description": "Drop coordinates outside Brazil bounding box lat [-33.75, 5.27], lng [-73.99, -32.39]",
+      "details": "Dropped 27 deduplicated out-of-bounds rows (31 total raw rows before R1.11 deduplication)",
+      "executed_at": "2026-12-18T04:45:33.414998+00:00",
+      "implementation_rule": "R1.12",
+      "rule_id": "R1.12",
+      "tier": "R1",
+      "v6_action": "exclude_out_of_bounds_coordinates",
+      "v6_spec_rule": "V6 R1.8"
+    },
+    {
+      "action": "robust_zip_median_mad_and_dedup_sensitivity",
+      "affected": 286,
+      "rule_id": "R1.13",
+      "v6_spec_rule": "V6 R1.9"
+    },
+    {
+      "action": "normalize_city_names_with_fixed_rule",
+      "affected": 63641,
+      "rule_id": "R1.14",
+      "v6_spec_rule": "V6 R1.12"
+    },
+    {
+      "action": "attach_zip_city_match_tier_and_uncertainty",
+      "affected": 620,
+      "rule_id": "R1.16",
+      "v6_spec_rule": "V6 R1.10"
+    }
+  ],
+  "seller_geography_match_tiers": {
+    "CITY_STATE_FALLBACK": 45,
+    "ZIP_EXACT": 2954,
+    "ZIP_METADATA_CONFLICT_UNRESOLVED": 96
+  },
+  "source_lineage": {
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS",
+  "transformation_only": true
+}

@@ -3,29 +3,43 @@ import {
   Activity,
   ChartNoAxesCombined,
   Database,
+  FileDown,
+  FolderTree,
+  LayoutDashboard,
   LogOut,
   Menu,
   Moon,
   PackageSearch,
+  Plus,
   ShoppingBag,
+  Star,
+  Store,
   Sun,
+  TicketPercent,
   UserCheck,
   X,
+  type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { apiClient } from '../api/client'
 import { COMMERCE, commerceLoginUrl } from '../api/commerce'
 import { useAuth } from '../hooks/useAuth'
+import {
+  OPTIONAL_ADMIN_MODULES,
+  useAdminModules,
+  type OptionalModuleKey,
+} from '../lib/adminModules'
+import { Badge } from './ui/Badge'
+import { Button } from './ui/Button'
 
-const NAV_ITEMS = [
-  { to: '/catalog', label: 'Sản phẩm và tồn kho', icon: ShoppingBag },
-  { to: '/customers', label: 'Khách hàng', icon: UserCheck },
-  { to: '/commerce-orders', label: 'Đơn Commerce', icon: PackageSearch },
-  { to: '/commerce-risk', label: 'Rủi ro đơn Commerce', icon: ChartNoAxesCombined },
-  { to: '/commerce-monitoring', label: 'Giám sát Commerce', icon: Activity },
-  { to: '/source-review', label: 'Duyệt nguồn Olist', icon: Database },
-] as const
+const OPTIONAL_ICONS: Record<OptionalModuleKey, LucideIcon> = {
+  categories: FolderTree,
+  sellers: Store,
+  reports: FileDown,
+  promotions: TicketPercent,
+  reviews: Star,
+}
 
 const RESEARCH_NAV_ITEMS = [
   { to: '/research/dashboard', label: 'Tổng quan Olist', icon: ChartNoAxesCombined },
@@ -38,15 +52,25 @@ const RESEARCH_NAV_ITEMS = [
   { to: '/research/analytics/demo', label: 'Demo dự đoán rủi ro', icon: UserCheck },
 ] as const
 
-export function AppShell({ children, workspace = 'admin' }: { children: ReactNode; workspace?: 'admin' | 'research' }) {
+export function AppShell({
+  children,
+  workspace = 'admin',
+}: {
+  children: ReactNode
+  workspace?: 'admin' | 'research'
+}) {
   const navigate = useNavigate()
   const { theme, toggleTheme, session, logout } = useAuth()
+  const { enabled: enabledModules, toggleModule } = useAdminModules()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const modulesDialogRef = useRef<HTMLDialogElement>(null)
+  const modulesTitleId = useId()
   const isResearchWorkspace = workspace === 'research'
-  const navItems = isResearchWorkspace ? RESEARCH_NAV_ITEMS : NAV_ITEMS
 
   useEffect(() => {
-    document.title = isResearchWorkspace ? 'Olist — Không gian nghiên cứu' : 'Olist Seller Center — Quản trị vận hành'
+    document.title = isResearchWorkspace
+      ? 'Olist — Không gian nghiên cứu'
+      : 'Olist Seller Center — Quản trị vận hành'
   }, [isResearchWorkspace])
 
   const healthQuery = useQuery({
@@ -57,8 +81,40 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
   })
 
   const health = healthQuery.data
-
   const effectiveDark = theme === 'dark'
+
+  const openModuleManager = () => {
+    setMobileMenuOpen(false)
+    modulesDialogRef.current?.showModal()
+  }
+
+  const renderAdminNavItem = (
+    to: string,
+    label: string,
+    Icon: LucideIcon,
+    badge?: { text: string; tone: 'neutral' | 'success' | 'warning' | 'error' | 'accent' },
+  ) => (
+    <li key={to}>
+      <NavLink
+        to={to}
+        onClick={() => setMobileMenuOpen(false)}
+        className="nav-link-item flex items-center justify-between gap-2 rounded-md px-3 py-2 text-[13px] no-underline text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{label}</span>
+        </span>
+        {badge ? (
+          <Badge tone={badge.tone} className="px-1.5 py-0 text-[10px]">
+            {badge.text}
+          </Badge>
+        ) : null}
+      </NavLink>
+    </li>
+  )
+
+  const optionalInGroup = (group: 'operations' | 'growth' | 'system') =>
+    OPTIONAL_ADMIN_MODULES.filter((mod) => mod.group === group && enabledModules[mod.key])
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -67,12 +123,12 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
       </a>
 
       <header className="sticky top-0 z-30 border-b border-[var(--border-color)] bg-[var(--bg-surface)]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1520px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-3">
             {(COMMERCE || isResearchWorkspace) && (
               <button
                 type="button"
-                className="inline-flex lg:hidden items-center justify-center rounded-lg border border-[var(--border-color)] p-2 min-h-[40px] min-w-[40px]"
+                className="inline-flex lg:hidden items-center justify-center rounded-lg border border-[var(--border-color)] p-2 min-h-[38px] min-w-[38px]"
                 aria-expanded={mobileMenuOpen}
                 aria-controls="primary-navigation"
                 aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
@@ -86,20 +142,25 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
               </button>
             )}
 
-            <NavLink to={isResearchWorkspace ? '/research/dashboard' : '/'} className="flex items-center gap-2.5 text-inherit no-underline">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-text)] font-bold">
+            <NavLink
+              to={isResearchWorkspace ? '/research/dashboard' : COMMERCE ? '/dashboard' : '/'}
+              className="flex items-center gap-2.5 text-inherit no-underline"
+            >
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-text)] font-bold text-sm">
                 OL
               </span>
               <div>
                 <div className="text-sm font-bold leading-tight">Olist Seller Center</div>
-                <div className="text-xs text-[var(--text-muted)]">
-                  {isResearchWorkspace ? 'Không gian nghiên cứu & phân tích' : 'Quản trị vận hành & đơn hàng'}
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  {isResearchWorkspace
+                    ? 'Không gian nghiên cứu & phân tích'
+                    : 'Quản trị vận hành & đơn hàng'}
                 </div>
               </div>
             </NavLink>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             {(() => {
               const isConnected = health?.mongodb === 'connected'
               const isDatabaseUnavailable = Boolean(health && !isConnected)
@@ -113,9 +174,9 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
                 ? 'Không kiểm tra được MongoDB'
                 : isDatabaseUnavailable
                   ? 'MongoDB gián đoạn'
-                : isConnected
-                  ? 'MongoDB sẵn sàng'
-                  : 'Đang kiểm tra MongoDB…'
+                  : isConnected
+                    ? 'MongoDB sẵn sàng'
+                    : 'Đang kiểm tra…'
               return (
                 <span
                   title="Trạng thái này chỉ kiểm tra kết nối MongoDB của API phân tích."
@@ -131,19 +192,40 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
               )
             })()}
 
+            {!isResearchWorkspace && COMMERCE && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="hidden sm:inline-flex"
+                onClick={openModuleManager}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Quản lý module</span>
+              </Button>
+            )}
+
             {!isResearchWorkspace && COMMERCE ? (
-              <a href="/shop/" className="sh-btn sh-btn-outline hidden sm:inline-flex text-xs no-underline">
-                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" /> Xem cửa hàng
+              <a
+                href="/shop/"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] no-underline min-h-[34px] hover:bg-[var(--bg-subtle)]"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Xem cửa hàng</span>
               </a>
             ) : !isResearchWorkspace ? (
-              <Link to="/shop" className="sh-btn sh-btn-outline hidden sm:inline-flex text-xs no-underline">
-                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" /> Xem cửa hàng
+              <Link
+                to="/shop"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] no-underline min-h-[34px] hover:bg-[var(--bg-subtle)]"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Xem cửa hàng</span>
               </Link>
             ) : null}
 
             {session ? (
               <div className="inline-flex items-center gap-1.5">
-                <span className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] min-h-[36px]">
+                <span className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] min-h-[34px]">
                   <UserCheck className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                   <span>{session.user.name}</span>
                 </span>
@@ -154,8 +236,12 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
                     if (COMMERCE) window.location.replace(commerceLoginUrl('admin'))
                     else navigate('/login?portal=admin', { replace: true })
                   }}
-                  aria-label={isResearchWorkspace ? 'Đăng xuất khỏi phiên Nghiên cứu' : 'Đăng xuất khỏi phiên Quản trị'}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium min-h-[36px] cursor-pointer hover:bg-[var(--bg-subtle)]"
+                  aria-label={
+                    isResearchWorkspace
+                      ? 'Đăng xuất khỏi phiên Nghiên cứu'
+                      : 'Đăng xuất khỏi phiên Quản trị'
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium min-h-[34px] cursor-pointer hover:bg-[var(--bg-subtle)]"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Đăng xuất</span>
@@ -167,8 +253,10 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
               type="button"
               onClick={toggleTheme}
               aria-pressed={effectiveDark}
-              aria-label={effectiveDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium min-h-[36px] cursor-pointer hover:bg-[var(--bg-subtle)]"
+              aria-label={
+                effectiveDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium min-h-[34px] cursor-pointer hover:bg-[var(--bg-subtle)]"
             >
               {effectiveDark ? (
                 <>
@@ -186,37 +274,184 @@ export function AppShell({ children, workspace = 'admin' }: { children: ReactNod
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 sm:px-6">
+      <div className="mx-auto flex w-full max-w-[1520px] flex-1 gap-5 px-4 py-5 sm:px-6">
         {(COMMERCE || isResearchWorkspace) && (
           <aside
             id="primary-navigation"
             className={`${
-              mobileMenuOpen ? 'block fixed inset-x-4 top-[68px] z-40 shadow-xl' : 'hidden'
-            } lg:block lg:static lg:w-60 lg:shrink-0`}
+              mobileMenuOpen ? 'block fixed inset-x-4 top-[64px] z-40 shadow-xl' : 'hidden'
+            } lg:block lg:static lg:w-64 lg:shrink-0`}
           >
-            <nav aria-label={isResearchWorkspace ? 'Điều hướng nghiên cứu' : 'Điều hướng chính'} className="surface-card p-2.5 sticky top-[84px]">
-              <ul className="m-0 list-none space-y-1 p-0">
-                {navItems.map(({ to, label, icon: Icon }) => (
-                  <li key={to}>
-                    <NavLink
-                      to={to}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="nav-link-item flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm no-underline text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+            <nav
+              aria-label={isResearchWorkspace ? 'Điều hướng nghiên cứu' : 'Điều hướng chính'}
+              className="surface-card sticky top-[76px] p-2.5 space-y-3"
+            >
+              {isResearchWorkspace ? (
+                <ul className="m-0 list-none space-y-1 p-0">
+                  {RESEARCH_NAV_ITEMS.map(({ to, label, icon }) =>
+                    renderAdminNavItem(to, label, icon),
+                  )}
+                </ul>
+              ) : (
+                <>
+                  <ul className="m-0 list-none space-y-0.5 p-0 pb-2 border-b border-[var(--border-color)]">
+                    {renderAdminNavItem('/dashboard', 'Tổng quan', LayoutDashboard)}
+                  </ul>
+
+                  <div className="space-y-1">
+                    <div className="px-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      Vận hành bán hàng
+                    </div>
+                    <ul className="m-0 list-none space-y-0.5 p-0">
+                      {renderAdminNavItem('/catalog', 'Sản phẩm và tồn kho', ShoppingBag)}
+                      {optionalInGroup('operations').map((mod) =>
+                        renderAdminNavItem(
+                          mod.to,
+                          mod.label,
+                          OPTIONAL_ICONS[mod.key],
+                          mod.badge ? { text: mod.badge, tone: 'accent' } : undefined,
+                        ),
+                      )}
+                      {renderAdminNavItem('/commerce-orders', 'Đơn Commerce', PackageSearch)}
+                    </ul>
+                  </div>
+
+                  <div className="space-y-1 border-t border-[var(--border-color)] pt-2.5">
+                    <div className="px-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      Tăng trưởng &amp; Phân tích
+                    </div>
+                    <ul className="m-0 list-none space-y-0.5 p-0">
+                      {renderAdminNavItem('/commerce-risk', 'Rủi ro đơn Commerce', ChartNoAxesCombined)}
+                      {optionalInGroup('growth').map((mod) =>
+                        renderAdminNavItem(
+                          mod.to,
+                          mod.label,
+                          OPTIONAL_ICONS[mod.key],
+                          mod.badge ? { text: mod.badge, tone: 'warning' } : undefined,
+                        ),
+                      )}
+                    </ul>
+                  </div>
+
+                  <div className="space-y-1 border-t border-[var(--border-color)] pt-2.5">
+                    <div className="px-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      Hệ thống &amp; Dữ liệu
+                    </div>
+                    <ul className="m-0 list-none space-y-0.5 p-0">
+                      {optionalInGroup('system').map((mod) =>
+                        renderAdminNavItem(
+                          mod.to,
+                          mod.label,
+                          OPTIONAL_ICONS[mod.key],
+                          mod.badge ? { text: mod.badge, tone: 'accent' } : undefined,
+                        ),
+                      )}
+                      {renderAdminNavItem('/customers', 'Tài khoản & quyền', UserCheck)}
+                      {renderAdminNavItem('/commerce-monitoring', 'Giám sát Commerce', Activity)}
+                      {renderAdminNavItem('/source-review', 'Duyệt nguồn Olist', Database)}
+                    </ul>
+                  </div>
+
+                  <div className="border-t border-[var(--border-color)] pt-2.5">
+                    <button
+                      type="button"
+                      onClick={openModuleManager}
+                      className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/60 px-3 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--warm-surface)] cursor-pointer"
                     >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Thêm / Quản lý module</span>
+                    </button>
+                  </div>
+                </>
+              )}
             </nav>
           </aside>
         )}
 
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 space-y-6">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 space-y-5">
           {children}
         </main>
       </div>
+
+      {/* Native Accessible Module Manager Modal */}
+      {!isResearchWorkspace && COMMERCE && (
+        <dialog
+          ref={modulesDialogRef}
+          className="sc-modal"
+          aria-labelledby={modulesTitleId}
+          onClick={(e) => {
+            if (e.target === modulesDialogRef.current) modulesDialogRef.current.close()
+          }}
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--border-color)] px-5 py-4">
+            <div>
+              <h2 id={modulesTitleId} className="m-0 text-base font-bold">
+                Quản lý &amp; Thêm module quản trị
+              </h2>
+              <p className="m-0 mt-0.5 text-xs text-[var(--text-muted)]">
+                Tùy chỉnh các module hiển thị trên thanh menu bên trái (lưu trên trình duyệt).
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Đóng quản lý module"
+              onClick={() => modulesDialogRef.current?.close()}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="space-y-2.5 p-5">
+            {OPTIONAL_ADMIN_MODULES.map((mod) => {
+              const Icon = OPTIONAL_ICONS[mod.key]
+              const isOn = enabledModules[mod.key]
+              return (
+                <div
+                  key={mod.key}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)]/50 p-3"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] text-[var(--accent)]">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-bold">{mod.label}</span>
+                        <Badge tone={mod.liveData ? 'success' : 'warning'} className="px-1.5 py-0 text-[10px]">
+                          {mod.liveData ? 'Dữ liệu thật' : 'Lộ trình'}
+                        </Badge>
+                      </div>
+                      <p className="m-0 mt-0.5 text-xs text-[var(--text-muted)]">
+                        {mod.description}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOn}
+                    aria-label={`Bật hoặc tắt module ${mod.label}`}
+                    className="sc-switch"
+                    onClick={() => toggleModule(mod.key)}
+                  />
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="flex justify-end border-t border-[var(--border-color)] bg-[var(--bg-subtle)]/40 px-5 py-3">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={() => modulesDialogRef.current?.close()}
+            >
+              Xong
+            </Button>
+          </div>
+        </dialog>
+      )}
     </div>
   )
 }

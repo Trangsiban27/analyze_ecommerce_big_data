@@ -1,0 +1,22 @@
+{
+  "artifact_id": "v6-ch2-mongo-spark-readonly-v1",
+  "artifact_sha256": {
+    "audit.json": "ab981892b20bd65737d1937b3fb29865704bbd74d3d05b9957e99f5524cb3fa0",
+    "report.md": "09207f5c4f6ea6c54dfbd11273d210dea005c2a9728c501b6e89de41f71dccdb"
+  },
+  "generated_at_utc": "2026-12-18T02:45:46+00:00",
+  "read_only": true,
+  "runner": "04_ml/run_v6_ch2_mongo_spark_audit.py",
+  "runner_sha256": "57477545c6eeebd3294af166aa9e5ec4d629001770ed1f90dc61d2c596a1b51c",
+  "source_lineage": {
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+  "status": "PASS"
+}

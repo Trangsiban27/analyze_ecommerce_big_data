@@ -1,0 +1,14 @@
+{
+  "audit_id": "v6-ch2-mongo-spark-readonly-v1",
+  "blocker": {
+    "message": "An error occurred while calling o46.cache.\n: com.mongodb.spark.sql.connector.exceptions.MongoSparkException: Partitioning failed. Partitioner calling collStats command failed\n\tat com.mongodb.spark.sql.connector.read.MongoInputPartitionHelper.generateMongoBatchPartitions(MongoInputPartitionHelper.java:79)\n\tat com.mongodb.spark.sql.connector.read.MongoBatch.planInputPartitions(MongoBatch.java:52)\n\tat org.apache.spark.sql.execution.datasources.v2.BatchScanExec.inputPartitions$lzycompute(BatchScanExec.scala:59)\n\tat org.apache.spark.sql.execution.datasources.v2.BatchScanExec.inputPartitions(BatchScanExec.scala:59)\n\tat org.apache.spark.sql.execution.datasources.v2.DataSourceV2ScanExecBase.supportsColumnar(DataSourceV2ScanExecBase.scala:179)\n\tat org.apache.spark.sql.execution.datasources.v2.DataSourceV2ScanExecBase.supportsColumnar$(DataSourceV2ScanExecBase.scala:175)\n\tat org.apache.spark.sql.execution.datasources.v2.BatchScanExec.supportsColumnar(BatchScanExec.scala:36)\n\tat org.apache.spark.sql.execution.datasources.v2.DataSourceV2Strategy.apply(DataSourceV2Strategy.scala:162)\n\tat org.apache.spark.sql.catalyst.planning.QueryPlanner.$anonfun$plan$1(QueryPlanner.scala:63)\n\tat scala.collect",
+    "type": "Py4JJavaError"
+  },
+  "checks": {},
+  "generated_at_utc": "2026-12-18T02:44:45+00:00",
+  "runner": "04_ml/run_v6_ch2_mongo_spark_audit.py",
+  "runner_sha256": "dabc659e59dbb3e3194e2abd78459fc31370906f7441c699a3c254e020933ca5",
+  "scope": "Audit stopped at the reported read-only validation stage; no Mongo write operation is defined by this runner.",
+  "started_at_utc": "2026-12-18T02:44:38+00:00",
+  "status": "BLOCKED_OR_FAILED"
+}

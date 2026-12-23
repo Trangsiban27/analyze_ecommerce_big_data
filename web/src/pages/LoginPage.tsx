@@ -53,7 +53,7 @@ function resolveSafeRedirect(
 
   if (COMMERCE) {
     const home = portal === 'admin'
-      ? (isResearcher && !isAdmin ? researcherHome : '/admin/')
+      ? (isResearcher && !isAdmin ? researcherHome : '/admin/dashboard')
       : '/shop/'
     if (portal === 'admin' && !isAdmin && !isResearcher) return home
     if (!redirectParam?.startsWith(portal === 'admin' ? '/admin/' : '/shop/') || redirectParam.includes('\\')) return home

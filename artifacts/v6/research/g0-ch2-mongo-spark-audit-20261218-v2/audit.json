@@ -1,0 +1,230 @@
+{
+  "audit_id": "v6-ch2-mongo-spark-readonly-v1",
+  "catalog_key_uniqueness": {
+    "geo_zip": {
+      "distinct_keys": 19015,
+      "key": "zip_code_prefix",
+      "null_keys": 0,
+      "pass": true,
+      "rows": 19015
+    },
+    "products": {
+      "distinct_keys": 32951,
+      "key": "product_id",
+      "null_keys": 0,
+      "pass": true,
+      "rows": 32951
+    },
+    "sellers": {
+      "distinct_keys": 3095,
+      "key": "seller_id",
+      "null_keys": 0,
+      "pass": true,
+      "rows": 3095
+    }
+  },
+  "checks": {
+    "amount_conservation": true,
+    "approved_ready_source_and_no_writer_lock": true,
+    "child_structs_and_keys_valid": true,
+    "non_null_item_payment_amounts": true,
+    "orders_have_unique_non_null_ids": true,
+    "pymongo_raw_collection_counts_and_lineage": true,
+    "registry_unchanged_during_audit": true,
+    "separate_catalog_keys_unique": true,
+    "source_child_array_cardinality_matches_csv_manifest": true,
+    "source_manifest_pair_valid": true,
+    "spark_raw_collection_counts_and_lineage": true
+  },
+  "child_array_audit": {
+    "amounts_and_cardinality": {
+      "array_freight_cents": 225190954,
+      "array_item_price_cents": 1359164370,
+      "array_payment_cents": 1600887212,
+      "distinct_order_ids": 99441,
+      "flat_freight_cents": 225190954,
+      "flat_item_price_cents": 1359164370,
+      "flat_payment_cents": 1600887212,
+      "freight_mismatch_orders": 0,
+      "item_freight_null_values": 0,
+      "item_key_integrity_pass": true,
+      "item_price_null_values": 0,
+      "joined_rows": 99441,
+      "payment_key_integrity_pass": true,
+      "payment_mismatch_orders": 0,
+      "payment_value_null_rows": 0,
+      "price_mismatch_orders": 0
+    },
+    "child_arrays": {
+      "items": {
+        "array_element_count": 112650,
+        "duplicate_groups": 0,
+        "duplicate_rows_excess": 0,
+        "expected_source_csv_rows": 112650,
+        "non_null_child_struct_count": 112650,
+        "null_child_slots": 0,
+        "null_key_rows": 0,
+        "orders_with_null_array": 0,
+        "orders_with_null_or_empty_array": 775
+      },
+      "payments": {
+        "array_element_count": 103886,
+        "duplicate_groups": 0,
+        "duplicate_rows_excess": 0,
+        "expected_source_csv_rows": 103886,
+        "non_null_child_struct_count": 103886,
+        "null_child_slots": 0,
+        "null_key_rows": 0,
+        "orders_with_null_array": 0,
+        "orders_with_null_or_empty_array": 1
+      },
+      "reviews": {
+        "array_element_count": 99224,
+        "duplicate_groups": 0,
+        "duplicate_rows_excess": 0,
+        "expected_source_csv_rows": 99224,
+        "non_null_child_struct_count": 99224,
+        "null_child_slots": 0,
+        "null_key_rows": 0,
+        "orders_with_null_array": 0,
+        "orders_with_null_or_empty_array": 768
+      }
+    },
+    "conservation_checks": {
+      "item_freight_per_order_conserved": true,
+      "item_freight_total_conserved": true,
+      "item_price_per_order_conserved": true,
+      "item_price_total_conserved": true,
+      "joined_order_ids_unique": true,
+      "orders_left_join_count_equals_source": true,
+      "payment_per_order_conserved": true,
+      "payment_total_conserved": true
+    },
+    "distinct_order_ids": 99441,
+    "null_order_ids": 0,
+    "order_id_rows": 99441
+  },
+  "generated_at_utc": "2026-12-18T02:45:46+00:00",
+  "pymongo_collection_counts": {
+    "geo_zip": {
+      "documents_matching_active_run_version": 19015,
+      "expected_registry_count": 19015,
+      "pass": true,
+      "total_documents": 19015
+    },
+    "geolocation_raw": {
+      "documents_matching_active_run_version": 1000163,
+      "expected_registry_count": 1000163,
+      "pass": true,
+      "total_documents": 1000163
+    },
+    "orders": {
+      "documents_matching_active_run_version": 99441,
+      "expected_registry_count": 99441,
+      "pass": true,
+      "total_documents": 99441
+    },
+    "products": {
+      "documents_matching_active_run_version": 32951,
+      "expected_registry_count": 32951,
+      "pass": true,
+      "total_documents": 32951
+    },
+    "sellers": {
+      "documents_matching_active_run_version": 3095,
+      "expected_registry_count": 3095,
+      "pass": true,
+      "total_documents": 3095
+    }
+  },
+  "registry": {
+    "approval_status": "APPROVED",
+    "data_version": "1",
+    "output_collection_counts": {
+      "geo_zip": 19015,
+      "geolocation_raw": 1000163,
+      "orders": 99441,
+      "products": 32951,
+      "sellers": 3095
+    },
+    "repair_output_collection_counts": {
+      "clean_geo_city": 6343,
+      "clean_geo_zip": 19011,
+      "clean_orders": 99433,
+      "clean_products": 32951,
+      "clean_sellers": 3095,
+      "repair_log": 14
+    },
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "run_id": "f35607e5ab324790989cc982bf8697b0",
+    "scope": "RAW_DATASET",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "stage_status": "REPAIRED",
+    "status": "READY",
+    "writer_lock_present": false
+  },
+  "runner": "04_ml/run_v6_ch2_mongo_spark_audit.py",
+  "runner_sha256": "57477545c6eeebd3294af166aa9e5ec4d629001770ed1f90dc61d2c596a1b51c",
+  "runtime": {
+    "connector_coordinate": "org.mongodb.spark:mongo-spark-connector_2.12:10.4.0",
+    "pymongo_version": "4.20.0",
+    "pyspark_version": "3.5.9",
+    "spark_sql_timezone": "UTC",
+    "spark_version": "3.5.9"
+  },
+  "source_lineage": {
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "source_manifest_file_counts": {
+    "olist_customers_dataset.csv": 99441,
+    "olist_geolocation_dataset.csv": 1000163,
+    "olist_order_items_dataset.csv": 112650,
+    "olist_order_payments_dataset.csv": 103886,
+    "olist_order_reviews_dataset.csv": 99224,
+    "olist_orders_dataset.csv": 99441,
+    "olist_products_dataset.csv": 32951,
+    "olist_sellers_dataset.csv": 3095,
+    "product_category_name_translation.csv": 71
+  },
+  "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+  "spark_collection_counts": {
+    "geo_zip": {
+      "documents_matching_active_run_version": 19015,
+      "expected_registry_count": 19015,
+      "pass": true,
+      "total_documents": 19015
+    },
+    "geolocation_raw": {
+      "documents_matching_active_run_version": 1000163,
+      "expected_registry_count": 1000163,
+      "pass": true,
+      "total_documents": 1000163
+    },
+    "orders": {
+      "documents_matching_active_run_version": 99441,
+      "expected_registry_count": 99441,
+      "pass": true,
+      "total_documents": 99441
+    },
+    "products": {
+      "documents_matching_active_run_version": 32951,
+      "expected_registry_count": 32951,
+      "pass": true,
+      "total_documents": 32951
+    },
+    "sellers": {
+      "documents_matching_active_run_version": 3095,
+      "expected_registry_count": 3095,
+      "pass": true,
+      "total_documents": 3095
+    }
+  },
+  "started_at_utc": "2026-12-18T02:45:28+00:00",
+  "status": "PASS"
+}

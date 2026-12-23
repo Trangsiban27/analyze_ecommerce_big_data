@@ -1,0 +1,21 @@
+{
+  "artifact_id": "v6-label-split-mongo-publication-v1",
+  "artifact_sha256": {
+    "publication.json": "022d64667e98d62755c02db19a1671d21cd3735e2315a7013991935a578c2070",
+    "report.md": "3db6229ff8fb99c6b8068d02ed80eb65d6b160bebcbfee6e3f1c8e1eb598f731"
+  },
+  "database_write": false,
+  "protocol_sha256": "08c62034c4065008c9d2b3449c054faef6d13b4ef241b9e1c87e066ff5426821",
+  "script_sha256": "318c611fe83a92214028748cc24882292d74c3d3a70611ef475b215ffefbd93b",
+  "snapshot_id": "f35607e5ab324790989cc982bf8697b0:1:e7fb235783874f9baaf44c5084c18d6e:08c62034c406",
+  "source_lineage": {
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "DRY_RUN_PASS"
+}

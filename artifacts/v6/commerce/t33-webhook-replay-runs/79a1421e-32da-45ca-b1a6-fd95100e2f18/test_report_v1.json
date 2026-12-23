@@ -1,0 +1,12 @@
+{
+  "test_id": "T33-public-webhook-real-order",
+  "run_id": "79a1421e-32da-45ca-b1a6-fd95100e2f18",
+  "source_commit": "619f1d96c5695f86bbbb45dc5739da9abc859a57",
+  "project": "olist-mvp-acceptance-order-webhook-20261218",
+  "gateway_origin": "http://127.0.0.1:8091",
+  "started_at": "2026-12-18T03:23:56.063525+00:00",
+  "result": "FAIL",
+  "checks": [],
+  "error": "AssertionError: acceptance assertion failed",
+  "completed_at": "2026-12-18T03:23:57.573245+00:00"
+}

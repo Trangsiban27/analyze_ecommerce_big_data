@@ -1,0 +1,21 @@
+{
+  "artifact_id": "v6-ch2-r1-readonly-full-snapshot-transform-audit-v3",
+  "artifact_sha256": {
+    "audit.json": "a2ed1c605deda26d62d45bfdc877252b70825b912392c70c25951e7825a7b27d",
+    "report.md": "31c2a01079c4d7f179d3494b6734ff0068e3086326888614fd7cfd6251649674"
+  },
+  "read_only": true,
+  "repair_code_sha256": "a3ec2bc6da404b6b40fd16aba315ec948a4876e8316193621feda3ca9ea92b52",
+  "runner": "04_ml/run_v6_ch2_r1_transform_audit.py",
+  "runner_sha256": "7235e67fa675eb36c0e2e10ac64ae80211871b31f2448b8d4d6f2770f9c67800",
+  "source_lineage": {
+    "repair_run_id": "08901c8f5be346f9825c966a4f36670d",
+    "source_approval_status": "APPROVED",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED"
+  },
+  "status": "PASS"
+}

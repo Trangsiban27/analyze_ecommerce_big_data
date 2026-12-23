@@ -1,0 +1,10 @@
+source_file,n_rows,n_columns,key_columns,n_distinct_keys,n_rows_with_missing_key,n_rows_in_duplicate_keys
+olist_orders_dataset.csv,99441,8,order_id,99441.0,0.0,0.0
+olist_order_reviews_dataset.csv,99224,7,review_id,98410.0,0.0,1603.0
+olist_customers_dataset.csv,99441,5,customer_id,99441.0,0.0,0.0
+olist_order_items_dataset.csv,112650,7,order_id|order_item_id,112650.0,0.0,0.0
+olist_order_payments_dataset.csv,103886,5,order_id|payment_sequential,103886.0,0.0,0.0
+olist_products_dataset.csv,32951,9,product_id,32951.0,0.0,0.0
+olist_sellers_dataset.csv,3095,4,seller_id,3095.0,0.0,0.0
+olist_geolocation_dataset.csv,1000163,5,none,,,
+product_category_name_translation.csv,71,2,product_category_name,71.0,0.0,0.0

@@ -1,0 +1,7 @@
+{
+  "database_write_attempted": false,
+  "error": "127.0.0.1:27017: [Errno 1] Operation not permitted (configured timeouts: socketTimeoutMS: 5000.0ms, connectTimeoutMS: 5000.0ms), Timeout: 5.0s, Topology Description: <TopologyDescription id: 6b24a55a0e65513b4235d12b, topology_type: Unknown, servers: [<ServerDescription ('127.0.0.1', 27017) server_type: Unknown, rtt: None, error=AutoReconnect('127.0.0.1:27017: [Errno 1] Operation not permitted (configured timeouts: socketTimeoutMS: 5000.0ms, connectTimeoutMS: 5000.0ms)')>]>",
+  "error_type": "ServerSelectionTimeoutError",
+  "generated_at_utc": "2026-12-18T03:15:43+00:00",
+  "status": "FAILED_PREWRITE"
+}

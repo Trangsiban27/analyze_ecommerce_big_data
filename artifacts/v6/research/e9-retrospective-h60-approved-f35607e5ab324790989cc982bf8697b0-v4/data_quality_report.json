@@ -1,0 +1,565 @@
+{
+  "n_source_order_rows": 99441,
+  "n_source_unique_order_ids": 99441,
+  "n_orders_with_unparseable_purchase_timestamp": 0,
+  "n_review_rows": 99224,
+  "review_audit": {
+    "source_review_rows": 99224,
+    "review_rows_with_null_order_id": 0,
+    "review_rows_without_order_match": 0,
+    "review_rows_with_unparseable_answer": 0,
+    "review_rows_with_missing_invite": 0,
+    "review_rows_with_invalid_score": 0,
+    "review_rows_answer_not_after_purchase": 63,
+    "review_rows_answer_before_invite": 0,
+    "valid_review_rows": 99161,
+    "orders_with_multiple_raw_reviews": 547,
+    "orders_with_multiple_valid_reviews": 544,
+    "canonical_order_labels": 98613,
+    "orders_with_first_last_low_label_change": 93,
+    "review_ids_shared_by_multiple_orders": 758,
+    "orders_with_shared_review_ids": 1346,
+    "r1_latest_review_ids_shared_by_multiple_orders": 561,
+    "r1_latest_orders_with_shared_review_ids": 1139,
+    "source_orders_without_a_valid_review": 828
+  },
+  "label_parser_stats": {
+    "orders_in_source": 99441,
+    "orders_unparseable_purchase": 0,
+    "development_orders": 99441,
+    "development_invalid_delivery_order": 0,
+    "development_review_rows_without_parseable_answer": 0,
+    "observed_review_rows_without_parseable_invite": 0,
+    "observed_review_rows_with_invalid_sequence": 63,
+    "observed_review_rows_with_invalid_score": 0,
+    "development_observed_valid_reviews": 99161,
+    "development_order_multiple_observed_reviews": 544,
+    "observed_review_ids_shared_by_orders": 758,
+    "development_orders_with_valid_response": 98613,
+    "development_first_vs_last_label_changes": 93
+  },
+  "join_audit": {
+    "n_source_orders": 99441,
+    "n_item_source_rows": 112650,
+    "n_item_aggregated_order_rows": 98666,
+    "n_payment_source_rows": 103886,
+    "n_payment_aggregated_order_rows": 99440,
+    "item_order_composite_key_duplicate_rows": 0,
+    "payment_order_sequential_duplicate_rows": 0,
+    "order_item_seller_ids_without_source_match": 0,
+    "order_item_product_ids_without_source_match": 0,
+    "source_orders_without_items": 775,
+    "source_orders_without_payments": 1,
+    "customer_id_source_duplicate_rows": 0,
+    "source_join_money_totals_minor": {
+      "total_price_minor": 1359164370,
+      "total_freight_minor": 225190954,
+      "payment_total_minor": 1600887212
+    },
+    "order_join_money_totals_minor": {
+      "total_price_minor": 1359164370,
+      "total_freight_minor": 225190954,
+      "payment_total_minor": 1600887212
+    },
+    "order_join_preserves_total_orders": true,
+    "money_totals_exactly_conserved": true
+  },
+  "geography": {
+    "customer_match_tiers": {
+      "CITY_STATE_FALLBACK": 401,
+      "UNRESOLVED": 58,
+      "ZIP_EXACT": 98962,
+      "ZIP_METADATA_CONFLICT_UNRESOLVED": 20
+    },
+    "seller_match_tiers": {
+      "CITY_STATE_FALLBACK": 45,
+      "ZIP_EXACT": 2954,
+      "ZIP_METADATA_CONFLICT_UNRESOLVED": 96
+    },
+    "missing_zip_fallback_summary": {
+      "orders_city_fallback": 221,
+      "orders_missing": 279,
+      "orders_state_only_candidate_unapplied": 58,
+      "sellers_city_fallback": 7,
+      "sellers_missing": 7,
+      "sellers_state_only_candidate_unapplied": 0,
+      "total_missing": 286
+    },
+    "output_unique_key_checks": {
+      "clean_geo_zip.zip_code_prefix": {
+        "distinct": 19011,
+        "nulls": 0,
+        "rows": 19011
+      },
+      "clean_geo_city._id": {
+        "distinct": 6343,
+        "nulls": 0,
+        "rows": 6343
+      }
+    },
+    "normalization_counts": {
+      "customer_city_changed": 0,
+      "geolocation_city_rows_changed": 63442,
+      "seller_city_changed": 6,
+      "zip_mode_city_changed": 193
+    },
+    "comparison_policy": {
+      "latitude_longitude_estimator": "coordinate-wise median",
+      "robust_dispersion": "median absolute deviation; 3.5 * 1.4826 * MAD outlier threshold",
+      "exact_duplicate_sensitivity": "raw and exact-deduplicated coordinate profiles retained",
+      "state_only_fallback": "not applied"
+    }
+  },
+  "payment_audit": {
+    "n_orders_with_items_and_payments": 98665,
+    "n_payment_mismatch_abs_over_1_brl_and_relative_over_1pct": 249,
+    "n_orders_with_payment_anomaly_not_defined_or_zero": 8,
+    "r1_payment_mismatch_counted_using_minor_units": true
+  },
+  "scope": "RETROSPECTIVE_OBSERVATION_PROXY",
+  "formal_protocol_lock_status": "draft",
+  "test_independence_status": "partially_exposed",
+  "source_lineage": {
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "source_data_version": "1",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "source_scope": "RAW_DATASET",
+    "source_stage_status": "REPAIRED",
+    "source_approval_status": "APPROVED"
+  },
+  "H_primary_days": 60,
+  "t_observation_end": {
+    "primary": "2018-09-02T23:59:59",
+    "cutoff_minus_7_days": "2018-08-26T23:59:59"
+  },
+  "label_policy_version": "FIRST_VALID_REVIEW_ANSWER",
+  "data_version": "v6-e1-retrospective-h60-r1",
+  "source_sha256": {
+    "olist_customers_dataset.csv": "983a422239e1712ded753b3bf9ecf47dc73f144d306029dcfa99e70a226883d2",
+    "olist_geolocation_dataset.csv": "b514f6fc991b9566aeba02aa5d67e2c3630f034b60a0e05aa0d082a3b66d88d6",
+    "olist_order_items_dataset.csv": "0bc4d068c4fe38cbb01bd90e8746e3c613fe7b4baef75fab7b0e329701c3e279",
+    "olist_order_payments_dataset.csv": "4f713964f2815dbbaa40b9488268c55aac3627bfce5aa96cf58d1f3616de3cc0",
+    "olist_order_reviews_dataset.csv": "012b61c7593e34f51fa614efdf802b9c7056ce6aae5307ddb93236e7cfc797d7",
+    "olist_orders_dataset.csv": "8df58ef3d2d7e9944010f7beecd9b75367f5588ec6e3c91cec19ae3345ef9ecf",
+    "olist_products_dataset.csv": "3e6569628a17fbc75fd206ee357b59e20364b9afa90f5b6cd5b4d624c58aa9cc",
+    "olist_sellers_dataset.csv": "1f643d2b950373b85735e7794b20986f528d7a000432e7c6f9bcbb44d0846a0e",
+    "product_category_name_translation.csv": "a81f0d1f27b27e7293f761bc79e3ce8f348ee39c4b3ed3e49bde38f478586278"
+  },
+  "repair_execution_claim": "Current R1 functions were applied and audited read-only on the entire approved Mongo raw snapshot; they have not been published or promoted.",
+  "policy_divergences": [
+    {
+      "implementation_rule": "R1.5",
+      "v6_spec_rule": "V6 R1.3",
+      "status": "RESOLVED_IN_AUDITED_TRANSFORM_NOT_ACTIVE",
+      "finding": "Current transform preserves all source reviews; canonical labels remain on the independent first-valid-review artifact."
+    },
+    {
+      "implementation_rule": "R1.11/R1.13",
+      "v6_spec_rule": "V6 R1.9",
+      "status": "RESOLVED_IN_AUDITED_TRANSFORM_NOT_ACTIVE",
+      "finding": "Current transform builds median/MAD ZIP summaries and records exact-dedup sensitivity; active collection is still the prior generation."
+    },
+    {
+      "implementation_rule": "R1.15",
+      "v6_spec_rule": "V6 R1.11",
+      "status": "CONVENTION_DOCUMENTED_REFERENCE_BLOCKED",
+      "finding": "America/Sao_Paulo calendar convention is applied; Olist timestamp source timezone attestation remains BLOCKED_REFERENCE."
+    }
+  ],
+  "report_revision": "E9_V6_RECONCILED_WITH_FULL_MONGODB_SNAPSHOT_AND_CURRENT_R1",
+  "baseline_e9_v2": {
+    "path": "../e9-retrospective-h60-approved-f35607e5ab324790989cc982bf8697b0-v2",
+    "coverage_label_review_and_source_csv_checks_retained": true,
+    "label_protocol_status": "draft",
+    "test_independence_status": "partially_exposed"
+  },
+  "current_repair_transform": {
+    "status": "PASS",
+    "read_only": true,
+    "repair_code_sha256": "caae7cf05e261fc688894f1d0e89876b712f04a605336895edf8e0089baf661b",
+    "output_counts": {
+      "clean_geo_city": 6343,
+      "clean_geo_zip": 19011,
+      "clean_orders": 99441,
+      "clean_products": 32951,
+      "clean_sellers": 3095,
+      "repair_log_entries": 16
+    },
+    "rule_log_entries": [
+      {
+        "_id": "R1.1",
+        "action": "set_flag",
+        "affected": 8,
+        "collection": "clean_orders",
+        "description": "Retain delivered orders missing timestamps.delivered_customer; flag delivered_customer_missing and timestamp_order_issue",
+        "details": "Retained rows and flagged 8 delivered orders without delivered_customer timestamp; original timestamps preserved",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.1",
+        "rule_id": "R1.1",
+        "tier": "R1",
+        "v6_action": "retain_and_flag_missing_delivery_timestamp",
+        "v6_spec_rule": "V6 R1.1"
+      },
+      {
+        "_id": "R1.2",
+        "action": "set_flag",
+        "affected": 0,
+        "collection": "clean_orders",
+        "description": "Retain the original timestamps_original.delivered_customer; null the downstream-safe timestamps.delivered_customer when it precedes purchase and flag the invalid order",
+        "details": "Retained rows and original timestamps; flagged 0 delivery-before-purchase orders and nullified only the downstream-safe timestamp",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.2",
+        "rule_id": "R1.2",
+        "tier": "R1",
+        "v6_action": "retain_and_flag_invalid_delivery_order",
+        "v6_spec_rule": "V6 R1.2"
+      },
+      {
+        "_id": "R1.3",
+        "action": "null_invalid_usable_value_preserve_original",
+        "affected": 0,
+        "collection": "clean_orders",
+        "description": "Retain the original approval timestamp in timestamps_original; null the downstream-safe timestamps.approved field and flag invalid order",
+        "details": "Original event remains in timestamps_original.approved; the invalid value is null only in timestamps.approved and flags.approved_before_purchase is set",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.3",
+        "rule_id": "R1.3",
+        "tier": "R1",
+        "v6_action": "flag_invalid_approval_order_and_preserve_original",
+        "v6_spec_rule": "V6 R1.2"
+      },
+      {
+        "_id": "R1.4",
+        "action": "null_invalid_usable_value_preserve_original",
+        "affected": 1359,
+        "collection": "clean_orders",
+        "description": "Retain the original carrier timestamp in timestamps_original; null the downstream-safe timestamps.delivered_carrier field and flag invalid order",
+        "details": "Original event remains in timestamps_original.delivered_carrier; the invalid value is null only in timestamps.delivered_carrier and flags.carrier_before_approved is set",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.4",
+        "rule_id": "R1.4",
+        "tier": "R1",
+        "v6_action": "flag_invalid_carrier_order_and_preserve_original",
+        "v6_spec_rule": "V6 R1.2"
+      },
+      {
+        "_id": "R1.15",
+        "action": "derive_brazil_calendar_lateness",
+        "affected": 6453,
+        "collection": "clean_orders",
+        "description": "Compare the delivered Brazil calendar date with the preserved expected-delivery source calendar date; do not treat expected midnight as an instant",
+        "details": "Compared 96,470 rows using America/Sao_Paulo; expected delivery was compared as a calendar date, delivery timestamps were interpreted as UTC instants, and source-owner timezone attestation remains BLOCKED_REFERENCE",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.15",
+        "rule_id": "R1.15",
+        "tier": "R1",
+        "v6_action": "compare_brazil_calendar_dates_not_instants",
+        "v6_spec_rule": "V6 R1.11"
+      },
+      {
+        "_id": "R1.5",
+        "action": "preserve_source_array",
+        "affected": 547,
+        "collection": "clean_orders",
+        "description": "Preserve all source reviews and flag orders with multiple reviews; canonical label selection is handled by the separate label pipeline",
+        "details": "Preserved every source review in 547 multi-review orders",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.5",
+        "rule_id": "R1.5",
+        "tier": "R1",
+        "v6_action": "preserve_all_source_reviews",
+        "v6_spec_rule": "V6 R1.3"
+      },
+      {
+        "_id": "R1.6",
+        "action": "set_flag",
+        "affected": 1412,
+        "collection": "clean_orders",
+        "description": "Flag orders sharing a review_id across >1 order (flags.shared_review_id = true)",
+        "details": "Total orders flagged with shared review_id in clean_orders: 1,412 (reviews kept intact)",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.6",
+        "rule_id": "R1.6",
+        "tier": "R1",
+        "v6_action": "flag_shared_review_dependency",
+        "v6_spec_rule": "V6 R1.4"
+      },
+      {
+        "_id": "R1.7",
+        "action": "set_flag",
+        "affected": 249,
+        "collection": "clean_orders",
+        "description": "Flag orders with payment mismatch (>1.0 BRL and >1% relative diff)",
+        "details": "Set flags.payment_mismatch = true without dropping rows",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.7",
+        "rule_id": "R1.7",
+        "tier": "R1",
+        "v6_action": "flag_payment_mismatch_without_rewrite",
+        "v6_spec_rule": "V6 R1.5"
+      },
+      {
+        "_id": "R1.8",
+        "action": "set_flag",
+        "affected": 8,
+        "collection": "clean_orders",
+        "description": "Flag orders with payment_type == 'not_defined' or payment_value == 0",
+        "details": "Set flags.payment_anomaly = true",
+        "executed_at": "2026-12-18T04:05:37.423159+00:00",
+        "implementation_rule": "R1.8",
+        "rule_id": "R1.8",
+        "tier": "R1",
+        "v6_action": "flag_payment_anomaly",
+        "v6_spec_rule": "SUPPLEMENTARY_PAYMENT_QA"
+      },
+      {
+        "_id": "R1.9",
+        "action": "fill_default",
+        "affected": 610,
+        "collection": "clean_products",
+        "description": "Set missing product category to {name_pt: 'unknown', name_en: 'unknown'}",
+        "details": "Populated missing product categories with 'unknown'",
+        "executed_at": "2026-12-18T04:05:43.321792+00:00",
+        "implementation_rule": "R1.9",
+        "rule_id": "R1.9",
+        "tier": "R1",
+        "v6_action": "fill_missing_category_with_unknown",
+        "v6_spec_rule": "V6 R1.6"
+      },
+      {
+        "_id": "R1.10",
+        "action": "fill_translation",
+        "affected": 13,
+        "collection": "clean_products",
+        "description": "Populate missing category translations (pc_gamer, portateis_cozinha_e_preparadores_de_alimentos)",
+        "details": "Applied deterministic English translations for unmapped Portuguese categories",
+        "executed_at": "2026-12-18T04:05:43.321792+00:00",
+        "implementation_rule": "R1.10",
+        "rule_id": "R1.10",
+        "tier": "R1",
+        "v6_action": "apply_fixed_category_translation",
+        "v6_spec_rule": "V6 R1.12"
+      },
+      {
+        "_id": "R1.11",
+        "action": "deduplicate_rows",
+        "affected": 261831,
+        "collection": "clean_geo_zip",
+        "description": "Deduplicate exact duplicate rows in geolocation_raw on (zip_code_prefix, lat, lng, city, state)",
+        "details": "Deduplicated 1,000,163 raw rows -> 738,332 unique rows",
+        "executed_at": "2026-12-18T04:05:43.968528+00:00",
+        "implementation_rule": "R1.11",
+        "rule_id": "R1.11",
+        "tier": "R1",
+        "v6_action": "deduplicate_exact_rows_and_measure_sensitivity",
+        "v6_spec_rule": "V6 R1.9"
+      },
+      {
+        "_id": "R1.12",
+        "action": "drop_out_of_bounds",
+        "affected": 27,
+        "collection": "clean_geo_zip",
+        "description": "Drop coordinates outside Brazil bounding box lat [-33.75, 5.27], lng [-73.99, -32.39]",
+        "details": "Dropped 27 deduplicated out-of-bounds rows (31 total raw rows before R1.11 deduplication)",
+        "executed_at": "2026-12-18T04:05:43.968528+00:00",
+        "implementation_rule": "R1.12",
+        "rule_id": "R1.12",
+        "tier": "R1",
+        "v6_action": "exclude_out_of_bounds_coordinates",
+        "v6_spec_rule": "V6 R1.8"
+      },
+      {
+        "action": "robust_zip_median_mad_and_dedup_sensitivity",
+        "affected": 286,
+        "rule_id": "R1.13",
+        "v6_spec_rule": "V6 R1.9"
+      },
+      {
+        "action": "normalize_city_names_with_fixed_rule",
+        "affected": 63641,
+        "rule_id": "R1.14",
+        "v6_spec_rule": "V6 R1.12"
+      },
+      {
+        "action": "attach_zip_city_match_tier_and_uncertainty",
+        "affected": 620,
+        "rule_id": "R1.16",
+        "v6_spec_rule": "V6 R1.10"
+      }
+    ],
+    "checks": {
+      "all_customer_and_seller_geography_tiers_accounted": true,
+      "approved_registry_stable": true,
+      "mongo_and_spark_source_counts_match": true,
+      "order_rows_preserved": true,
+      "r1_repeat_application_identical": true,
+      "review_arrays_retained": true,
+      "unique_non_null_output_keys": true
+    }
+  },
+  "active_repair_generation": {
+    "status": "PROMOTION_PENDING",
+    "checks": {
+      "active_registry_and_manifest_approved_and_unlocked": true,
+      "active_repair_code_matches_workspace": false,
+      "active_clean_order_count_matches_current_transform": false
+    },
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "repair_code_sha256": "4b10610306493927db08964de238bce00fe4dc9d79811c3eb3f922bdea16671a",
+    "clean_orders_rows": 99433,
+    "promotion_required_before_claiming_active_R1_conformance": true
+  },
+  "full_snapshot_mongo_spark_join": {
+    "status": "PASS",
+    "checks": {
+      "array_aggregates_match_independent_child_aggregates": true,
+      "canonical_review_rows_at_most_one_per_order": true,
+      "each_aggregate_has_at_most_one_row_per_order": true,
+      "each_child_row_count_matches_approved_csv_manifest": true,
+      "empty_and_null_child_arrays_zero_fill_after_left_join": true,
+      "joined_order_ids_unique_and_non_null": true,
+      "joined_rows_equal_source_orders": true,
+      "orders_have_unique_non_null_order_ids": true,
+      "registry_stable_during_read_only_run": true,
+      "valid_item_keys_unique_and_positive": true,
+      "valid_payment_keys_unique": true
+    },
+    "source_orders": {
+      "distinct_order_ids": 99441,
+      "null_order_ids": 0,
+      "rows": 99441
+    },
+    "joined_order_ledger": {
+      "distinct_order_ids": 99441,
+      "max_canonical_reviews_per_order": 1,
+      "null_order_ids": 0,
+      "orders_without_canonical_review": 1196,
+      "orders_without_items": 775,
+      "orders_without_payments": 1,
+      "rows": 99441
+    },
+    "child_rows": {
+      "items": 112650,
+      "payments": 103886,
+      "reviews": 99224
+    },
+    "amount_conservation": {
+      "array_freight_cents": 225190954,
+      "array_item_price_cents": 1359164370,
+      "array_payment_cents": 1600887212,
+      "freight_mismatch_orders": 0,
+      "grouped_freight_cents": 225190954,
+      "grouped_item_price_cents": 1359164370,
+      "grouped_payment_cents": 1600887212,
+      "item_price_mismatch_orders": 0,
+      "orders_compared": 99441,
+      "payment_mismatch_orders": 0,
+      "payment_vs_items_plus_freight_is_not_asserted_as_invariant": true
+    },
+    "empty_null_child_behavior": {
+      "items": {
+        "array_element_count": 112650,
+        "nonnull_child_struct_count": 112650,
+        "null_child_key_rows": 0,
+        "null_child_slots": 0,
+        "orders_with_empty_or_null_array": 775,
+        "orders_with_null_array": 0
+      },
+      "joined_zero_count_orders": {
+        "without_canonical_review_at_primary_cutoff": 1196,
+        "without_items": 775,
+        "without_payments": 1
+      },
+      "payments": {
+        "array_element_count": 103886,
+        "nonnull_child_struct_count": 103886,
+        "null_child_key_rows": 0,
+        "null_child_slots": 0,
+        "orders_with_empty_or_null_array": 1,
+        "orders_with_null_array": 0
+      },
+      "reviews": {
+        "array_element_count": 99224,
+        "nonnull_child_struct_count": 99224,
+        "null_child_key_rows": 0,
+        "null_child_slots": 0,
+        "orders_with_empty_or_null_array": 768,
+        "orders_with_null_array": 0
+      },
+      "zero_fill_verification": {
+        "empty_array_orders_with_nonzero_joined_counts": {
+          "items": 0,
+          "payments": 0,
+          "reviews": 0
+        },
+        "source_empty_or_null_array_orders": {
+          "items": 775,
+          "payments": 1,
+          "reviews": 768
+        }
+      }
+    }
+  },
+  "commerce_acceptance": {
+    "t36_runtime_status": "PASS",
+    "t36_checks": [
+      {
+        "name": "checkout_committed_while_scorer_stopped",
+        "result": "PASS",
+        "order_id": "5490cdfe-bd52-48af-9008-b93333f14480",
+        "product_id": "d04857e7b4b708ee8b8b9921163edba3"
+      },
+      {
+        "name": "mongo_persists_three_immutable_attempt_rows_and_terminal_event",
+        "result": "PASS",
+        "attempt_ids": [
+          "b676b482-984e-424e-a865-bda5107eb416:1",
+          "b676b482-984e-424e-a865-bda5107eb416:2",
+          "b676b482-984e-424e-a865-bda5107eb416:3"
+        ],
+        "attempt_statuses": [
+          "UNAVAILABLE",
+          "UNAVAILABLE",
+          "UNAVAILABLE"
+        ],
+        "attempts_persisted": 3,
+        "outbox_attempt_count": 3,
+        "terminal": true,
+        "scores_and_shap_absent": true
+      },
+      {
+        "name": "admin_detail_latest_and_history_lists_each_attempt",
+        "result": "PASS",
+        "latest_attempt_count": 3,
+        "history_rows_for_order": 3,
+        "total_unavailable_attempt_rows": 3
+      }
+    ],
+    "risk_query_plan_status": "PASS_FOR_OBSERVED_WORKLOADS",
+    "risk_query_cases": {
+      "order.admin_risk_attempt_history.first": {
+        "status": "OK",
+        "index_names": [
+          "risk_status_score_order"
+        ],
+        "keys_examined": 3,
+        "documents_examined": 3,
+        "blocking_sort": false
+      },
+      "order.risk_latest_attempt": {
+        "status": "OK",
+        "index_names": [
+          "risk_order_latest_attempt"
+        ],
+        "keys_examined": 1,
+        "documents_examined": 1,
+        "blocking_sort": false
+      }
+    }
+  },
+  "time_rules": {
+    "cohort_calendar_timezone": "America/Sao_Paulo",
+    "source_timezone_attestation": "BLOCKED_REFERENCE"
+  },
+  "current_chapter2_status": "PARTIAL_GENERATION_NOT_PROMOTED"
+}

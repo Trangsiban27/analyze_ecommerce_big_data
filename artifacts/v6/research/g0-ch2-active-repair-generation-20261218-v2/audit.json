@@ -1,0 +1,53 @@
+{
+  "artifact_id": "v6-ch2-active-repair-generation-audit-v2",
+  "generated_at_utc": "2026-12-18T04:10:16.523491+00:00",
+  "status": "PROMOTION_PENDING",
+  "read_only": true,
+  "mongo_write_attempted": false,
+  "checks": {
+    "active_registry_and_manifest_approved_and_unlocked": true,
+    "active_repair_code_matches_workspace": false,
+    "active_clean_order_count_matches_current_transform": false
+  },
+  "active_registry": {
+    "_id": "olist",
+    "approval_status": "APPROVED",
+    "data_version": "1",
+    "run_id": "f35607e5ab324790989cc982bf8697b0",
+    "stage_status": "REPAIRED",
+    "status": "READY",
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110",
+    "repair_code_sha256": "4b10610306493927db08964de238bce00fe4dc9d79811c3eb3f922bdea16671a",
+    "repair_output_collection_counts": {
+      "clean_orders": 99433,
+      "clean_products": 32951,
+      "clean_sellers": 3095,
+      "clean_geo_zip": 19011,
+      "clean_geo_city": 6343,
+      "repair_log": 14
+    },
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e"
+  },
+  "active_source_manifest": {
+    "_id": "f35607e5ab324790989cc982bf8697b0",
+    "approval_status": "APPROVED",
+    "output_collection_counts": {
+      "orders": 99441,
+      "products": 32951,
+      "sellers": 3095,
+      "geo_zip": 19015,
+      "geolocation_raw": 1000163
+    },
+    "source_manifest_sha256": "c23710de10d605681b5a5b79de68772997be2527cc6431aadd7551dc9c3c7110"
+  },
+  "workspace_repair_code_sha256": "caae7cf05e261fc688894f1d0e89876b712f04a605336895edf8e0089baf661b",
+  "current_transform_audit": {
+    "artifact": "g0-ch2-r1-transform-audit-20261218-v3",
+    "source_run_id": "f35607e5ab324790989cc982bf8697b0",
+    "repair_run_id": "e7fb235783874f9baaf44c5084c18d6e",
+    "clean_orders_rows": 99441,
+    "repair_code_sha256": "caae7cf05e261fc688894f1d0e89876b712f04a605336895edf8e0089baf661b",
+    "status": "PASS",
+    "read_only": true
+  }
+}

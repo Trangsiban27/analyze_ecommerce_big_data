@@ -1,0 +1,19 @@
+{
+  "audit_id": "v6-t36-fail-open-audit-v4",
+  "status": "PARTIAL_V6",
+  "audit_code_sha256": "425d5bc57f4f0428e19471db8af0c1c0e666b3e268728cc693526770d48266fe",
+  "code_sha256": {
+    "services/order/main.py": "103fe9948090df9524d12cb87033686419bb12ad155d7ff0612323dc321b46f5",
+    "services/order/workflow.py": "6feb343429e6491acde49ea765b66f91118da6c737a0ed58e2cf4c3b647b40b4",
+    "services/order/risk.py": "517e77cc20ce16f16e6c47b0516779e66149d4025d17f2750b3b74147cf76c7b",
+    "services/order/tests/test_risk_fail_open.py": "6207f57b1a641654541c0129321c187fc57d0bff02d4be41f9414fff4bf0e346",
+    "spec/De_Cuong_Nghien_Cuu_Olist_V6.md": "5e0dfeba3e509069f5acf886804e52c9dd9837d80979d531e19413d84f9e36aa"
+  },
+  "artifact_sha256": {
+    "t36_audit.json": "dd56b7b2bb20faa97e18740ef2627741618141d1adfa6d13de6a5a51d5e50063",
+    "audit_output.txt": "4544119b2bd45b91a5a0cd9ab35a0d629ee73b4ae3cbd989dbfe8d93a65b630b",
+    "test_output.txt": "f11e3020d3c45331ef0062d88b553d5d9b9a2b5e366db92255d4499f91ba33a4",
+    "service_suite_output.txt": "1b7c36cc324870119c3a63b82b1ffcc9eeaf85eae1c03401d13e2c5aa74108ef",
+    "report.md": "f74bdad2e5866fdbe43ab32e1c1803d3dfcb5e76d39377e5b20ebd6d486f1d4d"
+  }
+}

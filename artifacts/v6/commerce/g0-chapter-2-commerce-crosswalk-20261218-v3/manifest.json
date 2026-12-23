@@ -1,0 +1,97 @@
+{
+  "artifact_id": "v6-ch2-commerce-crosswalk-v3",
+  "commerce_runtime_verdict": "PARTIAL: scoped commerce runtime and boundary gates pass; attempt-level risk history contract remains incomplete",
+  "database_mutations_by_crosswalk": false,
+  "generated_at_utc": "2026-12-18T03:30:38Z",
+  "latest_boundary_audit": "g0-ch2-commerce-rbac-boundary-20261218-v2",
+  "latest_t33_run_id": "d2fa483d-d625-4a40-953d-8977dead1045",
+  "limitations": [
+    "risk attempts are overwritten per order rather than persisted as per-attempt lineage",
+    "new R1 full-snapshot transformation has not been promoted to approved clean collections",
+    "T41 source timezone attestation remains BLOCKED_REFERENCE",
+    "T25 full-snapshot aggregation JOIN acceptance remains open",
+    "E19 remains NOT_EVALUABLE_YET until mature data exist"
+  ],
+  "report_sha256": "01fc1e258643dc6af2dc2f387ec57926514dd52e5ba608df9fb82c4d84028f9f",
+  "runtime_baseline_commit": "619f1d96c5695f86bbbb45dc5739da9abc859a57",
+  "scope": "De_Cuong_Nghien_Cuu_Olist_V6.md §2.8–2.9 plus remaining Chapter 2 gaps",
+  "source_evidence": [
+    {
+      "path": "artifacts/v6/commerce/t33-webhook-replay-runs/d2fa483d-d625-4a40-953d-8977dead1045/test_report_v1.json",
+      "sha256": "3baecad651559bd8e7c286941e218cd421a386c327e9e38d35a12ecdf700f24d"
+    },
+    {
+      "path": "artifacts/v6/commerce/t33-webhook-replay-runs/d2fa483d-d625-4a40-953d-8977dead1045/manifest.json",
+      "sha256": "2134d264343ba029ea437a3b62cda18d5313de03b90f2e7e5da52a1a30a93ebf"
+    },
+    {
+      "path": "artifacts/v6/commerce/g0-ch2-commerce-rbac-boundary-20261218-v2/acceptance.json",
+      "sha256": "e5fc93feb385afea80c02733cb3ff5dd895a0d106596e84ca2ef220eaa48f15e"
+    },
+    {
+      "path": "artifacts/v6/commerce/g0-ch2-commerce-rbac-boundary-20261218-v2/manifest.json",
+      "sha256": "637f62932c3c2b891be9a77c7419c29e39bd78caa49ab0e3703639351a192158"
+    },
+    {
+      "path": "artifacts/v6/commerce/ch2-commerce-runtime-runs/e34a6afe-c1dd-481e-938a-1926e8072c8c/test_report_v1.json",
+      "sha256": "b23808652e53d1573240549a17a6cb9a6be88773e7e54c31c0f7bed7d4a076b2"
+    },
+    {
+      "path": "artifacts/v6/commerce/ch2-commerce-runtime-runs/e34a6afe-c1dd-481e-938a-1926e8072c8c/manifest.json",
+      "sha256": "d60b3481db9a61468a19101251017581bb10bbda55f756e590c22e30925e50b6"
+    },
+    {
+      "path": "artifacts/v6/commerce/t42-isolated-ui-stack-runs/8a93b4db-c8cf-42b1-9b09-3544dc5fdb44/test_report_v6.json",
+      "sha256": "74aa35740baa060972e9b6a1fa300c049beba2a7153be9736705faa93f7a8819"
+    },
+    {
+      "path": "artifacts/v6/commerce/t36-risk-fail-open-runs/e868213a-673c-4824-925e-c0d35abad1ad/test_report_v1.json",
+      "sha256": "c4504c18feb33c66df05dc7b130e2b30b4a8dd32d483cc47f91153c73902ebc0"
+    },
+    {
+      "path": "artifacts/v6/commerce/g0-t34-order-state-v1/report.md",
+      "sha256": "6fec0514f77f9a6be5f9e2d4093bc26b403dbb1af905dfd5e9fdc254e32dc5be"
+    },
+    {
+      "path": "artifacts/v6/commerce/g0-t35-review-eligibility-v1/report.md",
+      "sha256": "3c2091beed0f51d00cac985dd4e8e0e6e50c869a8abae98ebd36522f3046a4c2"
+    },
+    {
+      "path": "artifacts/v6/commerce/g0-t40-mongo-principal-rbac-v2/report.md",
+      "sha256": "b234bfe993c0641a81341a3793b6d0daa152147c52307234ca5f4376c378a685"
+    },
+    {
+      "path": "artifacts/v6/commerce/g0-t39-research-commerce-isolation-v2/report.md",
+      "sha256": "2b461d25c832573869bb61749cbf39a3449e4697d6f230d033a31442702960e7"
+    },
+    {
+      "path": "artifacts/v6/commerce/g0-commerce-explain-v1/report.md",
+      "sha256": "f687827cf68054d6b236d5ac134074c44a2c55fc7ba952d2d8a455e4eca1474f"
+    },
+    {
+      "path": "artifacts/v6/research/g0-ch2-mongo-spark-audit-20261218-v2/report.md",
+      "sha256": "09207f5c4f6ea6c54dfbd11273d210dea005c2a9728c501b6e89de41f71dccdb"
+    },
+    {
+      "path": "artifacts/v6/research/g0-ch2-r1-transform-audit-20261218-v1/report.md",
+      "sha256": "c810471d43fa4d4df60140aced772592e9bb0ce5e19528445485fd8a1bbd7ee0"
+    },
+    {
+      "path": "artifacts/v6/research/g0-v6-label-split-mongo-publish-20261218-v1/report.md",
+      "sha256": "8f952b3cecf9ee9ec064596a38b32641fdb9e37390aacc9f873b55f10e0f9b63"
+    },
+    {
+      "path": "artifacts/v6/research/g0-v6-snapshot-read-acceptance-20261218-v1/acceptance.json",
+      "sha256": "9138010abd0ffde7e94de8b4d3c2ed87d5a7784953f5dc8ca09815767273a44b"
+    },
+    {
+      "path": "services/order/risk.py",
+      "sha256": "30c0de3ce822e6b0166195a055be09ddcb81bbaa9f5a603c505297afcf1301e6"
+    },
+    {
+      "path": "spec/De_Cuong_Nghien_Cuu_Olist_V6.md",
+      "sha256": "5e0dfeba3e509069f5acf886804e52c9dd9837d80979d531e19413d84f9e36aa"
+    }
+  ],
+  "status": "PARTIAL"
+}

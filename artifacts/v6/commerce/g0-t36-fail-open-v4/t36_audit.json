@@ -1,0 +1,111 @@
+{
+  "audit_id": "v6-t36-fail-open-audit-v4",
+  "spec_test_id": "T36",
+  "priority": "P0-C",
+  "run_id": "v6-t36-synthetic-fail-open-r1",
+  "environment": {
+    "interpreter": ".venv/bin/python",
+    "pytest": "isolated .venv regression",
+    "persistence": "in-memory fakes; no external database or gateway"
+  },
+  "fixture_sha256": "6207f57b1a641654541c0129321c187fc57d0bff02d4be41f9414fff4bf0e346",
+  "status": "PARTIAL_V6",
+  "focused_regression": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "11 passed in 0.29s",
+    "test_output_sha256": "f11e3020d3c45331ef0062d88b553d5d9b9a2b5e366db92255d4499f91ba33a4",
+    "fixture_size": 1
+  },
+  "order_payment_regression_suite": {
+    "status": "PASS_SYNTHETIC",
+    "summary": "46 passed, 1 warning in 0.41s",
+    "test_output_sha256": "1b7c36cc324870119c3a63b82b1ffcc9eeaf85eae1c03401d13e2c5aa74108ef"
+  },
+  "implementation_review": {
+    "status": "PASS",
+    "checks_passed": 8,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "check": "checkout_persists_order_without_synchronous_scoring",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "risk_worker_is_separate_from_order_payment_worker",
+        "status": "PASS",
+        "file": "services/order/main.py",
+        "required_fragments": 2,
+        "missing_fragments": []
+      },
+      {
+        "check": "scorer_errors_map_to_unavailable_without_fake_scores",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 4,
+        "missing_fragments": []
+      },
+      {
+        "check": "risk_retry_is_bounded_and_terminal_result_is_saved",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 5,
+        "missing_fragments": []
+      },
+      {
+        "check": "each_risk_attempt_is_append_only_and_idempotent",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 6,
+        "missing_fragments": []
+      },
+      {
+        "check": "monitoring_keeps_latest_assessment_per_order",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "duplicate_placed_event_does_not_overwrite_assessment",
+        "status": "PASS",
+        "file": "services/order/risk.py",
+        "required_fragments": 3,
+        "missing_fragments": []
+      },
+      {
+        "check": "focused_regression_covers_timeout_recovery_exhaustion_and_duplicate",
+        "status": "PASS",
+        "file": "services/order/tests/test_risk_fail_open.py",
+        "required_fragments": 6,
+        "missing_fragments": []
+      }
+    ]
+  },
+  "runtime_acceptance": "NOT_VERIFIED",
+  "runtime_smoke": {
+    "status": "NOT_RUN",
+    "gateway_health_probe": {
+      "status": "NOT_AVAILABLE",
+      "scheme": "http",
+      "host": "127.0.0.1",
+      "port": 8088
+    },
+    "reason": "The local Commerce gateway and MongoDB runtime are unavailable."
+  },
+  "covered_acceptance_conditions": {
+    "checkout_commits_when_inference_is_down": "PASS_SYNTHETIC",
+    "timeout_crash_and_api_failure_become_unavailable": "PASS_SYNTHETIC",
+    "unavailable_assessment_retries_then_recovers": "PASS_SYNTHETIC",
+    "retry_exhaustion_saves_terminal_unavailable": "PASS_SYNTHETIC",
+    "duplicate_order_placed_does_not_replace_assessment": "PASS_SYNTHETIC",
+    "gateway_order_payment_flow_with_scorer_down": "NOT_VERIFIED"
+  },
+  "error_count": 0,
+  "limitations": [
+    "Worker tests use in-memory persistence; Mongo transactions, lease recovery, and gateway topology were not exercised.",
+    "The active model remains TECHNICAL_FIXTURE/DEVELOPMENT_ONLY; this does not certify T37 parity, T38 isolation, or online quality."
+  ]
+}

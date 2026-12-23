@@ -1,0 +1,9 @@
+check,passed
+canonical_labels_match_independent_parser,True
+money_totals_exactly_conserved,True
+all_order_joins_preserve_cardinality,True
+membership_matches_g0_and_e1_all_splits,True
+each_split_partition_sums_to_candidate,True
+labels_non_null_only_in_S_A,True
+review_labels_unique_per_order,True
+candidate_test_ids_match_e1_seal,True

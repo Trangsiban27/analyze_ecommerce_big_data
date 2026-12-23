@@ -1,0 +1,6 @@
+split_or_scenario,H_days,t_eval,n_all,n_matured,n_labeled_S_A,n_positive_low,n_negative_non_low,n_S_B,n_right_censored,n_delivery_time_unknown,n_delivered_after_H,n_not_delivered_in_H_with_delivery_after_H_evidence,n_known_delivered_in_H,n_missing_review_in_H,partition_sum_matches_all,labeled_only_in_S_A
+train,60,2017-09-01T00:00:00,23297,15128,14096,1563,12533,13740,8169,776,31,31,14321,225,True,True
+val_tune,60,2018-01-01T00:00:00,22133,9027,8613,907,7706,8357,13106,295,10,10,8722,109,True,True
+val_calibrate,60,2018-05-01T00:00:00,28147,14274,13625,2208,11417,12576,13873,419,49,49,13806,181,True,True
+test_primary,60,2018-09-02T23:59:59,25844,13868,13558,1377,12181,13246,11976,214,11,11,13643,85,True,True
+test_cutoff_minus_7_days,60,2018-08-26T23:59:59,25844,12499,12219,1267,10952,11918,13345,193,9,9,12297,78,True,True
